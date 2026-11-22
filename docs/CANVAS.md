@@ -5,7 +5,7 @@ no film-specific helpers (stamp engraving, paper bird, rail, faces, per-shot sha
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (honest lines, <= 120 chars; target 390, hard cap 430)
+## Line budget (honest lines, <= 120 chars; target 390, hard cap 430; actual 430: engine.js 150, render.js 74 ran over)
 | file | job | budget |
 |---|---|---|
 | `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |

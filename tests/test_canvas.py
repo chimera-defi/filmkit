@@ -66,6 +66,18 @@ class CanvasRender(unittest.TestCase):
         self.assertEqual(Image.open(a).size, (1280, 720))
         self.assertNotEqual(a.read_bytes(), self.still("c.jpg", 1.0).read_bytes())
 
+    def test_builtin_clip_shot(self):  # a timeline `clip:` shot needs no script; render.js extracts its frames
+        proj = self.tmp / "clipshot"; proj.mkdir(exist_ok=True)
+        shutil.copy(self.proj / "assets" / "clouds.mp4", proj / "c.mp4")
+        (proj / "manifest.json").write_text('{"images": {}, "cycles": {}, "clips": {}}')
+        (proj / "timeline.json").write_text('{"fps": 30, "w": 640, "h": 360, "duration": 1.0, "shots": '
+                                            '[{"id": "k", "start": 0, "end": 1.0, "clip": "c.mp4", "move": [1, 1.1, 0.5, 0.5, 0.5, 0.5]}]}')
+        out = self.tmp / "clip.jpg"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj), "--still", str(out), "--t", "0.5"],
+                       check=True, capture_output=True)
+        st = ImageStat.Stat(Image.open(out).convert("L"))
+        self.assertEqual(Image.open(out).size, (640, 360)); self.assertGreater(st.stddev[0], 3)
+
     def test_sheet(self):
         out = self.tmp / "sheet.jpg"
         subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--sheet", str(out),
