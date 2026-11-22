@@ -1,0 +1,84 @@
+# filmkit canvas: deterministic 2D compositor (design, frozen API)
+
+Extracted from the cut 9 film engine (`ghibli-claude-engine`, `work/engine`): only the generic parts. No film art,
+no film-specific helpers (stamp engraving, paper bird, rail, faces, per-shot shading). Frames are a pure function of
+time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
+parallel chunks join seamlessly.
+
+## Line budget (honest lines, <= 120 chars; target 390, hard cap 430)
+| file | job | budget |
+|---|---|---|
+| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
+| `filmkit/canvas/engine.js` | page side: load timeline + manifest + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate, sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 135 |
+| `filmkit/canvas/fx.js` | water ripple (row strips), petals, splash (ring + droplets), motes | 50 |
+| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot) | 40 |
+| `filmkit/canvas/page.html` | canvas + script tags | 3 |
+| `filmkit/canvas/render.js` | Node + Playwright: static server, clip pre-extraction, `--still`, `--sheet`, `--out` chunk | 65 |
+| `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 22 |
+
+## Project layout (what a film provides)
+```
+myfilm/timeline.json   the same schema filmkit.timeline validates (fps, w, h, duration, shots, cues, end_fade)
+myfilm/manifest.json   {"images": {id: {file, fx, fy}}, "cycles": {id: {frames: [...], fps}}, "clips": {id: {file, fps}}}
+myfilm/shots/<id>.js   FK.shot({id, assets: [...], draw(g, t, u, FK) {...}})   (only for shots with "draw")
+```
+A shot is one of: `draw: "shots/x.js"` (code), `src: "plate.png"` + optional `move: [z0,z1,cx0,cy0,cx1,cy1]`
+(built-in: cover-fit still, smoothstep zoom/pan, same meaning as `filmkit/cut/camera.py`), or `clip: "take.mp4"`
+(built-in: full-frame clip). Transitions: `in: {type: cut|fade|dissolve, dur}`; `end_fade: {start, dur}`.
+Shots must draw correctly until `end + 0.7 s` (dissolve overlap).
+
+## API (frozen; shot writers use only this)
+Time and maths (`core.js`, also in Node):
+- `FK.clamp(x, lo=0, hi=1)`, `FK.lerp(a, b, t)`, `FK.ease.{linear,in,out,inOut,in3,out3,inOut3,outBack}`,
+  `FK.prog(t, t0, t1, ease='linear')` eased 0..1 progress, `FK.onTwos(t, fps=12)`.
+- `FK.keys(track, t)`: `[[time, value, easeOfSegment?], ...]`, value = number | array | object of numbers; holds ends.
+- `FK.hash(i, seed)` 0..1, `FK.rand(seed)` -> 0..1 stream fn, `FK.noise(x, y=0, seed=0)` smooth -1..1,
+  `FK.spline([[t,x,y],...], t)` Catmull-Rom -> [x, y].
+- `FK.camMatrix({x=960,y=540,zoom=1,rot=0,shake=0,seed=1,t=0}, depth, {dx,dy}={}, W=1920, H=1080)` -> `[a,b,c,d,e,f]`;
+  `FK.apply(m, x, y)` -> [sx, sy]. depth 1 = world plane (full move and zoom), 0 = infinitely far (no move);
+  zoom seen by a layer = 1 + (zoom - 1) * depth; shake = deterministic noise scaled by depth.
+  Parallax rule of thumb: far : mid : near speeds 1 : 2 : 4 (e.g. depths .25, .5, 1).
+- `FK.shotAt(TL, T)` -> `{i, shot, t, u, prev, mix}`: active shot, shot-local t, u = t / length; during a dissolve
+  `prev` is the outgoing shot and `mix` 0..1 the incoming alpha; `FK.fadeAlpha(TL, T)` black overlay 0..1 (first-shot
+  fade-in and `end_fade`); `FK.cue(TL, name, shotId?)` absolute or shot-local seconds; throws on an unknown cue.
+
+Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical canvas is timeline `w x h`
+(default 1920x1080), `FK.scale` = pixel density of this render:
+- `FK.at(name)` -> shot-local seconds of a timeline cue (never hard-code cue times).
+- `cam = FK.camera(g, camOpts)`; `cam.layer(depth, g => {...}, {dx, dy})`; `cam.toScreen(depth, x, y)`.
+- `P = FK.plate(g, id, {cover=1, fx=.5, fy=.5, dx, dy})` cover-fit image; `P.pt(px, py)` -> layer coords of an
+  image pixel (glue things onto the plate under any camera move).
+- `FK.sprite(g, id, x, y, {s | sx,sy, rot, flip, a, op, frame, fx,fy | ax,ay, tint: {c, a, mode}, shadow: {w, h, a}})`
+  anchor default = manifest `fx, fy` (else bottom centre); tint is cached per (id, frame, colour, a, mode) and never
+  veils transparent pixels; `shadow` = soft multiply ellipse under the anchor (contact shadow).
+- `FK.shadow(g, x, y, w, h, {a=.4, c='#2b2a55'})`.
+- `FK.clip(g, id, t, {rate (source frames per second, default clip fps), from=0, zoom=1, fx=.5, fy=.5, a=1})` -> P:
+  draws manifest clip `id` (pre-extracted to JPEG frames by `render.js`) cover-fit; frame = from + floor(t * rate),
+  held at the last frame. A generated mp4 is a layer like any plate: draw sprites and particles over it.
+- `FK.grade(g, [{mode: 'multiply'|'soft-light'|'screen'|'overlay', c, a}])`, `FK.vignette(g, a=.35, size=.55)`
+  (call outside camera layers).
+- `FK.water(g, P, {x, y, w, h} (image px), t, {amp=2, rowH=3, speed=.4, freq=.09})` shimmer: horizontal strips of
+  the plate region shifted by travelling sines (drawImage strips, never getImageData).
+- `FK.petals(g, t, {n=24, seed, rect: [x,y,w,h], fall=60, wind=40, size=[6,12], c=['#f6c9d6','#fff0f4'], a=.9})`
+  tumbling petals that wrap inside rect; `FK.motes(g, t, {n, seed, rect, vx, vy, size, c, a})` lighter-blend motes.
+- `FK.splash(g, x, y, t0, t, {r=60, squash=.28, rings=2, drops=10, life=1.1, c='#eaf6ff', seed})` ring(s) on water
+  plus a droplet crown; draws nothing outside [t0, t0 + life].
+- Rig (`rig.js`, pure in t): `FK.rig.breath(t, {hz=.38, amp=.007, ph})` scale delta; `FK.rig.blink(t, {seed, every=4,
+  dur=.2, first})` 0..1 (1 closed); `FK.rig.sway(t, {hz=.25, amp=1, seed})` -1..1 slow noise sway;
+  `FK.rig.life(t, {seed})` -> {chest, headDy, headRot, sway, blink}; `FK.rig.lid(g, {x, y, rx, ry, k, skin, ink, rot})`
+  eyelid overlay; `FK.rig.part(g, id, pivot: [px, py], rot, fn?)` draw a sprite rotated about a pivot (cutout limb,
+  keep |rot| < 0.09 rad).
+
+## Renderer
+`node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC [--shot id] | --sheet out.jpg --from S --to S
+--n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips only)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4
+[jobs=3] [scale=1]`. Playwright from `$PW` or `require('playwright')`; browser from `$CHROME`
+(else `/usr/bin/google-chrome` if present, else Playwright's own Chromium). Clips are extracted once to
+`DIR/.fk_cache/clip_<id>/%05d.jpg` (rebuilt when the mp4 is newer). render.sh fails on any chunk error or a frame-count
+mismatch.
+
+## Tests
+`node --test` (core maths: keys/ease ends, camera depth 0 vs 1, toScreen inverse, shotAt across cut and
+dissolve, cue lookup, fadeAlpha) and `python3 -m unittest discover tests` (also renders the 3 s example in
+`examples/canvas_demo` when Playwright resolves: frame count, two separate processes give identical bytes for one
+frame, not-black / not-uniform frames, and a 6-frame contact sheet).

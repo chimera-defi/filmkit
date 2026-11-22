@@ -1,5 +1,6 @@
 """Strip check: contact sheets of reference vs cut, stacked, so a reviewer compares them at a glance.
-Usage: python -m filmkit.review.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]"""
+Usage: python -m filmkit.review.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]
+Timestamped strips of one window: strip.sh; camera-move check: camcheck.py (see README.md)."""
 import sys, subprocess, pathlib, tempfile
 
 def _frames(video, n, w, d):

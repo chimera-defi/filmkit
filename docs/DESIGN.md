@@ -1,28 +1,30 @@
-# lib9 design
+# filmkit design
 
 Goal: let anyone make a high-quality short video cheaply by mixing four things, using the cheapest
 one that passes: (1) code (deterministic compositing, rigs, camera moves), (2) image models,
 (3) video models, (4) free textures and open-source assets.
 Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + veo clips). The film
-engine stays as it is; lib9 extracts only the generic parts.
+engine stays as it is; filmkit extracts only the generic parts.
 
 ## Line budget
-Whole library under about 800 lines of Python (+ one JSON data file). One module = one idea, max
+Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (390 lines, `docs/CANVAS.md`). One module = one idea, max
 ~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
-Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Nothing else for the core.
-Current size: 323 lines incl. canvas (`wc -l lib9/*.py lib9/canvas/*`).
+Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
+Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
 
 ## Modules
 | module | job | budget | state |
 |---|---|---|---|
-| `route.py` | pick cheapest bench model with quality >= floor; `models.json` is the bench data | 40 | done |
-| `gen.py` | provider-agnostic client: submit, async poll, download, cost log, key from env/file | 150 | done |
+| `gen/route.py` | pick cheapest bench model with quality >= floor; `models.json` is the bench data | 40 | done |
+| `gen/gen.py` | provider-agnostic client: submit, async poll, download, cost log, key from env/file | 150 | done |
 | `timeline.py` | timeline.json schema, validator, `cue()` lookup | 100 | done |
-| `camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
-| `render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
-| `strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
-| `canvas/` | deterministic 2D compositor: layers, sprite tint + contact shadow, rig, water; headless Chromium frames; compact rewrite (43 JS + 19 py lines): layers, tint, contact shadow, parallax, sway, water, grade. Playwright optional; NOT run live (not installed here), node syntax-checked only; no rig yet | 250 | written, untested live |
-| `audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |
+| `cut/camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
+| `cut/render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
+| `review/strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
+| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 390 | done, tested |
+| `review/` | strips, per-shot camera check, reviewer prompt template, 3-reviewer launcher | 120 | done |
+| `cut/finish.sh` | one-pass film look (bloom, grain, vignette, grade) + AAC mux | 12 | done |
+| `cut/audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |
 
 ## Pipeline
 1. Storyboard: shot list with timings in `timeline.json` (reference cut times if copying a style:
@@ -37,11 +39,11 @@ Current size: 323 lines incl. canvas (`wc -l lib9/*.py lib9/canvas/*`).
    (`timeline.cue(t, name, shot_id)` gives shot-local seconds; never hard-code a time).
 5. Render: `render.render("timeline.json", "cut.mp4")`; validator runs first and refuses a gap,
    overlap, missing file or bad cue.
-6. Strip check: `python -m lib9.strip ref.mp4 cut.mp4 sheet.jpg` then look at the sheet (cut
+6. Strip check: `python -m filmkit.review.strip ref.mp4 cut.mp4 sheet.jpg` then look at the sheet (cut
    rhythm, palette order, one warm accent per shot, camera present in every wide). Fix, re-render.
    Only the cut's own shots are re-generated; `Gen` skips any tag whose file exists, so reruns cost 0.
 
-## Model routing (from our bench, `lib9/models.json`; quality is 0-5 rubric score, cost USD)
+## Model routing (from our bench, `filmkit/gen/models.json`; quality is 0-5 rubric score, cost USD)
 Images (rubric: style, faces/emotion, text-free, clean edges):
 | model | q | $/img | note |
 |---|---|---|---|
@@ -72,7 +74,7 @@ never logged, never in a timeline. Base URL: `GEN_BASE_URL`. Cost log: tab-separ
 `tag model cost state`; `gen.total_cost()` sums it.
 
 ## timeline.json (see `timeline.py` docstring; example in `examples/`)
-`fps w h duration audio shots[{id start end src|clip move[6] in{type,dur}}] end_fade cues{name: sec}`.
+`fps w h duration audio shots[{id start end src|clip|draw move[6] in{type,dur}}] end_fade cues{name: sec}`.
 Single source of truth; shots must tile 0..duration exactly.
 
 ## What is unique
@@ -83,14 +85,14 @@ Single source of truth; shots must tile 0..duration exactly.
 - Timeline-as-contract: one JSON drives picture, sound and validation; cue times are read, never typed.
 - Strip check against a reference as a first-class step, so style matching is reviewed, not guessed.
 - Idempotent, cost-logged generation: re-running a pipeline never pays twice.
-- Pure-function shots (canvas, planned): any frame renders in any order, in parallel, reproducibly.
+- Pure-function shots (canvas): any frame renders in any order, in parallel, reproducibly (tested: two processes give identical bytes).
 
 ## Non-goals
 No GUI, no editor, no model hosting, no prompt-library, no art in the repo (bring your own or use
 CC0 textures; record the licence next to each asset). No film-specific art or story.
 
 ## Risks / open items
-- `canvas/` has not been run live (no Playwright here); the film's rig/water/splash modules are not ported.
+- Film-only libs (form shading, paper bird, rail trains, faces, pre-blurred plates for rack focus) stay in the film repo; port one when a second film needs it.
 - Only one provider adapter exists; adapter shape is untested against a second API.
 - ApiMart endpoints were copied from working film scripts; `Gen` itself was not run live in this
   skeleton (offline tests cover routing, validator, render, strip).

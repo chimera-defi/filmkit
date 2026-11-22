@@ -1,0 +1,51 @@
+// node --test tests/ : pure maths of filmkit/canvas/core.js (no browser)
+const test = require('node:test'), assert = require('node:assert');
+const FK = require('../filmkit/canvas/core.js');
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} !~ ${b}`);
+const TL = {
+  fps: 30, w: 1280, h: 720, duration: 3,
+  shots: [{ id: 'a', start: 0, end: 2.2, draw: 'x.js', in: { type: 'fade', dur: 0.3 } },
+    { id: 'b', start: 2.2, end: 3, src: 'b.png', in: { type: 'dissolve', dur: 0.4 } },
+    { id: 'c', start: 3, end: 4, src: 'c.png', in: { type: 'cut' } }],
+  end_fade: { start: 3.5, dur: 0.5 }, cues: { hit: 2.5 },
+};
+
+test('ease and keys hit their ends and hold', () => {
+  for (const k of Object.keys(FK.ease)) { near(FK.ease[k](0), 0); near(FK.ease[k](1), 1); }
+  const tr = [[1, 10], [2, [0, 4], 'in'], [3, [8, 0]]];
+  assert.strictEqual(FK.keys(tr, 0), 10); assert.deepStrictEqual(FK.keys(tr, 9), [8, 0]);
+  near(FK.keys([[0, 0], [2, 10]], 1), 5); near(FK.prog(5, 0, 10, 'in'), 0.25);
+});
+test('hash, rand and noise are deterministic', () => {
+  assert.strictEqual(FK.hash(5, 2), FK.hash(5, 2)); assert.notStrictEqual(FK.hash(5, 2), FK.hash(6, 2));
+  const a = FK.rand(3), b = FK.rand(3); assert.strictEqual(a(), b());
+  for (let i = 0; i < 50; i++) assert.ok(Math.abs(FK.noise(i * 0.37, i * 0.11, 4)) <= 1);
+  near(FK.spline([[0, 0, 0], [1, 10, 5], [2, 20, 0]], 1)[0], 10);
+});
+test('camera: depth 0 ignores the move, depth 1 centres the target, toScreen inverts', () => {
+  const cam = { x: 900, y: 300, zoom: 1.5, rot: 0.1 }, W = 1280, H = 720;
+  const m0 = FK.camMatrix(cam, 0, {}, W, H);
+  [1, 0, 0, 1, 0, 0].forEach((v, i) => near(m0[i], v));
+  const [sx, sy] = FK.apply(FK.camMatrix(cam, 1, {}, W, H), 900, 300);
+  near(sx, W / 2); near(sy, H / 2);
+  const m = FK.camMatrix(cam, 0.5, {}, W, H), det = m[0] * m[3] - m[1] * m[2], [px, py] = FK.apply(m, 123, 456);
+  near(((px - m[4]) * m[3] - (py - m[5]) * m[2]) / det, 123); near((-(px - m[4]) * m[1] + (py - m[5]) * m[0]) / det, 456);
+  near(FK.camMatrix({ x: 640, y: 360, zoom: 2 }, 0.5, {}, W, H)[0], 1.5);
+  const a = FK.camMatrix({ shake: 8, t: 1.3 }, 1, {}, W, H), b = FK.camMatrix({ shake: 8, t: 1.3 }, 1, {}, W, H);
+  assert.deepStrictEqual(a, b);
+});
+test('shotAt across cut and dissolve', () => {
+  let r = FK.shotAt(TL, 1);
+  assert.strictEqual(r.shot.id, 'a'); near(r.u, 1 / 2.2); assert.strictEqual(r.prev, null);
+  r = FK.shotAt(TL, 2.4);
+  assert.strictEqual(r.shot.id, 'b'); assert.strictEqual(r.prev.id, 'a'); near(r.mix, 0.5); near(r.t, 0.2);
+  r = FK.shotAt(TL, 2.7);
+  assert.strictEqual(r.prev, null); assert.strictEqual(FK.shotAt(TL, 3).shot.id, 'c');
+  assert.strictEqual(FK.shotAt(TL, 3).prev, null);
+});
+test('cue lookup and fadeAlpha', () => {
+  near(FK.cue(TL, 'hit'), 2.5); near(FK.cue(TL, 'hit', 'b'), 0.3);
+  assert.throws(() => FK.cue(TL, 'nope'));
+  near(FK.fadeAlpha(TL, 0), 1); near(FK.fadeAlpha(TL, 0.15), 0.5); near(FK.fadeAlpha(TL, 1), 0);
+  near(FK.fadeAlpha(TL, 3.75), 0.5); near(FK.fadeAlpha(TL, 4), 1);
+});
