@@ -11,6 +11,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
 
 ## What to open
 - `README.md`: quickstart and the "what to reuse for what" table.
+- `QUICKSTART.md`: a new film dir in one command (`python3 -m filmkit new NAME`), six steps, technique and cost tables.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
@@ -62,7 +63,7 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
   frames locked to the motion instead of rotating far.
 - Trains and vehicles: draw on a measured rail line and clip at a tunnel mouth; never translate through stone.
 - Rigid objects (trains, cars, boats) morph in video-model clips, and more keyframes do not fix it: veo first+last-frame mode always
-  renders 8 s and invents in between (cut 10: a second train appeared). Code the object along measured geometry (camera fitted to the
+  renders 8 s and invents in between (cut 10, 3 probes: a second train, or a restart of the whole approach). Code the object along measured geometry (camera fitted to the
   plate, sprite drawn in true perspective) over an empty plate; generate only what deforms. `recipes/rigid-vehicle.md`.
 - Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops.
 - Image generation through the operator's Chrome (`operator-chrome/chatgpt-images.md`) only when asked and
