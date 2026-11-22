@@ -6,6 +6,8 @@ Design and model routing: [docs/DESIGN.md](docs/DESIGN.md). Compositor API: [doc
 Method for a new film: [recipes/cut9-method.md](recipes/cut9-method.md).
 
 ## Quickstart
+Run from this repo's root, or from another dir with `export PYTHONPATH=<this repo>` (imports are `filmkit...`). Canvas needs Playwright:
+find one with `find ~ -maxdepth 6 -type d -path '*node_modules/playwright'` and `export PW=<that dir>`; without it 4 tests skip.
 ```bash
 pip install requests pillow                       # plus ffmpeg; canvas also needs node, playwright, chrome
 python3 -m unittest discover tests && node --test              # offline; renders the 3 s canvas demo if playwright resolves
@@ -31,7 +33,8 @@ to a browser binary if they are not found on their own.
 | stills with camera moves and clips, cut together by ffmpeg only | `filmkit.cut.render` (+ `cut/camera.py`) |
 | code motion: parallax camera, plates, sprites, rigs, water, petals, splash, a clip as a layer | `filmkit/canvas` + `filmkit/rig` (`docs/CANVAS.md`; `examples/canvas_demo/shots/demo.js` uses all of it) |
 | render a canvas film in parallel chunks | `filmkit/canvas/render.sh DIR out.mp4 [jobs]` |
-| cue-locked sound effects on a wav | `filmkit.cut.audio` |
+| cue-locked sound effects and sustained wind/river beds on a wav | `filmkit.cut.audio` |
+| alpha from an image model: sprite on flat magenta -> RGBA (`key.key`), plate top fade to open a farther layer (`key.fade_alpha`) | `filmkit.cut.key` |
 | film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh` |
 | compare a cut with a reference, contact strips, camera-move check | `filmkit.review.strip`, `review/strip.sh`, `review/camcheck.py` |
 | independent review by three models | `review/review_tmpl.txt` + `review/reviewers.sh` (`filmkit/review/README.md`) |

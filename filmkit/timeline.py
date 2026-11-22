@@ -11,7 +11,7 @@ both renderers: filmkit.cut.render (ffmpeg; src/clip shots) and filmkit/canvas/r
 import json, sys, pathlib
 
 def load(path):
-    return json.load(open(path))
+    with open(path) as f: return json.load(f)
 
 def validate(t, base="."):
     """Return a list of error strings (empty = valid)."""
