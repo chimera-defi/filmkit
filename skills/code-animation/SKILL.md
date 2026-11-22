@@ -21,9 +21,9 @@ built and tested, and rewriting them cost most of the time on earlier films.
 
 ## Past films (read for examples, do not copy art)
 - `chimera-defi/ghibli-claude-engine` (`~/workspace/ghibli-fable2`): cut 9. `work/engine/LIB_API.md` documents the
-  film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/canvas/look.js` (`formShade`, `haze`,
-  `shafts`, `dapple`, `LIGHT`), `filmkit/canvas/rail.js`, `filmkit/rig/fold.js` (`bakeCycle`, `fold`),
-  `filmkit/rig/face.js`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.
+  film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/helpers/look.js` (`formShade`, `haze`,
+  `shafts`, `dapple`, `LIGHT`), `filmkit/helpers/rail.js`, `filmkit/helpers/fold.js` (`bakeCycle`, `fold`),
+  `filmkit/helpers/face.js` (plus `particles.js`: petals, motes, splash). Helpers are opt-in: name them in the manifest, `"helpers": ["look", "rail"]`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.
 - `chimera-defi/ghibli-claude` (`best-cut/`): the first film. Article: chimericlabs.xyz/research/ghibli-astra/.
 
 ## Staffing

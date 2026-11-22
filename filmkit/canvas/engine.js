@@ -39,6 +39,10 @@
     const m = await get('/manifest.json');
     for (const k in MAN) Object.assign(MAN[k], m[k] || {});
     CL = await get('/.fk_cache/clips.json');
+    for (const h of m.helpers || []) { // opt-in helper scripts, in order, before any shot
+      if (!/^[a-z]+$/.test(h)) throw new Error('bad helper name ' + h);
+      await load(document.createElement('script'), `/filmkit/helpers/${h}.js`);
+    }
     for (const s of TL.shots) {
       if (s.draw) await load(document.createElement('script'), '/' + s.draw); else SHOTS[s.id] = builtin(s);
     }
