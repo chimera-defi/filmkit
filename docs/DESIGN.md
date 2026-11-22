@@ -7,7 +7,7 @@ Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + ve
 engine stays as it is; filmkit extracts only the generic parts.
 
 ## Line budget
-Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: target 390, actual 438, over the 430 cap after review fixes). One module = one idea, max
+Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: core 432, helpers 282 in `filmkit/helpers/`, opt-in). One module = one idea, max
 ~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
 Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
 Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
@@ -92,12 +92,13 @@ No GUI, no editor, no model hosting, no prompt-library, no art in the repo (brin
 CC0 textures; record the licence next to each asset). No film-specific art or story.
 
 ## Risks / open items
-- Film-only libs now ported as generic modules (cut 9 -> film-kit): form shading (`look.js`, with haze, shafts, dapple),
-  rail trains (`rail.js`), the paper-bird fold (`rig/fold.js`: `bakeCycle` + `fold`, no seal specifics), face strokes
-  (`rig/face.js`) and pre-blurred plates for rack focus (`FK.plate({blur})`, `FK.blurred`). Left in the film: its shot
+- Film-only libs now ported as generic modules (cut 9 -> film-kit): form shading (`helpers/look.js`, with haze, shafts, dapple),
+  rail trains (`helpers/rail.js`), the paper-bird fold (`helpers/fold.js`: `bakeCycle` + `fold`, no seal specifics), face strokes
+  (`helpers/face.js`; all opt-in via the manifest `"helpers"` key) and pre-blurred plates for rack focus (`FK.plate({blur})`, `FK.blurred`). Left in the film: its shot
   tables, sprite-name regexes, the seal engraving and the per-character sad-face coordinates.
 - Only one provider adapter exists: every model in `models.json` is served through ApiMart, so a second adapter
   waits for a model that is not. The adapter shape is untested against a second API.
 - `Gen.image` ran live on 2026-11-22 (gpt-image-2, 1672x941 PNG, 19.7 s, $0.0085 logged) with no changes;
-  `Gen.video` has not run live (offline tests cover routing, validator, render, strip).
+  `Gen.video` ran live on 2026-11-23 (veo3.1-fast, 8 s from a 3 MB PNG key, 1280x720 24 fps 7.93 s with audio, 86 s,
+  $0.14 logged) with no changes. Offline tests cover routing, validator, render, strip.
 - Bench numbers are small-sample; veo vs Hailuo ranking is a judgment call.

@@ -6,20 +6,26 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (honest lines, <= 120 chars; JS total 706: first extraction 438, film helpers +230, walk cycle and review fixes the rest)
-| file | job | budget |
+## Line budget (honest lines, <= 120 chars; core JS 432, helpers 282, total 714)
+Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
+and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
+| core file | job | lines |
 |---|---|---|
-| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
-| `filmkit/canvas/engine.js` | page side: load timeline + manifest + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 135 (actual 168) |
-| `filmkit/canvas/fx.js` | water ripple (row strips), petals, splash (ring + droplets), motes, `blurred` (offscreen group blur) | 50 (actual 70) |
-| `filmkit/canvas/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 65 (actual 76) |
-| `filmkit/canvas/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 25 (actual 31) |
-| `filmkit/rig/fold.js` | `bakeCycle` (derived cycle with a baked decal), `fold` (card -> cycle sprite) | 55 (actual 56) |
-| `filmkit/rig/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear` | 60 (actual 70) |
-| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips | 40 (actual 52) |
-| `filmkit/canvas/page.html` | canvas + script tags | 3 (actual 5) |
-| `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 65 (actual 91) |
-| `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 22 |
+| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 92 |
+| `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 172 |
+| `filmkit/canvas/fx.js` | water ripple (row strips), `blurred` (offscreen group blur) | 25 |
+| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips | 52 |
+| `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 91 |
+| `filmkit/canvas/page.html` | canvas + core script tags | 3 |
+| `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 18 |
+
+| helper (opt-in) | job | lines |
+|---|---|---|
+| `filmkit/helpers/particles.js` | `petals`, `motes`, `splash` | 49 |
+| `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 76 |
+| `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 31 |
+| `filmkit/helpers/fold.js` | `bakeCycle` (derived cycle with a baked decal), `fold` (card -> cycle sprite) | 56 |
+| `filmkit/helpers/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear` | 70 |
 
 ## Project layout (what a film provides)
 ```
@@ -67,7 +73,8 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   (call outside camera layers).
 - `FK.water(g, P, {x, y, w, h} (image px), t, {amp=2, rowH=3, speed=.4, freq=.09})` shimmer: horizontal strips of
   the plate region shifted by travelling sines (drawImage strips, never getImageData).
-- `FK.petals(g, t, {n=24, seed, rect: [x,y,w,h], fall=60, wind=40, size=[6,12], c=['#f6c9d6','#fff0f4'], a=.9})`
+- Helper `particles` (`filmkit/helpers/particles.js`, manifest `"helpers": ["particles"]`):
+  `FK.petals(g, t, {n=24, seed, rect: [x,y,w,h], fall=60, wind=40, size=[6,12], c=['#f6c9d6','#fff0f4'], a=.9})`
   tumbling petals that wrap inside rect; `FK.motes(g, t, {n, seed, rect, vx, vy, size, c, a})` lighter-blend motes.
 - `FK.splash(g, x, y, t0, t, {r=60, squash=.28, rings=2, drops=10, life=1.1, c='#eaf6ff', seed})` ring(s) on water
   plus a droplet crown; draws nothing outside [t0, t0 + life].
@@ -77,7 +84,7 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   eyelid overlay; `FK.rig.part(g, id, pivot: [px, py], rot, fn?)` draw a sprite rotated about a pivot (cutout limb,
   keep |rot| < 0.09 rad).
 
-Look, rail, fold, face (`look.js`, `rail.js`, `fold.js`, `face.js`; every one pure in its arguments):
+Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled by its name in the manifest `"helpers"` list; every one pure in its arguments):
 - `FK.LIGHT = {day, dusk}`: `{light: [lx, ly] (toward the light), c, a, k (shadow px at scale 1)}`, plain data; pass your own.
 - `FK.formShade(g, id, x, y, spriteOpts, light = FK.LIGHT.day)`: `FK.sprite` then a multiply form shadow clipped to the
   sprite's alpha (cached per id, frame, light, k). Follows `flip`, `rot`, scale; skips `op` and near-zero `a`. Returns
@@ -89,7 +96,7 @@ Look, rail, fold, face (`look.js`, `rail.js`, `fold.js`, `face.js`; every one pu
   `ctx.filter` per frame. (`formShade` also uses one `blur(2px)` filter while it builds a cache entry.)
 - `R = FK.rail([[x, y], ...])` -> `{pts, len, at(d) -> [x, y, angle], dAt(x), yAt(x), place(d, half) -> {x, y, a}}`;
   things ride it by arc length, a body's two ends touch the rail; `place` clamps at the ends (keep
-  `half <= d <= len - half`). `require('filmkit/canvas/rail.js')` in Node. At a
+  `half <= d <= len - half`). `require('filmkit/helpers/rail.js')` in Node. At a
   tunnel mouth `g.clip` the train to the open side, never draw through the stone.
 - `FK.bakeCycle(srcId, newId, fn(ctx, frameIndex, w, h))` -> newId: the source cycle with a decal drawn on every frame,
   built once at the first call (call it inside `draw`, source in the shot's `assets`).

@@ -21,9 +21,9 @@ built and tested, and rewriting them cost most of the time on earlier films.
 
 ## Past films (read for examples, do not copy art)
 - `chimera-defi/ghibli-claude-engine` (`~/workspace/ghibli-fable2`): cut 9. `work/engine/LIB_API.md` documents the
-  film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/canvas/look.js` (`formShade`, `haze`,
-  `shafts`, `dapple`, `LIGHT`), `filmkit/canvas/rail.js`, `filmkit/rig/fold.js` (`bakeCycle`, `fold`),
-  `filmkit/rig/face.js`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.
+  film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/helpers/look.js` (`formShade`, `haze`,
+  `shafts`, `dapple`, `LIGHT`), `filmkit/helpers/rail.js`, `filmkit/helpers/fold.js` (`bakeCycle`, `fold`),
+  `filmkit/helpers/face.js` (plus `particles.js`: petals, motes, splash). Helpers are opt-in: name them in the manifest, `"helpers": ["look", "rail"]`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.
 - `chimera-defi/ghibli-claude` (`best-cut/`): the first film. Article: chimericlabs.xyz/research/ghibli-astra/.
 
 ## Staffing
@@ -58,6 +58,9 @@ frames of the close shot before a full render.
 - Cutout limbs tear at the joint past a few degrees: keep `FK.rig.part` angles small (2-5 degrees), swap leg
   frames locked to the motion instead of rotating far.
 - Trains and vehicles: draw on a measured rail line and clip at a tunnel mouth; never translate through stone.
+- Rigid objects (trains, cars, boats) morph in video-model clips, and more keyframes do not fix it: veo first+last-frame mode always
+  renders 8 s and invents in between (cut 10: a second train appeared). Code the object along measured geometry (camera fitted to the
+  plate, sprite drawn in true perspective) over an empty plate; generate only what deforms. `recipes/rigid-vehicle.md`.
 - Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops.
 - Image generation through the operator's Chrome (`operator-chrome/chatgpt-images.md`) only when asked and
   signed in.
