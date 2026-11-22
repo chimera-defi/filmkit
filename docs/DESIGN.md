@@ -93,7 +93,8 @@ CC0 textures; record the licence next to each asset). No film-specific art or st
 
 ## Risks / open items
 - Film-only libs (form shading, paper bird, rail trains, faces, pre-blurred plates for rack focus) stay in the film repo; port one when a second film needs it.
-- Only one provider adapter exists; adapter shape is untested against a second API.
-- ApiMart endpoints were copied from working film scripts; `Gen` itself was not run live in this
-  skeleton (offline tests cover routing, validator, render, strip).
+- Only one provider adapter exists: every model in `models.json` is served through ApiMart, so a second adapter
+  waits for a model that is not. The adapter shape is untested against a second API.
+- `Gen.image` ran live on 2026-11-22 (gpt-image-2, 1672x941 PNG, 19.7 s, $0.0085 logged) with no changes;
+  `Gen.video` has not run live (offline tests cover routing, validator, render, strip).
 - Bench numbers are small-sample; veo vs Hailuo ranking is a judgment call.
