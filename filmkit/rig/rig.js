@@ -32,5 +32,21 @@
     if (fn) fn(g); else FK.sprite(g, id, pivot[0], pivot[1], o);
     g.restore();
   };
-  FK.rig = { breath, blink, sway, life, lid, part };
+  // walk cycle synced to travel: dist = world px travelled; manifest cycle {frames, stride (sprite px per full cycle)}.
+  // -> {frame, bob (px, 0 at a contact pose, up at passing), ph}; with feet planted, stride*s = world px per cycle
+  const walk = (dist, o) => {
+    const ph = ((dist / (o.stride * (o.s || 1))) % 1 + 1) % 1;
+    return { frame: Math.floor(ph * o.n) % o.n, bob: (o.bob ?? 3) * (0.5 - 0.5 * Math.cos(4 * Math.PI * ph)), ph };
+  };
+  // tail/limb sway: sprite drawn in vertical strips; strips left of fraction `x1` shift in y by dy(u), u = 0 at x1 .. 1 at the tip
+  const strips = (g, id, x, y, o) => {
+    const a = FK.A[id], im = a.frames ? a.frames[o.frame || 0] : a.el, w = im.naturalWidth, h = im.naturalHeight, s = o.s || 1;
+    const ax = (a.m.fx ?? 0.5) * w, ay = (a.m.fy ?? 1) * h, N = o.n || 24, x1 = o.x1 * w;
+    for (let i = 0; i < N; i++) {
+      const sx = x1 * i / N, sw = x1 / N + 1, u = 1 - (i + 0.5) / N;
+      g.drawImage(im, sx, 0, sw, h, x + (sx - ax) * s, y + (o.dy(u) - ay) * s, sw * s, h * s);
+    }
+    g.drawImage(im, x1, 0, w - x1, h, x + (x1 - ax) * s, y - ay * s, (w - x1) * s, h * s);
+  };
+  FK.rig = { breath, blink, sway, life, lid, part, walk, strips };
 })();

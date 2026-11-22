@@ -15,3 +15,15 @@ class KeyBed(unittest.TestCase):
     def test_bed(self):
         b = audio.bed("wind", 2.0); self.assertEqual(len(b), 2 * audio.SR); self.assertGreater(max(map(abs, b)), 0.01)
         self.assertLess(abs(b[0]), 0.01)
+
+class Cells(unittest.TestCase):
+    def test_cells_and_strip_usage(self):
+        import subprocess
+        from filmkit.cut import cells
+        d = pathlib.Path(tempfile.mkdtemp()); sh = Image.new("RGB", (200, 100), (255, 0, 255))
+        for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20 + i * 2, i * 50 + 40, 70))
+        sh.save(d / "s.png"); c = cells.build(d / "s.png", d, "f", cols=4, rows=1)
+        self.assertEqual(len(c["frames"]), 4); self.assertGreater(c["stride"], 0)
+        sizes = {Image.open(f).size for f in c["frames"]}; self.assertEqual(len(sizes), 1)
+        r = subprocess.run([sys.executable, "-m", "filmkit.review.strip"], capture_output=True, text=True, cwd=pathlib.Path(__file__).parents[1])
+        self.assertIn("Usage", r.stderr); self.assertNotIn("Traceback", r.stderr)

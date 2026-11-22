@@ -42,6 +42,12 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 -> a video-model clip only where code motion reads as fake: faces, hands, fabric, animals moving. A clip costs
 8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
 
+## Characters that walk
+A 2-frame swap or one pose slid along the ground reads as a puppet and shows in any close shot. Ask for one 8-pose cell sheet (one
+gpt-image-2 call, about $0.01), then `filmkit.cut.cells` + `FK.rig.walk(dist)` + `FK.rig.strips` (tail): the frame comes from distance
+travelled, never from time, so feet stay planted and a stop lands on a pose. Recipe: `recipes/walk-cycle.md`. Check four consecutive
+frames of the close shot before a full render.
+
 ## Traps
 - Top-level `function` names in classic shot scripts collide across files and the later one silently wins.
   Wrap each shot in an IIFE or prefix names.
