@@ -19,3 +19,12 @@ Result: an 8-frame flipbook that walks with feet planted at any speed, bob and a
 4. Check four consecutive frames at 30 fps from the close shot: planted feet stay put on the ground, no vertical seam, no fringe.
 Traps seen: a 2-frame swap reads as a slide; ground-line removal must only touch the bottom rows (a body row can be as wide);
 edge fringe needs the key colour unmixed (`key.py` does), not just clamped.
+
+## Pose and turn cells (head dip, turn to camera)
+A walk cycle cannot sniff or turn. Make each such action its own 4-cell sheet from one more call (same prompt shape, 4 columns x 1 row:
+"standing, head raised" -> "head lowered to sniff" ... or "side profile" -> "3/4" -> "front-facing"). Slice with
+`python -m filmkit.cut.cells sheet.png assets/sniff sniff --cols 4 --rows 1 --ref assets/fox/fox_0.png`: `--ref` scales cell 0 to the
+walk frame's size and puts it at the walk frame's bottom-left, so every pose shares the walk's feet and scale and swaps in place.
+In the shot, hold the walk's last contact pose, then swap cells on a schedule with a near-hard cut (about 1 frame): head poses differ too
+much to dissolve, a 0.1 s dissolve shows two heads. Draw the tail with `FK.rig.strips` on every cell so it keeps swaying through the swap.
+Walk in on a phase offset (`d0 = stride*S - travel`) so the stop lands on frame 0.

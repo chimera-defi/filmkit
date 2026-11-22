@@ -1,5 +1,5 @@
 """Walk-cycle cell sheet -> aligned RGBA frames + stride. One gpt-image-2 prompt makes the sheet (see recipes/walk-cycle.md).
-python -m filmkit.cut.cells sheet.png outdir name --cols 4 --rows 2 [--key ff00ff]
+python -m filmkit.cut.cells sheet.png outdir name --cols 4 --rows 2 [--key ff00ff] [--ref walk_0.png]
 Writes outdir/name_0.png .. name_N-1.png (same size, same registration, union-trimmed), ground line removed, and prints
 a manifest 'cycles' entry: {"frames": [...], "fx": .., "fy": .., "stride": px per full cycle (front-paw to rear-paw travel x2)}."""
 import sys, json, pathlib
@@ -20,13 +20,32 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
     xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
     return min(xs), max(xs)
 
-def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70):
+def _bb(im): return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+
+def _to_ref(cells, outdir, name, ref):
+    """Pose cells (head dip, turn) registered to an existing cycle: cell 0 is scaled to the reference frame's width and put on
+    its bottom-left, every other cell keeps its place relative to cell 0 (the model keeps hind legs fixed), one shared canvas."""
+    b0 = _bb(cells[0]); sc = ref.width / (b0[2] - b0[0]); rw, rh = ref.size
+    cells = [c.resize((round(c.width * sc), round(c.height * sc)), Image.LANCZOS) for c in cells]
+    b0 = _bb(cells[0]); ox, oy = -b0[0], rh - b0[3]                      # shift that puts cell 0's bbox bottom-left at (0, rh)
+    bs = [_bb(c) for c in cells]
+    x0 = min(0, min(b[0] + ox for b in bs)); y0 = min(0, min(b[1] + oy for b in bs))
+    x1 = max(rw, max(b[2] + ox for b in bs)); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
+    for i, c in enumerate(cells):
+        cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox - x0, oy - y0), c)
+        f = pathlib.Path(outdir) / f"{name}_{i}.png"; cv.save(f); files.append(str(f))
+    (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
+    return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc}
+
+def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None):
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
     for r in range(rows):
         for c in range(cols):
             t = pathlib.Path(outdir) / "_c.png"; pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
             sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False)
             cells.append(_ground(Image.open(t).convert("RGBA")))
+    if ref:
+        return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"))
     box = None
     for im in cells:
         b = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
@@ -41,4 +60,4 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70):
 
 if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
-    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff")), indent=1))
+    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"), ref=kw.get("ref")), indent=1))

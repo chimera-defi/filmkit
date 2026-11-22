@@ -27,3 +27,15 @@ class Cells(unittest.TestCase):
         sizes = {Image.open(f).size for f in c["frames"]}; self.assertEqual(len(sizes), 1)
         r = subprocess.run([sys.executable, "-m", "filmkit.review.strip"], capture_output=True, text=True, cwd=pathlib.Path(__file__).parents[1])
         self.assertIn("Usage", r.stderr); self.assertNotIn("Traceback", r.stderr)
+
+    def test_ref_registration_and_key_edge(self):
+        from filmkit.cut import cells, key
+        d = pathlib.Path(tempfile.mkdtemp())
+        ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0)); ref.paste((200, 100, 30, 255), (0, 10, 120, 80)); ref.save(d / "ref.png")
+        sh = Image.new("RGB", (200, 100), (255, 0, 255))
+        for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20, i * 50 + 40, 70 - i * 6))   # pose cells of differing height
+        sh.save(d / "s.png"); c = cells.build(d / "s.png", d, "p", cols=4, rows=1, ref=d / "ref.png")
+        self.assertEqual(len({Image.open(f).size for f in c["frames"]}), 1)
+        # a pixel exactly at the key tolerance must not divide by zero
+        im = Image.new("RGB", (8, 8), (255, 0, 255)); im.putpixel((4, 4), (200, 100, 30)); im.putpixel((3, 4), (255, 70, 255))   # distance 70 == tol
+        im.save(d / "e.png"); key.key(d / "e.png", d / "e_out.png", trim=False); self.assertTrue((d / "e_out.png").exists())
