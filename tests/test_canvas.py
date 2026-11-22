@@ -22,7 +22,7 @@ class CanvasStatic(unittest.TestCase):
         self.assertTrue(files)
         for f in files:
             code = re.sub(r"//.*", "", f.read_text())
-            for bad in ("Math.random", "Date.now", "performance.now"):
+            for bad in ("Math.random", "Date.now", "new Date", "performance.now"):
                 self.assertNotIn(bad, code, f"{bad} in {f.name}")
 
 @unittest.skipIf(SKIP, SKIP or "")
