@@ -11,6 +11,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
 
 ## What to open
 - `README.md`: quickstart and the "what to reuse for what" table.
+- `QUICKSTART.md`: a new film dir in one command (`python3 -m filmkit new NAME`), six steps, technique and cost tables.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
