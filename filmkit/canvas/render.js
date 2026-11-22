@@ -10,22 +10,26 @@ const ROOT = path.resolve(__dirname, '../..'), DIR = path.resolve(A.project || '
 const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
-function prep() { // clips -> JPEG frames once (rebuilt when the mp4 is newer); clips.json tells the page how many
+function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps]), clips = {};
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps]);
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
   for (const [id, file, r] of todo) {
-    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = DIR + '/' + file, f1 = d + '/00001.jpg';
-    if (!fs.existsSync(f1) || fs.statSync(f1).mtimeMs < fs.statSync(mp4).mtimeMs) {
-      fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d);
-      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, '-vf', 'fps=' + r, '-q:v', '2', d + '/%05d.jpg']);
+    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = DIR + '/' + file, st = fs.statSync(mp4);
+    const stamp = `${st.size}:${st.mtimeMs}:${r}`, tmp = d + '.tmp';
+    if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
+      fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
+      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, '-vf', 'fps=' + r, '-q:v', '2', tmp + '/%05d.jpg']);
+      fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); fs.writeFileSync(d + '.stamp', stamp);
     }
     clips[id] = { n: fs.readdirSync(d).length, fps: r };
   }
-  fs.writeFileSync(DIR + '/.fk_cache/clips.json', JSON.stringify(clips));
+  fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
+  fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
 }
 const server = () => http.createServer((req, res) => {
-  const u = decodeURIComponent(req.url.split('?')[0]), f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
+  let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
+  const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
   const ok = f.startsWith(ROOT + '/filmkit/') || f.startsWith(DIR + '/');
   if (!ok || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
     res.writeHead(404); return res.end();
@@ -38,7 +42,8 @@ const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', St
   '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'fast',
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-r', String(fps)];
 (async () => {
-  prep();
+  // render.sh runs --prep once before its parallel chunks, so a chunk (--out) never rewrites the cache others read
+  if (A.prep || !A.out || !fs.existsSync(DIR + '/.fk_cache/clips.json')) prep();
   if (A.prep) return;
   const { chromium } = require(process.env.PW || 'playwright'), srv = server();
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
@@ -66,7 +71,8 @@ const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', St
         const buf = b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
         if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
       }
-      await new Promise(r => { ff.on('close', r); ff.stdin.end(); });
+      const code = await new Promise(r => { ff.on('close', r); ff.stdin.end(); });
+      if (code !== 0) throw new Error('ffmpeg exited ' + code);
       const [s, ns] = process.hrtime(t0);
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);
     } else throw new Error('need --still, --sheet, --out or --prep');

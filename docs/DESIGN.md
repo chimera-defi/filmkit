@@ -7,7 +7,7 @@ Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + ve
 engine stays as it is; filmkit extracts only the generic parts.
 
 ## Line budget
-Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (390 lines, `docs/CANVAS.md`). One module = one idea, max
+Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: target 390, actual 438, over the 430 cap after review fixes). One module = one idea, max
 ~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
 Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
 Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
@@ -21,7 +21,7 @@ Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
 | `cut/camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
 | `cut/render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
 | `review/strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
-| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 390 | done, tested |
+| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 390 (actual 438) | done, tested |
 | `review/` | strips, per-shot camera check, reviewer prompt template, 3-reviewer launcher | 120 | done |
 | `cut/finish.sh` | one-pass film look (bloom, grain, vignette, grade) + AAC mux | 12 | done |
 | `cut/audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |

@@ -82,6 +82,7 @@
   function cue(TL, name, shotId) {
     if (!(TL.cues && name in TL.cues)) throw new Error('no cue ' + name);
     const sh = shotId && TL.shots.find(s => s.id === shotId);
+    if (shotId && !sh) throw new Error('no shot ' + shotId);
     return TL.cues[name] - (sh ? sh.start : 0);
   }
   const FK = { clamp, lerp, ease, prog, onTwos, keys, hash, rand, noise, spline, camMatrix, apply,

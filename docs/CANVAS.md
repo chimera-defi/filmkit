@@ -5,7 +5,7 @@ no film-specific helpers (stamp engraving, paper bird, rail, faces, per-shot sha
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (honest lines, <= 120 chars; target 390, hard cap 430)
+## Line budget (honest lines, <= 120 chars; target 390, hard cap 430; actual 438: engine.js 150, render.js 80 ran over after review fixes)
 | file | job | budget |
 |---|---|---|
 | `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
@@ -40,7 +40,8 @@ Time and maths (`core.js`, also in Node):
   Parallax rule of thumb: far : mid : near speeds 1 : 2 : 4 (e.g. depths .25, .5, 1).
 - `FK.shotAt(TL, T)` -> `{i, shot, t, u, prev, mix}`: active shot, shot-local t, u = t / length; during a dissolve
   `prev` is the outgoing shot and `mix` 0..1 the incoming alpha; `FK.fadeAlpha(TL, T)` black overlay 0..1 (first-shot
-  fade-in and `end_fade`); `FK.cue(TL, name, shotId?)` absolute or shot-local seconds; throws on an unknown cue.
+  fade-in and `end_fade`); `FK.cue(TL, name, shotId?)` absolute or shot-local seconds; throws on an unknown cue or shot. Only the first shot's
+  `in: fade` fades from black; later shots use `cut` or `dissolve`.
 
 Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical canvas is timeline `w x h`
 (default 1920x1080), `FK.scale` = pixel density of this render:
@@ -70,12 +71,13 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   keep |rot| < 0.09 rad).
 
 ## Renderer
-`node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC [--shot id] | --sheet out.jpg --from S --to S
+`node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg --from S --to S
 --n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips only)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4
 [jobs=3] [scale=1]`. Playwright from `$PW` or `require('playwright')`; browser from `$CHROME`
 (else `/usr/bin/google-chrome` if present, else Playwright's own Chromium). Clips are extracted once to
-`DIR/.fk_cache/clip_<id>/%05d.jpg` (rebuilt when the mp4 is newer). render.sh fails on any chunk error or a frame-count
-mismatch.
+`DIR/.fk_cache/clip_<id>/%05d.jpg` (rebuilt when the mp4's size, mtime or the fps change; extracted aside, then swapped
+in). render.sh runs `--prep` once, then chunks only read the cache; it fails on any chunk error, a non-zero ffmpeg exit
+or a frame-count mismatch.
 
 ## Tests
 `node --test` (core maths: keys/ease ends, camera depth 0 vs 1, toScreen inverse, shotAt across cut and

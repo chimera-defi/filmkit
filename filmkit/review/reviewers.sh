@@ -3,7 +3,7 @@
 # Run the same prompt past three independent read-only reviewers (haiku, opus, fable) in the background.
 # Writes r<N>_<model>.txt (answer), .err, r<N>_pids.txt (one "model pid" line each).
 # Check with: reviewers.sh N --done [outdir]. Kill by recorded PID only, never by pattern.
-# UNVERIFIED invocation: the original cut-9 command line was not recorded; flags checked against `claude --help`.
+# Flags checked live: a haiku call with these flags read an image outside the working directory and printed VERDICT.
 set -euo pipefail
 N=${1:?round number}; P=${2:?prompt file}; D=${3:-.}
 if [ "$P" = "--done" ]; then

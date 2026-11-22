@@ -45,7 +45,13 @@ test('shotAt across cut and dissolve', () => {
 });
 test('cue lookup and fadeAlpha', () => {
   near(FK.cue(TL, 'hit'), 2.5); near(FK.cue(TL, 'hit', 'b'), 0.3);
-  assert.throws(() => FK.cue(TL, 'nope'));
+  assert.throws(() => FK.cue(TL, 'nope')); assert.throws(() => FK.cue(TL, 'hit', 'zz'));
   near(FK.fadeAlpha(TL, 0), 1); near(FK.fadeAlpha(TL, 0.15), 0.5); near(FK.fadeAlpha(TL, 1), 0);
   near(FK.fadeAlpha(TL, 3.75), 0.5); near(FK.fadeAlpha(TL, 4), 1);
+});
+test('rig blink: one blink per slot, none lost to jitter', () => {
+  global.window = { FK: { ...FK } }; require('../filmkit/rig/rig.js'); const { blink } = window.FK.rig;
+  let n = 0, prev = 0;
+  for (let i = 0; i < 400 * 100; i++) { const v = blink(i / 100, { seed: 3 }); if (v > 0.9 && prev <= 0.9) n++; prev = v; }
+  assert.ok(n >= 96 && n <= 101, 'blinks in 400 s at every=4: ' + n);
 });

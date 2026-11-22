@@ -6,8 +6,9 @@
     const { seed = 0, every = 4, dur = 0.2 } = o, first = o.first ?? 1 + FK.hash(0, seed) * every * 0.5;
     const k = Math.floor((t - first) / every);
     if (t < first || k < 0) return 0;
-    const q = (t - (first + k * every + (FK.hash(k + 1, seed) - 0.5) * every * 0.5)) / dur;
-    return q < 0 || q > 1 ? 0 : q < 0.25 ? q / 0.25 : q < 0.45 ? 1 : 1 - (q - 0.45) / 0.55;
+    const at = j => (t - (first + j * every + (FK.hash(j + 1, seed) - 0.5) * every * 0.5)) / dur; // jittered slot j
+    const v = q => q < 0 || q > 1 ? 0 : q < 0.25 ? q / 0.25 : q < 0.45 ? 1 : 1 - (q - 0.45) / 0.55;
+    return Math.max(v(at(k)), v(at(k + 1))); // an early-jittered next blink can fall inside slot k
   };
   const sway = (t, o = {}) => FK.clamp(FK.noise(t * (o.hz ?? 0.25) * 2, 0, o.seed || 0) * (o.amp ?? 1) * 1.6, -1, 1);
   const life = (t, o = {}) => ({ // px values at 1080p; the shot scales them
