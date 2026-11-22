@@ -8,6 +8,8 @@
     if (e.tagName === 'SCRIPT') document.head.appendChild(e);
   });
   const img = url => load(new Image(), url);
+  FK.mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }); // scratch canvas
+  const blurUrl = (id, s) => `/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${s}.jpg`; // render.js --prep writes these
   FK.shot = d => { SHOTS[d.id] = d; };
   function setScale(s) { // canvas pixels = logical size * s
     FK.scale = s;
@@ -58,6 +60,10 @@
         a.m = { fps: cp.fps };
         frames(a, Array.from({ length: cp.n }, (_, i) => dir + String(i + 1).padStart(5, '0') + '.jpg'));
       } else throw new Error('asset not in manifest: ' + id);
+      if (im && im.blur) { // pre-blurred copies [[px, img], ...] made by render.js --prep
+        jobs.push(Promise.all(im.blur.map(s => img(blurUrl(id, s)).then(e => [s, e])))
+          .then(r => { a.bl = r.sort((p, q) => p[0] - q[0]); }));
+      }
     }
     await Promise.all(jobs);
   };
@@ -70,7 +76,18 @@
     layer(d, fn, o) { g.save(); g.transform(...FK.camMatrix(c, d, o, W, H)); fn(g); g.restore(); },
     toScreen: (d, x, y, o) => FK.apply(FK.camMatrix(c, d, o, W, H), x, y),
   });
-  FK.plate = (g, id, o) => cover(g, need(id).el, id, o);
+  FK.plate = (g, id, o = {}) => { // o.blur (px, manifest "blur": [8, 24]) crossfades the two nearest pre-blurred copies
+    const a = need(id), lv = [[0, a.el], ...(a.bl || [])];
+    if (o.blur > 0 && lv.length < 2) throw new Error('plate has no blur copies: ' + id);
+    const b = FK.clamp(o.blur || 0, 0, lv[lv.length - 1][0]);
+    let i = 0; while (i < lv.length - 2 && b >= lv[i + 1][0]) i++;
+    const P = cover(g, lv[i][1], id, o), pa = g.globalAlpha, nx = lv[i + 1] || lv[i];
+    const m = nx === lv[i] ? 0 : (b - lv[i][0]) / (nx[0] - lv[i][0]);
+    if (m > 0.01) {
+      g.globalAlpha = pa * m; g.drawImage(nx[1], P.x, P.y, P.w * P.s, P.h * P.s); g.globalAlpha = pa;
+    }
+    return { ...P, el: a.el };
+  };
   FK.clip = (g, id, t, o = {}) => {
     const a = need(id), n = (o.from || 0) + Math.floor(t * (o.rate ?? a.m.fps) + 1e-6);
     return cover(g, a.frames[FK.clamp(n, 0, a.frames.length - 1)], id, { ...o, cover: o.zoom });
@@ -90,6 +107,7 @@
     }
     return tints.get(k);
   };
+  FK.rgb = rgb; FK.tinted = tinted;
   FK.shadow = (g, x, y, w, h, o = {}) => { // soft multiply ellipse
     const [R, G, B] = rgb(o.c || '#2b2a55'), a = o.a ?? 0.4, gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
     for (const [s, f] of [[0, 1], [0.55, 0.55], [1, 0]]) gr.addColorStop(s, `rgba(${R},${G},${B},${a * f})`);

@@ -1,4 +1,4 @@
-// filmkit canvas fx: water ripple, petals, motes, splash. Pure in t (hash-seeded), drawn inside the caller's layer.
+// filmkit canvas fx: water ripple, petals, motes, splash, blurred (group blur). Pure in t, drawn in the layer.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2, wrap = (v, lo, n) => lo + (((v - lo) % n) + n) % n;
   FK.water = (g, P, r, t, o = {}) => { // horizontal strips of the plate region shifted by travelling sines
@@ -55,5 +55,16 @@
       g.arc(x + Math.cos(ang) * sp * 0.6 * tau, py, (0.05 + 0.04 * h(i, 7)) * r * (1 - q * 0.5), 0, TAU); g.fill();
     }
     g.restore();
+  };
+  let tmp; // draw anything blurred (a sprite group, a clipped shape): fn(ctx) draws under g's transform; px in layer px
+  FK.blurred = (g, px, fn) => {
+    if (px < 0.4) return fn(g);
+    const { width: cw, height: ch } = g.canvas;
+    if (!tmp || tmp.width !== cw || tmp.height !== ch) tmp = FK.mk(cw, ch);
+    const x = tmp.getContext('2d'), m = g.getTransform();
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, tmp.width, tmp.height); x.setTransform(m);
+    x.save(); fn(x); x.restore(); // no state leaks to the next call or frame
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${px * Math.hypot(m.a, m.b)}px)`;
+    g.drawImage(tmp, 0, 0); g.restore();
   };
 })();

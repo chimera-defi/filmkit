@@ -1,0 +1,31 @@
+// filmkit rail: a polyline path in any coordinate space; things ride it by arc length so they cannot leave it.
+// R = FK.rail([[x, y], ...]) -> {pts, len, at(d) -> [x, y, tangent angle], dAt(x), yAt(x) (x-monotone rails),
+// place(d, half) -> {x, y, a}: a rigid body of length 2 * half whose two ends touch the rail}.
+// A train that enters a tunnel: clip at the mouth with g.clip (inside g.save), never draw through the stone.
+(() => {
+  const rail = pts => {
+    const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    for (let i = 1; i < pts.length; i++) {
+      c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    }
+    const len = c[c.length - 1];
+    const seg = (v, key) => { // segment j and fraction f for arc length (key 0) or x (key 1)
+      let j = 1; const val = i => (key ? pts[i][0] : c[i]);
+      while (j < pts.length - 1 && v > val(j)) j++;
+      return [j, cl((v - val(j - 1)) / (val(j) - val(j - 1) || 1), 0, 1)];
+    };
+    const at = d => {
+      const [j, f] = seg(cl(d, 0, len), 0), a = pts[j - 1], b = pts[j];
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])];
+    };
+    const dAt = x => { const [j, f] = seg(x, 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
+    const yAt = x => { const [j, f] = seg(x, 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };
+    const place = (d, half) => {
+      const p = at(d - half), q = at(d + half);
+      return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, a: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+    };
+    return { pts, len, at, dAt, yAt, place };
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = rail;
+  if (typeof window !== 'undefined') window.FK = Object.assign(window.FK || {}, { rail });
+})();

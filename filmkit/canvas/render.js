@@ -24,6 +24,17 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
     }
     clips[id] = { n: fs.readdirSync(d).length, fps: r };
   }
+  for (const [id, im] of Object.entries(MAN.images || {})) for (const sg of im.blur || []) { // FK.plate blur copies
+    const src = DIR + '/' + im.file, st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
+    const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
+      const vf = 'gblur=sigma=' + sg;
+      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2',
+        out + '.tmp.jpg']);
+      fs.renameSync(out + '.tmp.jpg', out); fs.writeFileSync(out + '.stamp', stamp);
+    }
+  }
   fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
   fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
 }

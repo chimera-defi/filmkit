@@ -1,25 +1,30 @@
 # filmkit canvas: deterministic 2D compositor (design, frozen API)
 
-Extracted from the cut 9 film engine (`ghibli-claude-engine`, `work/engine`): only the generic parts. No film art,
-no film-specific helpers (stamp engraving, paper bird, rail, faces, per-shot shading). Frames are a pure function of
+Extracted from the cut 9 film engine (`ghibli-claude-engine`, `work/engine`): only the generic parts. No film art, no
+shot-name tables, no sprite-name regexes (stamp engraving and per-shot configs stay in the film). The film-only helpers
+were later ported as generic modules: form shade, haze, shafts, dapple, rail, fold, face strokes, blurred plates. Frames are a pure function of
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (honest lines, <= 120 chars; target 390, hard cap 430; actual 438: engine.js 150, render.js 80 ran over after review fixes)
+## Line budget (honest lines, <= 120 chars; JS total 706: first extraction 438, film helpers +230, walk cycle and review fixes the rest)
 | file | job | budget |
 |---|---|---|
 | `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
-| `filmkit/canvas/engine.js` | page side: load timeline + manifest + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate, sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 135 |
-| `filmkit/canvas/fx.js` | water ripple (row strips), petals, splash (ring + droplets), motes | 50 |
-| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot) | 40 |
-| `filmkit/canvas/page.html` | canvas + script tags | 3 |
-| `filmkit/canvas/render.js` | Node + Playwright: static server, clip pre-extraction, `--still`, `--sheet`, `--out` chunk | 65 |
+| `filmkit/canvas/engine.js` | page side: load timeline + manifest + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 135 (actual 168) |
+| `filmkit/canvas/fx.js` | water ripple (row strips), petals, splash (ring + droplets), motes, `blurred` (offscreen group blur) | 50 (actual 70) |
+| `filmkit/canvas/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 65 (actual 76) |
+| `filmkit/canvas/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 25 (actual 31) |
+| `filmkit/rig/fold.js` | `bakeCycle` (derived cycle with a baked decal), `fold` (card -> cycle sprite) | 55 (actual 56) |
+| `filmkit/rig/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear` | 60 (actual 70) |
+| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips | 40 (actual 52) |
+| `filmkit/canvas/page.html` | canvas + script tags | 3 (actual 5) |
+| `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 65 (actual 91) |
 | `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 22 |
 
 ## Project layout (what a film provides)
 ```
 myfilm/timeline.json   the same schema filmkit.timeline validates (fps, w, h, duration, shots, cues, end_fade)
-myfilm/manifest.json   {"images": {id: {file, fx, fy}}, "cycles": {id: {frames: [...], fps}}, "clips": {id: {file, fps}}}
+myfilm/manifest.json   {"images": {id: {file, fx, fy, blur?: [8, 24]}}, "cycles": {id: {frames: [...], fps}}, "clips": {id: {file, fps}}}
 myfilm/shots/<id>.js   FK.shot({id, assets: [...], draw(g, t, u, FK) {...}})   (only for shots with "draw")
 ```
 A shot is one of: `draw: "shots/x.js"` (code), `src: "plate.png"` + optional `move: [z0,z1,cx0,cy0,cx1,cy1]`
@@ -47,7 +52,9 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 (default 1920x1080), `FK.scale` = pixel density of this render:
 - `FK.at(name)` -> shot-local seconds of a timeline cue (never hard-code cue times).
 - `cam = FK.camera(g, camOpts)`; `cam.layer(depth, g => {...}, {dx, dy})`; `cam.toScreen(depth, x, y)`.
-- `P = FK.plate(g, id, {cover=1, fx=.5, fy=.5, dx, dy})` cover-fit image; `P.pt(px, py)` -> layer coords of an
+- `P = FK.plate(g, id, {cover=1, fx=.5, fy=.5, dx, dy, blur=0})` cover-fit image (`blur` in image px, needs manifest
+  `"blur": [8, 24]`: crossfades the two nearest pre-blurred copies, throws if the plate has none; `P.el` stays the
+  sharp image, so skip `FK.water` on a blurred plate); `P.pt(px, py)` -> layer coords of an
   image pixel (glue things onto the plate under any camera move).
 - `FK.sprite(g, id, x, y, {s | sx,sy, rot, flip, a, op, frame, fx,fy | ax,ay, tint: {c, a, mode}, shadow: {w, h, a}})`
   anchor default = manifest `fx, fy` (else bottom centre); tint is cached per (id, frame, colour, a, mode) and never
@@ -70,6 +77,29 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   eyelid overlay; `FK.rig.part(g, id, pivot: [px, py], rot, fn?)` draw a sprite rotated about a pivot (cutout limb,
   keep |rot| < 0.09 rad).
 
+Look, rail, fold, face (`look.js`, `rail.js`, `fold.js`, `face.js`; every one pure in its arguments):
+- `FK.LIGHT = {day, dusk}`: `{light: [lx, ly] (toward the light), c, a, k (shadow px at scale 1)}`, plain data; pass your own.
+- `FK.formShade(g, id, x, y, spriteOpts, light = FK.LIGHT.day)`: `FK.sprite` then a multiply form shadow clipped to the
+  sprite's alpha (cached per id, frame, light, k). Follows `flip`, `rot`, scale; skips `op` and near-zero `a`. Returns
+  the sprite's `{ax, ay, w, h}`. Which sprites get it is the caller's choice (no name tables).
+- `FK.haze(g, {y, h, c, a, t?})` screen band around y (pass `t` to breathe); `FK.shafts(g, t, {n=2, seed, angle=.5,
+  c, a, rect})` faint diagonal light shafts; `FK.dapple(g, t, [x, y, w, h], {seed, a, c, sz})` drifting blotch shade
+  (`g.clip` a polygon first for other shapes).
+- `FK.blurred(g, px, fn(ctx))` (`fx.js`): draw a group blurred by `px` layer px through one offscreen; the only live
+  `ctx.filter` per frame. (`formShade` also uses one `blur(2px)` filter while it builds a cache entry.)
+- `R = FK.rail([[x, y], ...])` -> `{pts, len, at(d) -> [x, y, angle], dAt(x), yAt(x), place(d, half) -> {x, y, a}}`;
+  things ride it by arc length, a body's two ends touch the rail; `place` clamps at the ends (keep
+  `half <= d <= len - half`). `require('filmkit/canvas/rail.js')` in Node. At a
+  tunnel mouth `g.clip` the train to the open side, never draw through the stone.
+- `FK.bakeCycle(srcId, newId, fn(ctx, frameIndex, w, h))` -> newId: the source cycle with a decal drawn on every frame,
+  built once at the first call (call it inside `draw`, source in the shot's `assets`).
+  `FK.fold(g, x, y, u, {src, cycle, k, bs, flip, by, feet, t})`: a flat card (canvas or image) folds shut and `cycle`
+  springs out of it, squash and stretch about its feet; `u` 0..1, `t` flaps the cycle at 12 fps once `u >= 1`.
+- `FK.face.skin(el, x, y, r)` / `ink(el, x, y, w, h)` sample the art ([r, g, b]; pass a tinted element, e.g.
+  `FK.tinted(...)`, and the edit takes the tint); `stroke(g, pts, w, col, a, frac, taper)` tapered pen line,
+  `patch(g, pts, col, a)` skin patch with soft rim, `brow(g, x, y, len, {dir, k, w, col, a})`,
+  `mouth(g, x, y, w, bend (+ smile, - frown), {w, col, a})`, `tear(g, pts, p, r)`. All in sprite pixels: `translate` to
+  the sprite anchor and `scale` first.
 - Walk cycle (`rig.js`, recipe `recipes/walk-cycle.md`): `FK.rig.walk(dist, {n, stride, s, bob})` -> `{frame, bob, ph}`; `dist` = world px
   travelled, `stride` = manifest cycle `stride` (sprite px per full cycle, from `filmkit.cut.cells`), so planted feet do not slide;
   `FK.rig.strips(g, id, x, y, {s, frame, x1, dy(u), n})` draws a sprite in vertical strips so the part left of fraction `x1`
@@ -87,13 +117,15 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 `node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg --from S --to S
 --n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips only)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4
 [jobs=3] [scale=1]`. Playwright from `$PW` or `require('playwright')`; browser from `$CHROME`
-(else `/usr/bin/google-chrome` if present, else Playwright's own Chromium). Clips are extracted once to
+(else `/usr/bin/google-chrome` if present, else Playwright's own Chromium). Manifest images with `"blur": [8, 24]` get
+copies made by ffmpeg `gblur` in `DIR/.fk_cache/blur/<id>_b<s>.jpg` (same stamp and temp-swap as clips; the page reads
+the sizes from the manifest, so a missing copy is a load error, not a silent sharp plate). Clips are extracted once to
 `DIR/.fk_cache/clip_<id>/%05d.jpg` (rebuilt when the mp4's size, mtime or the fps change; extracted aside, then swapped
 in). render.sh runs `--prep` once, then chunks only read the cache; it fails on any chunk error, a non-zero ffmpeg exit
 or a frame-count mismatch.
 
 ## Tests
-`node --test` (core maths: keys/ease ends, camera depth 0 vs 1, toScreen inverse, shotAt across cut and
-dissolve, cue lookup, fadeAlpha) and `python3 -m unittest discover tests` (also renders the 3 s example in
-`examples/canvas_demo` when Playwright resolves: frame count, two separate processes give identical bytes for one
+`node --test` (core maths: keys/ease ends, rail arc length, `place` ends on the rail, `dAt`/`yAt` round trip, camera depth 0 vs 1, toScreen inverse, shotAt across cut and
+dissolve, cue lookup, fadeAlpha) and `python3 -m unittest discover tests` (also renders the 3 s examples in
+`examples/canvas_demo` and `examples/film_helpers` (every helper once, plate blur 0 -> 24) when Playwright resolves: frame count, two separate processes give identical bytes for one
 frame, not-black / not-uniform frames, and a 6-frame contact sheet).

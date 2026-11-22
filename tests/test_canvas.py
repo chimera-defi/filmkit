@@ -1,6 +1,6 @@
 """Canvas compositor end to end: renders examples/canvas_demo (3 s, 90 frames). Skips when Playwright/Chrome are missing."""
 import unittest, subprocess, tempfile, pathlib, shutil, os, re, sys
-from PIL import Image, ImageStat
+from PIL import Image, ImageFilter, ImageStat
 
 REPO = pathlib.Path(__file__).parents[1]
 CANVAS = REPO / "filmkit" / "canvas"
@@ -20,6 +20,7 @@ class CanvasStatic(unittest.TestCase):
     def test_no_nondeterminism(self):
         files = list(CANVAS.glob("*.js")) + list((REPO / "filmkit" / "rig").glob("*.js"))
         self.assertTrue(files)
+        self.assertTrue({"look.js", "rail.js", "fold.js", "face.js"} <= {f.name for f in files})  # ported helpers are covered
         for f in files:
             code = re.sub(r"//.*", "", f.read_text())
             for bad in ("Math.random", "Date.now", "new Date", "performance.now"):
@@ -83,6 +84,48 @@ class CanvasRender(unittest.TestCase):
         subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--sheet", str(out),
                         "--times", "0.2,0.7,1.3,1.6,2.4,2.9"], check=True, capture_output=True)
         self.assertEqual(Image.open(out).size, (1440, 540))
+
+@unittest.skipIf(SKIP, SKIP or "")
+class FilmHelpers(unittest.TestCase):
+    """examples/film_helpers: formShade, haze, shafts, dapple, rail + clip, fold + bakeCycle, face, plate blur 0 -> 24."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = pathlib.Path(tempfile.mkdtemp()); cls.proj = cls.tmp / "fh"
+        shutil.copytree(REPO / "examples" / "film_helpers", cls.proj, ignore=shutil.ignore_patterns("assets", ".fk_cache"))
+        subprocess.run([sys.executable, str(cls.proj / "make_assets.py")], check=True, capture_output=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def still(self, name, t):
+        out = self.tmp / name
+        r = subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--still", str(out), "--t", str(t)],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("[page]", r.stderr)  # no page errors
+        return out
+
+    def test_renders_90_frames_and_stills_are_stable(self):
+        mp4 = self.tmp / "fh.mp4"
+        r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(int(n), 90)
+        self.assertEqual(len(list((self.proj / ".fk_cache" / "blur").glob("scene_b*.jpg"))), 2)  # copies from --prep
+        for t in (0.5, 1.5, 2.5):
+            png = self.tmp / f"f{t}.png"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", str(mp4), "-frames:v", "1", str(png)], check=True)
+            st = ImageStat.Stat(Image.open(png).convert("L"))
+            self.assertGreater(st.mean[0], 25, f"black at {t}"); self.assertGreater(st.stddev[0], 12, f"uniform at {t}")
+        a, b = self.still("a.jpg", 1.5), self.still("b.jpg", 1.5)  # two processes, same bytes
+        self.assertEqual(a.read_bytes(), b.read_bytes())
+        self.assertNotEqual(a.read_bytes(), self.still("c.jpg", 0.5).read_bytes())
+
+    def test_plate_blur_softens(self):  # blur animates 0 -> 24: grass detail: the last frame has far less edge energy
+        edges = lambda p: ImageStat.Stat(Image.open(p).convert("L").filter(ImageFilter.FIND_EDGES).crop((850, 600, 1250, 700))).mean[0]
+        self.assertLess(edges(self.still("late.jpg", 2.9)), 0.5 * edges(self.still("early.jpg", 0.0)))
 
 if __name__ == "__main__":
     unittest.main()
