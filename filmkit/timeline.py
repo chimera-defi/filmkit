@@ -2,9 +2,11 @@
 
 { "fps":30, "w":1280, "h":720, "duration":10.0, "audio":"track.wav",
   "shots":[{"id":"a","start":0,"end":4,"src":"keys/a.png","move":[z0,z1,cx0,cy0,cx1,cy1],
-            "clip":null, "in":{"type":"cut"|"fade"|"dissolve","dur":0.5}}],
+            "clip":null, "draw":null, "in":{"type":"cut"|"fade"|"dissolve","dur":0.5}}],
   "end_fade":{"start":9,"dur":1},  "cues":{"hit":3.2} }
-src = still image (camera move applied by code); clip = optional video clip used instead (video model).
+src = still image (camera move applied by code); clip = optional video clip used instead (video model);
+draw = a canvas shot script (shots/<id>.js, see filmkit/canvas) rendered by the JS compositor. The same file drives
+both renderers: filmkit.cut.render (ffmpeg; src/clip shots) and filmkit/canvas/render.sh (every kind).
 """
 import json, sys, pathlib
 
@@ -25,8 +27,8 @@ def validate(t, base="."):
         if not (0 <= s.get("start", -1) < s.get("end", -1)): e.append(f"{p}: need 0 <= start < end")
         if abs(s.get("start", 0) - prev) > 1e-6: e.append(f"{p}: start {s.get('start')} != previous end {prev} (gap/overlap)")
         prev = s.get("end", prev)
-        if not (s.get("src") or s.get("clip")): e.append(f"{p}: needs src or clip")
-        for f in (s.get("src"), s.get("clip")):
+        if not (s.get("src") or s.get("clip") or s.get("draw")): e.append(f"{p}: needs src, clip or draw")
+        for f in (s.get("src"), s.get("clip"), s.get("draw")):
             if f and not (base / f).exists(): e.append(f"{p}: file not found: {f}")
         m = s.get("move")
         if m is not None and (len(m) != 6 or not all(isinstance(x, (int, float)) for x in m)): e.append(f"{p}: move needs 6 numbers")

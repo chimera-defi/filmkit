@@ -1,5 +1,5 @@
 """Strip check: contact sheets of reference vs cut, stacked, so a reviewer compares them at a glance.
-Usage: python -m lib9.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]"""
+Usage: python -m filmkit.review.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]"""
 import sys, subprocess, pathlib, tempfile
 
 def _frames(video, n, w, d):

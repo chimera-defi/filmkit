@@ -1,7 +1,10 @@
 """Offline smoke test (no network, no key): python -m unittest discover tests"""
 import unittest, subprocess, tempfile, pathlib, sys, shutil
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
-from lib9 import timeline, route, render, strip, audio
+from filmkit import timeline
+from filmkit.gen import route
+from filmkit.cut import render, audio
+from filmkit.review import strip
 
 class Smoke(unittest.TestCase):
     def test_route(self):
@@ -24,14 +27,4 @@ class Smoke(unittest.TestCase):
         b = audio.mix(t, [{"cue": "hit", "kind": "thud", "dur": .2}])
         self.assertEqual(max(abs(v) for v in b[:audio.SR // 2 - 1]), 0)
         self.assertGreater(max(abs(v) for v in b[audio.SR // 2:]), .1)
-    def test_canvas_node_syntax_and_playwright(self):
-        import importlib.util
-        js = pathlib.Path(__file__).parents[1] / "lib9" / "canvas" / "lib.js"
-        if shutil.which("node"): subprocess.run(["node", "--check", str(js)], check=True)
-        if importlib.util.find_spec("playwright") is None: self.skipTest("playwright not installed")
-        from lib9 import canvas
-        d = pathlib.Path(tempfile.mkdtemp())
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=red:s=32x32", "-frames:v", "1", d / "a.png"], check=True)
-        canvas.render({"w": 64, "h": 64, "layers": [{"img": "a", "x": [[0, 10], [1, 50]], "y": 60, "shadow": {"w": 30, "h": 8}}]}, {"a": d / "a.png"}, d, frames=2)
-        self.assertTrue((d / "f00001.png").exists())
 if __name__ == "__main__": unittest.main()

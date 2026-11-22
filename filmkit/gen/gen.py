@@ -1,6 +1,6 @@
 """Provider-agnostic generation client: submit -> poll -> download, with a cost log.
 
-A Provider maps lib9's neutral calls onto one HTTP API. `ApiMart` is the one shipped adapter
+A Provider maps filmkit's neutral calls onto one HTTP API. `ApiMart` is the one shipped adapter
 (async task API); add another by subclassing Provider (~30 lines).
 Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
 """
