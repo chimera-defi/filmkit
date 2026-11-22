@@ -12,7 +12,7 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True):
             r, g, b = px[x, y]; d = ((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2) ** .5
             if d < tol: ap[x, y] = 0
             elif d < tol * 2.2:                                  # edge: partial alpha, unmix the key colour from the pixel
-                al = (d - tol) / (tol * 1.2); ap[x, y] = int(255 * al)
+                al = max(0.02, (d - tol) / (tol * 1.2)); ap[x, y] = int(255 * al)
                 px[x, y] = tuple(int(max(0, min(255, (c - (1 - al) * k) / al))) for c, k in zip((r, g, b), (kr, kg, kb)))
     a = a.filter(ImageFilter.GaussianBlur(.7)); im.putalpha(a)
     box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
