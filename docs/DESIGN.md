@@ -92,7 +92,10 @@ No GUI, no editor, no model hosting, no prompt-library, no art in the repo (brin
 CC0 textures; record the licence next to each asset). No film-specific art or story.
 
 ## Risks / open items
-- Film-only libs (form shading, paper bird, rail trains, faces, pre-blurred plates for rack focus) stay in the film repo; port one when a second film needs it.
+- Film-only libs now ported as generic modules (cut 9 -> film-kit): form shading (`look.js`, with haze, shafts, dapple),
+  rail trains (`rail.js`), the paper-bird fold (`rig/fold.js`: `bakeCycle` + `fold`, no seal specifics), face strokes
+  (`rig/face.js`) and pre-blurred plates for rack focus (`FK.plate({blur})`, `FK.blurred`). Left in the film: its shot
+  tables, sprite-name regexes, the seal engraving and the per-character sad-face coordinates.
 - Only one provider adapter exists: every model in `models.json` is served through ApiMart, so a second adapter
   waits for a model that is not. The adapter shape is untested against a second API.
 - `Gen.image` ran live on 2026-11-22 (gpt-image-2, 1672x941 PNG, 19.7 s, $0.0085 logged) with no changes;

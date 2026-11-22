@@ -1,0 +1,6 @@
+{"images": {
+  "scene": {"file": "assets/scene.png", "blur": [8, 24]},
+  "kid": {"file": "assets/kid.png", "fx": 0.5, "fy": 1},
+  "card": {"file": "assets/card.png"}},
+ "cycles": {"bird": {"frames": ["assets/bird_0.png", "assets/bird_1.png", "assets/bird_2.png"], "fps": 12, "fx": 0.5, "fy": 0.97}},
+ "clips": {}}
