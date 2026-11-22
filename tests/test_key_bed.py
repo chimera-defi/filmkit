@@ -37,5 +37,7 @@ class Cells(unittest.TestCase):
         sh.save(d / "s.png"); c = cells.build(d / "s.png", d, "p", cols=4, rows=1, ref=d / "ref.png")
         self.assertEqual(len({Image.open(f).size for f in c["frames"]}), 1)
         # a pixel exactly at the key tolerance must not divide by zero
+        c2 = cells.build(d / "s.png", d, "q", cols=4, rows=1, ref=d / "ref.png", scale=0.5)
+        self.assertAlmostEqual(c2["scale"], 0.5)                                  # fixed scale for a sheet whose cell 0 is not full-body
         im = Image.new("RGB", (8, 8), (255, 0, 255)); im.putpixel((4, 4), (200, 100, 30)); im.putpixel((3, 4), (255, 70, 255))   # distance 70 == tol
         im.save(d / "e.png"); key.key(d / "e.png", d / "e_out.png", trim=False); self.assertTrue((d / "e_out.png").exists())

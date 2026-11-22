@@ -22,10 +22,10 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
 
 def _bb(im): return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
 
-def _to_ref(cells, outdir, name, ref):
-    """Pose cells (head dip, turn) registered to an existing cycle: cell 0 is scaled to the reference frame's width and put on
+def _to_ref(cells, outdir, name, ref, scale=None):
+    """Pose cells (head dip, turn) registered to an existing cycle: cell 0 is scaled to the reference frame's width (or by `scale`, e.g. the `scale` a sibling sheet printed, when cell 0 is not a full-body pose) and put on
     its bottom-left, every other cell keeps its place relative to cell 0 (the model keeps hind legs fixed), one shared canvas."""
-    b0 = _bb(cells[0]); sc = ref.width / (b0[2] - b0[0]); rw, rh = ref.size
+    b0 = _bb(cells[0]); sc = scale or ref.width / (b0[2] - b0[0]); rw, rh = ref.size
     cells = [c.resize((round(c.width * sc), round(c.height * sc)), Image.LANCZOS) for c in cells]
     b0 = _bb(cells[0]); ox, oy = -b0[0], rh - b0[3]                      # shift that puts cell 0's bbox bottom-left at (0, rh)
     bs = [_bb(c) for c in cells]
@@ -37,7 +37,7 @@ def _to_ref(cells, outdir, name, ref):
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc}
 
-def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None):
+def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None):
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
     for r in range(rows):
         for c in range(cols):
@@ -45,7 +45,7 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
             sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False)
             cells.append(_ground(Image.open(t).convert("RGBA")))
     if ref:
-        return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"))
+        return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale)
     box = None
     for im in cells:
         b = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
@@ -60,4 +60,4 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
 
 if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
-    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"), ref=kw.get("ref")), indent=1))
+    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None), indent=1))
