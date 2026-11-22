@@ -48,6 +48,9 @@ A 2-frame swap or one pose slid along the ground reads as a puppet and shows in 
 gpt-image-2 call, about $0.01), then `filmkit.cut.cells` + `FK.rig.walk(dist)` + `FK.rig.strips` (tail): the frame comes from distance
 travelled, never from time, so feet stay planted and a stop lands on a pose. Recipe: `recipes/walk-cycle.md`. Check four consecutive
 frames of the close shot before a full render.
+Sniffs, head dips and turns to camera are their own 4-cell pose sheets sliced with `cells --ref <walk frame>` (same scale and feet as
+the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase offset so the stop lands on frame 0. A painted prop
+(leaf) is a keyed sprite from one image call, not a polygon. Projects list moved helpers in the manifest: `"helpers": ["look","particles"]`.
 
 ## Traps
 - Top-level `function` names in classic shot scripts collide across files and the later one silently wins.
