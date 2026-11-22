@@ -1,0 +1,21 @@
+"""Strip check: contact sheets of reference vs cut, stacked, so a reviewer compares them at a glance.
+Usage: python -m lib9.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]"""
+import sys, subprocess, pathlib, tempfile
+
+def _frames(video, n, w, d):
+    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video]))
+    out = pathlib.Path(d) / (pathlib.Path(video).stem + ".jpg")
+    # n frames evenly spread over the whole video, tiled into one row
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf",
+                    f"fps={n / dur:.6f},scale={w}:-2,tile={n}x1", "-frames:v", "1", out], check=True)
+    return out
+
+def compare(ref, cut, out, n=12, w=240):
+    with tempfile.TemporaryDirectory() as d:
+        a, b = _frames(ref, n, w, d), _frames(cut, n, w, d)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", out], check=True)
+    return out
+
+if __name__ == "__main__":
+    a = sys.argv[1:]; n = int(a[a.index("--n") + 1]) if "--n" in a else 12; w = int(a[a.index("--w") + 1]) if "--w" in a else 240
+    print(compare(a[0], a[1], a[2], n, w))

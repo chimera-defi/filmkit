@@ -1,0 +1,97 @@
+# lib9 design
+
+Goal: let anyone make a high-quality short video cheaply by mixing four things, using the cheapest
+one that passes: (1) code (deterministic compositing, rigs, camera moves), (2) image models,
+(3) video models, (4) free textures and open-source assets.
+Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + veo clips). The film
+engine stays as it is; lib9 extracts only the generic parts.
+
+## Line budget
+Whole library under about 800 lines of Python (+ one JSON data file). One module = one idea, max
+~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
+Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Nothing else for the core.
+Current size: 323 lines incl. canvas (`wc -l lib9/*.py lib9/canvas/*`).
+
+## Modules
+| module | job | budget | state |
+|---|---|---|---|
+| `route.py` | pick cheapest bench model with quality >= floor; `models.json` is the bench data | 40 | done |
+| `gen.py` | provider-agnostic client: submit, async poll, download, cost log, key from env/file | 150 | done |
+| `timeline.py` | timeline.json schema, validator, `cue()` lookup | 100 | done |
+| `camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
+| `render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
+| `strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
+| `canvas/` | deterministic 2D compositor: layers, sprite tint + contact shadow, rig, water; headless Chromium frames; compact rewrite (43 JS + 19 py lines): layers, tint, contact shadow, parallax, sway, water, grade. Playwright optional; NOT run live (not installed here), node syntax-checked only; no rig yet | 250 | written, untested live |
+| `audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |
+
+## Pipeline
+1. Storyboard: shot list with timings in `timeline.json` (reference cut times if copying a style:
+   write them from a strip of the reference).
+2. Keyframes: `Gen.image(tag, prompt, refs=[character_sheet])`, one per shot, 16:9. A character
+   sheet passed as `refs` is what keeps faces and palette stable. Cost log row per call.
+3. Motion decision per shot, in this order: (a) camera move over the still (free, `camera.py`);
+   (b) code motion on the still (rigs, parallax layers, water, from `canvas/`; free);
+   (c) a video-model clip via `Gen.video` ONLY where code motion is weak (faces blinking, hands,
+   fabric, animals running). Clips are 5-8 s and cost 8-14x a keyframe.
+4. Timeline + cues: shots, transitions, `end_fade`, absolute `cues` that both picture and audio read
+   (`timeline.cue(t, name, shot_id)` gives shot-local seconds; never hard-code a time).
+5. Render: `render.render("timeline.json", "cut.mp4")`; validator runs first and refuses a gap,
+   overlap, missing file or bad cue.
+6. Strip check: `python -m lib9.strip ref.mp4 cut.mp4 sheet.jpg` then look at the sheet (cut
+   rhythm, palette order, one warm accent per shot, camera present in every wide). Fix, re-render.
+   Only the cut's own shots are re-generated; `Gen` skips any tag whose file exists, so reruns cost 0.
+
+## Model routing (from our bench, `lib9/models.json`; quality is 0-5 rubric score, cost USD)
+Images (rubric: style, faces/emotion, text-free, clean edges):
+| model | q | $/img | note |
+|---|---|---|---|
+| gpt-image-2 | 4.5 | 0.0085 | default: cheapest at q >= 4.5 |
+| gpt-image-2.5-flare | 4.5 | 0.026 | |
+| gpt-image-2.6-flare | 5.0 | 0.0265 (bench; logged ~0.10) | best; fast (13 s); use for hero keyframes and character sheets |
+| gpt-image-2.6-sunburst | 5.0 | 0.0265 | same quality, slower |
+| qwen-image-3.0-pro, flux-3-image, seedream-5-0-pro | 3.25-3.5 | 0.029-0.038 | fail the style bar; do not use |
+Video (8 s clip cost; rubric: fidelity to keyframe, motion, no morphing):
+| model | q | $/s | $ per 8 s | note |
+|---|---|---|---|---|
+| wan2.6-i2v-flash | 2.8 | 0.017 | 0.13 | cheapest, fails: background drifts, shapes change |
+| veo3.1-fast | 4.0 | 0.018 | 0.14 | default: cheapest that passes |
+| MiniMax-Hailuo-2.3-Fast | 4.2 | 0.025 | 0.20 | most faithful, little motion; was down once (service_unavailable) |
+| kling-v3 | 4.3 | 0.067 | 0.54 | liveliest; use when motion matters more than price |
+| veo3.1-quality | 4.0 | 0.125 | 1.00 | same score as fast at 7x price: never |
+Rule: `route.pick(kind, min_quality)` returns the cheapest model at or above the floor; the table is
+data, re-run the bench and replace `models.json` when models change. Bench sample sizes are small
+(4-13 runs per model); treat scores as ordering, not precision. Measured cost (../cost.log, 27 rows, whole Ghibli project incl. retries) = $3.33. Logged
+2.6-flare keyframes cost about $0.09-0.11 each, ~4x the bench figure in models.json ($0.0265), so
+plan with the logged number: 13 keyframes ~ $1.3, each veo3.1-fast clip +$0.14. A 40 s film is
+not proven under $2 once any clips are added.
+
+## Provider layer
+`Gen(provider=ApiMart())`. A provider implements `submit_image`, `submit_video`, `poll` (about 30
+lines each). Key: `GEN_API_KEY` env var, else `~/secrets/<provider>_api_key`; never printed,
+never logged, never in a timeline. Base URL: `GEN_BASE_URL`. Cost log: tab-separated
+`tag model cost state`; `gen.total_cost()` sums it.
+
+## timeline.json (see `timeline.py` docstring; example in `examples/`)
+`fps w h duration audio shots[{id start end src|clip move[6] in{type,dur}}] end_fade cues{name: sec}`.
+Single source of truth; shots must tile 0..duration exactly.
+
+## What is unique
+- Cheapest-model-that-passes routing built on a published rubric bench, not on brand names; a
+  routing table you can regenerate.
+- Code first, model second: every shot is a still plus deterministic motion; paid video is the
+  exception, justified per shot. Result: stills + camera moves cost about $1.3 per 13 keyframes (logged prices); every clip adds $0.14.
+- Timeline-as-contract: one JSON drives picture, sound and validation; cue times are read, never typed.
+- Strip check against a reference as a first-class step, so style matching is reviewed, not guessed.
+- Idempotent, cost-logged generation: re-running a pipeline never pays twice.
+- Pure-function shots (canvas, planned): any frame renders in any order, in parallel, reproducibly.
+
+## Non-goals
+No GUI, no editor, no model hosting, no prompt-library, no art in the repo (bring your own or use
+CC0 textures; record the licence next to each asset). No film-specific art or story.
+
+## Risks / open items
+- `canvas/` has not been run live (no Playwright here); the film's rig/water/splash modules are not ported.
+- Only one provider adapter exists; adapter shape is untested against a second API.
+- ApiMart endpoints were copied from working film scripts; `Gen` itself was not run live in this
+  skeleton (offline tests cover routing, validator, render, strip).
+- Bench numbers are small-sample; veo vs Hailuo ranking is a judgment call.

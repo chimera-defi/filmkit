@@ -1,0 +1,85 @@
+"""Provider-agnostic generation client: submit -> poll -> download, with a cost log.
+
+A Provider maps lib9's neutral calls onto one HTTP API. `ApiMart` is the one shipped adapter
+(async task API); add another by subclassing Provider (~30 lines).
+Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
+"""
+import os, time, json, base64, pathlib, threading
+import requests
+
+class Provider:
+    name = "base"
+    base = os.environ.get("GEN_BASE_URL", "")
+    def submit_image(self, model, prompt, refs, size): raise NotImplementedError
+    def submit_video(self, model, prompt, image, seconds): raise NotImplementedError
+    def poll(self, task_id): raise NotImplementedError   # -> (state, result_url|None, cost|None)
+
+def load_key(name):
+    k = os.environ.get("GEN_API_KEY")
+    if k: return k.strip()
+    f = pathlib.Path.home() / "secrets" / f"{name}_api_key"
+    if f.exists(): return f.read_text().strip()
+    raise RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
+
+class ApiMart(Provider):
+    name = "apimart"
+    base = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
+    def __init__(self):
+        self.h = {"Authorization": "Bearer " + load_key(self.name), "Content-Type": "application/json"}
+    def _post(self, path, body):
+        r = requests.post(self.base + path, headers=self.h, json=body, timeout=120).json()
+        try: return r["data"][0]["task_id"]
+        except Exception: raise RuntimeError("submit failed: " + str(r)[:300])
+    def submit_image(self, model, prompt, refs, size):
+        body = {"model": model, "prompt": prompt, "size": size, "n": 1}
+        if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]
+        return self._post("/v1/images/generations", body)
+    def submit_video(self, model, prompt, image, seconds):
+        up = requests.post(self.base + "/v1/uploads/images", headers={"Authorization": self.h["Authorization"]},
+                           files={"file": (pathlib.Path(image).name, open(image, "rb"), "image/jpeg")}, timeout=120).json()["url"]
+        return self._post("/v1/videos/generations", {"model": model, "prompt": prompt, "duration": seconds, "image_urls": [up]})
+    def poll(self, tid):
+        d = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60).json().get("data") or {}
+        st = d.get("status")
+        if st in ("completed", "succeeded"):
+            res = d["result"]; kind = "videos" if "videos" in res else "images"
+            u = res[kind][0]["url"]; return "done", (u[0] if isinstance(u, list) else u), d.get("cost")
+        return ("failed" if st in ("failed", "error", "cancelled") else "pending"), None, None
+
+class Gen:
+    """gen = Gen(); gen.image('k1', prompt, refs=[...], quality=4.5); gen.video('k1', prompt, image=path)"""
+    def __init__(self, provider=None, out="out", log="cost.log"):
+        self.p = provider or ApiMart(); self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
+        self.log = pathlib.Path(log); self._lock = threading.Lock()
+    def _record(self, tag, model, cost, note=""):
+        with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
+    def _wait(self, tid, timeout, every):
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            time.sleep(every)
+            try: st, url, cost = self.p.poll(tid)
+            except requests.RequestException: continue   # transient network error: keep polling
+            if st != "pending": return st, url, cost
+        return "timeout", None, None
+    def _run(self, tag, model, submit, ext, timeout, every):
+        dest = self.out / f"{tag}.{ext}"
+        if dest.exists(): return dest                       # idempotent: never pay twice
+        st, url, cost = self._wait(submit(), timeout, every)
+        self._record(tag, model, cost, st)
+        if st != "done": raise RuntimeError(f"{tag}: {model} {st}")
+        dest.write_bytes(requests.get(url, timeout=180).content); return dest
+    def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9"):
+        from .route import pick
+        model = model or pick("image", quality)["model"]
+        return self._run(tag, model, lambda: self.p.submit_image(model, prompt, list(refs), size), "png", 400, 4)
+    def video(self, tag, prompt, image, model=None, quality=4.0, seconds=8):
+        from .route import pick
+        model = model or pick("video", quality, seconds)["model"]
+        return self._run(tag, model, lambda: self.p.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8)
+
+def total_cost(log="cost.log"):
+    s = 0.0
+    for line in open(log):
+        try: s += float(line.split("\t")[2])
+        except (IndexError, ValueError): pass
+    return s

@@ -1,0 +1,31 @@
+"""Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
+import sys, subprocess, pathlib, tempfile
+from . import timeline, camera
+
+def ff(*a):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
+
+def render(tl_path, out, workdir=None):
+    tl_path = pathlib.Path(tl_path); base = tl_path.parent; t = timeline.load(tl_path)
+    errs = timeline.validate(t, base)
+    if errs: raise SystemExit("invalid timeline:\n" + "\n".join(errs))
+    fps, W, H = t["fps"], t["w"], t["h"]
+    wd = pathlib.Path(workdir or tempfile.mkdtemp(prefix="lib9_")); wd.mkdir(parents=True, exist_ok=True)
+    parts = []
+    for s in t["shots"]:
+        n = round((s["end"] - s["start"]) * fps); part = wd / f"{s['id']}.mp4"
+        enc = ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
+        if s.get("clip"):
+            ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, part)
+        else:
+            ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, part)
+        parts.append(part)
+    lst = wd / "list.txt"; lst.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
+    vf = []
+    if t.get("end_fade"): vf = ["-vf", f"fade=t=out:st={t['end_fade']['start']}:d={t['end_fade']['dur']}"]
+    aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
+    ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", out)
+    return out
+
+if __name__ == "__main__":
+    print(render(sys.argv[1], sys.argv[2]))
