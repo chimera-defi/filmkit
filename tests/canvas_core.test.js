@@ -55,3 +55,11 @@ test('rig blink: one blink per slot, none lost to jitter', () => {
   for (let i = 0; i < 400 * 100; i++) { const v = blink(i / 100, { seed: 3 }); if (v > 0.9 && prev <= 0.9) n++; prev = v; }
   assert.ok(n >= 96 && n <= 101, 'blinks in 400 s at every=4: ' + n);
 });
+
+test('rig walk: frame advances with distance, wraps, bob peaks between contacts', () => {
+  global.window = { FK: { ...FK } }; delete require.cache[require.resolve('../filmkit/rig/rig.js')];
+  require('../filmkit/rig/rig.js'); const { walk } = window.FK.rig;
+  const o = { n: 8, stride: 100, s: 2 };
+  assert.equal(walk(0, o).frame, 0); assert.equal(walk(100, o).frame, 4); assert.equal(walk(200, o).frame, 0);
+  assert.equal(walk(0, o).bob, 0); assert.ok(walk(50, o).bob > 2.9); assert.equal(walk(-1, o).frame, 7);
+});

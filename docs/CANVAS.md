@@ -70,6 +70,19 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   eyelid overlay; `FK.rig.part(g, id, pivot: [px, py], rot, fn?)` draw a sprite rotated about a pivot (cutout limb,
   keep |rot| < 0.09 rad).
 
+- Walk cycle (`rig.js`, recipe `recipes/walk-cycle.md`): `FK.rig.walk(dist, {n, stride, s, bob})` -> `{frame, bob, ph}`; `dist` = world px
+  travelled, `stride` = manifest cycle `stride` (sprite px per full cycle, from `filmkit.cut.cells`), so planted feet do not slide;
+  `FK.rig.strips(g, id, x, y, {s, frame, x1, dy(u), n})` draws a sprite in vertical strips so the part left of fraction `x1`
+  (a tail) shifts in y by `dy(u)`, u = 0 at the root .. 1 at the tip. A cycle is a manifest `cycles` entry: `{frames, fx, fy, stride}`.
+
+## Gotchas (found building a film from cold)
+- Several shots may share one `draw` file that registers all of them with `FK.shot`: the file is loaded once per timeline shot that
+  names it (harmless, same registration). Separate shot files cannot share helpers; put shared code in one file or under a `FK.<name>` object
+  set by the first-loaded script.
+- Plate cover margin: a layer at depth d moves `d x pan` px for a camera pan of `pan` logical px. The plate shows a hard edge unless
+  `cover >= 1 + 2 * d * maxPan / W` (zoom-in helps, so this is safe). Pan 190 px at depth .5 on 1280 wide -> cover 1.3.
+- Depth above 1 is allowed (foreground branch at 1.6 crosses faster than the world plane); keep such pieces cut with margin.
+
 ## Renderer
 `node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg --from S --to S
 --n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips only)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4

@@ -4,17 +4,18 @@ python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8]"""
 import sys
 from PIL import Image, ImageFilter
 
-def key(src, dst, key="ff00ff", tol=70, pad=8):
+def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True):
     im = Image.open(src).convert("RGB"); kr, kg, kb = (int(key[i:i + 2], 16) for i in (0, 2, 4))
     px = im.load(); w, h = im.size; a = Image.new("L", im.size, 255); ap = a.load()
     for y in range(h):
         for x in range(w):
             r, g, b = px[x, y]; d = ((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2) ** .5
             if d < tol: ap[x, y] = 0
-            elif d < tol * 1.8:                                  # edge: partial alpha, pull colour off the key
-                ap[x, y] = int(255 * (d - tol) / (tol * .8)); px[x, y] = (r - (kr - 128) // 6, g, b - (kb - 128) // 6)
+            elif d < tol * 2.2:                                  # edge: partial alpha, unmix the key colour from the pixel
+                al = (d - tol) / (tol * 1.2); ap[x, y] = int(255 * al)
+                px[x, y] = tuple(int(max(0, min(255, (c - (1 - al) * k) / al))) for c, k in zip((r, g, b), (kr, kg, kb)))
     a = a.filter(ImageFilter.GaussianBlur(.7)); im.putalpha(a)
-    box = a.point(lambda v: 255 if v > 8 else 0).getbbox() or (0, 0, w, h)
+    box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))
     im.save(dst); return im.size
 

@@ -34,6 +34,7 @@ to a browser binary if they are not found on their own.
 | code motion: parallax camera, plates, sprites, rigs, water, petals, splash, a clip as a layer | `filmkit/canvas` + `filmkit/rig` (`docs/CANVAS.md`; `examples/canvas_demo/shots/demo.js` uses all of it) |
 | render a canvas film in parallel chunks | `filmkit/canvas/render.sh DIR out.mp4 [jobs]` |
 | cue-locked sound effects and sustained wind/river beds on a wav | `filmkit.cut.audio` |
+| a walking character: one image prompt -> 8-frame cell sheet -> `filmkit.cut.cells` -> `FK.rig.walk` + `rig.strips` (feet synced to travel, bob, tail sway) | `recipes/walk-cycle.md` |
 | alpha from an image model: sprite on flat magenta -> RGBA (`key.key`), plate top fade to open a farther layer (`key.fade_alpha`) | `filmkit.cut.key` |
 | film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh` |
 | compare a cut with a reference, contact strips, camera-move check | `filmkit.review.strip`, `review/strip.sh`, `review/camcheck.py` |

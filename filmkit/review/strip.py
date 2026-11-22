@@ -18,5 +18,7 @@ def compare(ref, cut, out, n=12, w=240):
     return out
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; n = int(a[a.index("--n") + 1]) if "--n" in a else 12; w = int(a[a.index("--w") + 1]) if "--w" in a else 240
+    a = sys.argv[1:]
+    if len(a) < 3 or a[0] in ("-h", "--help"): sys.exit(__doc__)
+    n = int(a[a.index("--n") + 1]) if "--n" in a else 12; w = int(a[a.index("--w") + 1]) if "--w" in a else 240
     print(compare(a[0], a[1], a[2], n, w))
