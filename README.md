@@ -3,7 +3,7 @@
 Make short, good-looking videos cheaply by mixing code motion, image models and (only where needed) video models.
 Built from the 2026-11 Ghibli Claude film (cut 9); the film's art and story stay in its own repo.
 Design and model routing: [docs/DESIGN.md](docs/DESIGN.md). Compositor API: [docs/CANVAS.md](docs/CANVAS.md).
-Method for a new film: [recipes/cut9-method.md](recipes/cut9-method.md).
+New film in six steps: [QUICKSTART.md](QUICKSTART.md) (`python3 -m filmkit new NAME`). Full method: [recipes/cut9-method.md](recipes/cut9-method.md).
 
 ## Quickstart
 Run from this repo's root, or from another dir with `export PYTHONPATH=<this repo>` (imports are `filmkit...`). Canvas needs Playwright:
