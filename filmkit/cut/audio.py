@@ -1,10 +1,20 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
-events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
+events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
 import math, random, struct, sys, wave
 from .. import timeline
 SR = 44100
 
+def bed(kind, dur, seed=1):
+    """sustained ambience: 'wind' (slow swell, low-passed noise) or 'river' (steadier, brighter hiss); fades in/out over 1 s"""
+    n = int(SR * dur); r = random.Random(seed); lp = 0.0; k = 0.02 if kind == "wind" else 0.12; out = []
+    for i in range(n):
+        t = i / SR; lp += k * (r.uniform(-1, 1) - lp)
+        sw = (0.6 + 0.4 * math.sin(2 * math.pi * 0.13 * t)) if kind == "wind" else 0.8
+        out.append(lp * sw * min(1, t, dur - t) * (6 if kind == "wind" else 3))
+    return out
+
 def synth(kind, dur, seed=1):
+    if kind in ("wind", "river"): return bed(kind, dur, seed)
     n = int(SR * dur); r = random.Random(seed); out = []
     for i in range(n):
         t = i / SR; env = math.exp(-5 * t / dur) * min(1, t * 200)
