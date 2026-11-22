@@ -1,6 +1,6 @@
 """Canvas compositor end to end: renders examples/canvas_demo (3 s, 90 frames). Skips when Playwright/Chrome are missing."""
 import unittest, subprocess, tempfile, pathlib, shutil, os, re, sys
-from PIL import Image, ImageFilter, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 REPO = pathlib.Path(__file__).parents[1]
 CANVAS = REPO / "filmkit" / "canvas"
@@ -15,10 +15,12 @@ def can_render():
     return None if r.returncode == 0 else "playwright not resolvable (set PW)"
 
 SKIP = can_render()
+THRESH, TILE = 1.5, 6  # clean: mean 0.66, worst 120x67 tile 2.0. Mutation check: haze drawn at device width gave
+# mean 1.96, worst tile 25.8 (caught); a blur filter in device px gave 0.68 / 2.1 (too subtle to catch here)
 
 class CanvasStatic(unittest.TestCase):
     def test_no_nondeterminism(self):
-        files = list(CANVAS.glob("*.js")) + list((REPO / "filmkit" / "rig").glob("*.js"))
+        files = list(CANVAS.glob("*.js")) + list((REPO / "filmkit" / "rig").glob("*.js")) + list((REPO / "filmkit" / "helpers").glob("*.js"))
         self.assertTrue(files)
         self.assertTrue({"look.js", "rail.js", "fold.js", "face.js"} <= {f.name for f in files})  # ported helpers are covered
         for f in files:
@@ -126,6 +128,28 @@ class FilmHelpers(unittest.TestCase):
     def test_plate_blur_softens(self):  # blur animates 0 -> 24: grass detail: the last frame has far less edge energy
         edges = lambda p: ImageStat.Stat(Image.open(p).convert("L").filter(ImageFilter.FIND_EDGES).crop((850, 600, 1250, 700))).mean[0]
         self.assertLess(edges(self.still("late.jpg", 2.9)), 0.5 * edges(self.still("early.jpg", 0.0)))
+
+    def test_scale_075_matches_downscaled_scale_1(self):  # device px used where logical px belong (blur, strokes, shadows) shows here
+        mp4 = self.tmp / "s075.mp4"
+        r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3", "0.75"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        pr = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                             "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(pr, "960,540,90")
+        small, full = self.tmp / "t075.jpg", self.still("t1.jpg", 1.8)
+        r = subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--still", str(small), "--t", "1.8", "--scale", "0.75"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        a, b = Image.open(small).convert("RGB"), Image.open(full).convert("RGB").resize((960, 540), Image.LANCZOS)
+        self.assertEqual(a.size, (960, 540))
+        st = ImageStat.Stat(a.convert("L")); self.assertGreater(st.mean[0], 25); self.assertGreater(st.stddev[0], 12)
+        d = sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+        print(f"scale 0.75 vs downscaled scale 1: mean abs diff {d:.3f}")
+        dl = ImageChops.difference(a, b).convert("L")  # a misplaced layer shows locally before it moves the mean
+        worst = max(ImageStat.Stat(dl.crop((x, y, x + 120, y + 67))).mean[0]
+                    for y in range(0, 536, 67) for x in range(0, 960, 120))
+        self.assertLess(worst, TILE, f"worst tile diff {worst:.2f}")
+        self.assertLess(d, THRESH)
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,7 +32,7 @@ to a browser binary if they are not found on their own.
 | one timeline for picture, sound and validation | `filmkit/timeline.py` (`validate`, `cue`) |
 | stills with camera moves and clips, cut together by ffmpeg only | `filmkit.cut.render` (+ `cut/camera.py`) |
 | code motion: parallax camera, plates, sprites, rigs, water, petals, splash, a clip as a layer | `filmkit/canvas` + `filmkit/rig` (`docs/CANVAS.md`; `examples/canvas_demo/shots/demo.js` uses all of it) |
-| form shadow, haze, light shafts, dapple, rail trains, card-to-bird fold, face strokes, rack-focus plate blur | `look.js`, `rail.js`, `fold.js`, `face.js`, `FK.plate({blur})` (`examples/film_helpers/shots/helpers.js` uses each once) |
+| form shadow, haze, light shafts, dapple, rail trains, card-to-bird fold, face strokes, rack-focus plate blur | `filmkit/helpers/{look,rail,fold,face}.js` (opt-in: manifest `"helpers": [...]`), `FK.plate({blur})` (`examples/film_helpers/shots/helpers.js` uses each once) |
 | render a canvas film in parallel chunks | `filmkit/canvas/render.sh DIR out.mp4 [jobs]` |
 | cue-locked sound effects and sustained wind/river beds on a wav | `filmkit.cut.audio` |
 | a walking character: one image prompt -> 8-frame cell sheet -> `filmkit.cut.cells` -> `FK.rig.walk` + `rig.strips` (feet synced to travel, bob, tail sway) | `recipes/walk-cycle.md` |

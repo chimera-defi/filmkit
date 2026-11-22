@@ -1,6 +1,6 @@
-// node --test: filmkit/canvas/rail.js (pure, no browser)
+// node --test: filmkit/helpers/rail.js (pure, no browser)
 const test = require('node:test'), assert = require('node:assert');
-const rail = require('../filmkit/canvas/rail.js');
+const rail = require('../filmkit/helpers/rail.js');
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} !~ ${b}`);
 const R = rail([[0, 0], [30, 40], [90, 40], [90, 80]]); // 50 + 60 + 40 = 150 long
 
