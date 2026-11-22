@@ -9,7 +9,7 @@ What we tried, cheapest first (strips judged blind by Fable, Opus and Haiku; `gh
   out further along than the frame meant to follow it. veo3.1-fast first+last-frame mode always renders 8 s, so a 2 s span is not
   possible. The probe (far key to mid key, $0.14) filled the 8 s with a different locomotive, a second train and a pass-by, and only
   reached the end frame at the end. Morph, so we did not buy the chain. Do not use FL mode to fill short gaps.
-- B, code train over a still plate: won (see NOTES10). One rigid train; perspective comes from a camera fitted to the rails.
+- B, code train over a still plate: won (Fable, Opus and Haiku all ranked it first). One rigid train; perspective comes from a camera fitted to the rails.
 - C, code train over a veo take of the empty scene: wisteria sways, but the take reframed its start image (0.88x zoom-out plus a shift),
   crept in about 1.5 %/s, and painted large floating petals. Usable only after alignment + stabilisation (below).
 
