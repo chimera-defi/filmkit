@@ -61,7 +61,8 @@
         frames(a, Array.from({ length: cp.n }, (_, i) => dir + String(i + 1).padStart(5, '0') + '.jpg'));
       } else throw new Error('asset not in manifest: ' + id);
       if (im && im.blur) { // pre-blurred copies [[px, img], ...] made by render.js --prep
-        jobs.push(Promise.all(im.blur.map(s => img(blurUrl(id, s)).then(e => [s, e]))).then(r => { a.bl = r; }));
+        jobs.push(Promise.all(im.blur.map(s => img(blurUrl(id, s)).then(e => [s, e])))
+          .then(r => { a.bl = r.sort((p, q) => p[0] - q[0]); }));
       }
     }
     await Promise.all(jobs);
@@ -76,8 +77,9 @@
     toScreen: (d, x, y, o) => FK.apply(FK.camMatrix(c, d, o, W, H), x, y),
   });
   FK.plate = (g, id, o = {}) => { // o.blur (px, manifest "blur": [8, 24]) crossfades the two nearest pre-blurred copies
-    const a = need(id), lv = [[0, a.el], ...(a.bl || [])], b = FK.clamp(o.blur || 0, 0, lv[lv.length - 1][0]);
-    if (b > 0 && lv.length < 2) throw new Error('plate has no blur copies: ' + id);
+    const a = need(id), lv = [[0, a.el], ...(a.bl || [])];
+    if (o.blur > 0 && lv.length < 2) throw new Error('plate has no blur copies: ' + id);
+    const b = FK.clamp(o.blur || 0, 0, lv[lv.length - 1][0]);
     let i = 0; while (i < lv.length - 2 && b >= lv[i + 1][0]) i++;
     const P = cover(g, lv[i][1], id, o), pa = g.globalAlpha, nx = lv[i + 1] || lv[i];
     const m = nx === lv[i] ? 0 : (b - lv[i][0]) / (nx[0] - lv[i][0]);

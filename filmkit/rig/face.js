@@ -11,15 +11,15 @@
     return cx.get(el).getImageData(x | 0, y | 0, w, h).data;
   };
   const skin = (el, x, y, r = 3) => { // mean colour of a small box
-    const d = data(el, x - r, y - r, 2 * r + 1, 2 * r + 1), s = [0, 0, 0], n = d.length / 4;
-    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += d[i + j];
-    return s.map(v => (v / n) | 0);
+    const d = data(el, x - r, y - r, 2 * r + 1, 2 * r + 1), s = [0, 0, 0]; let n = 0; // alpha-weighted
+    for (let i = 0; i < d.length; i += 4) { n += d[i + 3]; for (let j = 0; j < 3; j++) s[j] += d[i + j] * d[i + 3]; }
+    return n ? s.map(v => (v / n) | 0) : [0, 0, 0];
   };
   const ink = (el, x, y, w, h) => { // darkest pixel in the rect = the art's own line colour
     const d = data(el, x, y, w, h); let best = 1e9, o = [20, 14, 12];
     for (let i = 0; i < d.length; i += 4) {
       const s = d[i] + d[i + 1] + d[i + 2];
-      if (s < best) { best = s; o = [d[i], d[i + 1], d[i + 2]]; }
+      if (d[i + 3] >= 128 && s < best) { best = s; o = [d[i], d[i + 1], d[i + 2]]; }
     }
     return o;
   };

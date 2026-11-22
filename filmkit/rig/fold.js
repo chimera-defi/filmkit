@@ -5,7 +5,8 @@
   const FK = window.FK;
   FK.bakeCycle = (srcId, newId, fn) => {
     const s = FK.A[srcId];
-    if (FK.A[newId] || !s || !s.frames) return FK.A[newId] ? newId : srcId;
+    if (FK.A[newId]) return newId;
+    if (!s || !s.frames) throw new Error('bakeCycle: cycle not loaded: ' + srcId + ' (add it to the shot assets)');
     const frames = s.frames.map((f, i) => {
       const w = f.naturalWidth, h = f.naturalHeight, c = FK.mk(w, h), x = c.getContext('2d');
       x.drawImage(f, 0, 0); fn(x, i, w, h);
@@ -44,7 +45,9 @@
     }
     if (pop > 0) { // the sprite springs out: squash and stretch about its feet, then settles
       const d = u - 0.7, e = 1 + 0.06 * Math.exp(-d * 22) * Math.cos(d * 70);
-      const st = u < 0.7 ? [[0.4, 0.5], [0.85, 1.2], [1.28, 0.85], [1.1, 1.05]][Math.min(3, ~~(pop * 4))] : [e, 1 / e];
+      // squash keys end where the settle curve starts, so nothing pops at u = 0.7
+      const SQ = [[0, [0.4, 0.5]], [0.33, [0.85, 1.2]], [0.67, [1.28, 0.85]], [1, [1.06, 1 / 1.06]]];
+      const st = u < 0.7 ? FK.keys(SQ, pop) : [e, 1 / e];
       const n = (FK.A[o.cycle].frames || []).length || 1, fr = o.t != null && u >= 1 ? Math.floor(o.t * 12) % n : 0;
       FK.sprite(g, o.cycle, x, y + (o.by ?? 8 * k) - (o.feet || 0) * st[1],
         { sx: bs * st[0], sy: bs * st[1], flip: !!o.flip, frame: fr, a: FK.clamp(pop * 2.2) });

@@ -88,7 +88,8 @@ Look, rail, fold, face (`look.js`, `rail.js`, `fold.js`, `face.js`; every one pu
 - `FK.blurred(g, px, fn(ctx))` (`fx.js`): draw a group blurred by `px` layer px through one offscreen; the only live
   `ctx.filter` per frame. (`formShade` also uses one `blur(2px)` filter while it builds a cache entry.)
 - `R = FK.rail([[x, y], ...])` -> `{pts, len, at(d) -> [x, y, angle], dAt(x), yAt(x), place(d, half) -> {x, y, a}}`;
-  things ride it by arc length, a body's two ends touch the rail. `require('filmkit/canvas/rail.js')` in Node. At a
+  things ride it by arc length, a body's two ends touch the rail; `place` clamps at the ends (keep
+  `half <= d <= len - half`). `require('filmkit/canvas/rail.js')` in Node. At a
   tunnel mouth `g.clip` the train to the open side, never draw through the stone.
 - `FK.bakeCycle(srcId, newId, fn(ctx, frameIndex, w, h))` -> newId: the source cycle with a decal drawn on every frame,
   built once at the first call (call it inside `draw`, source in the shot's `assets`).

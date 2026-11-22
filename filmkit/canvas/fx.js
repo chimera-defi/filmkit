@@ -62,7 +62,8 @@
     const { width: cw, height: ch } = g.canvas;
     if (!tmp || tmp.width !== cw || tmp.height !== ch) tmp = FK.mk(cw, ch);
     const x = tmp.getContext('2d'), m = g.getTransform();
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, tmp.width, tmp.height); x.setTransform(m); fn(x);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, tmp.width, tmp.height); x.setTransform(m);
+    x.save(); fn(x); x.restore(); // no state leaks to the next call or frame
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${px * Math.hypot(m.a, m.b)}px)`;
     g.drawImage(tmp, 0, 0); g.restore();
   };
