@@ -1,0 +1,63 @@
+---
+name: code-animation
+description: Use when asked to make or recreate a short animated film, motion piece, explainer clip or "Ghibli-style" video in code (canvas + Playwright + ffmpeg), when mixing generated keyframes and video-model clips (veo, kling) with code motion, when choosing the cheapest image or video model for a shot, or when adding character motion, parallax, water, particles or a grade to such a video.
+---
+
+# Code-made animated shorts
+
+Everything reusable lives in the private repo `chimera-defi/film-kit` (checkout `~/workspace/film-kit`). Start
+there instead of writing an engine: the compositor, generation clients, review tools and the method are already
+built and tested, and rewriting them cost most of the time on earlier films.
+
+## What to open
+- `README.md`: quickstart and the "what to reuse for what" table.
+- `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
+  per-shot motion decision, strips against the reference, three-reviewer loop).
+- `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
+  splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s shot using every feature.
+- `docs/DESIGN.md`: model routing from our bench (`filmkit.gen.route`), costs, the ffmpeg edit path.
+- Camera, cuts, focus, depth and colour: the `cinematic-grammar` skill.
+- Motion on an interactive page rather than a rendered film: `live-web-page.md` beside this file.
+
+## Past films (read for examples, do not copy art)
+- `chimera-defi/ghibli-claude-engine` (`~/workspace/ghibli-fable2`): cut 9. `work/engine/LIB_API.md` documents the
+  film-only libs left out of film-kit: `L.shade` (form shadow, haze, shafts), `L.paperbird`, rail trains, faces,
+  pre-blurred plate copies for rack focus. Copy one into film-kit only when a second film needs it.
+- `chimera-defi/ghibli-claude` (`best-cut/`): the first film. Article: chimericlabs.xyz/research/ghibli-astra/.
+
+## Staffing
+A planner (Fable `reviewer`) writes tasks with owned files, the frozen API and one acceptance still per task.
+Builders are Sonnet `builder`, at most 3 at once, on disjoint files, with stills-only checks and short reports.
+Audio comes from a seeded Python script mixed to about -16 LUFS (`filmkit.cut.audio` places cue-locked sounds).
+
+## Taste (operator)
+- Natural and hand-made, not AI-slop: small visible motion, soft grain, no glow stacks.
+- More pictures and more motion beat clever effects. Every moving object has a part in the story: keep a
+  `PROPS.md` with plant time and payoff time per object.
+- Our own twist, and better than the reference wherever we can.
+- Privacy: no host, domain, IP or email in outputs.
+
+## Motion decision per shot (cheapest that passes)
+Camera move over a still (free) -> code motion in the compositor (rigs, parallax layers, water, particles; free)
+-> a video-model clip only where code motion reads as fake: faces, hands, fabric, animals moving. A clip costs
+8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
+
+## Traps
+- Top-level `function` names in classic shot scripts collide across files and the later one silently wins.
+  Wrap each shot in an IIFE or prefix names.
+- Stills can pass while a full render fails: check the render log for the first error; `render.sh` stops on a
+  failed chunk or a frame-count mismatch.
+- Builders claim more than they checked: re-open every cited still yourself and mark the rest UNVERIFIED.
+- Cutout limbs tear at the joint past a few degrees: keep `FK.rig.part` angles small (2-5 degrees), swap leg
+  frames locked to the motion instead of rotating far.
+- Trains and vehicles: draw on a measured rail line and clip at a tunnel mouth; never translate through stone.
+- Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops.
+- Image generation through the operator's Chrome (`operator-chrome/chatgpt-images.md`) only when asked and
+  signed in.
+- Reviewers on three models can all hit a usage limit at once: check limits before a review round.
+- Costs: measure by clock window over the session and subagent transcripts, only this session's files.
+
+## Existing tools (licences and quality on painted art not verified)
+Search before building something new. HyperFrames (Apache-2.0, deterministic Chrome+ffmpeg) or Revideo/Motion
+Canvas for a timeline harness; DepthFlow (depth-map parallax; check its LICENSE); Iki or Inochi2D (mesh-deform
+puppets, would fix knees where cutout rigs tear); Meta Animated Drawings (humanoid rig plus BVH motion).

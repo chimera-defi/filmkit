@@ -1,0 +1,35 @@
+"""Camera-move check: per shot, first frame | last frame with a grid.
+A fixed background feature that sits on different grid cells means the camera moved.
+Usage: python -m filmkit.review.camcheck in.mp4 timeline.json out.jpg
+Needs ffmpeg and Pillow. Shots come from timeline["shots"] (id, start, end or dur)."""
+import sys, json, subprocess, tempfile, os
+from PIL import Image, ImageDraw
+
+W, H, PAD = 640, 360, 10
+EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
+
+def _frame(video, t, path):
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
+                    "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True)
+    return Image.open(path).copy()
+
+def camcheck(video, timeline, out):
+    shots = json.load(open(timeline))["shots"]
+    rows = []
+    with tempfile.TemporaryDirectory() as d:
+        for s in shots:
+            a = s["start"]; b = s.get("end", a + s.get("dur", 0))
+            pair = [_frame(video, t, os.path.join(d, f"{k}.jpg")) for k, t in enumerate((a + EDGE, b - EDGE))]
+            row = Image.new("RGB", (2 * W + PAD, H))
+            row.paste(pair[0], (0, 0)); row.paste(pair[1], (W + PAD, 0))
+            ImageDraw.Draw(row).text((6, 6), f"{s['id']} {a:.1f}-{b:.1f}s first | last", fill=(255, 255, 0))
+            rows.append(row)
+    half = (len(rows) + 1) // 2          # two columns of rows
+    sheet = Image.new("RGB", (2 * (2 * W + PAD) + PAD, H * half))
+    for i, r in enumerate(rows):
+        sheet.paste(r, ((i // half) * (2 * W + 2 * PAD), (i % half) * H))
+    sheet.save(out, quality=86)
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4: sys.exit(__doc__)
+    camcheck(*sys.argv[1:])

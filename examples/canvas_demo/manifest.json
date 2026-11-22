@@ -1,0 +1,11 @@
+{"images": {
+  "sky": {"file": "assets/sky.png"},
+  "ground": {"file": "assets/ground.png"},
+  "hills_far": {"file": "assets/hills_far.png", "fx": 0.5, "fy": 1},
+  "hills_mid": {"file": "assets/hills_mid.png", "fx": 0.5, "fy": 1},
+  "hills_near": {"file": "assets/hills_near.png", "fx": 0.5, "fy": 1},
+  "reed": {"file": "assets/reed.png", "fx": 0.5, "fy": 1},
+  "body": {"file": "assets/body.png", "fx": 0.5, "fy": 1},
+  "head": {"file": "assets/head.png", "fx": 0.5, "fy": 0.92}},
+ "cycles": {},
+ "clips": {"clouds": {"file": "assets/clouds.mp4", "fps": 30}}}

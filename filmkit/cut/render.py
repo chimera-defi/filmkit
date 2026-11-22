@@ -1,6 +1,7 @@
 """Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
 import sys, subprocess, pathlib, tempfile
-from . import timeline, camera
+from .. import timeline
+from . import camera
 
 def ff(*a):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
@@ -10,7 +11,7 @@ def render(tl_path, out, workdir=None):
     errs = timeline.validate(t, base)
     if errs: raise SystemExit("invalid timeline:\n" + "\n".join(errs))
     fps, W, H = t["fps"], t["w"], t["h"]
-    wd = pathlib.Path(workdir or tempfile.mkdtemp(prefix="lib9_")); wd.mkdir(parents=True, exist_ok=True)
+    wd = pathlib.Path(workdir or tempfile.mkdtemp(prefix="filmkit_")); wd.mkdir(parents=True, exist_ok=True)
     parts = []
     for s in t["shots"]:
         n = round((s["end"] - s["start"]) * fps); part = wd / f"{s['id']}.mp4"

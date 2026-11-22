@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 cost.log
 keys/
+
+examples/canvas_demo/assets/
+**/.fk_cache/

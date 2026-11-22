@@ -1,0 +1,76 @@
+"""Canvas compositor end to end: renders examples/canvas_demo (3 s, 90 frames). Skips when Playwright/Chrome are missing."""
+import unittest, subprocess, tempfile, pathlib, shutil, os, re, sys
+from PIL import Image, ImageStat
+
+REPO = pathlib.Path(__file__).parents[1]
+CANVAS = REPO / "filmkit" / "canvas"
+
+def can_render():
+    if not shutil.which("node") or not shutil.which("ffmpeg"):
+        return "node or ffmpeg missing"
+    chrome = os.environ.get("CHROME") or "/usr/bin/google-chrome"
+    if not pathlib.Path(chrome).exists():
+        return f"no browser at {chrome} (set CHROME)"
+    r = subprocess.run(["node", "-e", "require(process.env.PW||'playwright')"], capture_output=True)
+    return None if r.returncode == 0 else "playwright not resolvable (set PW)"
+
+SKIP = can_render()
+
+class CanvasStatic(unittest.TestCase):
+    def test_no_nondeterminism(self):
+        files = list(CANVAS.glob("*.js")) + list((REPO / "filmkit" / "rig").glob("*.js"))
+        self.assertTrue(files)
+        for f in files:
+            code = re.sub(r"//.*", "", f.read_text())
+            for bad in ("Math.random", "Date.now", "performance.now"):
+                self.assertNotIn(bad, code, f"{bad} in {f.name}")
+
+@unittest.skipIf(SKIP, SKIP or "")
+class CanvasRender(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = pathlib.Path(tempfile.mkdtemp())
+        cls.proj = cls.tmp / "demo"
+        shutil.copytree(REPO / "examples" / "canvas_demo", cls.proj, ignore=shutil.ignore_patterns("assets", ".fk_cache"))
+        subprocess.run([sys.executable, str(cls.proj / "make_assets.py")], check=True, capture_output=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def still(self, name, t):
+        out = self.tmp / name
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--still", str(out), "--t", str(t)],
+                       check=True, capture_output=True)
+        return out
+
+    def test_full_pipeline(self):
+        tl = subprocess.run([sys.executable, "-m", "filmkit.timeline", str(self.proj / "timeline.json")],
+                            cwd=REPO, capture_output=True, text=True)
+        self.assertIn("timeline ok", tl.stdout)
+        mp4 = self.tmp / "demo.mp4"
+        r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
+                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(int(n), 90)
+        for t in (0.8, 1.6, 2.4):  # frames of the video are neither black nor uniform
+            png = self.tmp / f"f{t}.png"
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", str(mp4), "-frames:v", "1", str(png)], check=True)
+            st = ImageStat.Stat(Image.open(png).convert("L"))
+            self.assertGreater(st.mean[0], 25, f"black at {t}"); self.assertGreater(st.stddev[0], 12, f"uniform at {t}")
+
+    def test_still_is_deterministic(self):
+        a, b = self.still("a.jpg", 1.6), self.still("b.jpg", 1.6)
+        self.assertEqual(a.read_bytes(), b.read_bytes())
+        self.assertEqual(Image.open(a).size, (1280, 720))
+        self.assertNotEqual(a.read_bytes(), self.still("c.jpg", 1.0).read_bytes())
+
+    def test_sheet(self):
+        out = self.tmp / "sheet.jpg"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--sheet", str(out),
+                        "--times", "0.2,0.7,1.3,1.6,2.4,2.9"], check=True, capture_output=True)
+        self.assertEqual(Image.open(out).size, (1440, 540))
+
+if __name__ == "__main__":
+    unittest.main()

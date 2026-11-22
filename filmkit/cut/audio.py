@@ -1,7 +1,7 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
 import math, random, struct, sys, wave
-from . import timeline
+from .. import timeline
 SR = 44100
 
 def synth(kind, dur, seed=1):
@@ -34,6 +34,6 @@ def write(buf, path):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in buf))
 
-if __name__ == "__main__":  # python -m lib9.audio timeline.json events.json out.wav
+if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
     import json
     write(mix(timeline.load(sys.argv[1]), json.load(open(sys.argv[2]))), sys.argv[3])
