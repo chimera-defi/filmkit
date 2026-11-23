@@ -47,8 +47,11 @@ class ApiMart(Provider):
         return ("failed" if st in ("failed", "error", "cancelled") else "pending"), None, None
 
 class Gen:
-    """gen = Gen(); gen.image('k1', prompt, refs=[...], quality=4.5); gen.video('k1', prompt, image=path)"""
-    def __init__(self, provider=None, out="out", log="cost.log"):
+    """gen = Gen(cap=2.5); gen.image('k1', prompt, refs=[...], quality=4.5); gen.video('k1', prompt, image=path)
+    cap (USD): a call is refused BEFORE it is submitted when the log total plus `est` (what this call may cost) would
+    pass the cap. A paid call is only logged after it returns, so pass an honest `est` for costly calls."""
+    def __init__(self, provider=None, out="out", log="cost.log", cap=None):
+        self.cap = cap
         self.p = provider or ApiMart(); self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
         self.log = pathlib.Path(log); self._lock = threading.Lock()
     def _record(self, tag, model, cost, note=""):
@@ -61,21 +64,24 @@ class Gen:
             except requests.RequestException: continue   # transient network error: keep polling
             if st != "pending": return st, url, cost
         return "timeout", None, None
-    def _run(self, tag, model, submit, ext, timeout, every):
+    def _run(self, tag, model, submit, ext, timeout, every, est=0.0):
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
+        spent = total_cost(self.log) if self.log.exists() else 0.0
+        if self.cap is not None and spent + est > self.cap:
+            raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
         st, url, cost = self._wait(submit(), timeout, every)
         self._record(tag, model, cost, st)
         if st != "done": raise RuntimeError(f"{tag}: {model} {st}")
         dest.write_bytes(requests.get(url, timeout=180).content); return dest
-    def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9"):
+    def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9", est=0.1):
         from .route import pick
         model = model or pick("image", quality)["model"]
-        return self._run(tag, model, lambda: self.p.submit_image(model, prompt, list(refs), size), "png", 400, 4)
-    def video(self, tag, prompt, image, model=None, quality=4.0, seconds=8):
+        return self._run(tag, model, lambda: self.p.submit_image(model, prompt, list(refs), size), "png", 400, 4, est)
+    def video(self, tag, prompt, image, model=None, quality=4.0, seconds=8, est=0.3):
         from .route import pick
         model = model or pick("video", quality, seconds)["model"]
-        return self._run(tag, model, lambda: self.p.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8)
+        return self._run(tag, model, lambda: self.p.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est)
 
 def total_cost(log="cost.log"):
     s = 0.0

@@ -1,0 +1,52 @@
+"""Port parity: mean abs RGB diff of A and B frames at given times (stills allowed, then time is ignored).
+Usage: python3 -m filmkit.review.same A.mp4 B.mp4 --times 1.0,2.5 [--map "20.4:20.0,30:29.6"] [--tol 2.0] [--w 640] [--out j.json]
+Exit 1 when any diff > tol. Also holds probe() and frame(), reused by the other review tools."""
+import sys, io, json, argparse, subprocess
+import numpy as np
+from PIL import Image
+
+STILL = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
+
+def probe(video):
+    """(width, height, duration seconds) of a video."""
+    o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                 "stream=width,height:format=duration", "-of", "json", video])
+    j = json.loads(o); s = j["streams"][0]
+    return s["width"], s["height"], float(j["format"]["duration"])
+
+def frame(video, t=0.0, w=None, crop=None):
+    """RGB uint8 array of the frame at t (an image file is loaded as is), scaled to width w, cropped (x,y,w,h) first."""
+    if video.lower().endswith(STILL): im = Image.open(video).convert("RGB")
+    else:
+        png = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
+                                       "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+    if crop: x, y, cw, ch = crop; im = im.crop((x, y, x + cw, y + ch))
+    if w: im = im.resize((w, max(1, round(im.height * w / im.width))), Image.LANCZOS)
+    return np.asarray(im)
+
+def compare(a, b, pairs, w=640, tol=2.0):
+    rows = []
+    for ta, tb in pairs:
+        fa, fb = frame(a, ta, w), frame(b, tb, w)
+        if fa.shape != fb.shape: fb = np.asarray(Image.fromarray(fb).resize((fa.shape[1], fa.shape[0])))
+        d = float(np.abs(fa.astype(int) - fb.astype(int)).mean())
+        rows.append({"tA": ta, "tB": tb, "diff": round(d, 3), "pass": d <= tol})
+    return rows
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="same", description=__doc__.split("\n")[0])
+    p.add_argument("a"); p.add_argument("b"); p.add_argument("--times", default="")
+    p.add_argument("--map", default=""); p.add_argument("--tol", type=float, default=2.0)
+    p.add_argument("--w", type=int, default=640); p.add_argument("--out")
+    o = p.parse_args(argv)
+    pairs = [tuple(map(float, s.split(":"))) for s in o.map.split(",") if s]
+    pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
+    if not pairs: p.error("give --times or --map")
+    rows = compare(o.a, o.b, pairs, o.w, o.tol)
+    for r in rows: print(f"tA {r['tA']:7.2f}  tB {r['tB']:7.2f}  diff {r['diff']:7.3f}  {'PASS' if r['pass'] else 'FAIL'}")
+    ok = all(r["pass"] for r in rows); print("OK" if ok else "FAIL", f"(tol {o.tol})")
+    if o.out: json.dump({"tol": o.tol, "rows": rows, "pass": ok}, open(o.out, "w"), indent=1)
+    return 0 if ok else 1
+
+if __name__ == "__main__": sys.exit(main())

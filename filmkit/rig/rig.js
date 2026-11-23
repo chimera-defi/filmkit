@@ -1,4 +1,4 @@
-// filmkit rig: pure-in-t character life (breath, blink, sway, combo, eyelid, cutout part). Needs core.js + engine.js.
+// filmkit rig: pure-in-t life (breath, blink, sway, life, lid, part, cut, nod, flick, crank). Needs engine.js.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
   const breath = (t, o = {}) => Math.sin(TAU * ((o.hz ?? 0.38) * t + (o.ph || 0))) * (o.amp ?? 0.007);
@@ -48,5 +48,72 @@
     }
     g.drawImage(im, x1, 0, w - x1, h, x + (x1 - ax) * s, y - ay * s, (w - x1) * s, h * s);
   };
-  FK.rig = { breath, blink, sway, life, lid, part, walk, strips };
+  // --- polygon cutouts of ONE sprite rigged about pivots. o = sprite opts (+ src canvas with key).
+  // parts: [{poly: [[x, y]..] in sprite px (run 15-25 px past the joint), erase (cut
+  // from the base, default poly), pivot, rot, dx, dy, sx, sy, of (index of an earlier
+  // parent), attach: fn(g) drawn under the part}]; keep |rot| < 0.09
+  const cache = new Map(), D = Math.PI / 180;
+  const poly = (x, P) => { x.beginPath(); P.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.closePath(); };
+  const build = (el, parts) => {
+    const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, base = FK.mk(w, h);
+    const bx = base.getContext('2d');
+    bx.drawImage(el, 0, 0); bx.globalCompositeOperation = 'destination-out'; bx.fillStyle = '#000';
+    parts.forEach(p => { poly(bx, p.erase || p.poly); bx.fill(); });
+    const cuts = parts.map((p, i) => {
+      const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]), x0 = Math.max(0, Math.floor(Math.min(...xs)));
+      const y0 = Math.max(0, Math.floor(Math.min(...ys))), x1 = Math.min(w, Math.ceil(Math.max(...xs)));
+      const y1 = Math.min(h, Math.ceil(Math.max(...ys))), c = FK.mk(x1 - x0, y1 - y0), x = c.getContext('2d');
+      x.translate(-x0, -y0); x.save(); poly(x, p.poly); x.clip(); x.drawImage(el, 0, 0); x.restore();
+      x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
+      parts.forEach(q => { if (q.of === i) { poly(x, q.erase || q.poly); x.fill(); } }); // children draw separately
+      return { c, x0, y0 };
+    });
+    return { base, cuts };
+  };
+  const cut = (g, id, x, y, o = {}, parts = []) => {
+    const a = FK.A[id];
+    let el = o.src || (a && (a.frames ? a.frames[o.frame || 0] : a.el));
+    if (!el) throw new Error('rig.cut: no sprite ' + id);
+    const k0 = (o.key || id) + '#' + (o.frame || 0) + (o.tint ? '|t' + o.tint.c + o.tint.a + o.tint.mode : '');
+    if (o.tint && !o.src) el = FK.tinted(k0, el, o.tint.c, o.tint.a, o.tint.mode);
+    const key = k0 + '|' + parts.map(p => [p.poly, p.erase || '', p.of ?? ''].join('/')).join('|');
+    if (!cache.has(key)) cache.set(key, build(el, parts));
+    const b = cache.get(key), w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, m = (a && a.m) || {};
+    const ax = o.ax ?? (o.fx != null ? o.fx * w : m.ax ?? 0), T = [];
+    const ay = o.ay ?? (o.fy != null ? o.fy * h : m.ay ?? 0);
+    g.save(); g.translate(x, y); if (o.rot) g.rotate(o.rot);
+    g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
+    if (o.a != null) g.globalAlpha = o.a;
+    if (o.op) g.globalCompositeOperation = o.op;
+    g.translate(-ax, -ay); g.drawImage(b.base, 0, 0);
+    parts.forEach((p, i) => {
+      g.save();
+      if (p.of != null) g.setTransform(T[p.of]); // the parent's final matrix (already includes the sprite placement)
+      const [px, py] = p.pivot || [0, 0], c = b.cuts[i];
+      g.translate(p.dx || 0, p.dy || 0); g.translate(px, py); if (p.rot) g.rotate(p.rot); g.scale(p.sx ?? 1, p.sy ?? 1);
+      g.translate(-px, -py); T[i] = g.getTransform(); g.drawImage(c.c, c.x0, c.y0);
+      if (p.attach) p.attach(g);
+      g.restore();
+    });
+    g.restore();
+  };
+  // --- curves stepped on twos (o.fps, 12). nod: head angle in rad, a slow drift plus a quick nod every o.period s
+  // (amp in deg, 2; negative = face down); flick: damped wiggle -1..1 at hashed times; crank: pedal phase in turns 0..1
+  const nod = (t, o = {}) => {
+    t = FK.onTwos(t, o.fps); const per = o.period ?? 3.2, sd = o.seed ?? 0, ph = o.ph ?? 0;
+    let v = 0.45 * Math.sin(TAU * t / (per * 2.3) + ph + sd) + 0.3 * Math.sin(TAU * t / (per * 0.83) + 1.7 + sd * 2);
+    if (o.pulse !== false) {
+      const k = Math.floor(t / per), u = (t - k * per - (0.2 + 0.55 * FK.hash(k, sd)) * per) / 0.55;
+      if (FK.hash(k, sd + 5) < 0.8 && u > 0 && u < 1) v -= 1.1 * Math.sin(Math.PI * u) ** 2 * (u < 0.5 ? 1 : 0.85);
+    }
+    return v * (o.amp ?? 2) * D;
+  };
+  const flick = (t, seed = 0, o = {}) => { // o: every (3.4 s), p (.85), dur (.34)
+    t = FK.onTwos(t, o.fps); const ev = o.every ?? 3.4, k = Math.floor(t / ev);
+    const u = (t - k * ev - (0.2 + 0.6 * FK.hash(k, seed)) * ev) / (o.dur ?? 0.34);
+    if (FK.hash(k, seed + 7) > (o.p ?? 0.85) || u < 0 || u >= 1) return 0;
+    return Math.sin(TAU * 1.6 * u) * (1 - u) ** 1.2;
+  };
+  const crank = (t, rps, fps = 12) => { const v = FK.onTwos(t, fps) * rps; return v - Math.floor(v); };
+  FK.rig = { breath, blink, sway, life, lid, part, walk, strips, cut, nod, flick, crank };
 })();

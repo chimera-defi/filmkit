@@ -1,0 +1,44 @@
+"""python3 -m filmkit.port OLD_SHOT.js [MORE ...] --into FILM/shots [--lib]
+Port shot files written for the cut 9/10 film engine (`L.*`, `SHOTS.register`) to filmkit (`FK.*`): a rename, by the
+table below (recipes/port-old-film.md explains each row). Refuses a file that already uses the name `FK` for something
+else. Prints, per file, the names the kit does not define (film-only helpers: move them to FILM/lib/ and list them in manifest "libs").
+--lib ports library files the same way (no shot wrapper expected)."""
+import pathlib, re, sys
+
+RULES = [  # (regex, replacement), in order; the catch-all L. -> FK. is last
+    (r"\bSHOTS\.register\(", "FK.shot("),
+    (r"\bL\.cue\(", "FK.at("),
+    (r"\bL\.(?:img|cyc)\(", "FK.need("),
+    (r"\bL\.clip\.", "FK.clipfx."),
+    (r"\bL\.splash\.", "FK.splashes."),
+    (r"\bL\.train3d\.", "FK.vehicle."),
+    (r"\bL\.shot\b", "FK.shotNow"),
+    (r"\bL\.rig\.part\(", "FK.rig.cut("),                        # the kit's rig.part is a different function
+    (r"\bL\.plate\(([^{}]*?)\{", r"FK.plate(\1{ free: true, "),   # old plates were not clamped to the frame
+    (r"\bRail\.make\(", "FK.rail("),
+    (r"\bL\.motes\(([^{}]*?)\{", r"FK.motes(\1{ soft: true, "),   # the old motes were soft blobs
+    (r"\bL\.", "FK."),
+    (r"(?<![\w.$'\"])L(?![\w'\"])", "FK"),                        # L passed around as a value or a parameter
+]
+KIT = pathlib.Path(__file__).resolve().parent
+
+def port(src):
+    for pat, rep in RULES:
+        src = re.sub(pat, rep, src)
+    return src
+
+def kit_names():
+    """Every word in the kit JS: a loose list, good enough for a hint."""
+    return set(re.findall(r"\w+", "\n".join(p.read_text() for p in KIT.rglob("*.js") if "template" not in p.parts)))
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if "--into" not in a or len(a) < 3:
+        sys.exit(__doc__)
+    into = pathlib.Path(a[a.index("--into") + 1]); into.mkdir(parents=True, exist_ok=True); known = kit_names()
+    for f in (pathlib.Path(x) for i, x in enumerate(a) if not x.startswith("--") and a[i - 1] != "--into"):
+        src = f.read_text()
+        if re.search(r"\bFK\b", src):
+            sys.exit(f"{f}: already uses the name FK; rename that variable first")
+        out = port(src); (into / f.name).write_text(out)
+        print(f"{f.name}: not in kit: {', '.join(sorted(set(re.findall(r'FK[.](\w+)', out)) - known)) or '-'}")

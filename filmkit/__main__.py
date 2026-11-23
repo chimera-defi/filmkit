@@ -1,11 +1,12 @@
-"""python -m filmkit new NAME [--seconds 2]: a ready film dir (timeline, one shot, art/, render, audio, review).
+"""python -m filmkit new NAME [--seconds 2] [--size 1280x720] [--fps 30]: a ready film dir (timeline, one shot, art/,
+render, audio, review). `python -m filmkit.art` imports art from an older film's manifest.
 Files come from filmkit/template/; scripts in the film dir call this film-kit checkout by absolute path."""
 import json, pathlib, sys
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
 
-def new(name, seconds=2.0):
+def new(name, seconds=2.0, size="1280x720", fps=30):
     d = pathlib.Path(name)
     if d.exists() and any(d.iterdir()):
         sys.exit(f"{d} exists and is not empty")
@@ -17,7 +18,8 @@ def new(name, seconds=2.0):
         if dst.suffix == ".sh":
             dst.chmod(0o755)
     (d / "out").mkdir(exist_ok=True)
-    tl = {"fps": 30, "w": 1280, "h": 720, "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
+    w, h = (int(v) for v in size.lower().split("x"))
+    tl = {"fps": int(fps), "w": w, "h": h, "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
           "shots": [{"id": "open", "start": 0, "end": seconds, "draw": "shots/open.js",
                      "in": {"type": "fade", "dur": 0.4}}],
           "end_fade": {"start": round(seconds - 0.4, 2), "dur": 0.4}}
@@ -29,4 +31,5 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if len(a) < 2 or a[0] != "new":
         sys.exit(__doc__)
-    new(a[1], float(a[a.index("--seconds") + 1]) if "--seconds" in a else 2.0)
+    opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+    new(a[1], float(opt("--seconds", 2.0)), opt("--size", "1280x720"), opt("--fps", 30))

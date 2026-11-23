@@ -1,7 +1,7 @@
 // filmkit canvas engine (page side): FK.init -> FK.load(a, b) -> FK.renderT(T) / FK.jpeg(k, q) / FK.sheet(times)
 (() => {
   const FK = window.FK, SHOTS = {}, A = (FK.A = {}), MAN = { images: {}, cycles: {}, clips: {} };
-  let TL, W = 1920, H = 1080, g, off, offg, canvas, cur, CL = {};
+  let TL, W = 1920, H = 1080, g, off, offg, canvas, cur, ONLY, CL = {};
   const get = url => fetch(url).then(r => (r.ok ? r.json() : {}));
   const load = (e, url) => new Promise((ok, no) => {
     Object.assign(e, { onload: () => ok(e), onerror: () => no(new Error('load failed ' + url)), src: url });
@@ -20,7 +20,8 @@
   const cover = (g, im, id, o = {}) => { // cover-fit draw; P.pt maps image px to layer coords
     const w = im.naturalWidth, h = im.naturalHeight, s = Math.max(W / w, H / h) * (o.cover || 1);
     const k = (f, n) => FK.clamp(f ?? 0.5, n, 1 - n);          // keep the window inside the image: no edge shows
-    const fx = k(o.fx, W / (2 * w * s)), fy = k(o.fy, H / (2 * h * s));
+    const kf = (f, n) => (o.free ? f ?? 0.5 : k(f, n)); // o.free: no clamp, an edge may show (cut 10 plate)
+    const fx = kf(o.fx, W / (2 * w * s)), fy = kf(o.fy, H / (2 * h * s));
     const x = W / 2 + (o.dx || 0) - fx * w * s, y = H / 2 + (o.dy || 0) - fy * h * s;
     g.drawImage(im, x, y, w * s, h * s);
     return { id, el: im, s, x, y, w, h, pt: (px, py) => [x + px * s, y + py * s] };
@@ -43,6 +44,14 @@
       if (!/^[a-z]+$/.test(h)) throw new Error('bad helper name ' + h);
       await load(document.createElement('script'), `/filmkit/helpers/${h}.js`);
     }
+    for (const l of m.libs || []) { // film-local libraries, in order, after helpers and before shot scripts
+      if (!/^[\w.\/-]+\.js$/.test(l) || l.includes('..')) throw new Error('bad lib path ' + l);
+      await load(document.createElement('script'), '/' + l);
+    }
+    if (o.shot && !TL.shots.some(s => s.id === o.shot)) { // shot alone, not in the timeline: script shots/ID.js
+      await load(document.createElement('script'), `/shots/${o.shot}.js`);
+    }
+    ONLY = o.shot && (TL.shots.find(s => s.id === o.shot) || { id: o.shot, start: 0, end: 60, in: { type: 'cut' } });
     for (const s of TL.shots) {
       if (s.draw) await load(document.createElement('script'), '/' + s.draw); else SHOTS[s.id] = builtin(s);
     }
@@ -52,7 +61,9 @@
   };
   FK.load = async (a, b) => { // preload assets of shots on screen in [a, b] (dissolve overlap = +0.7 s)
     const ids = new Set();
-    for (const s of TL.shots) if (s.end + 0.7 >= a && s.start <= b) SHOTS[s.id].assets.forEach(x => ids.add(x));
+    for (const s of ONLY ? [ONLY] : TL.shots) {
+      if (ONLY || (s.end + 0.7 >= a && s.start <= b)) SHOTS[s.id].assets.forEach(x => ids.add(x));
+    }
     const jobs = [], frames = (a, urls) => jobs.push(Promise.all(urls.map(img)).then(f => { a.frames = f; }));
     for (const id of ids) {
       if (A[id]) continue;
@@ -64,8 +75,10 @@
         a.m = { fps: cp.fps };
         frames(a, Array.from({ length: cp.n }, (_, i) => dir + String(i + 1).padStart(5, '0') + '.jpg'));
       } else throw new Error('asset not in manifest: ' + id);
-      if (im && im.blur) { // pre-blurred copies [[px, img], ...] made by render.js --prep
-        jobs.push(Promise.all(im.blur.map(s => img(blurUrl(id, s)).then(e => [s, e])))
+      if (im && im.blur) { // [8, 24]: copies made by render.js --prep; {"8": "f.jpg"}: files used as they are
+        const bl = Array.isArray(im.blur) ? im.blur.map(s => [s, blurUrl(id, s)])
+          : Object.entries(im.blur).map(([s, f]) => [+s, '/' + f]);
+        jobs.push(Promise.all(bl.map(([s, u]) => img(u).then(e => [s, e])))
           .then(r => { a.bl = r.sort((p, q) => p[0] - q[0]); }));
       }
     }
@@ -80,28 +93,31 @@
     layer(d, fn, o) { g.save(); g.transform(...FK.camMatrix(c, d, o, W, H)); fn(g); g.restore(); },
     toScreen: (d, x, y, o) => FK.apply(FK.camMatrix(c, d, o, W, H), x, y),
   });
-  FK.plate = (g, id, o = {}) => { // o.blur (px, manifest "blur": [8, 24]) crossfades the two nearest pre-blurred copies
+  FK.blurPick = (id, b = 0) => { // [lowerImg, upperImg, mix]: the two nearest levels of [0, ...manifest "blur"]
     const a = need(id), lv = [[0, a.el], ...(a.bl || [])];
-    if (o.blur > 0 && lv.length < 2) throw new Error('plate has no blur copies: ' + id);
-    const b = FK.clamp(o.blur || 0, 0, lv[lv.length - 1][0]);
+    if (b > 0 && lv.length < 2) throw new Error('plate has no blur copies: ' + id);
+    b = FK.clamp(b, 0, lv[lv.length - 1][0]);
     let i = 0; while (i < lv.length - 2 && b >= lv[i + 1][0]) i++;
-    const P = cover(g, lv[i][1], id, o), pa = g.globalAlpha, nx = lv[i + 1] || lv[i];
-    const m = nx === lv[i] ? 0 : (b - lv[i][0]) / (nx[0] - lv[i][0]);
-    if (m > 0.01) {
-      g.globalAlpha = pa * m; g.drawImage(nx[1], P.x, P.y, P.w * P.s, P.h * P.s); g.globalAlpha = pa;
-    }
-    return { ...P, el: a.el };
+    const nx = lv[i + 1] || lv[i];
+    return [lv[i][1], nx[1], nx === lv[i] ? 0 : (b - lv[i][0]) / (nx[0] - lv[i][0])];
+  };
+  FK.plate = (g, id, o = {}) => { // o.blur (px) crossfades the two nearest blur copies
+    const [lo, hi, m] = FK.blurPick(id, o.blur), P = cover(g, lo, id, o), pa = g.globalAlpha;
+    if (m > 0.01) { g.globalAlpha = pa * m; g.drawImage(hi, P.x, P.y, P.w * P.s, P.h * P.s); g.globalAlpha = pa; }
+    return { ...P, el: need(id).el, blur: o.blur || 0 };
   };
   FK.clip = (g, id, t, o = {}) => {
     const a = need(id), n = (o.from || 0) + Math.floor(t * (o.rate ?? a.m.fps) + 1e-6);
     return cover(g, a.frames[FK.clamp(n, 0, a.frames.length - 1)], id, { ...o, cover: o.zoom });
   };
-  const rgb = c => [1, 3, 5].map(i => parseInt(c.length < 5 ? c[(i + 1) >> 1].repeat(2) : c.substr(i, 2), 16));
+  const rgb = c => (Array.isArray(c) ? c
+    : [1, 3, 5].map(i => parseInt(c.length < 5 ? c[(i + 1) >> 1].repeat(2) : c.substr(i, 2), 16)));
   const tints = new Map();
   const tinted = (key, im, c, a = 0.5, mode = 'multiply') => { // alpha kept: transparent pixels are never veiled
     const k = [key, c, a, mode].join('|'), mul = mode === 'multiply';
     if (!tints.has(k)) {
-      const r = document.createElement('canvas'), w = (r.width = im.naturalWidth), h = (r.height = im.naturalHeight);
+      const r = document.createElement('canvas'), w = (r.width = im.naturalWidth || im.width);
+      const h = (r.height = im.naturalHeight || im.height);
       const x = r.getContext('2d');
       x.drawImage(im, 0, 0); x.globalCompositeOperation = mode;
       x.fillStyle = mul ? `rgb(${rgb(c).map(v => Math.round(255 + (v - 255) * a))})` : c;
@@ -112,6 +128,21 @@
     return tints.get(k);
   };
   FK.rgb = rgb; FK.tinted = tinted; FK.need = need;
+  FK.img = id => { if (!need(id).el) throw new Error('asset is not an image: ' + id); return A[id]; };
+  FK.cyc = id => { if (!need(id).frames) throw new Error('asset is not a cycle: ' + id); return A[id]; };
+  FK.rimmed = (key, im, lx, ly, k, c) => { // thin edge of the sprite facing (lx, ly), k sprite px thick
+    const kk = [key, 'rim', lx, ly, k, c].join('|'), n = Math.hypot(lx, ly) || 1;
+    if (!tints.has(kk)) {
+      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, r = FK.mk(w, h), x = r.getContext('2d');
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-out';
+      x.drawImage(im, (-lx / n) * k, (-ly / n) * k);
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, w, h); tints.set(kk, r);
+    }
+    return tints.get(kk);
+  };
+  FK.place = (g, x, y, o = {}) => { // translate, rotate, scale (flip) g: the caller wraps it in save/restore
+    g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
+  };
   FK.shadow = (g, x, y, w, h, o = {}) => { // soft multiply ellipse
     const [R, G, B] = rgb(o.c || '#2b2a55'), a = o.a ?? 0.4, gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
     for (const [s, f] of [[0, 1], [0.55, 0.55], [1, 0]]) gr.addColorStop(s, `rgba(${R},${G},${B},${a * f})`);
@@ -121,14 +152,18 @@
   FK.sprite = (g, id, x, y, o = {}) => {
     const a = need(id), f = o.frame || 0, base = a.frames ? a.frames[f] : a.el;
     const w = base.naturalWidth, h = base.naturalHeight;
-    const ax = o.ax ?? (o.fx ?? a.m.fx ?? 0.5) * w, ay = o.ay ?? (o.fy ?? a.m.fy ?? 1) * h;
+    const ax = o.ax ?? (o.fx != null ? o.fx * w : a.m.ax ?? (a.m.fx ?? 0.5) * w); // manifest ax, ay = px
+    const ay = o.ay ?? (o.fy != null ? o.fy * h : a.m.ay ?? (a.m.fy ?? 1) * h);
     if (o.shadow) FK.shadow(g, x, y, o.shadow.w, o.shadow.h, { a: o.shadow.a });
-    g.save(); g.translate(x, y);
-    if (o.rot) g.rotate(o.rot);
-    g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
+    g.save(); FK.place(g, x, y, o);
     if (o.a != null) g.globalAlpha = o.a;
     if (o.op) g.globalCompositeOperation = o.op;
+    if (o.blur > 0.3) g.filter = `blur(${o.blur}px)`; // live filter, device px
     g.drawImage(o.tint ? tinted(id + '#' + f, base, o.tint.c, o.tint.a, o.tint.mode) : base, -ax, -ay);
+    if (o.rim) { // rim {dx, dy, k=3, c, a=.6}: edge facing (dx, dy), screened on
+      g.filter = 'none'; g.globalCompositeOperation = 'screen'; g.globalAlpha = (o.a ?? 1) * (o.rim.a ?? 0.6);
+      g.drawImage(FK.rimmed(id + '#' + f, base, o.rim.dx, o.rim.dy, o.rim.k || 3, o.rim.c || '#fff1c0'), -ax, -ay);
+    }
     g.restore();
     return { ax, ay, w, h };
   };
@@ -136,17 +171,19 @@
     g.save(); g.globalCompositeOperation = l.mode || 'multiply'; g.globalAlpha = l.a ?? 1;
     g.fillStyle = l.c; g.fillRect(0, 0, W, H); g.restore();
   });
-  FK.vignette = (g, a = 0.35, size = 0.55) => {
-    const gr = g.createRadialGradient(W / 2, H / 2, H * size, W / 2, H / 2, H * 1.15);
+  FK.vignette = (g, a = 0.35, size = 0.55, outer = H * 1.15) => { // cut 10 used outer 1250
+    const gr = g.createRadialGradient(W / 2, H / 2, H * size, W / 2, H / 2, outer);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${a})`);
     g.save(); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
   };
   const drawShot = (gx, s, T) => {
-    cur = s; gx.save(); gx.beginPath(); gx.rect(0, 0, W, H); gx.clip();
+    FK.shotNow = cur = s; gx.save(); gx.beginPath(); gx.rect(0, 0, W, H); gx.clip();
     SHOTS[s.id].draw(gx, T - s.start, (T - s.start) / (s.end - s.start), FK);
+    if (FK.afterShot) FK.afterShot(gx, s, T - s.start); // film hook: grade etc. inside the same clip/save
     gx.restore();
   };
-  FK.renderT = T => {
+  FK.renderT = T => { // with init({shot}): that shot alone on black, T = shot-local seconds
+    if (ONLY) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return drawShot(g, ONLY, ONLY.start + T); }
     const r = FK.shotAt(TL, T), f = FK.fadeAlpha(TL, T);
     g.clearRect(0, 0, W, H);
     if (r.prev) {

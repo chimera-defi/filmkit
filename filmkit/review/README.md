@@ -7,6 +7,11 @@ Reviewers judge strips, not the playing video, so the strips are the evidence. R
 | `strip.py ref.mp4 cut.mp4 out.jpg` | reference vs cut, whole film, stacked: rhythm and palette order |
 | `strip.sh in.mp4 t0 t1 fps out.jpg [cols] [w]` | one window with timestamps burned in; 2 fps for the whole film in 11 s chunks, 4-6 fps for a beat, 10-30 fps for a single action |
 | `camcheck.py in.mp4 timeline.json out.jpg` | first | last frame of every shot with a grid; a fixed background feature on different cells means the camera moved |
+| `same.py A B --times 1,2 [--map tA:tB]` | port parity: mean abs RGB diff of frames of two videos or stills; exit 1 above `--tol` |
+| `pops.py film.mp4 --timeline t.json` | one-frame pops: frame-diff series, cuts must spike, dissolves must not, any other spike is a POP; `--dense`, `--crop`, `--sheet` |
+| `cues.py track.wav timeline.json` | audio onset vs timeline cue time; `--stills film.mp4 dir` adds the picture at each cue |
+| `continuity.py film.mp4 timeline.json boxes.json --out dir` | Lab drift per shot group and per crop set (delta E), contact strips |
+| `blind.py spec.json --out dir --reviewers a,b` | blind strip packs: shuffled labels per reviewer, no names or times, key in `KEY.json` |
 | `review_tmpl.txt` | one reviewer prompt with `{STORY}`, `{REFERENCE_NOTES}`, `{CHECKLIST}`, `{PREVIOUS_FINDINGS}`, `{IMAGES}`; fill with sed or Python, save as `rN_prompt.txt` |
 | `reviewers.sh N prompt.txt [dir]` | launch haiku, opus, fable in the background; `reviewers.sh N --done [dir]` prints each verdict |
 

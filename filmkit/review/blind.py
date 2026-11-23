@@ -1,0 +1,53 @@
+"""Blind strip packs: per reviewer, cuts under shuffled labels A, B, C..., tiles of beats, cut pairs, reference.
+Usage: python3 -m filmkit.review.blind spec.json --out dir --reviewers fable,opus,haiku [--seed 11]
+spec: {"cuts": {name: {"video","beats": {beat:[t0,t1]},"cuts":[t,...]}}, "tiles": {beat or "_film": {"fps","cols","w"}},
+ "reference": {"video","fps"}}. Writes dir/<reviewer>/<label>_<beat>.jpg, _film.jpg, _cuts.jpg, ref.jpg, README.txt; the
+label->cut mapping goes only to dir/KEY.json. No times are drawn on tiles. Jpgs are written with metadata stripped."""
+import sys, json, argparse, os, random, subprocess, tempfile, math
+import numpy as np
+from PIL import Image
+from filmkit.review.same import probe, frame
+
+def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True)
+
+def tile(video, t0, t1, cfg, out):
+    n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
+    ff("-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", video, "-vf", f"fps={cfg['fps']},scale={cfg['w']}:-2,tile={cfg['cols']}x{rows}",
+       "-frames:v", "1", "-map_metadata", "-1", out)
+
+def pairs(video, times, w, out):
+    fps = float(eval(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                              "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip())); p = 1 / fps
+    rows = [np.hstack([frame(video, max(0, t - p / 2), w), frame(video, t + p / 2, w)]) for t in times]
+    with tempfile.TemporaryDirectory() as d:
+        Image.fromarray(np.vstack(rows)).save(os.path.join(d, "x.png")); ff("-i", os.path.join(d, "x.png"), "-map_metadata", "-1", out)
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="blind", description=__doc__.split("\n")[0])
+    p.add_argument("spec"); p.add_argument("--out", required=True); p.add_argument("--reviewers", required=True); p.add_argument("--seed", type=int, default=11)
+    o = p.parse_args(argv); spec = json.load(open(o.spec)); names = list(spec["cuts"]); tiles = spec.get("tiles", {})
+    dflt = {"fps": 4, "cols": 8, "w": 320}; key, used = {}, set()
+    for rv in o.reviewers.split(","):
+        rng = random.Random(f"{o.seed}:{rv}"); perm = names[:]
+        for _ in range(200):
+            rng.shuffle(perm)
+            if tuple(perm) not in used or len(used) >= math.factorial(len(names)): break
+        used.add(tuple(perm)); labels = {chr(65 + i): n for i, n in enumerate(perm)}; key[rv] = labels
+        d = os.path.join(o.out, rv); os.makedirs(d, exist_ok=True); files = []
+        for lb, n in labels.items():
+            c = spec["cuts"][n]; v = c["video"]; dur = probe(v)[2]
+            for beat, (t0, t1) in c.get("beats", {}).items():
+                tile(v, t0, t1, tiles.get(beat, dflt), os.path.join(d, f"{lb}_{beat}.jpg")); files.append(f"{lb}_{beat}.jpg: {lb}, beat {beat}")
+            if "_film" in tiles: tile(v, 0, dur, tiles["_film"], os.path.join(d, f"{lb}_film.jpg")); files.append(f"{lb}_film.jpg: {lb}, whole film")
+            if c.get("cuts"):
+                pairs(v, c["cuts"], tiles.get("_film", dflt)["w"], os.path.join(d, f"{lb}_cuts.jpg"))
+                files.append(f"{lb}_cuts.jpg: {lb}, one row per cut: last frame before | first frame after")
+        r = spec.get("reference")
+        if r: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"], "w": tiles.get("_film", dflt)["w"]},
+                   os.path.join(d, "ref.jpg")); files.append("ref.jpg: the reference film, whole duration")
+        open(os.path.join(d, "README.txt"), "w").write(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n" + "\n".join(files) + "\n")
+        print(rv, "->", len(files), "files")
+    json.dump(key, open(os.path.join(o.out, "KEY.json"), "w"), indent=1)
+    return 0
+
+if __name__ == "__main__": sys.exit(main())

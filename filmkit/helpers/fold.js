@@ -18,7 +18,7 @@
   };
   // o: src (card canvas/image), k (screen px per src px), cycle (sprite id), bs (sprite scale), flip, by (sprite feet
   // below the card centre), feet (px the sprite anchor sits above its feet), sh (shade of halves, crease dark, crease
-  // light as 'r,g,b'), sha/shc (contact shadow), t (flap: the cycle runs at 12 fps once folded)
+  // light as 'r,g,b'), sha/shc (contact shadow), step (squash poses held on 4 steps), t (flap: the cycle runs at 12 fps once folded)
   FK.fold = (g, x, y, u, o) => {
     const { src, k = 1, bs = 0.8, sh = ['80,70,60', '170,165,155', '40,36,32', '240,238,232'] } = o;
     const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, E = FK.ease;
@@ -47,7 +47,8 @@
       const d = u - 0.7, e = 1 + 0.06 * Math.exp(-d * 22) * Math.cos(d * 70);
       // squash keys end where the settle curve starts, so nothing pops at u = 0.7
       const SQ = [[0, [0.4, 0.5]], [0.33, [0.85, 1.2]], [0.67, [1.28, 0.85]], [1, [1.06, 1 / 1.06]]];
-      const st = u < 0.7 ? FK.keys(SQ, pop) : [e, 1 / e];
+      const SQ4 = [[0.4, 0.5], [0.85, 1.2], [1.28, 0.85], [1.1, 1.05]]; // o.step: the same poses held on 4 steps (on twos feel)
+      const st = u >= 0.7 ? [e, 1 / e] : o.step ? SQ4[Math.min(3, Math.floor(pop * 4))] : FK.keys(SQ, pop);
       const n = (FK.A[o.cycle].frames || []).length || 1, fr = o.t != null && u >= 1 ? Math.floor(o.t * 12) % n : 0;
       FK.sprite(g, o.cycle, x, y + (o.by ?? 8 * k) - (o.feet || 0) * st[1],
         { sx: bs * st[0], sy: bs * st[1], flip: !!o.flip, frame: fr, a: FK.clamp(pop * 2.2) });
