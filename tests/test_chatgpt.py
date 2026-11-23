@@ -12,6 +12,8 @@ class Parse(unittest.TestCase):
     def test_errors(self):
         for t in ["only header\n", "H\nno colon here\n", "H\na: x\na: y\n"]:
             with self.assertRaises(ValueError): C.parse(t)
+        for t in ["H\na: x [attach /p.png] and y\n", "H\na: x [attach]\n"]:
+            with self.assertRaises(ValueError): C.parse(t)
     def test_brief_keeps_rules(self):
         b = C.brief("H.", [dict(name="n1", prompt="p", attach=[])], chat="https://chatgpt.com/c/x")
         for s in ["STOP composer", "Never select, clear", "SENT <name>", "H. p " + C.DELIVER, "https://chatgpt.com/c/x", C.SEL["image"], C.REDELIVER]:

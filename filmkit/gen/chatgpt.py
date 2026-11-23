@@ -3,7 +3,7 @@ python3 -m filmkit.gen.chatgpt REQUESTS --out DIR [--chat URL] [--dry]
 REQUESTS: line 1 is the style header sent with every request; then one 'name: prompt' per line, optionally ending in
 '[attach /abs/a.png /abs/b.jpg]' to upload files with that request. '#' lines are comments.
 Prints only 'name -> path, size, PASS|HAZE' or 'name -> FAILED: reason'. Recipe: recipes/chatgpt-images.md."""
-import argparse, os, re, subprocess, sys, time
+import argparse, os, pathlib, re, subprocess, sys, time
 COLLECT = os.path.expanduser("~/.claude/skills/operator-chrome/collect_sheet.py")
 INBOX = os.environ.get("CHATGPT_INBOX", "<host-path>")
 DELIVER = "Deliver the PNG to claude through Agent Host (control-files inbox)."
@@ -18,7 +18,7 @@ def parse(text):
     reqs = []
     for l in lines[1:]:
         m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[attach\s+([^\]]+)\])?", l)
-        if not m: raise ValueError(f"bad request line: {l[:60]}")
+        if not m or "[attach" in m[2]: raise ValueError(f"bad request line (attach goes last, with paths): {l[:60]}")
         reqs.append(dict(name=m[1], prompt=m[2], attach=m[3].split() if m[3] else []))
     names = [r["name"] for r in reqs]
     if len(set(names)) != len(names): raise ValueError("duplicate names")
@@ -58,22 +58,24 @@ def assign(sent, files):
 def main(argv=None):
     a = argparse.ArgumentParser(); a.add_argument("requests"); a.add_argument("--out", required=True)
     a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
-    head, reqs = parse(open(a.requests).read()); b = brief(head, reqs, a.chat)
+    head, reqs = parse(pathlib.Path(a.requests).read_text()); b = brief(head, reqs, a.chat)
     if a.dry: print(b); return
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
-    r = subprocess.run(["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low"] + [x for d in dirs for x in ("--add-dir", d)]
-                       + ["--allowedTools", "mcp__claude-in-chrome__*", "Bash(date:*)"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
-    log = r.stdout
+    cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", *[x for d in dirs for x in ("--add-dir", d)],
+           "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)
+    try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs)); log = r.stdout
+    except subprocess.TimeoutExpired as e: log = (e.stdout or b"").decode(); print("worker timed out")   # TimeoutExpired keeps bytes
+    pathlib.Path(a.out, "chatgpt_worker.log").write_text(log)
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     for m in re.finditer(r"^(STOP .*|FAIL .*)$", log, re.M): print(m[1])
     files = [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f))) for d, _, fs in os.walk(INBOX) for f in fs
              if f.endswith(".png") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
-    got = assign(sent, files); os.makedirs(a.out, exist_ok=True)
+    got = assign(sent, files)
     for q in reqs:
         n = q["name"]
         if n not in got: print(f"{n} -> FAILED: no inbox PNG"); continue
-        c = subprocess.run([sys.executable, COLLECT, "--src", got[n], "--name", n + ".png", "--out", a.out], capture_output=True, text=True).stdout
-        m = re.search(r"size=(\(\d+, \d+\)).*?(PASS|HAZE)", c)
-        print(f"{n} -> {os.path.join(a.out, n + '.png')}, {m[1] if m else '?'}, {m[2] if m else c.strip()[:80]}")
+        c = subprocess.run([sys.executable, COLLECT, "--src", got[n], "--name", n + ".png", "--out", a.out], capture_output=True, text=True)
+        m = re.search(r"size=(\(\d+, \d+\)).*?(PASS|HAZE)", c.stdout)
+        print(f"{n} -> {os.path.join(a.out, n + '.png')}, {m[1]}, {m[2]}" if c.returncode == 0 and m else f"{n} -> FAILED: {(c.stderr or c.stdout).strip()[-80:]}")
 
 if __name__ == "__main__": main()
