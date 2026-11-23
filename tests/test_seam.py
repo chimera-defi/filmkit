@@ -55,5 +55,20 @@ class Seam(unittest.TestCase):
         self.assertGreater(b[9, 35:55, 68:86].mean(), 220)    # patch held, shifted 4 px with the set
         self.assertLess(b[9, 35:55, 60:62].mean(), 60)       # left of the shifted patch is background again
 
+    def test_hold_from_later_frame_keeps_warm(self):
+        """a smear on frames 3-8 is painted with clean frame 10, but a warm hand inside the polygon stays"""
+        fr = []
+        for i in range(12):
+            f = np.zeros((108, 192, 3), np.uint8); f[..., 2] = 160; f[..., 1] = 90                   # cool lake
+            if 3 <= i <= 8: f[40:50, 40:120] = 235                                                  # white smear
+            if i <= 6: f[60:80, 50:70] = (240, 200, 160)                                            # warm hand, leaves at 7
+            fr.append(f)
+        write(self.d / "a.mp4", fr)
+        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--hold", "2", "--src", "10", "--until", "10",
+                   "--poly", "20,30;150,30;150,90;20,90", "--keep-warm", "40"])
+        b = read(self.d / "b.mp4")
+        self.assertLess(b[5, 42:48, 60:100].mean(), 140)          # smear gone
+        self.assertGreater(b[5, 64:76, 54:66, 0].mean(), 220)     # hand kept
+
 if __name__ == "__main__":
     unittest.main()
