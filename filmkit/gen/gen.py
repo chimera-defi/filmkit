@@ -50,10 +50,12 @@ class Gen:
     """gen = Gen(cap=2.5); gen.image('k1', prompt, refs=[...], quality=4.5); gen.video('k1', prompt, image=path)
     cap (USD): a call is refused BEFORE it is submitted when the log total plus `est` (what this call may cost) would
     pass the cap. A paid call is only logged after it returns, so pass an honest `est` for costly calls."""
-    def __init__(self, provider=None, out="out", log="cost.log", cap=None):
+    def __init__(self, provider=None, out="out", log=None, cap=None):
         self.cap = cap
         self.p = provider or ApiMart(); self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
-        self.log = pathlib.Path(log); self._lock = threading.Lock()
+        # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
+        self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
+        self.log = pathlib.Path(self.log); self._lock = threading.Lock()
     def _record(self, tag, model, cost, note=""):
         with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
     def _wait(self, tid, timeout, every):

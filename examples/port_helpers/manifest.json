@@ -1,5 +1,10 @@
-{"helpers": ["particles", "wind", "birds", "splash"],
- "images": {"scene": {"file": "assets/scene.png"}, "reed": {"file": "assets/reed.png", "fx": 0.5, "fy": 1}},
- "cycles": {"bird": {"frames": ["assets/bird_0.png", "assets/bird_1.png", "assets/bird_2.png"], "fps": 12,
-                     "fx": 0.5, "fy": 0.97, "faces": "right", "wheels": [[40, 70, 14], [90, 70, 14]]}},
- "clips": {}}
+{"helpers": ["flight", "clipfx", "water", "rigid", "wheel"],
+ "images": {
+  "scene": {"file": "assets/scene.png"},
+  "train": {"file": "assets/train.png"},
+  "reed": {"file": "assets/reed.png", "fx": 0.5, "fy": 1}},
+ "cycles": {
+  "bird": {"frames": ["assets/bird_0.png", "assets/bird_1.png", "assets/bird_2.png"], "fps": 10, "fx": 0.5, "fy": 0.8},
+  "bike": {"frames": ["assets/bike_0.png", "assets/bike_1.png"], "fps": 6, "fx": 0.5, "fy": 1, "faces": "right",
+           "wheels": [[50, 120, 34], [170, 120, 34]], "stride": 220}},
+ "clips": {"take": {"file": "assets/take.mp4", "fps": 24}}}

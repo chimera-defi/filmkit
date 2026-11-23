@@ -8,7 +8,10 @@ One page. Problem -> tool: `INDEX.md`. The details live in `recipes/cut9-method.
 python3 -m filmkit new myfilm --seconds 8   # from this repo's root: timeline, manifest, shots/open.js, art/, scripts
 ```
 The example shot is procedural (no art needed), so `bash myfilm/render.sh` works at once. The film dir's scripts call
-this checkout by absolute path and can be run from anywhere.
+this checkout by absolute path and can be run from anywhere. `--size 1920x1080 --fps 30` set the canvas (the example scales);
+a film made from a worktree keeps calling that worktree until `python3 -m filmkit repoint myfilm [--kit PATH]`.
+Art from an earlier film: `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors).
+What a shot can draw from code alone, layer by layer: `examples/code_only`.
 Write the finish line first (duration, look, "three reviewers PASS on the same render"), then the shots and cues in
 `timeline.json` (`python3 -m filmkit.timeline myfilm/timeline.json` validates gaps, overlaps, files, cues).
 
@@ -24,6 +27,8 @@ Look at every keyframe at full size before spending on video. Outputs are cached
 Camera move over the still (free) -> code motion in the compositor (free) -> a video clip only where code reads fake.
 `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast, $0.14 per 8 s), then play it as a clip layer
 (`manifest.json` "clips", `FK.clip`) so code keeps timing, camera and overlays. Register art in `manifest.json` "images".
+A take with a one-frame pose swap or a move held on threes: `python3 -m filmkit.cut.seam take.mp4 fixed.mp4 --between 59 60`
+(chain pairs for threes; `--hard x,y,w,h` on eyes). Check with `filmkit.review.pops`.
 
 ## 4. Render
 `bash myfilm/render.sh` (3 parallel chunks, frame-count checked) -> `myfilm/out/film.mp4`; `bash myfilm/audio/make.sh`
@@ -35,6 +40,8 @@ The film's scripts call the kit checkout they were made from; `FILMKIT=/path/to/
 ## 5. Strip review
 `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` -> `review/strip.jpg` (4 fps, timestamps) and, with a
 reference, `review/compare.jpg`. Read them yourself first, then the three-reviewer loop: `filmkit/review/README.md`.
+Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.review.continuity` (palette jumps at cuts),
+`filmkit.review.cues` on the effects stem (sound on cue).
 
 ## 6. Publish
 `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4`

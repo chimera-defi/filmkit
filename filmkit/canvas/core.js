@@ -15,8 +15,8 @@
     : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], t))
       : Object.fromEntries(Object.keys(a).map(k => [k, mix(a[k], b[k], t)])));
   const prog = (t, t0, t1, e = 'linear') => fn(e)(clamp((t - t0) / (t1 - t0)));
-  const e = (name, t) => fn(name)(clamp(t)); // eased 0..1 value of a name or function
-  const lerpLog = (a, b, t) => a * Math.pow(b / a, t); // zoom-style interpolation
+  const lerpLog = (a, b, t) => a * Math.pow(b / a, t); // zoom-style: equal ratios per step
+  const e = (name, t) => fn(name)(clamp(t));
   const onTwos = (t, fps = 12) => Math.floor(t * fps + 1e-6) / fps;
   function keys(track, t) { // [[time, value, easeOfSegmentStartingHere?], ...]; holds both ends
     if (t <= track[0][0]) return track[0][1];
@@ -79,7 +79,7 @@
     const s = TL.shots[0], ef = TL.end_fade;
     let a = 0;
     if (s.in && s.in.type === 'fade') a = clamp(1 - (T - s.start) / s.in.dur);
-    if (ef) a = Math.max(a, clamp((T - ef.start) / ef.dur));
+    if (ef) a = Math.max(a, clamp((T - (ef.start ?? TL.duration - ef.dur)) / ef.dur)); // start defaults to duration - dur
     return a;
   }
   function cue(TL, name, shotId) {
@@ -88,7 +88,7 @@
     if (shotId && !sh) throw new Error('no shot ' + shotId);
     return TL.cues[name] - (sh ? sh.start : 0);
   }
-  const FK = { clamp, lerp, ease, prog, e, lerpLog, onTwos, keys, hash, rand, noise, spline, camMatrix, apply,
+  const FK = { clamp, lerp, lerpLog, e, ease, prog, onTwos, keys, hash, rand, noise, spline, camMatrix, apply,
     shotAt, fadeAlpha, cue, fn, mix };
   if (typeof module !== 'undefined' && module.exports) module.exports = FK;
   if (typeof window !== 'undefined') window.FK = Object.assign(window.FK || {}, FK);

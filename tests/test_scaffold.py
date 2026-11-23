@@ -3,9 +3,7 @@ import os, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image, ImageStat
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-def _no_pw():
-    r = subprocess.run(["node", "-e", "require(process.env.PW||'playwright')"], capture_output=True)
-    return None if r.returncode == 0 else "playwright not resolvable (set PW)"
+from pwskip import no_pw as _no_pw
 
 class Scaffold(unittest.TestCase):
     @classmethod
@@ -33,7 +31,8 @@ class Scaffold(unittest.TestCase):
     def test_refuses_option_as_name(self):  # `new --help` used to create a directory called --help
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", "--help"], cwd=self.tmp.name, capture_output=True,
                            env={**os.environ, "PYTHONPATH": str(ROOT)})
-        self.assertNotEqual(r.returncode, 0); self.assertFalse((pathlib.Path(self.tmp.name) / "--help").exists())
+        self.assertIn("usage", (r.stdout + r.stderr).decode().lower())
+        self.assertFalse((pathlib.Path(self.tmp.name) / "--help").exists())
 
     def test_refuses_non_empty_dir(self):
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(self.d)], cwd=ROOT, capture_output=True)

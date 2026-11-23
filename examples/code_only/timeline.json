@@ -1,0 +1,4 @@
+{"fps": 30, "w": 1920, "h": 1080, "duration": 18,
+ "shots": [{"id": "layers", "start": 0, "end": 18, "draw": "shots/layers.js", "in": {"type": "fade", "dur": 0.4}}],
+ "end_fade": {"dur": 0.6},
+ "cues": {"sky": 0, "hills": 2, "lake": 4, "meadow": 6, "train": 8, "bird": 10, "air": 12, "light": 14, "grade": 16}}

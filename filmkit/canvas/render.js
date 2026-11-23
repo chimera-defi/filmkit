@@ -1,6 +1,7 @@
 // node render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg (--from S --to S --n 6 | --times a,b)
-//   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID (alone; shots/ID.js,
-//   --t / --times shot-local)]  (Playwright: $PW, browser: $CHROME)
+//   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
+//   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
+//   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
 const path = require('path'), fs = require('fs'), http = require('http'), cp = require('child_process');
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -12,17 +13,17 @@ const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
-  const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.from, c.to, c.vf]), clips = {};
-  for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps]);
+  const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]), clips = {};
+  for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
-  for (const [id, file, r, from, to, vf] of todo) { // from/to: seconds kept (cut A..B of a take); vf: filters first
+  for (const [id, file, r, vf, from, to] of todo) { // from/to: seconds of the take kept (cut A..B)
     const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = DIR + '/' + file, st = fs.statSync(mp4);
-    const stamp = `${st.size}:${st.mtimeMs}:${r}:${from}:${to}:${vf || ''}`, tmp = d + '.tmp';
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
+    const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : ''), tmp = d + '.tmp';
     if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
       fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
-      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', (vf ? vf + ',' : '') + 'fps=' + r, '-q:v', '2',
+      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''), '-q:v', '2',
         tmp + '/%05d.jpg']);
       fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); fs.writeFileSync(d + '.stamp', stamp);
     }
@@ -69,8 +70,8 @@ const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', St
   const page = await browser.newPage(), b64 = d => Buffer.from(d.split(',')[1], 'base64');
   page.on('console', m => m.type() === 'error' && console.error('[page]', m.text()));
   await page.goto(`http://127.0.0.1:${srv.address().port}/filmkit/canvas/page.html`);
-  await page.evaluate(([s, shot]) => FK.init({ scale: s, shot }), [scale, A.shot === true ? undefined : A.shot]);
-  if (A.lock) await page.evaluate(() => { if (FK.clipfx) FK.clipfx.lock = true; FK.locked = true; }); // clip camera moves off
+  await page.evaluate(([s, k, shot]) => { FK.lock = k; return FK.init({ scale: s, shot }); },
+    [scale, !!A.lock, A.shot === true ? undefined : A.shot]);
   try {
     if (A.still) {
       const T = +(A.t || 0); await page.evaluate(T => FK.load(T, T), T);

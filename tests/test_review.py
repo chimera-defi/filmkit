@@ -1,6 +1,6 @@
 import json, os, shutil, subprocess, tempfile, unittest, wave
 import numpy as np
-from filmkit.review import same, pops, cues, continuity, blind
+from filmkit.review import same, pops, continuity, blind
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg missing")
 class Review(unittest.TestCase):
@@ -29,25 +29,18 @@ class Review(unittest.TestCase):
         self.assertEqual(same.main([self.a, self.a, "--times", "0.3,2"]), 0)
         self.assertEqual(same.main([self.a, self.b, "--times", "0.3,2"]), 1)
 
-    def test_pops(self):
-        out = f"{self.d}/p.json"
-        self.assertEqual(pops.main([self.a, "--timeline", self.tl, "--fps", "10", "--out", out]), 1)
-        j = json.load(open(out))
-        self.assertEqual([c["cut"] for c in j["cuts"]], [1.5]); self.assertTrue(j["cuts"][0]["pass"])
-        self.assertTrue(any(abs(p["t"] - 0.8) < 0.11 for p in j["pops"]))
-        self.assertTrue(all(0.7 < p["t"] < 0.95 for p in j["pops"]))
+    def test_pops_cut_check_and_cue_events(self):  # kit additions to main's pops: "cuts" verdicts, --near events
+        r = pops.analyse(self.a, self.tl)
+        self.assertEqual([(c["shot"], c["ok"]) for c in r["cuts"]], [("s2", True)])
+        self.assertTrue(r["flags"] and all(0.75 < f["t"] < 0.95 for f in r["flags"]))   # the white flash at 0.8 s
+        r = pops.analyse(self.a, self.tl, near=0.45)                                   # cue k1 at 0.5 s
+        self.assertEqual(r["flags"], []); self.assertEqual({e["cue"] for e in r["events"]}, {"k1"})
 
-    def test_cues(self):
-        out = f"{self.d}/c.json"; self.assertEqual(cues.main([self.wav, self.tl, "--out", out]), 0)
-        for r in json.load(open(out))["cues"]: self.assertLess(abs(r["delta"]), 0.03)
-
-    def test_continuity(self):
-        bx = f"{self.d}/bx.json"; o = f"{self.d}/cont"
-        json.dump({"crops": {"c": [{"shot": "s1", "t": 0.2, "box": [0, 0, 40, 40]}, {"shot": "s1", "t": 0.3, "box": [10, 10, 40, 40]},
-                                   {"shot": "s2", "t": 0.2, "box": [0, 0, 40, 40]}]}, "limits": {"dE": 15}}, open(bx, "w"))
-        self.assertEqual(continuity.main([self.a, self.tl, bx, "--out", o]), 1)
-        r = json.load(open(f"{o}/continuity.json"))["crops"]["c"]
-        self.assertEqual([x["pass"] for x in r], [True, True, False]); self.assertTrue(os.path.exists(f"{o}/c.jpg"))
+    def test_continuity_crop_distance(self):  # kit addition to main's continuity: delta E per crop set
+        o = f"{self.d}/crops.jpg"   # boxes in 1080p px; the test video is 160x90
+        r = continuity.sheet(self.a, {"c": [[0.2, 0, 0, 480, 480], [0.3, 120, 120, 480, 480], [1.7, 0, 0, 480, 480]]}, o)
+        d = r["c"]["dE"]; self.assertEqual(d[0], 0); self.assertLess(d[1], 5); self.assertGreater(d[2], 15)
+        self.assertTrue(r["c"]["flag"]); self.assertTrue(os.path.exists(o))
 
     def test_blind(self):
         sp = f"{self.d}/sp.json"; o = f"{self.d}/blind"

@@ -16,6 +16,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - `QUICKSTART.md`: a new film dir in one command (`python3 -m filmkit new NAME`), six steps, technique and cost tables.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
+- `examples/code_only`: every layer a shot can draw from code alone, switched on one at a time with captions.
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
   splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s shot using every feature.
 - `docs/DESIGN.md`: model routing from our bench (`filmkit.gen.route`), costs, the ffmpeg edit path.
@@ -83,7 +84,14 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
 - Rigid objects (trains, cars, boats) morph in video-model clips, and more keyframes do not fix it: veo first+last-frame mode always
   renders 8 s and invents in between (cut 10, 3 probes: a second train, or a restart of the whole approach). Code the object along measured geometry (camera fitted to the
   plate, sprite drawn in true perspective) over an empty plate; generate only what deforms. `recipes/rigid-vehicle.md`.
-- Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops.
+- Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops (`render.js --lock`).
+- A generated take with a one-frame pose swap or a move held on threes: repair it with `filmkit.cut.seam` (flow in-betweens,
+  `--hard` box on eyes), never with a frame `map` that holds frames (cut 10 hid a pop that way and showed a see-through sleeve).
+  A costume detail the take dissolves (cut 11: a rolled sleeve, 9 frames): `seam --hold` keeps it from the last good frame, moved
+  with the set's drift; check a strip of every 4th frame for a frozen-patch look.
+- Porting a shot from an older engine: `docs/PORTING.md`, and prove it with a still-diff against the old render (mean <= 3/255,
+  no 240x180 block above 6/255) before changing anything; a missing haze band or form shadow shows as blocks of 13-16.
+- Automated checks before any reviewer round: `filmkit.review.pops`, `.continuity`, `.cues` (on the effects stem).
 - Image generation through the operator's Chrome (`operator-chrome/chatgpt-images.md`) only when asked and
   signed in.
 - Reviewers on three models can all hit a usage limit at once: check limits before a review round.

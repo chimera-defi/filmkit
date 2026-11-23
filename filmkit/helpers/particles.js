@@ -17,13 +17,32 @@
     }
     g.restore();
   };
-  FK.motes = (g, t, o = {}) => { // lighter-blend dust that drifts and twinkles
+  const dots = {}; // soft mote: radial gradient dot, cached per colour ('rgba(r,g,b,1)')
+  const dot = c => dots[c] || (dots[c] = (() => {
+    const k = FK.mk(64, 64), x = k.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, c); r.addColorStop(0.35, c.replace(/[\d.]+\)$/, '.45)')); r.addColorStop(1, c.replace(/[\d.]+\)$/, '0)'));
+    x.fillStyle = r; x.fillRect(0, 0, 64, 64); return k;
+  })());
+  FK.motes = (g, t, o = {}) => { // lighter-blend dust that drifts and twinkles; soft: true = glowing dots that wander (cut 10 look)
+    if (o.soft) return softMotes(g, t, o);
     const { n = 30, seed = 2, rect = [0, 0, 1920, 1080], vx = 8, vy = -6, size = [1.5, 4], c = '#fff3c4', a = 0.6 } = o;
     g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = c;
     for (let i = 0; i < n; i++) {
       const [x, y, sp, ph, r] = spot(i, seed, t, rect, vx, vy);
       g.globalAlpha = a * (0.5 + 0.5 * Math.sin(t * 2 * sp + ph));
       g.beginPath(); g.arc(x, y, size[0] + (size[1] - size[0]) * r, 0, TAU); g.fill();
+    }
+    g.restore();
+  };
+  const softMotes = (g, t, o) => { // c must be 'rgba(r,g,b,1)'
+    const { n = 20, seed = 1, rect = [0, 0, 1920, 1080], vx = 14, vy = -9, size = [3, 9], c = 'rgba(255,244,200,1)', a = 0.7 } = o;
+    const [rx, ry, rw, rh] = rect, H = FK.hash, N = FK.noise;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const sp = 0.5 + H(i, seed + 2), z = size[0] + (size[1] - size[0]) * H(i, seed + 5);
+      const x = ((H(i, seed) * rw + vx * sp * t + N(t * 0.5 + i * 9, i, seed) * 30) % rw + rw) % rw + rx;
+      const y = ((H(i, seed + 1) * rh + vy * sp * t + N(t * 0.4 + i * 5, i + 3, seed) * 24) % rh + rh) % rh + ry;
+      g.globalAlpha = a * (0.5 + 0.5 * Math.sin(t * 2 + i * 1.9)); g.drawImage(dot(c), x - z, y - z, 2 * z, 2 * z);
     }
     g.restore();
   };
@@ -43,25 +62,6 @@
       if (py > y + 3 && tau > 0.15) continue;
       g.globalAlpha = Math.min(1, (1 - q) * 1.8); g.beginPath();
       g.arc(x + Math.cos(ang) * sp * 0.6 * tau, py, (0.05 + 0.04 * h(i, 7)) * r * (1 - q * 0.5), 0, TAU); g.fill();
-    }
-    g.restore();
-  };
-  const dots = {}, dot = c => dots[c] || (dots[c] = (() => { // soft radial blob, c = 'rgba(r,g,b,1)'
-    const k = FK.mk(64, 64), x = k.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, c); r.addColorStop(0.35, c.replace(/[\d.]+\)$/, '.45)')); r.addColorStop(1, c.replace(/[\d.]+\)$/, '0)'));
-    x.fillStyle = r; x.fillRect(0, 0, 64, 64); return k;
-  })());
-  const hardMotes = FK.motes; // motes({soft: true, n=20, seed=1, vx=14, vy=-9, size=[3,9], c='rgba(r,g,b,1)', a=.7}) = old soft blobs
-  FK.motes = (g, t, o = {}) => {
-    if (!o.soft) return hardMotes(g, t, o);
-    const { n = 20, seed = 1, rect = [0, 0, 1920, 1080], vx = 14, vy = -9, size = [3, 9], c = 'rgba(255,244,200,1)', a = 0.7 } = o;
-    const [rx, ry, rw, rh] = rect, H = FK.hash, N = FK.noise;
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) {
-      const sp = 0.5 + H(i, seed + 2), z = size[0] + (size[1] - size[0]) * H(i, seed + 5);
-      const x = ((H(i, seed) * rw + vx * sp * t + N(t * 0.5 + i * 9, i, seed) * 30) % rw + rw) % rw + rx;
-      const y = ((H(i, seed + 1) * rh + vy * sp * t + N(t * 0.4 + i * 5, i + 3, seed) * 24) % rh + rh) % rh + ry;
-      g.globalAlpha = a * (0.5 + 0.5 * Math.sin(t * 2 + i * 1.9)); g.drawImage(dot(c), x - z, y - z, 2 * z, 2 * z);
     }
     g.restore();
   };
