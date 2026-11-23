@@ -2,6 +2,10 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## cut 12 (2026-11-23)
+- `filmkit import` takes clips, and `SRC=DST` imports another film's entry under this film's name.
+- `cut.seam --hold A --src S --keep-warm D`: paint a smear out with a later clean frame while a hand passing through stays.
+
 ## 2026-11-23 (cut 11 A/B closed: one of each tool)
 The second run's branch, on top of main, now keeps only what main did not already have. Removed as duplicates:
 - `filmkit.art` (use `filmkit import`, which gained `--shots PATH` and `--keep`), `filmkit.cut.tween` (use `cut.seam`),

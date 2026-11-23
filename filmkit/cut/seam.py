@@ -10,6 +10,10 @@ python3 -m filmkit.cut.seam IN.mp4 OUT.mp4 --between A B [--between A B ...] [--
                  to the end), shifted by the drift of the --track box (phase correlation against
                  frame A; pick a box of static set, not the moving character). For a costume detail the take dissolves (cut 11:
                  a rolled sleeve that went see-through for 9 frames while the window post slid in front of it).
+  --src S        take the held pixels from frame S instead of A (any frame, also a later clean one: cut 12 painted out a
+                 smear the take left over the lake on frames 63-91 with frame 95, where the hand had left the shot).
+  --keep-warm D  inside the polygon, keep the current frame where red exceeds blue by more than D (skin over a cool set),
+                 with its outline (mask grown 9 px), so a hand passing through the held area stays.
 Frames are read and written as PNG through ffmpeg; the output is x264 4:4:4 (a 4:2:0 re-encode darkens saturated art about
 1.2/255 per pass), keeps the input fps and has no audio. Check the result with
 `python3 -m filmkit.review.pops` and a 30 fps crop strip; flow in-betweens smear on large turns (keep B - A <= 6).
@@ -53,16 +57,21 @@ def drift(a, b):
     y, x = np.unravel_index(r.argmax(), r.shape); h, w = r.shape
     return int(x if x < w / 2 else x - w), int(y if y < h / 2 else y - h)
 
-def hold(frames, A, B, poly, track):
-    """frames A+1..B-1 get frame A's pixels inside poly, moved by the drift of the track box."""
-    src = Image.open(frames[A]).convert("RGB"); W, H = src.size
+def hold(frames, A, B, poly, track, S=None, warm=None):
+    """frames A+1..B-1 get frame S's (default A) pixels inside poly, moved by the drift of the track box; with warm,
+    pixels of the current frame where R - B > warm (and 9 px around them) are left alone."""
+    src = Image.open(frames[A if S is None else S]).convert("RGB"); W, H = src.size
     m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).polygon(poly, fill=255); m = m.filter(ImageFilter.GaussianBlur(2))
     gray = lambda im: np.asarray(im.convert("L"), dtype=float)
     x, y, w, h = track or (0, 0, W, H); ref = gray(src)[y:y + h, x:x + w]; out = []
     for i in range(A + 1, B):
         im = Image.open(frames[i]).convert("RGB"); dx, dy = drift(gray(im)[y:y + h, x:x + w], ref)
-        mv = (1, 0, -dx, 0, 1, -dy)
-        im.paste(src.transform((W, H), Image.AFFINE, mv), (0, 0), m.transform((W, H), Image.AFFINE, mv)); im.save(frames[i])
+        mv = (1, 0, -dx, 0, 1, -dy); mi = m.transform((W, H), Image.AFFINE, mv)
+        if warm is not None:
+            a = np.asarray(im, dtype=int); k = Image.fromarray(((a[..., 0] - a[..., 2]) > warm).astype(np.uint8) * 255)
+            k = k.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2))
+            mi = Image.fromarray((np.asarray(mi, dtype=float) * (1 - np.asarray(k, dtype=float) / 255)).astype(np.uint8))
+        im.paste(src.transform((W, H), Image.AFFINE, mv), (0, 0), mi); im.save(frames[i])
         out.append((dx, dy))
     return out
 
@@ -76,6 +85,8 @@ def main(argv=None):
     ap.add_argument("--poly", help="x,y;x,y;... polygon in take px (with --hold)")
     ap.add_argument("--track", help="x,y,w,h box of static set used to follow the take's drift (with --hold)")
     ap.add_argument("--until", type=int, help="first frame NOT held (default: end of take)")
+    ap.add_argument("--src", type=int, help="frame whose pixels are held (default: --hold A); may be later than A")
+    ap.add_argument("--keep-warm", type=int, help="leave current-frame pixels with R - B above this (skin) un-held")
     a = ap.parse_args(argv)
     fps = fps_of(a.inp)
     with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +101,8 @@ def main(argv=None):
         if a.hold is not None:
             if not a.poly: sys.exit("--hold needs --poly")
             poly = [tuple(float(v) for v in q.split(",")) for q in a.poly.split(";")]
-            d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None)
+            d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None,
+                     a.src, a.keep_warm)
             print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
         ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: 4:2:0 darkens
     print(f"{a.out}: {len(frames)} frames at {fps:g} fps; in-betweens {a.between}")

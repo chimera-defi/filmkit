@@ -1,7 +1,8 @@
 """python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: copy images/cycles into
 FILM_DIR/art/ and merge them into FILM_DIR/manifest.json. --shots PATH (a shot file or a dir of them) takes the ids
 from the `assets: [...]` lists there. --keep refuses (exit 1, nothing written) when an id or file is already in the
-film with other content, instead of replacing it.
+film with other content, instead of replacing it. Clips are imported too. An id may be SRC=DST to take another
+film's entry under this film's name (e.g. clip_boy_close=boy_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
 import json, pathlib, re, shutil, sys
@@ -33,14 +34,16 @@ def import_art(src, film, ids=(), all_=False, keep=False):
     dm = json.loads(mp.read_text()) if mp.exists() else {}
     groups = sm.get("groups", {})
     want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
+    ren = dict(i.split("=", 1) for i in ids if "=" in i)
     for i in ids:
+        i = i.split("=", 1)[0]
         want += groups[i]["members"] if i in groups else [i]
     missing, done, todo = [], 0, []
     for i in dict.fromkeys(want):
-        kind = "images" if i in sm.get("images", {}) else "cycles" if i in sm.get("cycles", {}) else None
+        kind = next((k for k in ("images", "cycles", "clips") if i in sm.get(k, {})), None)
         if not kind:
             missing.append(f"{i}: not in manifest"); continue
-        e = _conv(sm[kind][i]); files = [e["file"]] if kind == "images" else e["frames"]
+        e = _conv(sm[kind][i]); files = e["frames"] if kind == "cycles" else [e["file"]]
         try:
             rel = [_rel(f) for f in files]
         except ValueError as x:
@@ -48,15 +51,16 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
             missing += [f"{i}: missing {sd / f}" for f in gone]; continue
-        if kind == "images":
-            e["file"] = f"art/{rel[0]}"
-        else:
+        if kind == "cycles":
             e["frames"] = [f"art/{f}" for f in rel]
+        else:
+            e["file"] = f"art/{rel[0]}"
         diff = [f for f in rel if (film / "art" / f).exists()
                 and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
-        if keep and (diff or dm.get(kind, {}).get(i, e) != e):
+        d = ren.get(i, i)
+        if keep and (diff or dm.get(kind, {}).get(d, e) != e):
             missing.append(f"{i}: already in the film with other content (--keep)"); continue
-        todo += rel; dm.setdefault(kind, {})[i] = e
+        todo += rel; dm.setdefault(kind, {})[d] = e
     if keep and missing:
         for m in missing:
             print("ERROR", m, file=sys.stderr)
