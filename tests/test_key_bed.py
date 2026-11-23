@@ -20,21 +20,6 @@ class KeyBed(unittest.TestCase):
         b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
         self.assertEqual(b.getpixel((17, 10))[3], 255); self.assertLess(c.getpixel((17, 10))[3], 170)
         self.assertEqual(c.getpixel((40, 10)), (236, 180, 150, 255))
-    def test_tween(self):
-        """In-betweens replace the held frames of a stepped take; key frames and length stay."""
-        import subprocess, shutil
-        from filmkit.cut import tween
-        if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg")
-        d = pathlib.Path(tempfile.mkdtemp())
-        for i in range(10):                                   # a square that jumps 12 px every 3rd frame
-            f = Image.new("RGB", (160, 96), (40, 60, 90)); f.paste((230, 200, 80), (20 + 12 * (i // 3), 30, 52 + 12 * (i // 3), 62))
-            f.save(d / f"{i:02d}.png")
-        subprocess.run(["ffmpeg", "-v", "error", "-framerate", "24", "-i", str(d / "%02d.png"), "-crf", "4", "-pix_fmt", "yuv420p",
-                        str(d / "a.mp4")], check=True)
-        s0 = tween.scan(str(d / "a.mp4")); self.assertEqual(tween.tween(str(d / "a.mp4"), str(d / "b.mp4"), 0, 9), 10)
-        s1 = tween.scan(str(d / "b.mp4")); self.assertEqual(len(s1), 10)
-        self.assertLess(s0[1], .05); self.assertGreater(s0[3], 1)             # held, then a jump
-        self.assertLess(max(s1[1:]), .8 * max(s0[1:])); self.assertGreater(min(s1[1:]), .1)   # every frame moves a little
     def test_bed(self):
         b = audio.bed("wind", 2.0); self.assertEqual(len(b), 2 * audio.SR); self.assertGreater(max(map(abs, b)), 0.01)
         self.assertLess(abs(b[0]), 0.01)

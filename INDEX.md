@@ -7,12 +7,11 @@ Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's roo
 | **start and plan** | |
 | a new film dir that renders at once | `python3 -m filmkit new NAME [--seconds S] [--size 1920x1080] [--fps 30] [--kit PATH]` (template in `filmkit/template/`) |
 | a film dir moved, or the kit checkout changed | `python3 -m filmkit repoint FILM [--kit PATH]` (rewrites the kit path in render.sh, review/strip.sh, audio/make.sh) |
-| reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all]` (engine `ax, ay` -> `fx, fy`); `python3 -m filmkit.art SRC_MANIFEST --into FILM --shots SRC/shots` picks the ids the shot files name |
+| reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` -> `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |
 | the order of work for a whole film | `recipes/cut9-method.md`; skill `code-animation` |
-| an older film (own engine) moved onto the kit, proven unchanged | `recipes/port-old-film.md` (`filmkit.port`, `filmkit.art`, `review.same`); name map `docs/PORTING.md` |
-| a small film that is 100 % code, one technique switched on at a time | `examples/layers` (flat -> parallax -> shading -> particles -> camera -> grade; has tests) |
+| an older film (own engine) moved onto the kit, proven unchanged | `recipes/port-old-film.md` (`filmkit.port`, `filmkit import --shots`, `review.same`); name map `docs/PORTING.md` |
 | one timeline for picture, sound and validation | `filmkit/timeline.py` (`validate`, `cue`; `python3 -m filmkit.timeline T.json`) |
 | camera, cuts, focus, depth and colour rules | skill `cinematic-grammar` |
 | **generate** | |
@@ -40,9 +39,7 @@ Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's roo
 | faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`; `cut9-method.md` step 5 |
 | a clip upscaled or sharpened at extraction; a bad stretch held or skipped | manifest clip `"vf"`; `FK.clip(..., {map})`, `P.n`, `FK.clipN` |
 | a pose that jumps in one frame, or a take held on threes, inside a generated clip | `python3 -m filmkit.cut.seam IN OUT --between A B [--hard box]` (flow in-betweens; output 4:4:4); a detail the take dissolves: `--hold A --poly ... --track box` |
-| the same, kept to one box of the frame (a head; the hand stays on threes) | `python3 -m filmkit.cut.tween` (`--scan` finds the stepped stretch, `--box`) |
-| code owns the timing of a generated take (landing on a cue) | helper `clipfx`: `FK.clipfx.frame(g, id, t, {rate: 0, map})` |
-| cut 10's own splash and train calls, for a film ported from it | helpers `splash` (`FK.splashes`), `vehicle` (`FK.vehicle`); new films use `water` and `rigid` |
+| code owns the timing of a generated take (landing on a cue) | `FK.clip(g, id, t, {rate: 0, map: () => frame})` (core) |
 | stills with camera moves and clips, cut by ffmpeg only (no canvas) | `filmkit.cut.render` + `filmkit/cut/camera.py` |
 | motion on an interactive web page, not a film | `skills/code-animation/live-web-page.md` |
 | **render, sound, finish** | |
@@ -60,5 +57,6 @@ Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's roo
 | did a port or a kit change move any pixel | `python3 -m filmkit.review.same A B --times 1,2 [--map new:old] [--tol 2]` |
 
 Helpers are opt-in, by name in the project's `manifest.json`: `"helpers": ["look", "rail", "fold", "face", "particles", "flight",
-"clipfx", "water", "rigid", "wheel", "puppet", "splash", "vehicle"]`; film-only code goes in `"libs": ["lib/x.js"]`. Moving a film from the cut 9/10 engine: [docs/PORTING.md](docs/PORTING.md).
+"clipfx", "water", "rigid", "wheel", "puppet"]`; film-only code goes in `"libs": ["lib/x.js"]`. Moving a film from the cut 9/10 engine: [docs/PORTING.md](docs/PORTING.md).
+What two leads on one film taught us (pass limits, control twin, own-pack bias): [docs/LESSONS-cut11-ab.md](docs/LESSONS-cut11-ab.md).
 What changed and when: [CHANGELOG.md](CHANGELOG.md).

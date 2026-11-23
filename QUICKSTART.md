@@ -62,11 +62,11 @@ Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.revi
 | rack focus | pre-blurred plate copies (manifest `"blur"`) | `FK.plate({blur})`, `FK.blurred` |
 | water, petals, splash, dust | shimmer strips, particles pure in t | `FK.water`, helper `particles` |
 | does it match the reference? | strips side by side, 3 blind reviewers | `filmkit/review` |
-| a generated take reads as pose swaps (moves "on threes") | in-betweens for the stepped stretch, code picks the frame | `filmkit.cut.tween`, `FK.clipfx.frame` (helper `clipfx`) |
+| a generated take reads as pose swaps (moves "on threes") | in-betweens for the stepped stretch, code picks the frame | `filmkit.cut.seam`, `FK.clip(.., {rate: 0, map})` |
 | is the new cut really better? | pop scan with a control, blind ranking with a twin | `filmkit.review.pops`, `filmkit.review.blind` |
 | an older film on its own engine | port with no visual change, prove it, then improve | `recipes/port-old-film.md` |
 Helpers are opt-in: list them in `manifest.json` `"helpers": ["look", "rail", ...]`; film-only code in `"libs"`.
-A small complete film that is 100 % code and switches its techniques on one by one: `examples/layers`.
+A small complete film that is 100 % code and switches its layers on one by one: `examples/code_only`.
 
 ## Costs (bench, `filmkit/gen/models.json`; `route.pick(kind, min_quality)` picks the cheapest that passes)
 | kind | model | quality /5 | cost | note |
