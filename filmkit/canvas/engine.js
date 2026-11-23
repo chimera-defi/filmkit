@@ -43,6 +43,10 @@
       if (!/^[a-z]+$/.test(h)) throw new Error('bad helper name ' + h);
       await load(document.createElement('script'), `/filmkit/helpers/${h}.js`);
     }
+    for (const l of m.libs || []) { // film-local scripts (paths inside the film dir), after helpers, before shots
+      if (/^\/|(^|\/)\.\.(\/|$)|\\/.test(l)) throw new Error('bad lib path ' + l);
+      await load(document.createElement('script'), '/' + l);
+    }
     for (const s of TL.shots) {
       if (s.draw) await load(document.createElement('script'), '/' + s.draw); else SHOTS[s.id] = builtin(s);
     }
@@ -76,7 +80,7 @@
     return A[id];
   };
   FK.at = name => FK.cue(TL, name, cur.id);
-  FK.camera = (g, c) => ({
+  FK.camera = (g, c) => (FK.lock && (c = { t: c.t }), { // render.js --lock: identity camera, for evidence stills
     layer(d, fn, o) { g.save(); g.transform(...FK.camMatrix(c, d, o, W, H)); fn(g); g.restore(); },
     toScreen: (d, x, y, o) => FK.apply(FK.camMatrix(c, d, o, W, H), x, y),
   });
@@ -92,9 +96,14 @@
     }
     return { ...P, el: a.el };
   };
-  FK.clip = (g, id, t, o = {}) => {
+  FK.clipN = (id, t, o = {}) => { // source frame index shown at t: from + floor(t * rate), then o.map, clamped
     const a = need(id), n = (o.from || 0) + Math.floor(t * (o.rate ?? a.m.fps) + 1e-6);
-    return cover(g, a.frames[FK.clamp(n, 0, a.frames.length - 1)], id, { ...o, cover: o.zoom });
+    return FK.clamp(o.map ? o.map(n) : n, 0, a.frames.length - 1);
+  };
+  FK.clip = (g, id, t, o = {}) => { // zoom >= 1 and fx/fy clamped (cover) so no clip edge shows; dx, dy after the clamp
+    if (FK.lock) o = { ...o, zoom: 1, fx: 0.5, fy: 0.5, dx: 0, dy: 0 };
+    const n = FK.clipN(id, t, o);
+    return { ...cover(g, need(id).frames[n], id, { ...o, cover: Math.max(1, o.zoom || 1) }), n };
   };
   const rgb = c => [1, 3, 5].map(i => parseInt(c.length < 5 ? c[(i + 1) >> 1].repeat(2) : c.substr(i, 2), 16));
   const tints = new Map();
@@ -118,17 +127,35 @@
     g.save(); g.globalCompositeOperation = 'multiply'; g.translate(x, y); g.scale(1, h / w);
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, w / 2, 0, 7); g.fill(); g.restore();
   };
+  FK.place = (g, x, y, o = {}) => { // translate, rotate, scale (flip mirrors x): the transform FK.sprite uses
+    g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
+  };
+  const rims = new Map(); // rim light: the sprite's edge facing (lx, ly), k px thick in sprite px, filled with c
+  FK.rimmed = (key, im, lx, ly, k = 3, c = '#fff1c0') => {
+    const kk = [key, lx, ly, k, c].join('|');
+    if (!rims.has(kk)) {
+      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, n = Math.hypot(lx, ly) || 1;
+      const r = FK.mk(w, h), x = r.getContext('2d');
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-out'; x.drawImage(im, -lx / n * k, -ly / n * k);
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, w, h); rims.set(kk, r);
+    }
+    return rims.get(kk);
+  };
+  // o: s|sx,sy, rot, flip, a, op, frame, fx,fy|ax,ay, tint {c,a,mode}, shadow {w,h,a}, blur (live px), rim {dx,dy,k,c,a}
   FK.sprite = (g, id, x, y, o = {}) => {
     const a = need(id), f = o.frame || 0, base = a.frames ? a.frames[f] : a.el;
     const w = base.naturalWidth, h = base.naturalHeight;
     const ax = o.ax ?? (o.fx ?? a.m.fx ?? 0.5) * w, ay = o.ay ?? (o.fy ?? a.m.fy ?? 1) * h;
     if (o.shadow) FK.shadow(g, x, y, o.shadow.w, o.shadow.h, { a: o.shadow.a });
-    g.save(); g.translate(x, y);
-    if (o.rot) g.rotate(o.rot);
-    g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
+    g.save(); FK.place(g, x, y, o);
     if (o.a != null) g.globalAlpha = o.a;
     if (o.op) g.globalCompositeOperation = o.op;
+    if (o.blur > 0.3) g.filter = `blur(${o.blur}px)`;
     g.drawImage(o.tint ? tinted(id + '#' + f, base, o.tint.c, o.tint.a, o.tint.mode) : base, -ax, -ay);
+    if (o.rim) {
+      const r = o.rim; g.filter = 'none'; g.globalCompositeOperation = 'screen'; g.globalAlpha = (o.a ?? 1) * (r.a ?? 0.6);
+      g.drawImage(FK.rimmed(id + '#' + f, base, r.dx, r.dy, r.k || 3, r.c || '#fff1c0'), -ax, -ay);
+    }
     g.restore();
     return { ax, ay, w, h };
   };

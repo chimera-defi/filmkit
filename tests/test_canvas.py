@@ -11,8 +11,8 @@ def can_render():
     chrome = os.environ.get("CHROME") or "/usr/bin/google-chrome"
     if not pathlib.Path(chrome).exists():
         return f"no browser at {chrome} (set CHROME)"
-    r = subprocess.run(["node", "-e", "require(process.env.PW||'playwright')"], capture_output=True)
-    return None if r.returncode == 0 else "playwright not resolvable (set PW)"
+    from pwskip import no_pw
+    return no_pw()
 
 SKIP = can_render()
 THRESH, TILE = 1.5, 6  # clean: mean 0.66, worst 120x67 tile 2.0. Mutation check: haze drawn at device width gave

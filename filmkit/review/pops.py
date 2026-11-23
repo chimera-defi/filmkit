@@ -1,0 +1,79 @@
+"""Pop finder: per-frame diffs; flags a frame whose diff towers over the median of its +-20 neighbours
+in the same shot (pose swap, one-frame jump).
+Usage: python -m filmkit.review.pops VIDEO --timeline T.json [--box x,y,w,h] [--k 3] [--floor F]
+       [--only a,b] [--json out.json]
+box is in 1080p px (scaled to the video). Exit 0 always; --strict exits 1 when anything is flagged."""
+import sys, json, subprocess, argparse
+import numpy as np
+
+def probe(video):
+    o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                 "stream=width,height,r_frame_rate", "-of", "csv=p=0", video]).decode().split(",")
+    n, d = o[2].split("/")
+    return int(o[0]), int(o[1]), float(n) / float(d)
+
+def read_gray(video, width=480, rgb=False):
+    """All frames as uint8 (N,h,w) gray or (N,h,w,3) rgb at reduced width."""
+    W, H, _ = probe(video)
+    w, h = width, int(round(width * H / W / 2)) * 2
+    fmt, c = ("rgb24", 3) if rgb else ("gray", 1)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-vf", f"scale={w}:{h}", "-f", "rawvideo",
+        "-pix_fmt", fmt, "-"],
+                         capture_output=True, check=True).stdout
+    a = np.frombuffer(raw, np.uint8)
+    return a.reshape(-1, h, w, 3) if rgb else a.reshape(-1, h, w)
+
+def diffs(g, box=None):
+    g = g.astype(np.float32)
+    if box:
+        sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
+        x, y, w, h = box
+        g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+    return np.abs(np.diff(g, axis=0)).mean(axis=(1, 2))  # d[i] = diff between frame i and i+1
+
+def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None):
+    _, _, fps = probe(video)
+    g = read_gray(video, width)
+    d = diffs(g, box)
+    shots = json.load(open(timeline))["shots"]
+    cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c
+    cutset = {c - 1 for c in cuts}
+    flags, med = [], {}
+    for s in shots:
+        if only and s["id"] not in only: continue
+        a, b = int(round(s["start"] * fps)), int(round(s["end"] * fps))
+        idx = [i for i in range(a, min(b, len(d) + 1) - 1) if i not in cutset and i >= a]
+        if not idx: continue
+        med[s["id"]] = float(np.median(d[idx]))
+        for i in idx:
+            nb = [j for j in idx if abs(j - i) <= 20 and abs(j - i) > 1]  # local baseline: +-20 frames, same shot
+            m = float(np.median(d[nb])) if nb else med[s["id"]]
+            if d[i] > max(k * m, floor):
+                flags.append(dict(t=round((i + 1) / fps, 3), frame=i + 1, value=round(float(d[i]), 2), shot=s["id"],
+                                  ratio=round(float(d[i]) / max(m, 1e-6), 1)))
+    around = {shots[j + 1]["id"]: [round(float(x), 2) for x in d[max(c - 4, 0):c + 3]] for j, c in enumerate(cuts)}
+    step = max(int(round(fps * 0.2)), 1)
+    slow = np.abs(g[step:].astype(np.float32) - g[:-step]).mean(axis=(1, 2))
+    return dict(fps=fps, flags=flags, median=med, around_cuts=around, slow5fps=[round(float(x),
+        2) for x in slow[::step]])
+
+def main(argv=None):
+    p = argparse.ArgumentParser(); p.add_argument("video"); p.add_argument("--timeline", required=True)
+    p.add_argument("--box"); p.add_argument("--k", type=float, default=3.0); p.add_argument("--floor", type=float,
+        default=1.0)
+    p.add_argument("--only"); p.add_argument("--json"); p.add_argument("--strict", action="store_true")
+    a = p.parse_args(argv)
+    box = [float(v) for v in a.box.split(",")] if a.box else None
+    r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None)
+    print(f"fps {r['fps']:.2f}  flags {len(r['flags'])}  (k={a.k}, floor={a.floor}, box={box})")
+    print("   t(s)  frame  value  ratio  shot")
+    for f in r["flags"]: print(f"{f['t']:7.2f} {f['frame']:6d} {f['value']:6.2f} {f['ratio']:6.1f}  {f['shot']}")
+    print("diffs around cuts (3 before .. 3 after):")
+    for s, v in r["around_cuts"].items():
+        print(f"  {s:10s}", v)
+    sl = r["slow5fps"]
+    print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
+    if a.json: json.dump(r, open(a.json, "w"), indent=1)
+    return 1 if a.strict and r["flags"] else 0
+
+if __name__ == "__main__": sys.exit(main())
