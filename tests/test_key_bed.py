@@ -41,3 +41,16 @@ class Cells(unittest.TestCase):
         self.assertAlmostEqual(c2["scale"], 0.5)                                  # fixed scale for a sheet whose cell 0 is not full-body
         im = Image.new("RGB", (8, 8), (255, 0, 255)); im.putpixel((4, 4), (200, 100, 30)); im.putpixel((3, 4), (255, 70, 255))   # distance 70 == tol
         im.save(d / "e.png"); key.key(d / "e.png", d / "e_out.png", trim=False); self.assertTrue((d / "e_out.png").exists())
+
+    def test_align_feet_on_hind_paw(self):
+        from filmkit.cut import cells
+        d = pathlib.Path(tempfile.mkdtemp()); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
+        ref.paste((100, 60, 20, 255), (20, 60, 32, 80)); ref.paste((200, 100, 30, 255), (10, 10, 110, 60)); ref.save(d / "ref.png")
+        sh = Image.new("RGB", (400, 100), (255, 0, 255))
+        for i, hx in enumerate((10, 30, 22, 40)):                              # same fox, hind paw planted at a different x per cell
+            sh.paste((200, 100, 30), (i * 100 + 5, 10, i * 100 + 95, 70)); sh.paste((100, 60, 20), (i * 100 + hx, 70, i * 100 + hx + 12, 95))
+        sh.save(d / "s.png")
+        c = cells.build(d / "s.png", d, "a", cols=4, rows=1, ref=d / "ref.png", scale=1.0, align=d / "ref.png", alignfx=0.5)
+        hind = [cells.contacts(Image.open(f))[0] - c["fx"] * Image.open(f).width for f in c["frames"]]
+        self.assertLess(max(hind) - min(hind), 1.5, hind)                      # hind paw on one anchor-relative x in every cell
+        self.assertGreater(max(abs(v) for v in c["align_dx"]), 5)              # and the shift was needed

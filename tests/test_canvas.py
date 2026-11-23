@@ -81,6 +81,24 @@ class CanvasRender(unittest.TestCase):
         st = ImageStat.Stat(Image.open(out).convert("L"))
         self.assertEqual(Image.open(out).size, (640, 360)); self.assertGreater(st.stddev[0], 3)
 
+    def test_cast_shadow_follows_alpha_silhouette(self):
+        """FK.castShadow: a two-lobed sprite (two discs, empty gap) throws two lobes, flattened (squash) and not an ellipse over the gap."""
+        proj = self.tmp / "cast"; (proj / "shots").mkdir(parents=True, exist_ok=True)
+        sp = Image.new("RGBA", (200, 100), (0, 0, 0, 0)); d = Image.new("RGBA", (60, 60), (255, 120, 0, 255))
+        m = Image.new("L", (60, 60), 0); from PIL import ImageDraw; ImageDraw.Draw(m).ellipse((0, 0, 59, 59), fill=255); d.putalpha(m)
+        sp.paste(d, (10, 20), d); sp.paste(d, (130, 20), d); sp.save(proj / "two.png")
+        (proj / "manifest.json").write_text('{"images": {"two": {"file": "two.png", "fx": 0.5, "fy": 0.5}}, "cycles": {}, "clips": {}}')
+        (proj / "timeline.json").write_text('{"fps": 30, "w": 640, "h": 360, "duration": 1.0, "shots": [{"id": "c", "start": 0, "end": 1.0, "draw": "shots/c.js"}]}')
+        (proj / "shots" / "c.js").write_text("FK.shot({id: 'c', assets: ['two'], draw(g) { g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 360);"
+                                             " FK.castShadow(g, 'two', 320, 200, {s: 1, squash: 0.3, blur: 1, a: 1}); } });")
+        out = self.tmp / "cast.png"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj), "--still", str(out), "--t", "0.2"], check=True, capture_output=True)
+        im = Image.open(out).convert("L"); dark = im.point(lambda v: 255 if v < 120 else 0); box = dark.getbbox()
+        self.assertIsNotNone(box, "no shadow drawn")
+        self.assertLess((box[3] - box[1]) / (box[2] - box[0]), 0.35)            # flattened onto the ground
+        self.assertLess(im.getpixel((320, 200)), 255 + 1); self.assertGreater(im.getpixel((320, 200)), 200)   # the gap between lobes stays lit
+        self.assertLess(im.getpixel((320 - 70, 200)), 90); self.assertLess(im.getpixel((320 + 70, 200)), 90)  # both lobes are dark
+
     def test_sheet(self):
         out = self.tmp / "sheet.jpg"
         subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--sheet", str(out),

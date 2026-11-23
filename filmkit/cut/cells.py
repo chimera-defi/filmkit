@@ -20,24 +20,42 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
     xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
     return min(xs), max(xs)
 
+def contacts(im, frac=0.08, gap=6):
+    """x centres (px) of the foot contact patches: runs of opaque columns in the bottom `frac` of the sprite, left to right."""
+    import numpy as np
+    a = np.array(im.getchannel("A")) > 128; ys = np.where(a.any(1))[0]; h = ys[-1] - ys[0] + 1
+    cols = np.where(a[max(ys[0], ys[-1] - max(2, int(h * frac))):ys[-1] + 1].any(0))[0]
+    runs = np.split(cols, np.where(np.diff(cols) > gap)[0] + 1)
+    return [float(r.mean()) for r in runs if len(r)]
+
+def align_dx(im, fx, ref, rfx, which=0):
+    """Horizontal shift (px, + = right) that puts contact patch `which` (0 = hind paw, -1 = front) of `im` on the same anchor-relative
+    x as in `ref`. A fox that stops keeps its hind paw planted, so the pose cells must not slide it."""
+    return round((contacts(ref)[which] - rfx * ref.width) - (contacts(im)[which] - fx * im.width))
+
 def _bb(im): return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
 
-def _to_ref(cells, outdir, name, ref, scale=None):
+def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     """Pose cells (head dip, turn) registered to an existing cycle: cell 0 is scaled to the reference frame's width (or by `scale`, e.g. the `scale` a sibling sheet printed, when cell 0 is not a full-body pose) and put on
     its bottom-left, every other cell keeps its place relative to cell 0 (the model keeps hind legs fixed), one shared canvas."""
     b0 = _bb(cells[0]); sc = scale or ref.width / (b0[2] - b0[0]); rw, rh = ref.size
     cells = [c.resize((round(c.width * sc), round(c.height * sc)), Image.LANCZOS) for c in cells]
     b0 = _bb(cells[0]); ox, oy = -b0[0], rh - b0[3]                      # shift that puts cell 0's bbox bottom-left at (0, rh)
+    dxs = [0] * len(cells)
+    if align is not None:                                                 # per-cell x shift so planted paws coincide with the align image's
+        for i, c in enumerate(cells):
+            cv = Image.new("RGBA", (rw + 2 * c.width, c.height)); cv.paste(c, (ox + c.width, 0), c)   # cell on a canvas with its anchor at rw/2 + width
+            dxs[i] = align_dx(cv, (rw / 2 + c.width) / cv.width, align, alignfx)
     bs = [_bb(c) for c in cells]
-    x0 = min(0, min(b[0] + ox for b in bs)); y0 = min(0, min(b[1] + oy for b in bs))
-    x1 = max(rw, max(b[2] + ox for b in bs)); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
+    x0 = min(0, min(b[0] + ox + dxs[i] for i, b in enumerate(bs))); y0 = min(0, min(b[1] + oy for b in bs))
+    x1 = max(rw, max(b[2] + ox + dxs[i] for i, b in enumerate(bs))); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
     for i, c in enumerate(cells):
-        cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox - x0, oy - y0), c)
+        cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox + dxs[i] - x0, oy - y0), c)
         f = pathlib.Path(outdir) / f"{name}_{i}.png"; cv.save(f); files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
-    return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc}
+    return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
-def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None):
+def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5):
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
     for r in range(rows):
         for c in range(cols):
@@ -45,7 +63,8 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
             sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False)
             cells.append(_ground(Image.open(t).convert("RGBA")))
     if ref:
-        return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale)
+        return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale,
+                       Image.open(align).convert("RGBA") if align else None, alignfx)
     box = None
     for im in cells:
         b = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
@@ -60,4 +79,5 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
 
 if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
-    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None), indent=1))
+    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
+                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5))), indent=1))

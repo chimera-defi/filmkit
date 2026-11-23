@@ -22,4 +22,17 @@
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${px * Math.hypot(m.a, m.b)}px)`;
     g.drawImage(tmp, 0, 0); g.restore();
   };
+  // cast shadow from a sprite's own alpha silhouette: FK.castShadow(g, id, x, y, {s, rot, flip, frame, squash .3, skew 0, blur 4, a .45, c})
+  // (x, y) = where the sprite's anchor touches the ground; the silhouette is flattened onto the ground (squash), sheared (skew = sun
+  // direction), blurred, multiplied. Alpha-aware: the shadow has the leaf's lobes, nothing outside them.
+  FK.castShadow = (g, id, x, y, o = {}) => {
+    const a = FK.need(id), f = o.frame || 0, base = a.frames ? a.frames[f] : a.el, w = base.naturalWidth, h = base.naturalHeight;
+    const ax = (o.fx ?? a.m.fx ?? 0.5) * w, ay = (o.fy ?? a.m.fy ?? 1) * h, sil = FK.tinted(id + '#sil' + f, base, o.c || '#1c1422', 1, 'source-atop');
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = o.a ?? 0.45;
+    FK.blurred(g, o.blur ?? 4, c => {
+      c.translate(x, y); c.transform(1, 0, o.skew || 0, o.squash ?? 0.3, 0, 0); if (o.rot) c.rotate(o.rot);
+      c.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1); c.drawImage(sil, -ax, -ay);
+    });
+    g.restore();
+  };
 })();
