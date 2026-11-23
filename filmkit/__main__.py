@@ -1,6 +1,7 @@
 """python -m filmkit new NAME [--seconds 2] [--size 1280x720] [--fps 30]: a ready film dir (timeline, one shot, art/,
 render, audio, review). `python -m filmkit.art` imports art from an older film's manifest.
-Files come from filmkit/template/; scripts in the film dir call this film-kit checkout by absolute path."""
+Files come from filmkit/template/; scripts in the film dir call this film-kit checkout by absolute path, or the one in
+$FILMKIT when that is set (a moved kit, or another worktree)."""
 import json, pathlib, sys
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
@@ -29,7 +30,7 @@ def new(name, seconds=2.0, size="1280x720", fps=30):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if len(a) < 2 or a[0] != "new":
+    if len(a) < 2 or a[0] != "new" or a[1].startswith("-"):   # `new --help` used to make a directory called --help
         sys.exit(__doc__)
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
     new(a[1], float(opt("--seconds", 2.0)), opt("--size", "1280x720"), opt("--fps", 30))

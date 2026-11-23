@@ -12,6 +12,29 @@ class KeyBed(unittest.TestCase):
         self.assertLessEqual(size[0], 44); self.assertEqual(out.getpixel((size[0] // 2, size[1] // 2))[3], 255)
         Image.new("RGB", (10, 10), (9, 9, 9)).save(d / "c.png"); key.fade_alpha(d / "c.png", d / "d.png", 0.2, 0.6)
         o = Image.open(d / "d.png"); self.assertEqual(o.getpixel((5, 0))[3], 0); self.assertEqual(o.getpixel((5, 9))[3], 255)
+    def test_spill(self):
+        """A dark gap tinted by the key (90,20,90) keeps full alpha by default and is cleared with spill; skin is kept."""
+        d = pathlib.Path(tempfile.mkdtemp()); im = Image.new("RGB", (60, 20), (255, 0, 255))
+        im.paste((90, 20, 90), (10, 5, 25, 15)); im.paste((236, 180, 150), (30, 5, 50, 15)); im.save(d / "a.png")
+        key.key(d / "a.png", d / "b.png", pad=0, trim=False); key.key(d / "a.png", d / "c.png", pad=0, trim=False, spill=40)
+        b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
+        self.assertEqual(b.getpixel((17, 10))[3], 255); self.assertLess(c.getpixel((17, 10))[3], 170)
+        self.assertEqual(c.getpixel((40, 10)), (236, 180, 150, 255))
+    def test_tween(self):
+        """In-betweens replace the held frames of a stepped take; key frames and length stay."""
+        import subprocess, shutil
+        from filmkit.cut import tween
+        if not shutil.which("ffmpeg"): self.skipTest("no ffmpeg")
+        d = pathlib.Path(tempfile.mkdtemp())
+        for i in range(10):                                   # a square that jumps 12 px every 3rd frame
+            f = Image.new("RGB", (160, 96), (40, 60, 90)); f.paste((230, 200, 80), (20 + 12 * (i // 3), 30, 52 + 12 * (i // 3), 62))
+            f.save(d / f"{i:02d}.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-framerate", "24", "-i", str(d / "%02d.png"), "-crf", "4", "-pix_fmt", "yuv420p",
+                        str(d / "a.mp4")], check=True)
+        s0 = tween.scan(str(d / "a.mp4")); self.assertEqual(tween.tween(str(d / "a.mp4"), str(d / "b.mp4"), 0, 9), 10)
+        s1 = tween.scan(str(d / "b.mp4")); self.assertEqual(len(s1), 10)
+        self.assertLess(s0[1], .05); self.assertGreater(s0[3], 1)             # held, then a jump
+        self.assertLess(max(s1[1:]), .8 * max(s0[1:])); self.assertGreater(min(s1[1:]), .1)   # every frame moves a little
     def test_bed(self):
         b = audio.bed("wind", 2.0); self.assertEqual(len(b), 2 * audio.SR); self.assertGreater(max(map(abs, b)), 0.01)
         self.assertLess(abs(b[0]), 0.01)

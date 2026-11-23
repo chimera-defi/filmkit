@@ -18,7 +18,9 @@ def tile(video, t0, t1, cfg, out):
 def pairs(video, times, w, out):
     fps = float(eval(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                               "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip())); p = 1 / fps
-    rows = [np.hstack([frame(video, max(0, t - p / 2), w), frame(video, t + p / 2, w)]) for t in times]
+    # ffmpeg -ss gives the first frame at or after the time asked: t - 1.5 p is the last frame of the old shot, t - p / 2
+    # the first of the new one (cut 11 round 1 asked for t -+ p / 2 and showed two frames of the new shot)
+    rows = [np.hstack([frame(video, max(0, t - 1.5 * p), w), frame(video, max(0, t - p / 2), w)]) for t in times]
     with tempfile.TemporaryDirectory() as d:
         Image.fromarray(np.vstack(rows)).save(os.path.join(d, "x.png")); ff("-i", os.path.join(d, "x.png"), "-map_metadata", "-1", out)
 

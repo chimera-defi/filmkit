@@ -4,5 +4,5 @@
 set -e; A=(); for p in "$@"; do [ "${p#/}" != "$p" ] || p=$PWD/$p; A+=("$p"); done
 cd "$(dirname "$0")/.."; IN=${A[0]:-out/film.mp4}
 D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$IN")
-bash "__KIT__/filmkit/review/strip.sh" "$IN" 0 "$D" 4 review/strip.jpg
-[ -z "${A[1]:-}" ] || PYTHONPATH="__KIT__" python3 -m filmkit.review.strip "${A[1]}" "$IN" review/compare.jpg
+bash "${FILMKIT:-__KIT__}/filmkit/review/strip.sh" "$IN" 0 "$D" 4 review/strip.jpg
+[ -z "${A[1]:-}" ] || PYTHONPATH="${FILMKIT:-__KIT__}" python3 -m filmkit.review.strip "${A[1]}" "$IN" review/compare.jpg
