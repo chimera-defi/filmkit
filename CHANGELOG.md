@@ -2,6 +2,19 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## 2026-11-23 (cut 11 A/B closed: one of each tool)
+The second run's branch, on top of main, now keeps only what main did not already have. Removed as duplicates:
+- `filmkit.art` (use `filmkit import`, which gained `--shots PATH` and `--keep`), `filmkit.cut.tween` (use `cut.seam`),
+  helpers `splash` and `vehicle` (use `water` and `rigid`), `FK.glints` in `particles` (use `FK.surf.glints`),
+  `FK.clipfx.frame / n / plate / text` (use core `FK.clip` / `FK.clipN`; the brass plate text was film-only),
+  `examples/layers` and `examples/more_helpers` (`examples/code_only` stays; its no-art, pure-in-t test moved to it).
+- The film that used them keeps its copies in its own `lib/` and renders the same (16 stills, 0.000).
+- Still here from that run: `filmkit.port`, `review.same`, `review.blind`, `pops --near` and the per-cut check,
+  `continuity --crops --de`, `FK.afterShot`, `FK.shotNow`, `render.js --shot`, clip `from` / `to`, `key --spill`,
+  `cells --tol --spill`, `Gen(cap=...)`, `recipes/port-old-film.md`.
+- `docs/LESSONS-cut11-ab.md`: ten lines on what that run added and what hurt.
+- Tests: 19 node, 50 Python.
+
 ## 2026-11-23 (cut 11, the second run merged in)
 Two leads rebuilt the same film on the kit at the same time. The first landing is the entry below; this one adds what
 the second run (`cut11-fable`) had and the first did not. Where both built the same thing, the first landing's names

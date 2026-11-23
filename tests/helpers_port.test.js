@@ -9,7 +9,7 @@ FK.need = id => FK.A[id];
 FK.sprite = (g_, id, x, y, o) => calls.push(['sprite', id, o.frame, o.flip]);
 const g = new Proxy({}, { get: (_, k) => (k === 'canvas' ? {} : k.startsWith('create') ? () => g : (...a) => { calls.push([k, ...a]); return g; }),
   set: () => true });
-for (const h of ['particles', 'wheel', 'flight', 'splash']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
+for (const h of ['particles', 'wheel', 'flight', 'water']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
 const n = f => { calls.length = 0; f(); return calls.length; };
 
 test('core: anticipate, e, lerpLog', () => {
@@ -28,10 +28,10 @@ test('cycle: frame by time, flip by face; bird returns a pose; spokes strokes pe
   assert.ok(n(() => FK.spokes(g, 'b', 0.2, 0, 0)) > 12);
 });
 test('particles and splashes are silent outside their window, draw inside', () => {
-  const S = FK.splashes;
+  const S = FK.surf;
   assert.strictEqual(n(() => { FK.dust(g, 0, 0, 5, 1); FK.scraps(g, 0, 0, 5, 1); S.ring(g, 0, 0, 5, 1); S.crown(g, 0, 0, 5, 1); }), 0);
   for (const f of [() => FK.dust(g, 0, 0, 0, 0.3), () => FK.scraps(g, 0, 0, 0, 0.3), () => S.ring(g, 0, 0, 0, 0.5),
-    () => S.crown(g, 0, 0, 0, 0.2), () => S.wake(g, t => [t * 50, 0], 0.5), () => FK.glints(g, { pt: (x, y) => [x, y] }, { x: 0, y: 0, w: 9, h: 9 }, 1),
+    () => S.crown(g, 0, 0, 0, 0.2), () => S.wake(g, t => [t * 50, 0], 0.5), () => S.glints(g, { pt: (x, y) => [x, y] }, { x: 0, y: 0, w: 9, h: 9 }, 1),
     () => FK.motes(g, 1, { soft: true })]) assert.ok(n(f) > 0);
   assert.ok(n(() => S.floater(g, 'b', 0, 0, 1, { alt: 2 })) > 0);
 });

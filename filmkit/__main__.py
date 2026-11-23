@@ -1,6 +1,6 @@
 """python -m filmkit new NAME [--seconds 2] [--size 1920x1080] [--fps 30] [--kit PATH]: a ready film dir.
 python -m filmkit repoint FILM [--kit PATH]: rewrite the baked kit path in FILM's scripts.
-python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all]: copy art from another film (filmkit/importart.py).
+python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
 Files come from filmkit/template/; scripts in the film dir call this film-kit checkout by absolute path."""
 import argparse, json, pathlib, re, sys
 

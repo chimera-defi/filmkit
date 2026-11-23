@@ -7,9 +7,9 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 ## Steps
 1. New film dir at the old film's size: `python3 -m filmkit new FILM --size 1920x1080 --fps 30 --seconds 45`.
    Copy the old `timeline.json` over the scaffold's (same schema: shots, cues, `end_fade`).
-2. Art: `python3 -m filmkit.art OLD/manifest.json --into FILM --shots OLD/shots` copies only the art the shots name and
-   merges `manifest.json`. Pixel anchors (`ax`, `ay`) also become fractions (`fx`, `fy`), which is what `FK.sprite`
-   reads. `--dry` prints the count and size first.
+2. Art: `python3 -m filmkit import OLD/manifest.json FILM --shots OLD/shots` copies only the art the shots name and
+   merges `manifest.json`. Pixel anchors (`ax`, `ay`) become fractions (`fx`, `fy`), which is what `FK.sprite`
+   reads. `--keep` refuses to replace art already in the film that differs.
 3. Shots: `python3 -m filmkit.port OLD/shots/*.js --into FILM/shots`. It is a rename table (`filmkit/port.py` `RULES`)
    and prints, per file, the names the kit does not define. Those are film-only helpers.
 4. Film-only code goes in `FILM/lib/*.js` (port with `--lib`), listed in the manifest as `"libs": [...]`; kit helpers
@@ -32,8 +32,8 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 | old plates were not clamped to the frame | a plate stops at the frame edge | `FK.plate(.., {free: true})` (tool adds it) |
 | old motes were soft blobs | hard dots where there was haze | `FK.motes(.., {soft: true})` (added by the tool) |
 | `L.rig.part` is not the kit's `FK.rig.part` | a limb in the wrong place | the tool maps it to `FK.rig.cut` |
-| anchors in pixels of the source image | every sprite offset by a constant | `filmkit.art` writes `fx`, `fy` |
-| a 24 fps take in a 30 fps film | wrong speed, late cues | `FK.clipfx.frame(.., {rate: 0, map})`: code picks the frame |
+| anchors in pixels of the source image | every sprite offset by a constant | `filmkit import` writes `fx`, `fy` |
+| a 24 fps take in a 30 fps film | wrong speed, late cues | `FK.clip(.., {rate: 0, map})`: code picks the frame |
 | top-level names shared across shot files | the later file silently wins | one IIFE per shot file |
 | a shot got longer in the new timeline | the gate compares different instants | `same --map "new:old,..."` |
 
@@ -41,7 +41,7 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 - `review.pops FILM.mp4 --timeline T --k 1.7 --floor 3 --near 0.2` finds a take that moves "on threes" under a moving camera (a pose
   swap) and a camera law that does all its travel in a few frames. The default `k 3` misses both. Run it on the older
   cut first as a control: it must flag the defect you already know.
-- `cut.seam` (flow in-betweens, `--hard` box for eyes, `--hold` for a detail the take dissolves) or `cut.tween`
-  (in-betweens inside a `--box`, for the head when a thin shape crosses a textured background) replace the stepped
-  frames of a take. Both ghost an eye that closes between two keys for two frames; look at a 30 fps crop.
+- `cut.seam` (flow in-betweens, `--hard` box for eyes, `--hold` for a detail the take dissolves) replaces the stepped
+  frames of a take. It ghosts an eye that closes between two keys for two frames; look at a 30 fps crop. (A second
+  tool, `cut.tween`, blended inside one box; it ghosted about as much on cut 11's noon landing and was dropped.)
 - `--lock` stills (camera moves off) are the only way to measure small motion such as breathing.

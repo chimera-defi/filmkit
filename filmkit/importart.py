@@ -1,8 +1,10 @@
-"""python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all]: copy images/cycles into FILM_DIR/art/
-and merge them into FILM_DIR/manifest.json.
+"""python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: copy images/cycles into
+FILM_DIR/art/ and merge them into FILM_DIR/manifest.json. --shots PATH (a shot file or a dir of them) takes the ids
+from the `assets: [...]` lists there. --keep refuses (exit 1, nothing written) when an id or file is already in the
+film with other content, instead of replacing it.
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, pathlib, shutil, sys
+import json, pathlib, re, shutil, sys
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -18,7 +20,14 @@ def _conv(e):
         e["blur"] = sorted(int(k) for k in e["blur"])
     return e
 
-def import_art(src, film, ids=(), all_=False):
+def shot_ids(path):
+    p = pathlib.Path(path); ids = []
+    for f in sorted(p.glob("*.js")) if p.is_dir() else [p]:
+        for m in re.finditer(r"assets:\s*\[([^\]]*)\]", f.read_text()):
+            ids += re.findall(r"['\"]([\w-]+)['\"]", m.group(1))
+    return list(dict.fromkeys(ids))
+
+def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
     sm = json.loads(src.read_text()); mp = film / "manifest.json"
     dm = json.loads(mp.read_text()) if mp.exists() else {}
@@ -26,7 +35,7 @@ def import_art(src, film, ids=(), all_=False):
     want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
     for i in ids:
         want += groups[i]["members"] if i in groups else [i]
-    missing, done = [], 0
+    missing, done, todo = [], 0, []
     for i in dict.fromkeys(want):
         kind = "images" if i in sm.get("images", {}) else "cycles" if i in sm.get("cycles", {}) else None
         if not kind:
@@ -39,15 +48,23 @@ def import_art(src, film, ids=(), all_=False):
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
             missing += [f"{i}: missing {sd / f}" for f in gone]; continue
-        for f in rel:
-            dst = film / "art" / f
-            if not dst.exists() or dst.read_bytes() != (sd / f).read_bytes():
-                dst.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(sd / f, dst); done += 1
         if kind == "images":
             e["file"] = f"art/{rel[0]}"
         else:
             e["frames"] = [f"art/{f}" for f in rel]
-        dm.setdefault(kind, {})[i] = e
+        diff = [f for f in rel if (film / "art" / f).exists()
+                and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
+        if keep and (diff or dm.get(kind, {}).get(i, e) != e):
+            missing.append(f"{i}: already in the film with other content (--keep)"); continue
+        todo += rel; dm.setdefault(kind, {})[i] = e
+    if keep and missing:
+        for m in missing:
+            print("ERROR", m, file=sys.stderr)
+        return 1
+    for f in dict.fromkeys(todo):
+        dst = film / "art" / f
+        if not dst.exists() or dst.read_bytes() != (sd / f).read_bytes():
+            dst.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(sd / f, dst); done += 1
     for n, gr in groups.items():
         if any(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in gr["members"]):
             dm.setdefault("groups", {})[n] = gr
@@ -63,4 +80,8 @@ def import_art(src, film, ids=(), all_=False):
 def main(a):
     if len(a) < 2:
         sys.exit(__doc__)
-    sys.exit(import_art(a[0], a[1], [x for x in a[2:] if x != "--all"], "--all" in a))
+    rest = a[2:]; ids = []
+    if "--shots" in rest:
+        k = rest.index("--shots"); ids = shot_ids(rest[k + 1]); del rest[k:k + 2]
+    ids += [x for x in rest if not x.startswith("--")]
+    sys.exit(import_art(a[0], a[1], ids, "--all" in rest, "--keep" in rest))

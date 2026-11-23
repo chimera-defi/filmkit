@@ -20,8 +20,8 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
   splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s shot using every feature.
 - `docs/DESIGN.md`: model routing from our bench (`filmkit.gen.route`), costs, the ffmpeg edit path.
-- `examples/layers`: an 18 s film that is 100 % code (no image file) and switches parallax, shading, particles, camera
-  and grade on in turn; read it to see each technique alone.
+- `examples/code_only`: an 18 s shot that is 100 % code (no image file) and switches its nine layers on in turn; read
+  it to see each technique alone.
 - An older film on its own engine: `recipes/port-old-film.md` (port with no visual change, prove it with
   `filmkit.review.same`, only then change shots).
 - Camera, cuts, focus, depth and colour: the `cinematic-grammar` skill.
@@ -61,8 +61,8 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
 (leaf), with `FK.castShadow` for a shadow cast from its own alpha silhouette, is a keyed sprite from one image call, not a polygon. Projects list moved helpers in the manifest: `"helpers": ["look","particles"]`.
 
 ## Proving a new cut is better (cut 11)
-- A generated take that moves "on threes" reads as a pose swap: `filmkit.cut.tween` puts in-betweens on the stepped
-  stretch (`--box` for the head only), and `FK.clipfx.frame(.., {rate: 0, map})` lets code pick the source frame, so a
+- A generated take that moves "on threes" reads as a pose swap: `filmkit.cut.seam` puts in-betweens on the stepped
+  stretch, and `FK.clip(.., {rate: 0, map})` lets code pick the source frame, so a
   landing can be timed to a cue.
 - `filmkit.review.pops CUT.mp4 --timeline T --k 1.7 --floor 3 --near 0.2` on the old cut first (it must flag the defect you know),
   then on the new one. `--lock` stills for breathing and other small motion.

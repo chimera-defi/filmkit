@@ -172,30 +172,15 @@ class FilmHelpers(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-class LayersStatic(unittest.TestCase):
-    """examples/layers is 100 % code: no art in the manifest, no image file, frames a pure function of t."""
+class CodeOnlyStatic(unittest.TestCase):
+    """examples/code_only is 100 % code: no art in the manifest, no image file, frames a pure function of t."""
     def test_no_assets_and_pure(self):
-        d = REPO / "examples" / "layers"; man = json.loads((d / "manifest.json").read_text())
+        d = REPO / "examples" / "code_only"; man = json.loads((d / "manifest.json").read_text())
         self.assertFalse(man.get("images") or man.get("cycles") or man.get("clips"))
         self.assertFalse([f for f in d.rglob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".ttf")
                           and "out" not in f.parts and ".fk_cache" not in f.parts])
         code = re.sub(r"//.*", "", (d / "shots" / "layers.js").read_text())
         for bad in ("Math.random", "Date.now", "new Date", "performance.now", "new Image"):
             self.assertNotIn(bad, code)
-        for flag in ("parallax", "shading", "particles", "camera", "grade"):
-            self.assertIn("on." + flag, code)
-
-@unittest.skipIf(SKIP, SKIP or "")
-class LayersRender(unittest.TestCase):
-    def test_wipe_shows_two_looks(self):  # mid-wipe of the shading stage: gradients left of the line, flat fills right
-        with tempfile.TemporaryDirectory() as tmp:
-            proj = pathlib.Path(tmp) / "layers"
-            shutil.copytree(REPO / "examples" / "layers", proj, ignore=shutil.ignore_patterns("out", ".fk_cache"))
-            tl = json.loads((proj / "timeline.json").read_text()); out = pathlib.Path(tmp) / "w.png"
-            r = subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj), "--still", str(out), "--t",
-                                str(tl["cues"]["shading"] + 0.3)], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr); self.assertNotIn("[page]", r.stderr)
-            im = Image.open(out).convert("RGB"); self.assertEqual(im.size, (1280, 720))
-            sky = lambda x0: ImageStat.Stat(im.convert("L").crop((x0, 10, x0 + 30, 60))).stddev[0]   # top strip of sky
-            self.assertGreater(sky(80), 2); self.assertLess(sky(1000), 0.5)
-
+        cues = json.loads((d / "timeline.json").read_text())["cues"]
+        self.assertEqual(len(cues), 9)                      # one cue per layer switched on

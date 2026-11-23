@@ -1,3 +1,0 @@
-{"fps": 30, "w": 1280, "h": 720, "duration": 3.0,
- "shots": [{"id": "demo", "start": 0, "end": 3.0, "draw": "shots/demo.js"}],
- "cues": {}}

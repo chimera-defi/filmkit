@@ -1,18 +1,7 @@
-// node --test: cut 10 engine port. Pure: clipfx.n. Browser (skips without Playwright/Chrome): libs order, --shot, ax/ay, afterShot.
+// node --test: cut 10 engine port. Browser (skips without Playwright/Chrome): libs order, --shot, ax/ay, afterShot.
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 global.window = {}; require('../filmkit/canvas/core.js'); const FK = window.FK;
-FK.cyc = () => ({ frames: new Array(30) }); FK.W = 1920; FK.H = 1080;
-require('../filmkit/helpers/clipfx.js');
-const N = FK.clipfx.n;
-
-test('clipfx.n: default rate 30, from, clamp, map, reverse play', () => {
-  assert.equal(N('x', 0.5), 15); assert.equal(N('x', 0.5, { from: 4, rate: 12 }), 10); assert.equal(N('x', 9), 29);
-  assert.equal(N('x', 0.1, { map: n => n * 2 }), 6);                       // map sees the clamped source frame
-  assert.equal(N('x', 0.2, { from: 20, rate: -30 }), 14); assert.equal(N('x', 0.05, { from: 20, rate: -30 }), 18);
-  assert.equal(N('x', 5, { from: 20, rate: -30 }), 0);                      // reverse play stops at frame 0
-});
-
 const FF = ['-y', '-v', 'error'], sh = (c, a) => cp.execFileSync(c, a, { stdio: ['ignore', 'pipe', 'inherit'] });
 const rgb = f => sh('ffmpeg', ['-v', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-frames:v', '1', '-']);
 let skip = false; try { sh('node', ['-e', "require(process.env.PW||'playwright')"]); } catch { skip = 'no Playwright (set PW)'; }
