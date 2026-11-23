@@ -5,7 +5,8 @@ python3 -m filmkit.cut.seam IN.mp4 OUT.mp4 --between A B [--between A B ...] [--
                  so a one-frame swap plays as a short move. Frame count and indices are kept, so point tracks stay valid.
   --hard x,y,w,h  inside this box (take px) the in-betweens do not blend: the first half shows frame A, the second half frame B,
                  through a feathered mask. Use it on eyes: a flowed eye that opens or closes ghosts; a hard switch reads as a blink.
-Frames are read and written as PNG through ffmpeg; the output keeps the input fps and has no audio. Check the result with
+Frames are read and written as PNG through ffmpeg; the output is x264 4:4:4 (a 4:2:0 re-encode darkens saturated art about
+1.2/255 per pass), keeps the input fps and has no audio. Check the result with
 `python3 -m filmkit.review.pops` and a 30 fps crop strip; flow in-betweens smear on large turns (keep B - A <= 6).
 A take held on threes (a diff spike every third frame) plays smoothly as a chain: --between 57 60 --between 60 63 ...
 Run a pair that needs --hard on its own pass, then the chain on its output (--hard applies to every pair of one run).
@@ -56,7 +57,7 @@ def main(argv=None):
             ims = inbetween(frames, A, B, tmp)
             if a.hard: ims = hard(frames, ims, A, B, [int(v) for v in a.hard.split(",")], a.feather)
             for k, im in enumerate(ims): im.save(frames[A + 1 + k])
-        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv420p", a.out)
+        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: a 4:2:0 round trip darkens saturated art by ~1.2/255 per pass
     print(f"{a.out}: {len(frames)} frames at {fps:g} fps; in-betweens {a.between}")
 
 if __name__ == "__main__":

@@ -27,10 +27,13 @@
     const n = Math.hypot(lx, ly) || 1, kw = Math.min(1.5, 1 / Math.max(0.3, Math.abs(sx)));
     const k = Math.max(3, Math.round((lt.k ?? 22) * kw));
     const sh = form(id + '#' + f, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, lt.c, lt.a);
-    g.save(); g.translate(x, y); if (so.rot) g.rotate(so.rot); g.scale((so.flip ? -1 : 1) * sx, so.sy ?? so.s ?? 1);
+    g.save(); FK.place(g, x, y, so); if (so.blur > 0.3) g.filter = `blur(${so.blur}px)`;
     g.globalCompositeOperation = 'multiply'; g.globalAlpha = so.a ?? 1; g.drawImage(sh, -r.ax, -r.ay); g.restore();
     return r;
   };
+  // any FK.sprite call (and helpers that draw through it: FK.bird, FK.cycle) takes `form: FK.LIGHT.day` (or any light) for the same shadow
+  const plain = FK.sprite;
+  FK.sprite = (g, id, x, y, o = {}) => (o.form ? FK.formShade(g, id, x, y, { ...o, form: null }, o.form) : plain(g, id, x, y, o));
   FK.haze = (g, { y, h, c = '#e4eef6', a = 0.12, t }) => { // band of screen light around y; pass t to breathe slowly
     const gr = g.createLinearGradient(0, y - h, 0, y + h * 0.7);
     for (const [p, m] of [[0, 0], [0.3, 0.3], [0.62, 1], [0.85, 0.3], [1, 0]]) gr.addColorStop(p, rgba(c, m));
