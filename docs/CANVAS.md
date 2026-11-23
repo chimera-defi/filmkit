@@ -6,26 +6,32 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (honest lines, <= 120 chars; core JS 445, helpers 282, total 727)
+## Line budget (non-blank lines, <= 120 chars; core JS 477, helpers 807 across 11 opt-in files)
 Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
 and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
 | core file | job | lines |
 |---|---|---|
-| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 92 |
-| `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 172 |
+| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
+| `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 199 |
 | `filmkit/canvas/fx.js` | water ripple (row strips), `blurred` (offscreen group blur), `castShadow` (alpha silhouette) | 38 |
 | `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips | 52 |
-| `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 91 |
+| `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 93 |
 | `filmkit/canvas/page.html` | canvas + core script tags | 3 |
 | `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 18 |
 
 | helper (opt-in) | job | lines |
 |---|---|---|
-| `filmkit/helpers/particles.js` | `petals`, `motes`, `splash` | 49 |
-| `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 76 |
+| `filmkit/helpers/particles.js` | `petals`, `motes`, `splash` | 68 |
+| `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 79 |
 | `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 31 |
 | `filmkit/helpers/fold.js` | `bakeCycle` (derived cycle with a baked decal), `fold` (card -> cycle sprite) | 56 |
 | `filmkit/helpers/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear` | 70 |
+| `filmkit/helpers/flight.js` | `bird` (cycle along a path), `dust`, `scraps` | 53 |
+| `filmkit/helpers/clipfx.js` | `FK.clipfx`: `breathe`, `track`, `flick` on a played clip | 31 |
+| `filmkit/helpers/water.js` | `FK.surf`: `ring`, `crown`, `wake`, `floater`, `glints` | 110 |
+| `filmkit/helpers/rigid.js` | `FK.rigid(cam, S)`: rigid vehicle as column strips in fitted perspective | 123 |
+| `filmkit/helpers/wheel.js` | `FK.cycle` (by time or distance), `FK.spokes`, `FK.warp` | 64 |
+| `filmkit/helpers/puppet.js` | `FK.puppet`: multi-polygon cutout `part`, `nod`, `breath`, `flick`, `crank`, `blink`, `life`, `lid` | 122 |
 
 ## Project layout (what a film provides)
 ```
@@ -65,6 +71,9 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 - `FK.sprite(g, id, x, y, {s | sx,sy, rot, flip, a, op, frame, fx,fy | ax,ay, tint: {c, a, mode}, shadow: {w, h, a}})`
   anchor default = manifest `fx, fy` (else bottom centre); tint is cached per (id, frame, colour, a, mode) and never
   veils transparent pixels; `shadow` = soft multiply ellipse under the anchor (contact shadow).
+  More sprite options (cut 11): `rim: {c, a, k}` a light rim on the alpha edge facing the light, `blur` px (offscreen, cached),
+  `form: FK.LIGHT.day` (helper `look`) a form shadow, passed through by every helper that draws sprites (`FK.bird`, `FK.cycle`).
+  `FK.place(g, x, y, o)` applies the same translate / rotate / flip / scale a sprite gets (for your own drawing on top).
 - `FK.shadow(g, x, y, w, h, {a=.4, c='#2b2a55'})`.
 - `FK.castShadow(g, id, x, y, {s, rot, flip, frame, squash=.3, skew=0, blur=4, a=.45, c})` (`fx.js`): a shadow with the sprite's own alpha
   silhouette (a maple leaf throws lobes), flattened onto the ground, sheared by `skew`, blurred, multiplied. (x, y) = where the anchor touches
@@ -72,13 +81,20 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 - `FK.clip(g, id, t, {rate (source frames per second, default clip fps), from=0, zoom=1, fx=.5, fy=.5, a=1})` -> P:
   draws manifest clip `id` (pre-extracted to JPEG frames by `render.js`) cover-fit; frame = from + floor(t * rate),
   held at the last frame. A generated mp4 is a layer like any plate: draw sprites and particles over it.
+  `o.map(n)` remaps the frame (hold or skip a bad stretch), `o.dx, o.dy` shift after the edge clamp; the result also has `n` (source frame
+  shown) and `el` (its image). `FK.clipN(id, t, o)` gives `n` without drawing. Manifest clip `"vf": "<ffmpeg filter>"` (e.g. lanczos
+  upscale + unsharp) runs at extraction and is part of the cache stamp. `render.js --lock` sets `FK.lock`: `FK.camera` becomes the identity
+  and `FK.clip` ignores zoom and offsets, for evidence stills of motion inside a take.
+- Manifest `"libs": ["lib/x.js"]`: film-local scripts (relative, no `..`), loaded in order after helpers and before shot scripts;
+  the place for code every shot of one film shares (expose it on one global, e.g. `window.FILM`).
 - `FK.grade(g, [{mode: 'multiply'|'soft-light'|'screen'|'overlay', c, a}])`, `FK.vignette(g, a=.35, size=.55)`
   (call outside camera layers).
 - `FK.water(g, P, {x, y, w, h} (image px), t, {amp=2, rowH=3, speed=.4, freq=.09})` shimmer: horizontal strips of
   the plate region shifted by travelling sines (drawImage strips, never getImageData).
 - Helper `particles` (`filmkit/helpers/particles.js`, manifest `"helpers": ["particles"]`):
   `FK.petals(g, t, {n=24, seed, rect: [x,y,w,h], fall=60, wind=40, size=[6,12], c=['#f6c9d6','#fff0f4'], a=.9})`
-  tumbling petals that wrap inside rect; `FK.motes(g, t, {n, seed, rect, vx, vy, size, c, a})` lighter-blend motes.
+  tumbling petals that wrap inside rect; `FK.motes(g, t, {n, seed, rect, vx, vy, size, c, a})` lighter-blend motes;
+  `{soft: true}` draws the cut 10 look instead: glowing gradient dots that wander.
 - `FK.splash(g, x, y, t0, t, {r=60, squash=.28, rings=2, drops=10, life=1.1, c='#eaf6ff', seed})` ring(s) on water
   plus a droplet crown; draws nothing outside [t0, t0 + life].
 - Rig (`rig.js`, pure in t): `FK.rig.breath(t, {hz=.38, amp=.007, ph})` scale delta; `FK.rig.blink(t, {seed, every=4,
@@ -115,6 +131,25 @@ Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled
   `FK.rig.strips(g, id, x, y, {s, frame, x1, dy(u), n})` draws a sprite in vertical strips so the part left of fraction `x1`
   (a tail) shifts in y by `dy(u)`, u = 0 at the root .. 1 at the tip. A cycle is a manifest `cycles` entry: `{frames, fx, fy, stride}`.
 
+Flight, clipfx, water, rigid, wheel, puppet (`filmkit/helpers/*.js`, enabled by name; pure in t; `examples/port_helpers` uses each once).
+The header comment of each file is its full reference; the short form:
+- `FK.bird(g, id, t, path, {s, fps, phase, bob=3, bank=.6, dir, tint, form, ...sprite opts})` -> `{x, y, vx, vy, rot, flip}`: a manifest
+  cycle flaps along `path` (`t -> [x, y]` or `[[t, x, y], ...]`), faces its travel (manifest `"faces"`), banks, bobs.
+  `FK.dust(g, x, y, t0, t, o)` soft puff (`c` as `'rgba(r,g,b,1)'`); `FK.scraps(g, x, y, t0, t, o)` tumbling paper bits.
+- `FK.clipfx.breathe(g, id, P, box, t, {amp=5, hz=.42, ph, ym, k})`: an animal breathing inside a played take (`P` from `FK.clip`;
+  `box = [x0, y0, x1, y1]` in source px, `y1` stays put, `ym` the row that moves most; negative `amp` + `k: FK.clipfx.flick(t, t0)` = an
+  ear flick). `FK.clipfx.track([[frame, x, y], ...], n)` -> `[x, y]` point track by source frame (`P.pt` puts it on screen).
+- `FK.surf.ring / crown / wake / floater / glints` (water plane, in whatever space `g` is in): expanding rings, a splash crown whose drops go
+  up then fall, the V behind a mover, a cycle frame floating at a waterline with a reflection, sparkles in a plate rect.
+- `R = FK.rigid(cam, S)` (build once per film): a painted vehicle as sprite columns pinned to 3D lines on a straight track; `R.draw(g, sN,
+  {portalS, opening, dark, grade, zoomBlur, rock})`, `R.proj`, `R.C`, `R.frontPt`. Measurements and a worked example:
+  `recipes/rigid-vehicle.md` and the header of `rigid.js`.
+- `FK.cycle(g, id, t, x, y, {fps, phase, dist, stride, face, ...sprite opts})` -> frame (by time, or by distance for planted feet);
+  `FK.spokes(g, id, t, x, y, {rps, n})` over manifest `"wheels"`; `FK.warp(g, id, x, y, t, {...})` -> `{at(ix, iy)}` wind in strips.
+- `FK.puppet.part(g, id, x, y, o, parts)`: several polygons cut from one sprite, each redrawn about its own pivot, children riding their
+  parent (`of`); keep |rot| under ~0.09 rad. Curves `nod`, `breath`, `flick`, `crank`, `blink`, `life`, `lid` (stepped on twos unless
+  `fps` says otherwise). Exact port of the cut 10 engine rig, so cut 10 shots port without a visible change.
+
 ## Gotchas (found building a film from cold)
 - Several shots may share one `draw` file that registers all of them with `FK.shot`: the file is loaded once per timeline shot that
   names it (harmless, same registration). Separate shot files cannot share helpers; put shared code in one file or under a `FK.<name>` object
@@ -122,6 +157,9 @@ Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled
 - Plate cover margin: a layer at depth d moves `d x pan` px for a camera pan of `pan` logical px. The plate shows a hard edge unless
   `cover >= 1 + 2 * d * maxPan / W` (zoom-in helps, so this is safe). Pan 190 px at depth .5 on 1280 wide -> cover 1.3.
 - Depth above 1 is allowed (foreground branch at 1.6 crosses faster than the world plane); keep such pieces cut with margin.
+- The renderer loads every shot script in the timeline, so one missing file stops even a still of another shot: keep a placeholder
+  (`FK.shot({id, assets: [], draw(g) {...}})`) for shots not written yet.
+- A draw error in a sheet or still can come out as black cells with no message; check one `--still` at full size first.
 
 ## Renderer
 `node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg --from S --to S

@@ -110,7 +110,8 @@
   const tinted = (key, im, c, a = 0.5, mode = 'multiply') => { // alpha kept: transparent pixels are never veiled
     const k = [key, c, a, mode].join('|'), mul = mode === 'multiply';
     if (!tints.has(k)) {
-      const r = document.createElement('canvas'), w = (r.width = im.naturalWidth), h = (r.height = im.naturalHeight);
+      const r = document.createElement('canvas'); // im may be an image or a canvas (a composed sprite)
+      const w = (r.width = im.naturalWidth || im.width), h = (r.height = im.naturalHeight || im.height);
       const x = r.getContext('2d');
       x.drawImage(im, 0, 0); x.globalCompositeOperation = mode;
       x.fillStyle = mul ? `rgb(${rgb(c).map(v => Math.round(255 + (v - 255) * a))})` : c;

@@ -9,6 +9,9 @@ Reviewers judge strips, not the playing video, so the strips are the evidence. R
 | `camcheck.py in.mp4 timeline.json out.jpg` | first | last frame of every shot with a grid; a fixed background feature on different cells means the camera moved |
 | `review_tmpl.txt` | one reviewer prompt with `{STORY}`, `{REFERENCE_NOTES}`, `{CHECKLIST}`, `{PREVIOUS_FINDINGS}`, `{IMAGES}`; fill with sed or Python, save as `rN_prompt.txt` |
 | `reviewers.sh N prompt.txt [dir]` | launch haiku, opus, fable in the background; `reviewers.sh N --done [dir]` prints each verdict |
+| `python3 -m filmkit.review.pops VIDEO --timeline T [--box x,y,w,h] [--only ids] [--k 3] [--strict]` | one-frame jumps: consecutive-frame mean diff above k x the local median of its shot; cut frames listed, not flagged; a 5 fps pass for slow jumps. Use `--box` + `--only` for a character (a pose swap moves ~2 % of a 1080p frame) |
+| `python3 -m filmkit.review.continuity VIDEO --timeline T [--allow ids] [--crops c.json --sheet o.jpg]` | per shot luma, saturation, Lab a*/b*, black and white point; flags adjacent jumps above limits set from the reference's own cuts unless the incoming shot is in `--allow`; crop sheet one row per character |
+| `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids] [--tol 3]` | per cue, the nearest audio onset above the floor within the window; PASS within tol frames. Run on the effects stem (music onsets mask cues); `--swell` cues (fade-ins) are listed, not scored |
 
 Evidence set per render (cut 9 used all of it; the film-specific scripts were `mkstrips.sh`, `mkbreath.sh`, not ported):
 - Whole film at 2 fps in chunks, plus the reference's strips of the same beats.

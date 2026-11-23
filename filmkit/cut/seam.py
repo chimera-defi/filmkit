@@ -5,15 +5,22 @@ python3 -m filmkit.cut.seam IN.mp4 OUT.mp4 --between A B [--between A B ...] [--
                  so a one-frame swap plays as a short move. Frame count and indices are kept, so point tracks stay valid.
   --hard x,y,w,h  inside this box (take px) the in-betweens do not blend: the first half shows frame A, the second half frame B,
                  through a feathered mask. Use it on eyes: a flowed eye that opens or closes ghosts; a hard switch reads as a blink.
+  --hold A --poly x,y;x,y;... [--track x,y,w,h] [--until B]
+                 paste frame A's pixels inside the polygon (take px, 2 px feather) over frames A+1 .. B-1 (default:
+                 to the end), shifted by the drift of the --track box (phase correlation against
+                 frame A; pick a box of static set, not the moving character). For a costume detail the take dissolves (cut 11:
+                 a rolled sleeve that went see-through for 9 frames while the window post slid in front of it).
 Frames are read and written as PNG through ffmpeg; the output is x264 4:4:4 (a 4:2:0 re-encode darkens saturated art about
 1.2/255 per pass), keeps the input fps and has no audio. Check the result with
 `python3 -m filmkit.review.pops` and a 30 fps crop strip; flow in-betweens smear on large turns (keep B - A <= 6).
 A take held on threes (a diff spike every third frame) plays smoothly as a chain: --between 57 60 --between 60 63 ...
 Run a pair that needs --hard on its own pass, then the chain on its output (--hard applies to every pair of one run).
-Tried and dropped (cut 11): pasting a costume detail from an earlier frame with a tracked mask; it went see-through when the take reframed.
+Holds are pasted after the in-betweens. A hold reads as a frozen patch if the body under it moves more than a few px: check a
+crop strip of every 4th frame across the held range.
 """
 import argparse, pathlib, subprocess, sys, tempfile
-from PIL import Image, ImageFilter
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
 
@@ -40,12 +47,35 @@ def hard(frames, ims, A, B, box, feather):
         src = Image.open(frames[A if k < len(ims) / 2 else B]).convert("RGB").crop((x, y, x + w, y + h)); im.paste(src, (x, y), m)
     return ims
 
+def drift(a, b):
+    """(dx, dy) integer shift that moves gray array b onto a (phase correlation)."""
+    R = np.fft.fft2(a - a.mean()) * np.conj(np.fft.fft2(b - b.mean())); r = np.fft.ifft2(R / (abs(R) + 1e-9)).real
+    y, x = np.unravel_index(r.argmax(), r.shape); h, w = r.shape
+    return int(x if x < w / 2 else x - w), int(y if y < h / 2 else y - h)
+
+def hold(frames, A, B, poly, track):
+    """frames A+1..B-1 get frame A's pixels inside poly, moved by the drift of the track box."""
+    src = Image.open(frames[A]).convert("RGB"); W, H = src.size
+    m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).polygon(poly, fill=255); m = m.filter(ImageFilter.GaussianBlur(2))
+    gray = lambda im: np.asarray(im.convert("L"), dtype=float)
+    x, y, w, h = track or (0, 0, W, H); ref = gray(src)[y:y + h, x:x + w]; out = []
+    for i in range(A + 1, B):
+        im = Image.open(frames[i]).convert("RGB"); dx, dy = drift(gray(im)[y:y + h, x:x + w], ref)
+        mv = (1, 0, -dx, 0, 1, -dy)
+        im.paste(src.transform((W, H), Image.AFFINE, mv), (0, 0), m.transform((W, H), Image.AFFINE, mv)); im.save(frames[i])
+        out.append((dx, dy))
+    return out
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("inp"); ap.add_argument("out")
     ap.add_argument("--between", nargs=2, type=int, action="append", default=[], metavar=("A", "B"))
     ap.add_argument("--feather", type=int, default=24)
     ap.add_argument("--hard", help="x,y,w,h: no blend in this box (eyes): A for the first half, then B")
+    ap.add_argument("--hold", type=int, help="frame A whose pixels inside --poly are kept on the frames after it")
+    ap.add_argument("--poly", help="x,y;x,y;... polygon in take px (with --hold)")
+    ap.add_argument("--track", help="x,y,w,h box of static set used to follow the take's drift (with --hold)")
+    ap.add_argument("--until", type=int, help="first frame NOT held (default: end of take)")
     a = ap.parse_args(argv)
     fps = fps_of(a.inp)
     with tempfile.TemporaryDirectory() as tmp:
@@ -57,7 +87,12 @@ def main(argv=None):
             ims = inbetween(frames, A, B, tmp)
             if a.hard: ims = hard(frames, ims, A, B, [int(v) for v in a.hard.split(",")], a.feather)
             for k, im in enumerate(ims): im.save(frames[A + 1 + k])
-        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: a 4:2:0 round trip darkens saturated art by ~1.2/255 per pass
+        if a.hold is not None:
+            if not a.poly: sys.exit("--hold needs --poly")
+            poly = [tuple(float(v) for v in q.split(",")) for q in a.poly.split(";")]
+            d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None)
+            print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
+        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: 4:2:0 darkens
     print(f"{a.out}: {len(frames)} frames at {fps:g} fps; in-betweens {a.between}")
 
 if __name__ == "__main__":

@@ -41,5 +41,19 @@ class Seam(unittest.TestCase):
         self.assertLess(np.abs(b[10] - a[9])[10:-10, 10:-10].mean(), 2)    # first half = frame A
         self.assertLess(np.abs(b[11] - a[12])[10:-10, 10:-10].mean(), 2)   # second half = frame B
 
+    def test_hold_follows_drift(self):
+        """a white patch present on frame 5 and gone after stays on screen, moving with a 1 px/frame pan of the set"""
+        fr = []
+        for i in range(12):
+            f = np.full((108, 192, 3), 40, np.uint8); s = max(0, i - 5); f[:, 150 + s:156 + s] = 200      # set: a post that drifts
+            if i <= 5: f[30:60, 60 + s:90 + s] = 240                                                     # the detail that dissolves
+            fr.append(f)
+        write(self.d / "a.mp4", fr)
+        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--hold", "5", "--poly", "58,28;92,28;92,62;58,62",
+                   "--track", "120,0,72,108"])
+        b = read(self.d / "b.mp4")
+        self.assertGreater(b[9, 35:55, 68:86].mean(), 220)    # patch held, shifted 4 px with the set
+        self.assertLess(b[9, 35:55, 60:62].mean(), 60)       # left of the shifted patch is background again
+
 if __name__ == "__main__":
     unittest.main()
