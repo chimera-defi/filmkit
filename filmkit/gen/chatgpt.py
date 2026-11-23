@@ -45,7 +45,6 @@ d. Every 20 s (browser_batch: two 10 s waits, then the javascript_tool count) un
 Close only the tab you opened. Final output: only the SENT/FAIL/STOP lines.
 Requests:
 {items}"""
-
 def assign(sent, files):
     """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest file after its send and before the next send}."""
     out = {}
