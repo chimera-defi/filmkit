@@ -27,6 +27,7 @@ Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's roo
 | an animal breathing or an ear flicking inside a video clip; a point tracked on a clip | helper `clipfx` (`FK.clipfx.*`) |
 | a bird along a path, dust, thrown paper | helper `flight` (`FK.bird`, `FK.dust`, `FK.scraps`) |
 | a character that walks with planted feet; sniffs, head turns | `recipes/walk-cycle.md` (`cells` -> `FK.rig.walk(dist)` + `FK.rig.strips`) |
+| a still or cut-out from ChatGPT Instant (free) in one cheap batch | `recipes/chatgpt-images.md` (`filmkit.gen.chatgpt`) |
 | a train, car or boat that a video model morphs | `recipes/rigid-vehicle.md` + helper `rigid` (`FK.rigid`: code in fitted perspective over an empty plate) |
 | wheel spokes, a cycle driven by distance, wind on a plant | helper `wheel` (`FK.spokes`, `FK.cycle`, `FK.warp`) |
 | a vehicle on a track, through a tunnel | helper `rail` (`FK.rail`) |
