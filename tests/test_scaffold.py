@@ -44,6 +44,11 @@ class Scaffold(unittest.TestCase):
         self.assertGreater((self.d / "out/track.wav").stat().st_size, 100000)
         st = ImageStat.Stat(Image.open(self.d / "review/strip.jpg").convert("L"))
         self.assertGreater(st.mean[0], 40); self.assertGreater(st.stddev[0], 10)
+        # paths given to the film's scripts are relative to the caller, not to the film dir
+        rel = os.path.relpath(self.d / "out/film.mp4", self.d.parent)
+        subprocess.run(["bash", str(self.d / "review/strip.sh"), rel, rel], check=True, capture_output=True,
+                       cwd=self.d.parent)
+        self.assertTrue((self.d / "review/compare.jpg").exists())
 
 if __name__ == "__main__":
     unittest.main()

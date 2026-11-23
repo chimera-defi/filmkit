@@ -5,12 +5,14 @@ description: Use when asked to make or recreate a short animated film, motion pi
 
 # Code-made animated shorts
 
-Everything reusable lives in the private repo `chimera-defi/film-kit` (checkout `~/workspace/film-kit`). Start
+Everything reusable lives in the private repo `chimera-defi/film-kit` (`~/workspace/film-kit-live` always holds main;
+read there, and build in your own `git worktree`, since other sessions switch branches in `~/workspace/film-kit`). Start
 there instead of writing an engine: the compositor, generation clients, review tools and the method are already
 built and tested, and rewriting them cost most of the time on earlier films.
 
 ## What to open
-- `README.md`: quickstart and the "what to reuse for what" table.
+- `INDEX.md` first: one screen, problem -> tool, recipe or skill. `CHANGELOG.md` says what is new.
+- `README.md`: install and test commands.
 - `QUICKSTART.md`: a new film dir in one command (`python3 -m filmkit new NAME`), six steps, technique and cost tables.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).

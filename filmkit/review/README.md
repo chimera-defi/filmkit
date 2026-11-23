@@ -14,7 +14,7 @@ Evidence set per render (cut 9 used all of it; the film-specific scripts were `m
 - Whole film at 2 fps in chunks, plus the reference's strips of the same beats.
 - Every cut boundary: last frame before | first frame after, side by side (loop over `timeline["shots"]`, same code as camcheck).
 - Crops at 8 fps for what is small: a sleeping animal, legs on pedals, a hand.
-- Locked-camera evidence for subtle motion (breathing, an ear flick): render the shot with the camera fixed (`render.js --lock`) and add a 20 px grid, so a few pixels of motion can be read against a fixed background.
+- Locked-camera evidence for subtle motion (breathing, an ear flick): render the shot with its camera move removed and add a 20 px grid, so a few pixels of motion can be read against a fixed background.
 - 10-30 fps strips for a single action (a landing, a blink, a bite). Reviewers asked for these whenever 2-4 fps could not settle a point.
 - Full-resolution stills of each hard beat.
 Name files `TAG_*.jpg` per round so a reviewer never reads last round's image.

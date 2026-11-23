@@ -1,6 +1,6 @@
 # Quickstart: idea to published short
 
-One page. The details live in `recipes/cut9-method.md` (whole method), `docs/CANVAS.md` (compositor API) and
+One page. Problem -> tool: `INDEX.md`. The details live in `recipes/cut9-method.md` (whole method), `docs/CANVAS.md` (compositor API) and
 `docs/DESIGN.md` (routing, pipeline). Cut 9 (43.8 s) cost $1.09 in generation.
 
 ## 1. Idea -> film dir
@@ -15,7 +15,8 @@ Write the finish line first (duration, look, "three reviewers PASS on the same r
 ## 2. Keyframes (one per shot, refs for identity)
 ```python
 from filmkit.gen import Gen        # key: GEN_API_KEY or ~/secrets/apimart_api_key; never printed
-Gen(out='myfilm/art').image('lake', 'hand-painted lake at dawn, no text', refs=['char.png'])  # route.pick -> gpt-image-2
+Gen(out='myfilm/art').image('lake', 'hand-painted lake at dawn, no text')  # route.pick -> gpt-image-2, ~$0.01
+# same character in every shot: pass its sheet, e.g. refs=['myfilm/art/char.png']
 ```
 Look at every keyframe at full size before spending on video. Outputs are cached by name, costs go to `cost.log`.
 
@@ -37,7 +38,7 @@ reference, `review/compare.jpg`. Read them yourself first, then the three-review
 `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4`
 (grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is the operator's call.
 
-## Which technique for which problem
+## Which technique for which problem (every tool: [INDEX.md](INDEX.md))
 | problem | technique | where |
 |---|---|---|
 | a wide feels like a pan over one picture | 3+ layers by depth (1 : 2 : 4), camera travels | `FK.camera`, skill `cinematic-grammar` |
