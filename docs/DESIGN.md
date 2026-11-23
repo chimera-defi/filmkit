@@ -7,10 +7,10 @@ Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + ve
 engine stays as it is; filmkit extracts only the generic parts.
 
 ## Line budget
-Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: core 432, helpers 282 in `filmkit/helpers/`, opt-in). One module = one idea, max
+Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: core 445, helpers 282 in `filmkit/helpers/`, opt-in). One module = one idea, max
 ~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
-Dependencies: Python 3.10+, `requests`, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
-Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
+Dependencies: Python 3.10+, `requests`, Pillow, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
+Current size: Python 473 lines (`wc -l filmkit/*.py filmkit/*/*.py`).
 
 ## Modules
 | module | job | budget | state |
@@ -21,7 +21,10 @@ Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
 | `cut/camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
 | `cut/render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
 | `review/strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
-| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 390 (actual 438) | done, tested |
+| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 430 (actual 445) | done, tested |
+| `helpers/` (JS) | opt-in look, rail, fold, face, particles (manifest `"helpers"`) | 300 (actual 282) | done, tested |
+| `cut/key.py`, `cut/cells.py` | magenta key to RGBA, plate fade; pose sheet to scaled cells + manifest cycle | 120 (actual 120) | done, tested |
+| `__main__.py` + `template/` | `python -m filmkit new NAME`: a film dir that renders at once | 60 (actual 32) | done, tested |
 | `review/` | strips, per-shot camera check, reviewer prompt template, 3-reviewer launcher | 120 | done |
 | `cut/finish.sh` | one-pass film look (bloom, grain, vignette, grade) + AAC mux | 12 | done |
 | `cut/audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |
@@ -37,8 +40,9 @@ Current size: `wc -l filmkit/*.py filmkit/*/*.py filmkit/*/*.js filmkit/*/*.sh`.
    fabric, animals running). Clips are 5-8 s and cost 8-14x a keyframe.
 4. Timeline + cues: shots, transitions, `end_fade`, absolute `cues` that both picture and audio read
    (`timeline.cue(t, name, shot_id)` gives shot-local seconds; never hard-code a time).
-5. Render: `render.render("timeline.json", "cut.mp4")`; validator runs first and refuses a gap,
-   overlap, missing file or bad cue.
+5. Render: `bash filmkit/canvas/render.sh DIR out.mp4` (every shot kind; the scaffold's `render.sh` wraps it), or
+   `render.render("timeline.json", "cut.mp4")` for stills and clips cut by ffmpeg only; the validator runs first and
+   refuses a gap, overlap, missing file or bad cue.
 6. Strip check: `python -m filmkit.review.strip ref.mp4 cut.mp4 sheet.jpg` then look at the sheet (cut
    rhythm, palette order, one warm accent per shot, camera present in every wide). Fix, re-render.
    Only the cut's own shots are re-generated; `Gen` skips any tag whose file exists, so reruns cost 0.

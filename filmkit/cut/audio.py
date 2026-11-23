@@ -45,5 +45,7 @@ def write(buf, path):
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in buf))
 
 if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
+    if len(sys.argv) != 4:
+        sys.exit("usage: python -m filmkit.cut.audio timeline.json events.json out.wav")
     import json
     write(mix(timeline.load(sys.argv[1]), json.load(open(sys.argv[2]))), sys.argv[3])
