@@ -47,6 +47,16 @@ class Import(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0); self.assertIn("gone.png", r.stderr)
         self.assertIn("a", json.loads(self.mp.read_text())["images"])
 
+    def test_clip_with_rename(self):
+        (self.d / "src/takes").mkdir(); (self.d / "src/takes/t.mp4").write_bytes(b"not really a video")
+        m = json.loads(self.src.read_text()); m["clips"] = {"clip_t": {"file": "takes/t.mp4", "fps": 24, "from": 0}}
+        self.src.write_text(json.dumps(m))
+        self.film.mkdir(); self.mp.write_text(json.dumps({"clips": {"t": {"file": "art/clips/old.mp4", "fps": 24}}}))
+        r = run("import", self.src, self.film, "clip_t=t"); self.assertEqual(r.returncode, 0, r.stderr)
+        c = json.loads(self.mp.read_text())["clips"]
+        self.assertEqual(c, {"t": {"file": "art/takes/t.mp4", "fps": 24, "from": 0}})
+        self.assertEqual((self.film / "art/takes/t.mp4").read_bytes(), b"not really a video")
+
     def test_path_escape_refused(self):
         for bad in ("../outside.png", "/etc/hostname"):
             fake_src(self.d / "src", bad=bad)
