@@ -2,6 +2,9 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## burn staffing (2026-11-23)
+- code-animation Staffing: Fable only for plan review and one panel seat; Opus orchestrator; Sonnet builder medium; no advisor in subagents; one run per cut; recycle at a landed round. Recipe step 8: mechanical checks before each reviewer round, changed windows only from round 2.
+
 ## cut 12 (2026-11-23)
 - `filmkit import` takes clips, and `SRC=DST` imports another film's entry under this film's name.
 - `cut.seam --hold A --src S --keep-warm D`: paint a smear out with a later clean frame while a hand passing through stays.

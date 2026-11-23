@@ -35,8 +35,18 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - `chimera-defi/ghibli-claude` (`best-cut/`): the first film. Article: chimericlabs.xyz/research/ghibli-astra/.
 
 ## Staffing
-A planner (Fable `reviewer`) writes tasks with owned files, the frozen API and one acceptance still per task.
-Builders are Sonnet `builder`, at most 3 at once, on disjoint files, with stills-only checks and short reports.
+Fable only where taste decides: the plan review (direction) and one seat in the reviewer panel and blind gate. In cut 9
+Fable alone caught 3 of the blocking items (bird colour r2, window mismatch r4, collar flip r5), so the panel keeps it.
+Everything else is cheaper (operator 2026-11-23, weekly-limit burn):
+- Orchestrator on Opus, not Fable (cut 11's rebuild spent $109 of $140 on a Fable main loop). Planner writes tasks with
+  owned files, the frozen API and one acceptance still per task.
+- Builders: Sonnet `builder` at effort medium, at most 3 at once, disjoint files, stills-only checks, short reports.
+  Renders, re-rolls, strip and crop extraction are shell steps (`render.sh`, `strip.sh`), not model work.
+- Every builder or scanner brief says "do not call advisor" (subagents inherit it at ~$1.3 a call). The orchestrator
+  calls advisor at plan and at done only.
+- Look at one contact sheet per check, not dozens of stills: each image read is re-written into the cache.
+- One run per cut. A/B only a single shot, never two parallel full runs (cut 11 ran two and merged them).
+- Recycle the orchestrator at a landed round (handoff, fresh session) once context passes ~120k or it will sit idle >1 h.
 Audio comes from a seeded Python script mixed to about -16 LUFS (`filmkit.cut.audio` places cue-locked sounds).
 
 ## Taste (operator)
