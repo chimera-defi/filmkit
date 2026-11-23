@@ -7,6 +7,10 @@ import argparse, os, re, subprocess, sys, time
 COLLECT = os.path.expanduser("~/.claude/skills/operator-chrome/collect_sheet.py")
 INBOX = os.environ.get("CHATGPT_INBOX", "<host-path>")
 DELIVER = "Deliver the PNG to claude through Agent Host (control-files inbox)."
+REDELIVER = "Please deliver that PNG to claude through Agent Host (control-files inbox) now."
+# selectors from research/image-model-bench/code/chatgpt_images.js (Playwright over CDP). The extension's javascript_tool returns about
+# 1k chars, so the PNG cannot come back through the page as it does there; the page is used to detect the image, the inbox delivers it.
+SEL = dict(box='div.ProseMirror[contenteditable="true"]', send='form button[aria-label="Send"]', image='img[alt^="Generated image"]')
 
 def parse(text):
     lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
@@ -25,16 +29,19 @@ def brief(head, reqs, chat=None):
     items = "\n".join(f"{i}. name={r['name']} attach={' '.join(r['attach']) or 'none'}\n   TEXT: {head} {r['prompt']} {DELIVER}"
                       for i, r in enumerate(reqs, 1))
     return f"""You send image requests to ChatGPT in the operator's Chrome (claude-in-chrome tools; load them in ONE ToolSearch call:
-tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, get_page_text, tabs_close_mcp). Be brief; use screenshots at scale 0.3.
+tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool, get_page_text, tabs_close_mcp).
+Be brief; prefer javascript_tool checks to screenshots (scale 0.3 if you must). Selectors (checked on chatgpt.com 2026-11-22):
+composer {SEL['box']}, send {SEL['send']}, generated image {SEL['image']} (src is a blob: URL; the Stop button lingers, ignore it).
 {where} Wait 10 s after load. For each request below, in order:
-a. Read the composer text (find "message composer text box", get_page_text). If it holds ANY text you did not type, do not touch it:
-   print 'STOP composer: <the exact text>' and end. Never select, clear or edit text in the composer. Login page, CAPTCHA or usage
-   limit: print 'STOP page: <exact text>' and end.
+a. Read the composer: javascript_tool `document.querySelector('{SEL['box']}').innerText`. If it holds ANY text you did not type, do not
+   touch it: print 'STOP composer: <the exact text>' and end. Never select, clear or edit text in the composer. Login page, CAPTCHA or
+   usage limit: print 'STOP page: <exact text>' and end.
 b. If attach is not none: find the hidden file input "Attach files" and call file_upload with those paths (never click it).
-c. Run Bash `date '+%F %T'` and print 'SENT <name> <that output>'. Then click the box, type TEXT exactly, click the send arrow.
-d. Wait in browser_batch runs of up to 8 x 10 s, then a small screenshot. Done when the reply shows an image and says it was delivered.
-   If it says delivery did not happen, send once: 'Please deliver that PNG to claude through Agent Host (control-files inbox) now.'
-   After 4 minutes without an image print 'FAIL <name> timeout' and go on.
+c. Note n = document.querySelectorAll('{SEL['image']}').length. Run Bash `date '+%F %T'`, print 'SENT <name> <that output>'.
+   Click the composer, type TEXT exactly, click the send button.
+d. Every 20 s (browser_batch: two 10 s waits, then the javascript_tool count) until the count is above n; then wait 15 s and read the
+   last reply with get_page_text. If it says delivery did not happen, send once: '{REDELIVER}' and wait 60 s.
+   After 4 minutes without a new image print 'FAIL <name> timeout' and go on.
 Close only the tab you opened. Final output: only the SENT/FAIL/STOP lines.
 Requests:
 {items}"""
@@ -53,9 +60,9 @@ def main(argv=None):
     a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
     head, reqs = parse(open(a.requests).read()); b = brief(head, reqs, a.chat)
     if a.dry: print(b); return
-    t0 = time.time()
-    r = subprocess.run(["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", "--allowedTools",
-                        "mcp__claude-in-chrome__*", "Bash(date:*)"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
+    t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
+    r = subprocess.run(["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low"] + [x for d in dirs for x in ("--add-dir", d)]
+                       + ["--allowedTools", "mcp__claude-in-chrome__*", "Bash(date:*)"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
     log = r.stdout
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     for m in re.finditer(r"^(STOP .*|FAIL .*)$", log, re.M): print(m[1])

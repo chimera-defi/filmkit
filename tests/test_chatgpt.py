@@ -14,7 +14,7 @@ class Parse(unittest.TestCase):
             with self.assertRaises(ValueError): C.parse(t)
     def test_brief_keeps_rules(self):
         b = C.brief("H.", [dict(name="n1", prompt="p", attach=[])], chat="https://chatgpt.com/c/x")
-        for s in ["STOP composer", "Never select, clear", "SENT <name>", "H. p " + C.DELIVER, "https://chatgpt.com/c/x"]:
+        for s in ["STOP composer", "Never select, clear", "SENT <name>", "H. p " + C.DELIVER, "https://chatgpt.com/c/x", C.SEL["image"], C.REDELIVER]:
             self.assertIn(s, b)
     def test_assign(self):
         got = C.assign([("a", 100), ("b", 200)], [("f1", 150), ("f2", 160), ("f3", 250), ("old", 50)])
