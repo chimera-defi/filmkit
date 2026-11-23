@@ -28,6 +28,12 @@ class Scaffold(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_refuses_option_as_name(self):  # `new --help` used to create a directory called --help
+        r = subprocess.run([sys.executable, "-m", "filmkit", "new", "--help"], cwd=self.tmp.name, capture_output=True,
+                           env={**os.environ, "PYTHONPATH": str(ROOT)})
+        self.assertIn("usage", (r.stdout + r.stderr).decode().lower())
+        self.assertFalse((pathlib.Path(self.tmp.name) / "--help").exists())
+
     def test_refuses_non_empty_dir(self):
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(self.d)], cwd=ROOT, capture_output=True)
         self.assertNotEqual(r.returncode, 0)

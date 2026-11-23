@@ -33,7 +33,9 @@ A take with a one-frame pose swap or a move held on threes: `python3 -m filmkit.
 ## 4. Render
 `bash myfilm/render.sh` (3 parallel chunks, frame-count checked) -> `myfilm/out/film.mp4`; `bash myfilm/audio/make.sh`
 -> `out/track.wav` from cue events. Stills while working:
-`node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (or `--sheet` for a contact sheet).
+`node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (or `--sheet` for a contact sheet; `--shot ID`
+for one shot alone, `--lock` to hold the camera still when judging small motion).
+The film's scripts call the kit checkout they were made from; `python3 -m filmkit repoint myfilm --kit PATH` points them at another.
 
 ## 5. Strip review
 `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` -> `review/strip.jpg` (4 fps, timestamps) and, with a
@@ -60,7 +62,11 @@ Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.revi
 | rack focus | pre-blurred plate copies (manifest `"blur"`) | `FK.plate({blur})`, `FK.blurred` |
 | water, petals, splash, dust | shimmer strips, particles pure in t | `FK.water`, helper `particles` |
 | does it match the reference? | strips side by side, 3 blind reviewers | `filmkit/review` |
-Helpers are opt-in: list them in `manifest.json` `"helpers": ["look", "rail", "fold", "face", "particles"]`.
+| a generated take reads as pose swaps (moves "on threes") | in-betweens for the stepped stretch, code picks the frame | `filmkit.cut.tween`, `FK.clipfx.frame` (helper `clipfx`) |
+| is the new cut really better? | pop scan with a control, blind ranking with a twin | `filmkit.review.pops`, `filmkit.review.blind` |
+| an older film on its own engine | port with no visual change, prove it, then improve | `recipes/port-old-film.md` |
+Helpers are opt-in: list them in `manifest.json` `"helpers": ["look", "rail", ...]`; film-only code in `"libs"`.
+A small complete film that is 100 % code and switches its techniques on one by one: `examples/layers`.
 
 ## Costs (bench, `filmkit/gen/models.json`; `route.pick(kind, min_quality)` picks the cheapest that passes)
 | kind | model | quality /5 | cost | note |

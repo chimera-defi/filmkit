@@ -1,8 +1,12 @@
 """Pop finder: per-frame diffs; flags a frame whose diff towers over the median of its +-20 neighbours
 in the same shot (pose swap, one-frame jump).
 Usage: python -m filmkit.review.pops VIDEO --timeline T.json [--box x,y,w,h] [--k 3] [--floor F]
-       [--only a,b] [--json out.json]
-box is in 1080p px (scaled to the video). Exit 0 always; --strict exits 1 when anything is flagged."""
+       [--only a,b] [--near S] [--json out.json]
+box is in 1080p px (scaled to the video). Exit 0 always; --strict exits 1 when anything is flagged or a cut fails.
+--near S: a flag within S seconds of a timeline cue (a stamp hit, a landing: meant to jump) is listed as an event, not
+a flag. Read the event list; a real pop can sit on a cue. Cuts: every hard cut must itself tower over its neighbours and
+a dissolve or fade must not ("cuts" in the result). Takes that move on threes under a moving camera only double the
+difference: scan them with --k 1.7 --floor 3 and run an older cut as a control (docs: filmkit/review/README.md)."""
 import sys, json, subprocess, argparse
 import numpy as np
 
@@ -31,11 +35,11 @@ def diffs(g, box=None):
         g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
     return np.abs(np.diff(g, axis=0)).mean(axis=(1, 2))  # d[i] = diff between frame i and i+1
 
-def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None):
+def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0):
     _, _, fps = probe(video)
     g = read_gray(video, width)
     d = diffs(g, box)
-    shots = json.load(open(timeline))["shots"]
+    tl = json.load(open(timeline)); shots = tl["shots"]
     cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c
     cutset = {c - 1 for c in cuts}
     flags, med = [], {}
@@ -51,29 +55,48 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None):
             if d[i] > max(k * m, floor):
                 flags.append(dict(t=round((i + 1) / fps, 3), frame=i + 1, value=round(float(d[i]), 2), shot=s["id"],
                                   ratio=round(float(d[i]) / max(m, 1e-6), 1)))
+    cues = tl.get("cues", {})
+    ev = lambda f: min(((abs(f["t"] - c), n) for n, c in cues.items()), default=(9e9, None))
+    events = [dict(f, cue=ev(f)[1]) for f in flags if near and ev(f)[0] <= near]
+    flags = [f for f in flags if not (near and ev(f)[0] <= near)]
+    cutres = []
+    for s, c in zip(shots[1:], cuts):  # a hard cut must spike over its own neighbourhood; a dissolve or fade must not
+        nb = [j for j in range(max(c - 21, 0), min(c + 20, len(d))) if j not in cutset]
+        m = float(np.median(d[nb])) if nb else 0.0
+        hard = s.get("in", {}).get("type", "cut") == "cut"
+        v = float(d[c - 1])
+        cutres.append(dict(shot=s["id"], t=s["start"], value=round(v, 2), type="cut" if hard else s["in"]["type"],
+                           ratio=round(v / max(m, 1e-6), 1), ok=bool(v > max(k * m, floor)) == hard))
     around = {shots[j + 1]["id"]: [round(float(x), 2) for x in d[max(c - 4, 0):c + 3]] for j, c in enumerate(cuts)}
     step = max(int(round(fps * 0.2)), 1)
     slow = np.abs(g[step:].astype(np.float32) - g[:-step]).mean(axis=(1, 2))
-    return dict(fps=fps, flags=flags, median=med, around_cuts=around, slow5fps=[round(float(x),
-        2) for x in slow[::step]])
+    return dict(fps=fps, flags=flags, events=events, cuts=cutres, median=med, around_cuts=around,
+                slow5fps=[round(float(x), 2) for x in slow[::step]])
 
 def main(argv=None):
     p = argparse.ArgumentParser(); p.add_argument("video"); p.add_argument("--timeline", required=True)
     p.add_argument("--box"); p.add_argument("--k", type=float, default=3.0); p.add_argument("--floor", type=float,
         default=1.0)
     p.add_argument("--only"); p.add_argument("--json"); p.add_argument("--strict", action="store_true")
+    p.add_argument("--near", type=float, default=0.0)
     a = p.parse_args(argv)
     box = [float(v) for v in a.box.split(",")] if a.box else None
-    r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None)
+    r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None,
+                near=a.near)
     print(f"fps {r['fps']:.2f}  flags {len(r['flags'])}  (k={a.k}, floor={a.floor}, box={box})")
     print("   t(s)  frame  value  ratio  shot")
     for f in r["flags"]: print(f"{f['t']:7.2f} {f['frame']:6d} {f['value']:6.2f} {f['ratio']:6.1f}  {f['shot']}")
+    if r["events"]:
+        print("events (near a cue, not counted): " + " ".join(f"{f['t']:.2f}:{f['cue']}" for f in r["events"]))
+    bad = [c for c in r["cuts"] if not c["ok"]]
+    print(f"cuts: {len(r['cuts']) - len(bad)} of {len(r['cuts'])} as planned"
+          + "".join(f"\n  FAIL {c['shot']} {c['t']:.2f}s {c['type']} {c['value']} x{c['ratio']}" for c in bad))
     print("diffs around cuts (3 before .. 3 after):")
     for s, v in r["around_cuts"].items():
         print(f"  {s:10s}", v)
     sl = r["slow5fps"]
     print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
     if a.json: json.dump(r, open(a.json, "w"), indent=1)
-    return 1 if a.strict and r["flags"] else 0
+    return 1 if a.strict and (r["flags"] or bad) else 0
 
 if __name__ == "__main__": sys.exit(main())

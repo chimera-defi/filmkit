@@ -2,6 +2,29 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## 2026-11-23 (cut 11, the second run merged in)
+Two leads rebuilt the same film on the kit at the same time. The first landing is the entry below; this one adds what
+the second run (`cut11-fable`) had and the first did not. Where both built the same thing, the first landing's names
+stay: `FK.lock`, clip `vf` after `fps`, `new --kit` / `repoint`, the review tools' command lines, `flight` and `wheel`.
+- Port tools: `filmkit.port` (rename table from the cut 9/10 engine, prints the names the kit lacks), `filmkit.art`
+  (copies only the art the shots name), `review.same` (parity number between two films or stills);
+  `recipes/port-old-film.md`. Engine: `FK.afterShot`, `FK.shotNow`, `render.js --shot ID`, clip `from` / `to`.
+- Review: `review.blind` (shuffled packs per judge, key kept apart; cut pairs show the last frame before a cut and the
+  first after). `pops --near S` (jumps beside a cue become events), a per-cut check (a hard cut must spike, a dissolve
+  must not) and `--strict` on it; `continuity --crops` prints delta E per crop and takes `--de`.
+- Clips: `FK.clipfx.frame` (a take as a layer; `rate: 0` + `map` hands timing to code), `n`, `plate`, `text`;
+  `filmkit.cut.tween` (in-betweens inside a `--box`; `cut.seam` is the first choice, see INDEX).
+- Helpers: `splash` and `vehicle` (the cut 10 film's own call shapes; new films use `water` and `rigid`); particles
+  `glints`. The second run's `birds`, `wind`, `dust` and `scraps` were dropped: `flight` and `wheel` render its film
+  pixel for pixel the same. `key --spill` (opt-in pink-fringe removal), `cells --tol --spill`. `Gen(cap=...)` refuses a
+  call that would pass a spend cap.
+- `examples/layers`: an 18 s film that is 100 % code and switches on parallax, shading, particles, camera and grade in
+  turn, with tests (`examples/code_only` from the first landing does the same with captions; both kept).
+  `examples/more_helpers`: `splash` and `glints` in one shot.
+- Lessons in `filmkit/review/README.md`: seam strips at the film's frame rate, a re-encoded twin to measure the
+  judges, re-open every overlay after a new grade.
+- Line budget now: core JS 486, helpers 1173 across 13 files (`vehicle.js`, 185, is the largest).
+
 ## 2026-11-23 (cut 11 round 2: a whole film rebuilt on the kit)
 Cut 11 re-made the cut 10 film in a dir made by `filmkit new`; everything it would otherwise have copied from the old engine
 is now in the kit (`FRICTION.md` in the film lists 21 gaps).

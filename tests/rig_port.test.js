@@ -1,0 +1,38 @@
+// node --test: rig cut/nod/flick/crank, face wet/tear and fold step load against a recording ctx stub (no browser)
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
+const FK = require('../filmkit/canvas/core.js');
+global.window = { FK };
+const im = { naturalWidth: 100, naturalHeight: 80 }, calls = [];
+const g = new Proxy({}, { get: (_, k) => (k === 'canvas' ? {} : k === 'getTransform' ? () => ({ id: calls.length }) : k.startsWith('create') ? () => g
+  : (...a) => { calls.push([k, ...a]); return g; }), set: () => true });
+FK.mk = () => ({ getContext: () => g }); FK.A = { s: { el: im, m: { fx: 0.5, fy: 1 } }, b: { frames: [im], m: {} } };
+FK.tinted = (k, el) => el; FK.shadow = () => {}; FK.sprite = (g_, id, x, y, o) => calls.push(['sprite', y, o.sy]);
+for (const h of ['face', 'fold']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
+new Function(fs.readFileSync('filmkit/rig/rig.js', 'utf8'))();
+const count = (k, f) => { calls.length = 0; f(); return calls.filter(c => c[0] === k).length; };
+
+test('rig.cut: base + one cut per part, children use the parent matrix, cut cache is reused', () => {
+  const parts = [{ poly: [[0, 0], [50, 0], [50, 40]], pivot: [10, 10], rot: 0.05 }, { poly: [[0, 0], [20, 0], [20, 20]], of: 0 }];
+  const draw = () => FK.rig.cut(g, 's', 5, 6, { fx: 0.5, fy: 1, key: 'k' }, parts);
+  assert.strictEqual(count('drawImage', draw), 6); // first call also builds: base + 2 cuts
+  assert.strictEqual(count('drawImage', draw), 3); assert.strictEqual(count('setTransform', draw), 1);
+  assert.throws(() => FK.rig.cut(g, 'nope', 0, 0, {}, []));
+});
+test('rig nod / flick / crank: stepped on twos, bounded, deterministic', () => {
+  const { nod, flick, crank } = FK.rig;
+  assert.strictEqual(nod(1.01, { seed: 2 }), nod(1.04, { seed: 2 })); assert.strictEqual(Math.abs(nod(3, { amp: 0, seed: 2 })), 0);
+  assert.ok(Math.abs(nod(7.3, { amp: 2 })) < 4 * Math.PI / 180);
+  let hit = 0; for (let t = 0; t < 40; t += 1 / 12) { const v = flick(t, 1); assert.ok(Math.abs(v) <= 1); if (v) hit++; }
+  assert.ok(hit > 10); assert.strictEqual(crank(0, 0.5), 0); assert.strictEqual(crank(1, 0.5), 0.5); assert.strictEqual(crank(1.99, 1), crank(1.95, 1));
+});
+test('face.wet is silent at k 0 and draws a tear film and highlights at k 1; tear draws a rim and a dot', () => {
+  const w = () => FK.face.wet(g, [10, 10], 5, 8, 1, 0.3, [0, 20, 20, 22]);
+  assert.strictEqual(count('fill', () => FK.face.wet(g, [10, 10], 5, 8, 0, 0, [0, 20, 20, 22])), 0);
+  assert.strictEqual(count('fill', w), 3); assert.strictEqual(count('stroke', w), 1);
+  assert.strictEqual(count('fill', () => FK.face.tear(g, [[0, 0], [5, 20]], 0.5)), 2); assert.strictEqual(count('stroke', () => FK.face.tear(g, [[0, 0], [5, 20]], 0.5)), 3);
+});
+test('fold step: the pop squash holds on 4 steps (o.step) or interpolates', () => {
+  const sy = (u, step) => { calls.length = 0; FK.fold(g, 0, 0, u, { src: im, cycle: 'b', step }); return calls.find(c => c[0] === 'sprite')[2]; };
+  assert.strictEqual(sy(0.6, true), sy(0.61, true)); assert.notStrictEqual(sy(0.6, false), sy(0.61, false));
+  assert.ok(Math.abs(sy(0.6, true) - 0.8 * 1.2) < 1e-9);
+});

@@ -64,7 +64,27 @@
     for (const [p, c] of [[0, '255,255,255,.95'], [0.35, '205,230,250,.8'], [1, '120,155,205,.7']]) {
       gr.addColorStop(p, `rgba(${c})`);
     }
-    g.fillStyle = gr; g.beginPath(); g.ellipse(h[0], h[1] + r * 0.2, r * 0.8, r * 1.15, 0, 0, 7); g.fill(); g.restore();
+    g.fillStyle = gr; g.beginPath(); g.ellipse(h[0], h[1] + r * 0.2, r * 0.8, r * 1.15, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(100,130,180,.5)'; g.lineWidth = 1.2; g.stroke(); // bead rim + highlight dot
+    g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(h[0] - r * 0.3, h[1] - r * 0.1, r * 0.22, 0, 7);
+    g.fill(); g.restore();
   };
-  FK.face = { skin, ink, stroke, patch, brow, mouth, tear };
+  // wet eye: a second highlight low in the pupil, a glossy sheen, a tear-film lens on the lower lid. c = [x, y] pupil
+  // centre, rx/ry its radii, k 0..1, t seconds (highlight twinkles), film = [x0, y0, x1, y1] lid corners, o.sag (5) px
+  const wet = (g, c, rx, ry, k, t, film, o = {}) => {
+    if (k <= 0) return;
+    const [x0, y0, x1, y1] = film, sag = (o.sag || 5) * k, mx = (x0 + x1) / 2, my = Math.max(y0, y1) + sag;
+    const dot = (a, x, y, w, h, r) => {
+      g.fillStyle = `rgba(255,255,255,${a * k})`; g.beginPath(); g.ellipse(x, y, w, h, r, 0, 7); g.fill();
+    };
+    g.save(); dot(0.9, c[0] + rx * 0.38, c[1] + ry * 0.38, rx * 0.22 * (1 + 0.12 * Math.sin(t * 5)), ry * 0.15, -0.3);
+    dot(0.22, c[0], c[1] + ry * 0.2, rx * 0.8, ry * 0.6, 0);
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my + sag, x1, y1); g.quadraticCurveTo(mx, my - 1, x0, y0);
+    const gr = g.createLinearGradient(0, y0 - 2, 0, my + 8);
+    gr.addColorStop(0, `rgba(225,240,252,${0.85 * k})`); gr.addColorStop(1, `rgba(170,205,235,${0.5 * k})`);
+    g.fillStyle = gr; g.fill(); g.lineWidth = 1.6; g.strokeStyle = `rgba(255,255,255,${0.85 * k})`;
+    g.beginPath(); g.moveTo(x0 + 4, y0 + 1); g.quadraticCurveTo(mx, my + sag * 0.4 - 1, x1 - 4, y1 + 1);
+    g.stroke(); g.restore();
+  };
+  FK.face = { skin, ink, stroke, patch, brow, mouth, tear, wet };
 })();

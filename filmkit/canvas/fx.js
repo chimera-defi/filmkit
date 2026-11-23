@@ -1,13 +1,18 @@
 // filmkit canvas fx: water ripple, blurred (group blur). Pure in t, drawn in the layer.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
-  FK.water = (g, P, r, t, o = {}) => { // horizontal strips of the plate region shifted by travelling sines
-    const { amp = 2, rowH = 3, speed = 0.4, freq = 0.09 } = o;
+  FK.water = (g, P, r, t, o = {}) => { // strips of the plate region (its blur copies when P.blur) shifted by sines
+    const { amp = 2, rowH = 3, speed = 0.4, freq = 0.09, nearBoost = 1.2 } = o, pa = g.globalAlpha;
+    const [lo, hi, m] = P.blur ? FK.blurPick(P.id, P.blur) : [P.el || FK.need(P.id).el, null, 0];
     g.save(); g.beginPath(); g.rect(P.x + r.x * P.s, P.y + r.y * P.s, r.w * P.s, r.h * P.s); g.clip();
-    for (let j = 0; j < r.h; j += rowH) {
-      const y = r.y + j, ph = TAU * (y * freq - t * speed), k = j / r.h;
-      const dx = amp * (0.4 + 1.2 * k) * (Math.sin(ph) + 0.5 * Math.sin(ph * 2.3 + 1.7 + t * 2));
-      g.drawImage(P.el, r.x, y, r.w, rowH, P.x + (r.x + dx) * P.s, P.y + y * P.s, r.w * P.s, rowH * P.s + 0.6);
+    for (const [im, al] of [[lo, 1], [hi, m]]) {
+      if (al < 0.01) continue;
+      g.globalAlpha = pa * al;
+      for (let j = 0; j < r.h; j += rowH) {
+        const y = r.y + j, ph = TAU * (y * freq - t * speed), k = j / r.h;
+        const dx = amp * (0.4 + nearBoost * k) * (Math.sin(ph) + 0.5 * Math.sin(ph * 2.3 + 1.7 + t * 2));
+        g.drawImage(im, r.x, y, r.w, rowH, P.x + (r.x + dx) * P.s, P.y + y * P.s, r.w * P.s, rowH * P.s + 0.6);
+      }
     }
     g.restore();
   };

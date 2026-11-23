@@ -1,4 +1,5 @@
-// filmkit helper (opt-in: manifest "helpers": ["particles"]): petals, motes, splash. Pure in t.
+// filmkit helper (opt-in: manifest "helpers": ["particles"]): petals, motes, splash, glints. Pure in t.
+// (dust, scraps: helper "flight")
 (() => {
   const FK = window.FK, TAU = Math.PI * 2, wrap = (v, lo, n) => lo + (((v - lo) % n) + n) % n;
   const spot = (i, seed, t, [x, y, w, h], vx, vy) => { // particle i drifting inside rect: [x, y, speed, phase, size01]
@@ -62,6 +63,20 @@
       if (py > y + 3 && tau > 0.15) continue;
       g.globalAlpha = Math.min(1, (1 - q) * 1.8); g.beginPath();
       g.arc(x + Math.cos(ang) * sp * 0.6 * tau, py, (0.05 + 0.04 * h(i, 7)) * r * (1 - q * 0.5), 0, TAU); g.fill();
+    }
+    g.restore();
+  };
+  FK.glints = (g, P, r, t, o = {}) => { // twinkling crosses inside plate rect r {x,y,w,h} (plate px):
+    // {n=18, seed=1, size=5, c, a=.8, rate=.8}
+    const { n = 18, seed = 1, size = 5, c = '#ffffff', a = 0.8, rate = 0.8 } = o;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = c; g.lineWidth = 1.6;
+    for (let i = 0; i < n; i++) {
+      const cyc = t * rate * (0.6 + FK.hash(i, seed + 3)) + FK.hash(i, seed + 4) * 10,
+        k = Math.floor(cyc), tw = Math.sin(Math.PI * (cyc - k));
+      const x = r.x + FK.hash(i * 31 + k, seed) * r.w, y = r.y + Math.pow(FK.hash(i * 17 + k, seed + 1), 0.8) * r.h;
+      const [X, Y] = P.pt(x, y), z = size * (0.4 + 0.6 * (y - r.y) / r.h) * tw;
+      g.globalAlpha = a * tw; g.beginPath(); g.moveTo(X - z * 2, Y); g.lineTo(X + z * 2, Y); g.moveTo(X, Y - z * 0.8);
+        g.lineTo(X, Y + z * 0.8); g.stroke();
     }
     g.restore();
   };

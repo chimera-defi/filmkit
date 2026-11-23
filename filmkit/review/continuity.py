@@ -2,7 +2,10 @@
 Usage: python -m filmkit.review.continuity VIDEO --timeline T.json [--allow id1,id2]
        [--crops crops.json --sheet out.jpg]
        python -m filmkit.review.continuity VIDEO --every SEC     (no timeline: stats per SEC-second slice, no flags)
-crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row per name for cross-shot comparison."""
+crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row per name for cross-shot
+comparison and prints, per name, the colour distance (delta E, CIE76, of the crop means) of each crop from the first:
+FLAG over --de (default 15). Keep a box inside one flat colour (a cap, a scarf); a box that takes in skin or
+background measures those."""
 import sys, json, argparse, subprocess, io
 import numpy as np
 from .pops import probe
@@ -38,31 +41,38 @@ def seg_stats(video, a, b, n=6, margin=0.25):
     fr = [f for f in (sample(video, t) for t in np.linspace(lo, hi, n)) if f is not None]
     return stats(np.stack(fr))
 
-def sheet(video, crops, out, hgt=240):
+def sheet(video, crops, out, hgt=240, de=15.0):
     from PIL import Image, ImageDraw
-    rows = []
+    rows, res = [], {}
     for name, lst in crops.items():
-        tiles = []
+        tiles, labs = [], []
         for t, x, y, w, h in lst:
             raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
                                   "scale=1920:1080", "-f", "image2pipe", "-c:v", "png", "-"],
                                  capture_output=True, check=True).stdout
             im = Image.open(io.BytesIO(raw)).convert("RGB").crop((x, y, x + w, y + h))
+            labs.append([float(v.mean()) for v in lab(np.asarray(im, np.float32).reshape(-1, 3))])
             im = im.resize((max(int(w * hgt / h), 1), hgt)); ImageDraw.Draw(im).text((4, 4), f"{name} {t:.1f}s",
                 fill=(255, 255, 0))
             tiles.append(im)
         row = Image.new("RGB", (sum(i.width for i in tiles), hgt)); x0 = 0
         for i in tiles: row.paste(i, (x0, 0)); x0 += i.width
         rows.append(row)
+        d = [round(float(np.linalg.norm(np.subtract(v, labs[0]))), 1) for v in labs]
+        res[name] = dict(dE=d, flag=max(d) > de)
+        print(f"{name:14s} dE from the first crop: " + " ".join(f"{v:.1f}" for v in d)
+              + ("  FLAG" if max(d) > de else ""))
     img = Image.new("RGB", (max(r.width for r in rows), hgt * len(rows)))
     for j, r in enumerate(rows): img.paste(r, (0, j * hgt))
     img.save(out, quality=90)
+    return res
 
 def main(argv=None):
     p = argparse.ArgumentParser(); p.add_argument("video"); p.add_argument("--timeline"); p.add_argument("--every",
         type=float)
     p.add_argument("--allow",
         default=""); p.add_argument("--crops"); p.add_argument("--sheet"); p.add_argument("--json")
+    p.add_argument("--de", type=float, default=15.0)
     a = p.parse_args(argv); allow = set(a.allow.split(","))
     if a.timeline: segs = [(s["id"], s["start"], s["end"]) for s in json.load(open(a.timeline))["shots"]]
     elif a.every:
@@ -83,7 +93,7 @@ def main(argv=None):
         print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
               f"{s['black']:.2f} {s['white']:.2f}  | {line}")
     if a.json: json.dump(res, open(a.json, "w"), indent=1)
-    if a.crops and a.sheet: sheet(a.video, json.load(open(a.crops)), a.sheet); print("sheet", a.sheet)
+    if a.crops and a.sheet: sheet(a.video, json.load(open(a.crops)), a.sheet, de=a.de); print("sheet", a.sheet)
     return 0
 
 if __name__ == "__main__": sys.exit(main())

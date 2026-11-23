@@ -1,11 +1,13 @@
 """Chroma-key a generated sprite: opaque image on a flat key colour (ask the image model for 'plain flat solid magenta
 #ff00ff background') -> trimmed RGBA PNG with soft edges and the key colour despilled. Pillow only.
-python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8]"""
+python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8] [--spill 40]
+--spill N also clears key-hued pixels in dark gaps (bike spokes, under an arm) that --tol cannot reach without eating
+skin: a pixel whose key channels beat its other channel by more than N. Off by default: it thins purple paint on magenta."""
 import sys
 from PIL import Image, ImageFilter
 
-def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True):
-    im = Image.open(src).convert("RGB"); kr, kg, kb = (int(key[i:i + 2], 16) for i in (0, 2, 4))
+def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0):
+    im = Image.open(src).convert("RGB"); kc = kr, kg, kb = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
     px = im.load(); w, h = im.size; a = Image.new("L", im.size, 255); ap = a.load()
     for y in range(h):
         for x in range(w):
@@ -14,6 +16,12 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True):
             elif d < tol * 2.2:                                  # edge: partial alpha, unmix the key colour from the pixel
                 al = max(0.02, (d - tol) / (tol * 1.2)); ap[x, y] = int(255 * al)
                 px[x, y] = tuple(int(max(0, min(255, (c - (1 - al) * k) / al))) for c, k in zip((r, g, b), (kr, kg, kb)))
+            elif spill:   # key colour mixed into a dark gap (between spokes, under an arm): far from the key, still its hue
+                hi = [c for c, k in zip((r, g, b), kc) if k > 200]; lo = [c for c, k in zip((r, g, b), kc) if k < 55]
+                m = min(hi) - max(lo) if hi and lo and len(hi) + len(lo) == 3 else 0      # how much purer than any paint
+                if m > spill:
+                    ap[x, y] = int(255 * max(0.0, 1 - (m - spill) / 80))
+                    px[x, y] = tuple(c - (m - spill) if k > 200 else c for c, k in zip((r, g, b), kc))
     a = a.filter(ImageFilter.GaussianBlur(.7)); im.putalpha(a)
     box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))
@@ -23,6 +31,7 @@ if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[2::2], a[3::2])}
     if "tol" in kw: kw["tol"] = float(kw["tol"])
     if "pad" in kw: kw["pad"] = int(kw["pad"])
+    if "spill" in kw: kw["spill"] = int(kw["spill"])
     print(key(a[0], a[1], **kw))
 
 def fade_alpha(src, dst, y0, y1, keep_x=None):

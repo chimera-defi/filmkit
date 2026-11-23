@@ -28,4 +28,39 @@
       return keys[keys.length - 1].slice(1);
     },
   };
+  // ---- a take drawn fitted to the screen, with code owning its timing (cut 10's L.clip). id = manifest clip
+  // "clip_<id>" ({file, fps, from?, to?, vf?}). P from frame() carries el, so breathe() above works on it; its boxes
+  // are source px, which equal screen px when the clip is extracted at film size (manifest "vf": "scale=W:H").
+  const W = () => FK.W, H = () => FK.H, C = Object.assign(FK.clipfx, {
+    text: ['', '', ''], // lines engraved by plate(); a film sets its own (FK.clipfx.text = [l1, l2, stamp])
+    // frame shown at shot time t: from + floor(t * rate) (rate < 0 plays backwards), o.map remaps source frames
+    n(id, t, o = {}) {
+      const c = FK.cyc('clip_' + id), n = Math.min(c.frames.length - 1,
+        Math.max(0, (o.from || 0) + Math.floor(t * (o.rate ?? 30) + 1e-6)));
+      return o.map ? o.map(n) : n;
+    },
+    // o: rate (source frames per film second, default 30; 0 = code picks the frame through map), from, map,
+    // zoom >= 1, fx, fy (clip fraction at screen centre, clamped so no edge shows), dx, dy (screen px, after the
+    // clamp). P.pt(x, y): clip px (W x H) -> screen
+    frame(g, id, t, o = {}) {
+      if (FK.lock) o = { ...o, zoom: 1, fx: 0.5, fy: 0.5 }; // render.js --lock: camera move off
+      const c = FK.cyc('clip_' + id), n = C.n(id, t, o), el = c.frames[n], s = Math.max(1, o.zoom || 1);
+      const x = FK.clamp(W() / 2 - (o.fx ?? 0.5) * W() * s, W() - W() * s, 0) + (o.dx || 0);
+      const y = FK.clamp(H() / 2 - (o.fy ?? 0.5) * H() * s, H() - H() * s, 0) + (o.dy || 0);
+      g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(el, x, y, W() * s, H() * s); g.restore();
+      return { n, s, x, y, el, pt: (px, py) => [x + px * s, y + py * s] };
+    },
+    // engraved brass plate (C.text: two lines + an ellipse stamp) at clip px (cx, cy), width w, slope = dy/dx
+    plate(g, P, cx, cy, w, slope, a = 0.85, tx = -92) {
+      const [x, y] = P.pt(cx, cy), u = w / 345 * P.s, [l1, l2, l3] = C.text;
+      g.save(); g.transform(u, u * slope, 0, u, x, y); g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [dy, c] of [[1.2, `rgba(255,236,170,${a * 0.6})`], [0, `rgba(70,44,8,${a})`]]) {
+        g.fillStyle = g.strokeStyle = c; g.font = '700 16px Georgia, "Times New Roman", serif';
+        g.fillText(l1, tx, -9 + dy); g.fillText(l2, tx, 9 + dy);
+        g.lineWidth = 1.5; g.beginPath(); g.ellipse(84, dy, 38, 17, 0, 0, 7); g.stroke();
+        g.font = '700 13px Georgia, "Times New Roman", serif'; g.fillText(l3, 84, 1 + dy);
+      }
+      g.restore();
+    },
+  });
 })();
