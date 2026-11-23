@@ -66,6 +66,9 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   anchor default = manifest `fx, fy` (else bottom centre); tint is cached per (id, frame, colour, a, mode) and never
   veils transparent pixels; `shadow` = soft multiply ellipse under the anchor (contact shadow).
 - `FK.shadow(g, x, y, w, h, {a=.4, c='#2b2a55'})`.
+- `FK.castShadow(g, id, x, y, {s, rot, flip, frame, squash=.3, skew=0, blur=4, a=.45, c})` (`fx.js`): a shadow with the sprite's own alpha
+  silhouette (a maple leaf throws lobes), flattened onto the ground, sheared by `skew`, blurred, multiplied. (x, y) = where the anchor touches
+  the ground. Do not use `ctx.filter` on a small shape for this: it drew nothing in the compositor; `FK.blurred` is the safe route.
 - `FK.clip(g, id, t, {rate (source frames per second, default clip fps), from=0, zoom=1, fx=.5, fy=.5, a=1})` -> P:
   draws manifest clip `id` (pre-extracted to JPEG frames by `render.js`) cover-fit; frame = from + floor(t * rate),
   held at the last frame. A generated mp4 is a layer like any plate: draw sprites and particles over it.

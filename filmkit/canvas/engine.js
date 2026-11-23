@@ -111,7 +111,7 @@
     }
     return tints.get(k);
   };
-  FK.rgb = rgb; FK.tinted = tinted;
+  FK.rgb = rgb; FK.tinted = tinted; FK.need = need;
   FK.shadow = (g, x, y, w, h, o = {}) => { // soft multiply ellipse
     const [R, G, B] = rgb(o.c || '#2b2a55'), a = o.a ?? 0.4, gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
     for (const [s, f] of [[0, 1], [0.55, 0.55], [1, 0]]) gr.addColorStop(s, `rgba(${R},${G},${B},${a * f})`);

@@ -31,3 +31,7 @@ Walk in on a phase offset (`d0 = stride*S - travel`) so the stop lands on frame 
 In-betweens (neck bend, 3/4 head turn) come from one more 4-cell sheet with the earlier sheets as `refs`; slice it with
 `--scale <scale the sniff sheet printed>` because its cell 0 (head lowered) is narrower than a full pose and would be over-scaled, then
 check the cells side by side at the sniff scale. Schedule them between the main poses and swap hard (no dissolve, not even one frame).
+Feet: pose cells from different sheets drift a few px in x even on one `--ref`. `cells ... --align assets/sniff/sniff_3.png --alignfx <its fx>`
+shifts every cell so its hind paw (first foot-contact patch, `cells.contacts`) sits on the same anchor-relative x as in the align image;
+a fox that stops keeps its hind paw planted. Front paws still differ between a walking and a standing stance (a drawn tween would fix that).
+Check the grid: a 2x2 sheet needs `--cols 2 --rows 2`; slicing it 4x1 cuts the foxes in half.
