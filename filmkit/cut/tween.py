@@ -15,7 +15,8 @@ def scan(take):
     """Per-frame mean abs luma difference to the previous frame (frame 0 has none)."""
     import numpy as np
     w, h = 320, 180
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", take, "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", take, "-vf", f"scale={w}:{h},format=gray",
+                          "-f", "rawvideo", "-"],
                          capture_output=True, check=True).stdout
     f = np.frombuffer(raw, np.uint8).reshape(-1, h, w).astype(np.float32)
     return [0.0] + [float(abs(f[i] - f[i - 1]).mean()) for i in range(1, len(f))]
@@ -59,4 +60,5 @@ if __name__ == "__main__":
     else:
         if not o.out or o.a is None or o.b is None: sys.exit(__doc__)
         box = [int(v) for v in o.box.split(",")] if o.box else None
-        print(f"{tween(o.take, o.out, o.a, o.b, o.step, box, o.feather)} frames, in-betweens in {o.a}..{o.b} -> {o.out}")
+        print(f"{tween(o.take, o.out, o.a, o.b, o.step, box, o.feather)} frames, "
+              f"in-betweens in {o.a}..{o.b} -> {o.out}")

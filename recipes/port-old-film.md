@@ -36,9 +36,10 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 | a shot got longer in the new timeline | the gate compares different instants | `same --map "new:old,..."` |
 
 ## After the port: the checks that found real defects
-- `review.pops --fps 30 --k 1.7 --floor 3 --near 0.2` finds a take that moves "on threes" under a moving camera (a pose
+- `review.pops FILM.mp4 --timeline T --k 1.7 --floor 3 --near 0.2` finds a take that moves "on threes" under a moving camera (a pose
   swap) and a camera law that does all its travel in a few frames. The default `k 3` misses both. Run it on the older
   cut first as a control: it must flag the defect you already know.
-- `cut.tween` replaces the stepped frames of a take with in-betweens (`--box` limits it to the head when a thin shape
-  crosses a textured background).
+- `cut.seam` (flow in-betweens, `--hard` box for eyes, `--hold` for a detail the take dissolves) or `cut.tween`
+  (in-betweens inside a `--box`, for the head when a thin shape crosses a textured background) replace the stepped
+  frames of a take. Both ghost an eye that closes between two keys for two frames; look at a 30 fps crop.
 - `--lock` stills (camera moves off) are the only way to measure small motion such as breathing.

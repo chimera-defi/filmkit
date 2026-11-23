@@ -13,7 +13,8 @@ const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
-  const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]), clips = {};
+  const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
+    clips = {};
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
   for (const [id, file, r, vf, from, to] of todo) { // from/to: seconds of the take kept (cut A..B)
@@ -23,7 +24,8 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
     const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : ''), tmp = d + '.tmp';
     if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
       fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
-      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''), '-q:v', '2',
+      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''),
+        '-q:v', '2',
         tmp + '/%05d.jpg']);
       fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); fs.writeFileSync(d + '.stamp', stamp);
     }

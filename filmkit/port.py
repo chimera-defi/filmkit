@@ -1,7 +1,8 @@
 """python3 -m filmkit.port OLD_SHOT.js [MORE ...] --into FILM/shots [--lib]
 Port shot files written for the cut 9/10 film engine (`L.*`, `SHOTS.register`) to filmkit (`FK.*`): a rename, by the
 table below (recipes/port-old-film.md explains each row). Refuses a file that already uses the name `FK` for something
-else. Prints, per file, the names the kit does not define (film-only helpers: move them to FILM/lib/ and list them in manifest "libs").
+else. Prints, per file, the names the kit does not define (film-only helpers: move them to FILM/lib/ and list them in
+manifest "libs").
 --lib ports library files the same way (no shot wrapper expected)."""
 import pathlib, re, sys
 

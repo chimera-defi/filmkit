@@ -1,4 +1,4 @@
-"""Procedural assets for the port_helpers example, written to ./assets (PIL only)."""
+"""Procedural assets for the more_helpers example, written to ./assets (PIL only)."""
 import pathlib
 from PIL import Image, ImageDraw
 

@@ -1,4 +1,4 @@
-// Calls every ported helper once: warp, cycle, spokes, bird, dust, scraps, motes(soft), glints, splashes.*, ease.anticipate, e, lerpLog.
+// Calls the second helper set once (wheel, flight, particles, splash): warp, cycle, spokes, bird, dust, scraps, motes(soft), glints, splashes.*, ease.anticipate, e, lerpLog.
 FK.shot({
   id: 'demo',
   assets: ['scene', 'reed', 'bird'],

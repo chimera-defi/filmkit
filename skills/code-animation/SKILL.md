@@ -64,7 +64,7 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
 - A generated take that moves "on threes" reads as a pose swap: `filmkit.cut.tween` puts in-betweens on the stepped
   stretch (`--box` for the head only), and `FK.clipfx.frame(.., {rate: 0, map})` lets code pick the source frame, so a
   landing can be timed to a cue.
-- `filmkit.review.pops --fps 30 --k 1.7 --floor 3 --near 0.2` on the old cut first (it must flag the defect you know),
+- `filmkit.review.pops CUT.mp4 --timeline T --k 1.7 --floor 3 --near 0.2` on the old cut first (it must flag the defect you know),
   then on the new one. `--lock` stills for breathing and other small motion.
 - Blind ranking: `filmkit.review.blind` packs with shuffled labels, three judges on three models, the label key kept
   by the lead. Give every seam a strip at the film's frame rate (a 4 or 15 fps strip cannot show in-betweens), put one

@@ -34,8 +34,8 @@ A take with a one-frame pose swap or a move held on threes: `python3 -m filmkit.
 `bash myfilm/render.sh` (3 parallel chunks, frame-count checked) -> `myfilm/out/film.mp4`; `bash myfilm/audio/make.sh`
 -> `out/track.wav` from cue events. Stills while working:
 `node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (or `--sheet` for a contact sheet; `--shot ID`
-for one shot alone, `--lock` to switch clip camera moves off when judging small motion).
-The film's scripts call the kit checkout they were made from; `FILMKIT=/path/to/film-kit` points them at another.
+for one shot alone, `--lock` to hold the camera still when judging small motion).
+The film's scripts call the kit checkout they were made from; `python3 -m filmkit repoint myfilm --kit PATH` points them at another.
 
 ## 5. Strip review
 `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` -> `review/strip.jpg` (4 fps, timestamps) and, with a

@@ -9,7 +9,7 @@ FK.need = id => FK.A[id];
 FK.sprite = (g_, id, x, y, o) => calls.push(['sprite', id, o.frame, o.flip]);
 const g = new Proxy({}, { get: (_, k) => (k === 'canvas' ? {} : k.startsWith('create') ? () => g : (...a) => { calls.push([k, ...a]); return g; }),
   set: () => true });
-for (const h of ['particles', 'wind', 'birds', 'splash']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
+for (const h of ['particles', 'wheel', 'flight', 'splash']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
 const n = f => { calls.length = 0; f(); return calls.length; };
 
 test('core: anticipate, e, lerpLog', () => {

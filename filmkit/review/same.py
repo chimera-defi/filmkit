@@ -1,5 +1,6 @@
 """Port parity: mean abs RGB diff of A and B frames at given times (stills allowed, then time is ignored).
-Usage: python3 -m filmkit.review.same A.mp4 B.mp4 --times 1.0,2.5 [--map "20.4:20.0,30:29.6"] [--tol 2.0] [--w 640] [--out j.json]
+Usage: python3 -m filmkit.review.same A.mp4 B.mp4 --times 1.0,2.5
+[--map "20.4:20.0,30:29.6"] [--tol 2.0] [--w 640] [--out j.json]
 Exit 1 when any diff > tol. Also holds probe() and frame(), reused by the other review tools."""
 import sys, io, json, argparse, subprocess
 import numpy as np
@@ -44,7 +45,8 @@ def main(argv=None):
     pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
     if not pairs: p.error("give --times or --map")
     rows = compare(o.a, o.b, pairs, o.w, o.tol)
-    for r in rows: print(f"tA {r['tA']:7.2f}  tB {r['tB']:7.2f}  diff {r['diff']:7.3f}  {'PASS' if r['pass'] else 'FAIL'}")
+    for r in rows: print(f"tA {r['tA']:7.2f}  tB {r['tB']:7.2f}  diff {r['diff']:7.3f}  "
+                                   f"{'PASS' if r['pass'] else 'FAIL'}")
     ok = all(r["pass"] for r in rows); print("OK" if ok else "FAIL", f"(tol {o.tol})")
     if o.out: json.dump({"tol": o.tol, "rows": rows, "pass": ok}, open(o.out, "w"), indent=1)
     return 0 if ok else 1
