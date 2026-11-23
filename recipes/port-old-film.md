@@ -20,8 +20,10 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 6. Parity gate, before any change: compare the same instants of the old film and the port,
    `python3 -m filmkit.review.same OLD.mp4 NEW.mp4 --times 1.0,2.5,... [--map "20.4:20.0"] [--tol 2.0]` (mean absolute
    RGB difference on 0..255; stills work too; exit 1 over `--tol`). Three instants per shot (12 %, 50 %, 88 % of the
-   shot) catch a wrong anchor, a missing layer and a wrong clip frame. Cut 11: 13 shots, 0.147 to 0.433 against the old
-   film's encoded mp4 (the residue is the codec). Fix until every shot is under 1.
+   shot) catch a wrong anchor, a missing layer and a wrong clip frame. Cut 11: 13 shots, 0.147 to 0.433 against stills
+   from the old engine at 38 of 39 instants; the 39th sat in the tail of a shot that had been made longer, so it had no
+   counterpart (4.6 against the old shot's last frames). Keep the old timeline until the gate passes, and save the
+   gate's output as a log. Fix until every shot is under 1.
 7. Only now change shots. Re-run the gate on the shots you did not touch after every kit change.
 
 ## What the rename cannot know (each cost time on cut 11)
