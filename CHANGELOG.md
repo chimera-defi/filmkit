@@ -2,7 +2,24 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
-## 2026-11-23
+## 2026-11-23 (cut 11 round 2: a whole film rebuilt on the kit)
+Cut 11 re-made the cut 10 film in a dir made by `filmkit new`; everything it would otherwise have copied from the old engine
+is now in the kit (`FRICTION.md` in the film lists 21 gaps).
+- Scaffold: `new --size --fps --kit`, `repoint`, `import` (art from another film, engine `ax, ay` -> `fx, fy`); manifest
+  `"libs"` (film-local shared code).
+- Clips: manifest `"vf"` at extraction, `FK.clip({map, dx, dy})` returns `n` and `el`, `FK.clipN`; `render.js --lock`.
+- Core: `FK.place`, `FK.lerpLog`, `FK.e`, `ease.anticipate`; `FK.sprite` options `rim`, `blur` and `form` (form shadow on any
+  sprite, also through `FK.bird` and `FK.cycle`); `FK.motes({soft})`; an `end_fade` without `start` ends at the duration
+  (it used to paint every frame black, silently).
+- Helpers ported from the cut 10 engine, generic only: `flight`, `clipfx`, `water`, `rigid`, `wheel`, `puppet`
+  (`examples/port_helpers`). Mapping from the engine's `L.*`: `docs/PORTING.md`.
+- `filmkit.cut.seam`: flow in-betweens over a pose swap or a take held on threes, `--hard` box for eyes, `--hold` (keep a
+  costume detail the take dissolves, tracked with the set's drift), 4:4:4 output. `FK.tinted` accepts a canvas.
+- Review: `pops` (one-frame jumps), `continuity` (palette per shot, crop sheet), `cues` (nearest audio onset per cue,
+  `--swell`). `Gen` logs cost next to the film by default. Browser tests print why they skip.
+- `examples/code_only`: an 18 s shot with no art, each layer switched on in turn with a caption.
+
+## 2026-11-23 (earlier)
 - Audit for a next-time user: every README and QUICKSTART command run in a fresh clone and fixed where it drifted
   (README strip example needed a missing reference.mp4; QUICKSTART keyframe used a missing `char.png`; the film dir's
   `render.sh` and `review/strip.sh` resolved paths from the film dir, now from the caller; `filmkit.cut.audio` prints

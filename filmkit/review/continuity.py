@@ -1,0 +1,89 @@
+"""Shot-to-shot continuity: luma, saturation, Lab a*/b*, black/white points per shot; flags jumps between shots.
+Usage: python -m filmkit.review.continuity VIDEO --timeline T.json [--allow id1,id2]
+       [--crops crops.json --sheet out.jpg]
+       python -m filmkit.review.continuity VIDEO --every SEC     (no timeline: stats per SEC-second slice, no flags)
+crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row per name for cross-shot comparison."""
+import sys, json, argparse, subprocess, io
+import numpy as np
+from .pops import probe
+
+LIM = dict(luma=0.10, sat=0.15, a=8.0, b=20.0, black=0.10, white=0.10)  # abs deltas; ~ ref.mp4 own shot-to-shot spread
+
+def lab(rgb):
+    c = rgb / 255.0
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+    xyz = (c @ m.T) / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 216 / 24389, np.cbrt(xyz), (24389 / 27 * xyz + 16) / 116)
+    return 116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])
+
+def stats(fr):  # fr: (n,h,w,3) uint8
+    x = fr.reshape(-1, 3).astype(np.float32)
+    mx, mn = x.max(1), x.min(1)
+    y = (x @ np.array([0.2126, 0.7152, 0.0722], np.float32)) / 255
+    _, a, b = lab(x[::7])
+    return dict(luma=float(y.mean()), sat=float(np.where(mx > 0, (mx - mn) / np.maximum(mx, 1), 0).mean()),
+                a=float(np.median(a)), b=float(np.median(b)), black=float(np.percentile(y,
+                    5)), white=float(np.percentile(y, 95)))
+
+def sample(video, t, w=320):
+    W, H, _ = probe(video); h = int(round(w * H / W / 2)) * 2
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
+        f"scale={w}:{h}",
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
+
+def seg_stats(video, a, b, n=6, margin=0.25):
+    lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
+    fr = [f for f in (sample(video, t) for t in np.linspace(lo, hi, n)) if f is not None]
+    return stats(np.stack(fr))
+
+def sheet(video, crops, out, hgt=240):
+    from PIL import Image, ImageDraw
+    rows = []
+    for name, lst in crops.items():
+        tiles = []
+        for t, x, y, w, h in lst:
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
+                                  "scale=1920:1080", "-f", "image2pipe", "-c:v", "png", "-"],
+                                 capture_output=True, check=True).stdout
+            im = Image.open(io.BytesIO(raw)).convert("RGB").crop((x, y, x + w, y + h))
+            im = im.resize((max(int(w * hgt / h), 1), hgt)); ImageDraw.Draw(im).text((4, 4), f"{name} {t:.1f}s",
+                fill=(255, 255, 0))
+            tiles.append(im)
+        row = Image.new("RGB", (sum(i.width for i in tiles), hgt)); x0 = 0
+        for i in tiles: row.paste(i, (x0, 0)); x0 += i.width
+        rows.append(row)
+    img = Image.new("RGB", (max(r.width for r in rows), hgt * len(rows)))
+    for j, r in enumerate(rows): img.paste(r, (0, j * hgt))
+    img.save(out, quality=90)
+
+def main(argv=None):
+    p = argparse.ArgumentParser(); p.add_argument("video"); p.add_argument("--timeline"); p.add_argument("--every",
+        type=float)
+    p.add_argument("--allow",
+        default=""); p.add_argument("--crops"); p.add_argument("--sheet"); p.add_argument("--json")
+    a = p.parse_args(argv); allow = set(a.allow.split(","))
+    if a.timeline: segs = [(s["id"], s["start"], s["end"]) for s in json.load(open(a.timeline))["shots"]]
+    elif a.every:
+        dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+            "csv=p=0", a.video]))
+        segs = [(f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
+    else: p.error("need --timeline or --every")
+    st = [(i, seg_stats(a.video, s, e)) for i, s, e in segs]
+    print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
+    res, nflag = [], 0
+    for j, (i, s) in enumerate(st):
+        line, fl = "", []
+        if j:
+            d = {k: s[k] - st[j - 1][1][k] for k in s}
+            fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
+            line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
+        nflag += bool(fl); res.append(dict(shot=i, **s, flags=fl))
+        print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
+              f"{s['black']:.2f} {s['white']:.2f}  | {line}")
+    if a.json: json.dump(res, open(a.json, "w"), indent=1)
+    if a.crops and a.sheet: sheet(a.video, json.load(open(a.crops)), a.sheet); print("sheet", a.sheet)
+    return 0
+
+if __name__ == "__main__": sys.exit(main())

@@ -3,9 +3,7 @@ import os, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image, ImageStat
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-def _no_pw():
-    r = subprocess.run(["node", "-e", "require(process.env.PW||'playwright')"], capture_output=True)
-    return None if r.returncode == 0 else "playwright not resolvable (set PW)"
+from pwskip import no_pw as _no_pw
 
 class Scaffold(unittest.TestCase):
     @classmethod
