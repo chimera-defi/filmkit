@@ -48,6 +48,10 @@ class Plan(unittest.TestCase):
         self.assertNotIn("Wide", c[0]["plate"]); self.assertIn("wide view", c[0]["plate"]); self.assertIsNone(c[0]["clip"])
         self.assertNotIn("heron", c[1]["subject"]["prompt"]); self.assertEqual(c[1]["clip"]["prompt"], "a heron lands")
         self.assertGreater(c[1]["subject"]["h"], c[0]["subject"]["h"]); self.assertEqual(c[0]["light"], "dusk")
+        L = make.parse_brief("character: a small girl in a raincoat holding a lantern\n- Wide: a valley at dusk, a stone bridge\n"
+                             "- The girl walks onto the bridge, petals drifting\n- Close: she lifts the lantern (clip: a heron lands)\n")["shots"]
+        for x in L: self.assertIn("a valley at dusk", x["plate"]); self.assertNotRegex(x["plate"].split(":", 1)[1], r"\b(girl|she|lantern)\b")
+        self.assertIn("a heron lands", L[2]["plate"]); self.assertIn("no base or platform", make.SPRITE)   # the clip animates the plate
         q = make.parse_brief("seconds: 10\nA fox runs. It stops. It sleeps.")      # no bullets: sentences become beats
         self.assertEqual([s["seconds"] for s in q["shots"]], [3.3, 3.3, 3.4])
 

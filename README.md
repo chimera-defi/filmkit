@@ -5,9 +5,9 @@ a video-model clip only where a shot needs real motion, then render, sound and a
 
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
 
-*The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 33 turns, 10 minutes,
-$0.28 in image and video generation, one render. Two of three blind judges scored it above our earlier hand-assembled
-cold-start film on depth, motion, continuity and polish.
+*The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 25 turns, 11 minutes,
+$0.28 in image and video generation, one render. All three blind judges scored it above our earlier cold-start film;
+against the 44 s hand-built film it still trails on motion. Numbers and method: [docs/coldstart](docs/coldstart/README.md).
 
 ## Quickstart
 ```bash

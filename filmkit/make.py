@@ -16,7 +16,7 @@ MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise"]
 FXS = ["mist", "motes", "petals", "shafts"]
 STYLE = "hand-painted watercolour anime background art, soft light, no text"
 SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
-          "no ground, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
+          "no ground, no base or platform under the feet, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
 CLIP = re.compile(r"\s*\((?:clip|veo|video)\s*:\s*([^)]+)\)")
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
@@ -32,6 +32,15 @@ def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
                ".").stdout.strip()
 
+PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
+def setting_of(beat, char):
+    """The beat without its character clauses: plates are empty, and a plate prompt naming the character paints it in."""
+    head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
+    held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
+    who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
+    keep = [c.strip() for c in re.split(r",|;|\band\b", beat) if not who & set(re.findall(r"[a-z]+", c.lower()))]
+    return ", ".join(x for x in keep if x) or " ".join(w for w in beat.split() if w.lower().strip(".,") not in who)
+
 def parse_brief(text):
     kv, beats, rest = {}, [], []
     for ln in (x.strip() for x in text.splitlines()):
@@ -45,14 +54,18 @@ def parse_brief(text):
     n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
     each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
     style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
-    shots = []
+    shots, base = [], ""
     for i, (beat, s) in enumerate(zip(beats, secs)):
         side, fm, cm = "left" if i == 0 else "right", FRAMING.match(beat), CLIP.search(beat)
         b0 = CLIP.sub("", FRAMING.sub("", beat)).strip().rstrip(".!?")   # "Close: x (clip: y)" -> x; framing and clip kept apart
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9))
+        h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, char)
+        base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
+        plate = (f"empty background plate, {fr} view, the setting only (no people or characters; added later): {base}"
+                 + (f"; in this shot: {where}" if where and where != base else ""))
+        if cm: plate += f". The clip starts from this frame, so paint its subject in place: {cm[1].strip()}"
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
-            "plate": f"empty background plate, {fr} view, the setting only (no animals, people or characters; added later): {b0}",
+            "plate": plate,
             "subject": {"prompt": f"{char}, full body, pose for: {b0}", "x": .5, "y": y, "h": h, "motion": "breathe"} if char else None,
             "props": [],
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}

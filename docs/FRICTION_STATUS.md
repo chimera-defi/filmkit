@@ -68,3 +68,12 @@ Rows that were process, not kit, say so. Status as of v0.2.0.
 | C6 | `make` ran minutes with little output | closed in code | a line per finished image, a background hint at start, QUICKSTART says so |
 | C7 | pops and continuity FAILed on the veo clip and planned dissolves | closed in code | flags inside clip shots and transitions are reported as expected; palette jumps fail only on hard cuts |
 | C8 | judges saw double exposures at the dissolves (not a child row; from the blind gate) | closed in code | beats default to hard cuts after the opening fade |
+
+## Found in the v0.2 cold start, run 2 (25 turns, 10.7 min)
+| # | friction | status | proof |
+|---|---|---|---|
+| R1 | plate prompts still carried the character's actions | closed in code | `setting_of`: the first beat's setting anchors every plate, character clauses dropped; `test_brief_to_plan` |
+| R2 | a clip is made from an empty plate, so the heron had nothing to animate | closed in code | a `(clip: ...)` shot's plate asks for the clip subject in place; `test_brief_to_plan` |
+| R3 | `make` stages run past a 2-minute tool timeout | closed (docs + output) | per-image progress lines, a background hint at start, QUICKSTART says to background it |
+| R4 | a keyed sprite came back standing on a little platform | closed in code | `SPRITE` asks for no base or platform; `test_brief_to_plan` |
+| open | subjects mostly hold a pose; judges rate motion 3-5 of 10 vs cut 12 | open | walk cycles and acting stay hand work (`recipes/walk-cycle.md`); not automated in `make` |
