@@ -3,8 +3,10 @@ timeline.json, audio/events.json (+ out/track.wav), review/sheet.jpg. Pure data;
 Timing: faster-whisper word stamps, else ffmpeg silencedetect spans, else a syllable duration model (timing.json "source")."""
 import json, math, pathlib, re, subprocess, sys
 from ...cut import audio
+from .earth import earth
 
 TOK = json.loads((pathlib.Path(__file__).parent / "tokens.json").read_text())["sfx"]
+TOK_EVERY = json.loads((pathlib.Path(__file__).parent / "tokens.json").read_text())["ransom"]["every"][0]
 V0, LEAD, TAIL, MERGE, REL, PEAK = 4, 6, 1.3, TOK["merge"], TOK["gain"], TOK["peak_db"]
 DUR = {"slap": .18, "scratch": .25, "tick": .05, "scribble": .5, "whoosh": .35}
 INK = ("arrow", "circle", "x", "note", "trail", "highlight")
@@ -78,7 +80,8 @@ class Cues:
         self.frames = self.fr(words[-1]["t1"]) + math.ceil(TAIL * fps)
     def __call__(self, c):
         if isinstance(c, (int, float)): return round(c * self.fps)
-        m = re.fullmatch(r"(.*?)([+-]\d+)?", c.strip()); ref, off = m[1].strip(), int(m[2] or 0)
+        c = c.strip(); m = re.fullmatch(r"(.*?)([+-]\d+)?", c); ref, off = m[1].strip(), int(m[2] or 0)
+        if any(key(x["w"]) == key(c.partition("#")[0]) for x in self.w): ref, off = c, 0     # "Covid-19": the word wins
         if re.fullmatch(r"beat:\d+", ref):
             k = int(ref[5:])
             if k >= len(self.beats): raise ValueError(f"cue {c!r}: beat {k} not in script ({len(self.beats)} beats)")
@@ -90,21 +93,6 @@ class Cues:
         return self.fr(hits[int(n or 1) - 1]["t0"]) + off
     def next_beat(self, f):
         return next((b for b in self.beats if b > f), self.frames)
-
-def earth(m):
-    """map.natural_earth: true -> land = Natural Earth 1:110m coasts (approximate; public domain), copied every 360 deg
-    so a voyage can run past the antimeridian; map.featured country names -> yellow regions (outline only, no coast)."""
-    ne = json.loads((pathlib.Path(__file__).parent / "ne110.json").read_text()); lo0, la0, lo1, la1 = m["bounds"]
-    def place(name, rings, **kw):
-        for k in range(-2, 2):
-            for i, r in enumerate(sorted(rings, key=len, reverse=True)):
-                xs = [x + 360 * k for x, _ in r]
-                if max(xs) > lo0 and min(xs) < lo1 and max(y for _, y in r) > la0 and min(y for _, y in r) < la1:
-                    m["land"].append({"name": name if not (i or k) else f"{name}#{k}.{i}",
-                                      "pts": [[x + 360 * k, y] for x, y in r], **kw})
-    m.setdefault("land", [])
-    if m.pop("natural_earth", False): place("land", ne["land"], featured=False)
-    for n in m.pop("featured", []): place(n, ne["countries"][n], featured=True, region=True)
 
 def resolve(story, words):
     """every cue string -> integer frame; missing `end` -> start of the next beat after `at`"""
@@ -119,15 +107,26 @@ def resolve(story, words):
     r["beats"] = c.beats
     return r
 
+def hash32(i, seed=0):
+    """FK.hash (canvas/core.js) in Python, so sounds can follow the ransom letters the JS draws"""
+    h = (i * 374761393 + seed * 668265263) & 0xFFFFFFFF; h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return (h ^ (h >> 16)) / 4294967296
+
+def when(n, seed):
+    """collage.js when(): frame of each ransom letter (spaces count as letters)"""
+    a = [0]
+    for j in range(1, n): a.append(a[-1] + TOK_EVERY + (hash32(seed, j) > .5))
+    return a
+
 def sfx(r):
     """[(frame, kind)] before merging; see the schedule in docs"""
     ev, cam = [], r.get("camera", [])
-    for e in r["elements"]:
+    for i, e in enumerate(r["elements"]):
         t, a = e["type"], e["at"]
         if t in ("piece", "tag", "sheet"): ev.append((a, "slap"))
         if t == "piece" and "swap_sad" in e: ev.append((e["swap_sad"], "slap"))
         if t == "title": ev += [(a, "slap")] + [(a + j, "tick") for j in range(len("".join(e["lines"])))]
-        if t == "ransom": ev += [(a + round(j * 3.5), "slap") for j in range(len(e["text"].replace(" ", "")))]
+        if t == "ransom": ev += [(a + w, "slap") for w, ch in zip(when(len(e["text"]), i), e["text"]) if ch != " "]
         if t in INK: ev.append((a, "scratch"))
         if t == "reveal": ev.append((a, "scribble"))
     for p, k in zip([None] + cam, cam):
@@ -158,6 +157,11 @@ def audio_events(r, voice=None, base="."):
     if voice: evs.append({"cue": "voice", "kind": "wav", "file": "audio/voice44.wav", "gain": 1})
     return evs, cues
 
+def master(buf):
+    """voice + sfx can sum past full scale: scale the whole mix down so its peak is at most the tokens peak_db"""
+    top, pk = 10 ** (PEAK / 20), max(map(abs, buf), default=0)
+    return [v * top / pk for v in buf] if pk > top else buf
+
 def timeline(r, cues):
     w, h = map(int, r["size"].split("x")); d = r["frames"] / r["fps"]
     cues = {**cues, **{f"beat{k}": b / r["fps"] for k, b in enumerate(r["beats"])}}
@@ -187,7 +191,7 @@ def main(a=None):
     j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
     (film / "audio").mkdir(exist_ok=True); (film / "out").mkdir(exist_ok=True)
     evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)
-    audio.write(audio.mix(tl, evs, film), film / "out/track.wav")
+    audio.write(master(audio.mix(tl, evs, film)), film / "out/track.wav")
     print(f"timing: {src}; {r['frames']} frames ({tl['duration']:.1f}s); {len(evs)} sound events; {sheet(film, tl['duration'])}")
 
 if __name__ == "__main__":

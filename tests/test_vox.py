@@ -54,7 +54,29 @@ class Timing(unittest.TestCase):
         evs, cu = B.audio_events({"fps": 30, "frames": 150, "elements": [{"type": "x", "at": 10}, {"type": "piece", "at": 40}], "camera": []}, p, tmp)
         self.assertEqual(evs[-1]["kind"], "wav"); self.assertIn("voice", cu)
 
+class Earth(unittest.TestCase):
+    def test_plain_name_for_first_in_bounds_copy_and_cut_edges(self):
+        m = {"bounds": [-400, -58, -250, 62], "natural_earth": True, "featured": ["Spain"]}; B.earth(m)   # only the -360 copy of Spain
+        self.assertIn("Spain", [l["name"] for l in m["land"]]); self.assertTrue(all(l["ne"] for l in m["land"]))
+        m = {"bounds": [150, -90, 200, 80], "natural_earth": True}; B.earth(m)
+        self.assertTrue(any(l["cut"] for l in m["land"]))                                              # Chukotka, Fiji, Antarctica
+
+    def test_unknown_featured_suggests(self):
+        with self.assertRaisesRegex(ValueError, "Spain"): B.earth({"bounds": [-10, 30, 10, 50], "featured": ["Spian"]})
+
 class Resolve(unittest.TestCase):
+    def test_short_scripts_build(self):
+        for sc in (["One sentence only."], ["One.", "Two sentences."]):
+            r = B.resolve(example(sc), B.model_timing(sc))
+            for e in r["elements"]: self.assertGreater(e["end"], e["at"])
+            self.assertTrue(all(k["zoom"] <= .9 for k in r["camera"]))
+
+    def test_hyphen_word_beats_offset(self):
+        c = B.Cues(B.model_timing(["Covid-19 hit hard."]), 30)
+        self.assertEqual(c("Covid-19"), c("Covid-19+0")); self.assertEqual(c("Covid-19+5"), c("Covid-19") + 5)
+        self.assertEqual(c("hit-3"), c("hit") - 3)
+
+
     def test_every_element_ends(self):
         s = example(SCRIPT); r = B.resolve(s, B.model_timing(SCRIPT))
         for e in r["elements"]:
@@ -62,7 +84,8 @@ class Resolve(unittest.TestCase):
         for k in r["camera"]: self.assertIsInstance(k["at"], int)
         self.assertEqual(r["frames"], cues().frames); self.assertEqual(r["fps"], 30)
         tag = [e for e in r["elements"] if e["type"] == "tag"][0]; self.assertEqual(tag["end"], r["beats"][2])  # explicit end kept
-        self.assertEqual([e for e in r["elements"] if e["type"] == "circle"][0]["end"], r["frames"])      # last beat: runs to the end
+        full = B.resolve(example(SCRIPT + SCRIPT[:2]), B.model_timing(SCRIPT + SCRIPT[:2]))                                   # 5 beats: circle is on the last
+        self.assertEqual([e for e in full["elements"] if e["type"] == "circle"][0]["end"], full["frames"])  # last beat: runs to the end
 
     def test_unknown_word(self):
         s = example(SCRIPT); s["elements"][0]["at"] = "Zanzibar"
@@ -80,6 +103,17 @@ class Sfx(unittest.TestCase):
         r = B.resolve(example(SCRIPT), B.model_timing(SCRIPT)); evs, cu = B.audio_events(r)
         tl = B.timeline(r, cu); pk = max(map(abs, audio.mix(tl, evs))); self.assertAlmostEqual(pk, 10 ** (-.3 / 20), delta=.01)
         self.assertEqual({e["kind"] for e in evs} - set(B.DUR), set())
+
+    def test_loud_voice_mix_stays_under_full_scale(self):
+        with tempfile.TemporaryDirectory() as t:
+            v = pathlib.Path(t) / "v.wav"; audio.write([.95 * math.sin(i / 20) for i in range(44100 * 6)], v)
+            r = B.resolve(example(SCRIPT), B.model_timing(SCRIPT)); evs, cu = B.audio_events(r, v, t)
+            mix = audio.mix(B.timeline(r, cu), evs, t); self.assertGreater(max(map(abs, mix)), 1.0)
+            self.assertLessEqual(max(map(abs, B.master(mix))), 10 ** (-.3 / 20) + 1e-9)
+
+    def test_ransom_hash_matches_js(self):      # values from FK.hash in canvas/core.js
+        for (a, b), want in {(3, 1): 0.8548484118655324, (7, 5): 0.7110799700021744, (99, 2): 0.9815729721449316}.items():
+            self.assertAlmostEqual(B.hash32(a, b), want, places=12)
 
 class Scaffold(unittest.TestCase):
     def test_new_and_build(self):

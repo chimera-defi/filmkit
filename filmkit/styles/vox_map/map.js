@@ -19,17 +19,26 @@
     const m = S.map, M = T.map, [lo0, la0, lo1, la1] = m.bounds, mid = ((la0 + la1) / 2) * Math.PI / 180, C = T.palette;
     const Wm = m.width || M.width, k = Wm / ((lo1 - lo0) * Math.cos(mid)), kx = k * Math.cos(mid), Hm = Math.round((la1 - la0) * k);
     const P = (lon, lat) => [(lon - lo0) * kx, (la1 - lat) * k];
-    // closing corners off the map are pushed far out before smoothing, so no fake coast is rounded into view
-    const poly = ll => chaikin(ll.map(([a, b]) => {
+    // hand-drawn rings: closing corners off the map are pushed far out before smoothing, so no fake coast is rounded into view.
+    // Natural Earth rings (ne) are real coasts and stay put; their edges on lon +-180 (cut) are not stroked, so each ring
+    // also keeps open runs (l.runs) for the coast lines.
+    const poly = (ll, ne) => chaikin(ll.map(([a, b]) => {
       const [x, y] = P(a, b);
-      return [x + (x < 1 ? -3000 : x > Wm - 1 ? 3000 : 0), y + (y < 1 ? -3000 : y > Hm - 1 ? 3000 : 0)];
+      return ne ? [x, y] : [x + (x < 1 ? -3000 : x > Wm - 1 ? 3000 : 0), y + (y < 1 ? -3000 : y > Hm - 1 ? 3000 : 0)];
     }), M.chaikin, true);
-    const land = m.land.map(l => ({ ...l, p: poly(l.pts) })), R = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
+    const runs = l => {
+      const n = l.pts.length, cut = new Set(l.cut), out = [], s0 = (l.cut[0] + 1) % n; let cur = [];
+      for (let j = 0; j < n; j++) { const i = (s0 + j) % n; cur.push(P(...l.pts[i])); if (cut.has(i)) { if (cur.length > 1) out.push(chaikin(cur, M.chaikin, false)); cur = []; } }
+      return out;
+    };
+    const land = m.land.map(l => ({ ...l, p: poly(l.pts, l.ne), runs: l.cut && l.cut.length ? runs(l) : null }));
+    const R = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
     land.forEach(l => { R[l.name] = l; });
     const path = (g, ps, close = true) => ps.forEach(p => {
       p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       if (close) g.closePath();
     });
+    const coastPath = g => { path(g, coast.filter(l => !l.runs).map(l => l.p)); path(g, coast.flatMap(l => l.runs || []), false); };
     const build = () => {
       const c = FK.mk(Wm, Hm), g = c.getContext('2d'), ink = C.ink, board = C.board;
       const stroke = (w, col, dash = []) => { g.lineWidth = w; g.strokeStyle = col; g.setLineDash(dash); g.stroke(); };
@@ -39,7 +48,7 @@
         for (let x = 0; x <= Wm; x += 12) { const yy = y + 3.2 * Math.sin(x / 41 + j * 1.9) + 1.6 * Math.sin(x / 17 + j); x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
       }
       stroke(2.4, ink);
-      g.beginPath(); path(g, coast.map(l => l.p)); // 4 coast-parallel lines: wide ink stroke, then a narrower board stroke
+      g.beginPath(); coastPath(g); // 4 coast-parallel lines: wide ink stroke, then a narrower board stroke
       g.lineWidth = 2 * (M.sea[3] + 10); g.strokeStyle = board; g.stroke();
       for (const d of [...M.sea].reverse()) { stroke(2 * d + M.sea_line, ink); stroke(2 * d - M.sea_line, board); }
       g.fillStyle = board; g.fill(); // land
@@ -60,7 +69,7 @@
         for (let x = 0; x < Wm; x += 16) g.rect(x, P(0, la)[1] - 1.5, 3, 3);
       }
       g.fill();
-      g.beginPath(); path(g, coast.map(l => l.p)); stroke(M.coast, ink); // coastline
+      g.beginPath(); coastPath(g); stroke(M.coast, ink); // coastline
       for (const b of m.borders || []) { g.beginPath(); path(g, [chaikin(b.map(([a, c2]) => P(a, c2)), 2, false)], false); stroke(M.border, ink, M.dash); }
       if (m.compass) compass(g, ...P(...m.compass), ink, board);
       g.setLineDash([]); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
