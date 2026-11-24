@@ -1,5 +1,5 @@
 """vox-map style pack: `python -m filmkit new NAME --style vox-map [--script script.txt]`, then
-`python -m filmkit.styles.vox_map.build NAME [--voice voice.wav]`. Brief credited in docs/styles/vox-map/PROMPT.md."""
+`python -m filmkit.styles.vox_map.build NAME [--voice voice.wav]`. Source brief summarised in docs/styles/vox-map/SOURCE.md."""
 import json, pathlib, re
 
 SCRIPT = ["In 1519, five ships left Seville.", "They sailed west to find a route to the spice islands.",

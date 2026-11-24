@@ -1,6 +1,9 @@
 # Prior art: what we reuse, wrap or keep
 
-Surveyed 2026-11-24 against the installed skills on our host and well-known open-source projects. The question for each
+**Nothing else does brief to painted layers to capped generation to review for this look, so the kit keeps its own
+small pieces and borrows ideas, never code, from the sources credited at the end.**
+
+Surveyed 2026-11-24 against common agent skills for video and well-known open-source projects. The question for each
 part was whether something else is a drop-in. Rule: add no dependency we do not need.
 
 | part | existing options | verdict | why |
@@ -16,7 +19,7 @@ part was whether something else is a drop-in. Rule: add no dependency we do not 
 | review: strips, pop scan, blind ranking | [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) (BSD-3), HyperFrames `measure cuts` | keep ours; PySceneDetect optional | Our cuts come from the timeline, so detection is not needed. |
 | 2D math animation | [Manim](https://github.com/ManimCommunity/manim) (MIT), [Lottie](https://github.com/airbnb/lottie-web) (MIT) | not used | Built for vector explainers and UI motion, not painted plates. |
 
-Overlapping local skills: `hyperframes*` is a parallel HTML-to-video stack, best for titles, captions and kinetic type
+Related agent skills (separate projects, not part of this kit): `hyperframes*` is a parallel HTML-to-video stack, best for titles, captions and kinetic type
 over a film (its registry has about 450 blocks). `media-use` supplies music, SFX and voice assets. `reverse-any-video` and
 `style-sampling` rebuild a given video or template. They are companions to this kit, not replacements.
 Licences marked here are from each project's repository; check one again before adopting it.
@@ -25,10 +28,10 @@ Licences marked here are from each project's repository; check one again before 
 
 | source | licence | what we took | where it lives |
 |---|---|---|---|
-| fofr.ai, "Painting 1990s anime scenes in Python" (2026-11-20) | article, no code licence stated | paint each plane flat, warp it through one metric camera, one sun vector, depth bands, tapered ink, gouache dabs, 35mm finish, the 1:1 crop audit | `filmkit/paint/*` (our own implementation), [PAINT.md](PAINT.md) |
+| fofr.ai, "Painting 1990s anime scenes in Python" (2026-11-20) | article, no code licence stated | paint each plane flat, warp it through one metric camera, one sun vector, depth bands, tapered ink, gouache dabs, 35mm finish, the 1:1 crop audit | `filmkit/paint/*` (our own implementation), [code painting](IMAGE_TOOLS.md#code-painting) |
 | [The Last Page](https://github.com/ChetasLua/the-last-page) (ChetasLua, 2026-11-24, commit c41fef3) | **no LICENSE file: all rights reserved** | read for ideas only: form-following stroke repaint with label-clipped edges, per-beat time ranges and a colour script in the brief, a "must not look like" list, a per-frame CPU budget | `filmkit/paint/strokes.py`, `parse_brief`; [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md) |
 | Hertzmann, "Painterly Rendering with Curved Brush Strokes of Multiple Sizes" (SIGGRAPH 1998) | published paper | coarse-to-fine curved strokes placed where the canvas differs from the guide | `filmkit/paint/strokes.py` |
-| Vox-style map explainer prompt (a public post, author unnamed) | none stated | the brief behind the vox-map style pack | `filmkit/styles/vox_map`; the post itself is copied verbatim in `docs/styles/vox-map/PROMPT.md` (see [PUBLIC_READINESS.md](PUBLIC_READINESS.md)) |
+| Vox-style map explainer prompt (a public post, author unnamed) | none stated | the brief behind the vox-map style pack | `filmkit/styles/vox_map`; the post is summarised in our words in [styles/vox-map/SOURCE.md](styles/vox-map/SOURCE.md) (its link was not recorded) |
 | [sand3d](https://github.com/Sandflow-ai/sand3d) | Apache-2.0 | optional 3D props, imported at run time only, never bundled | `filmkit/model3d.py`, [SAND3D_ASSESSMENT.md](SAND3D_ASSESSMENT.md) |
 
 The Last Page and the fofr.ai article are the same technique family, so one implementation (`filmkit.paint`) serves both.

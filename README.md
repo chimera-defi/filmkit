@@ -1,84 +1,130 @@
 # film-kit
 
-Turn a ten-line brief into a short hand-painted-looking animated film: image-model keyframes, code camera and parallax,
-a video-model clip only where a shot needs real motion, then render, sound and an automatic review. One agent, a few turns.
+**Turn a ten-line brief into a short, hand-painted-looking animated film.** Image models paint the keyframes, code moves
+the camera and the characters, a video model is used only where a shot needs real motion, and the kit renders, adds
+sound and reviews the result. One agent, a few turns, under a dollar of generation.
 
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
 
-*The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 25 turns, 11 minutes,
-$0.28 in image and video generation, one render. All three blind judges scored it above our earlier cold-start film;
-against the 44 s hand-built film it still trailed on motion.
+*The Lantern Keeper*: 24 s, made from a 9-line brief by a fresh agent that had only this repo. 25 turns, 11 minutes,
+$0.28 of image and video generation, one render.
 
-Since v0.3, `make` animates characters itself: walk and run verbs become gait cycles, and `(act: ...)` becomes an acting
-clip. In a blind gate against that hand-built film, a fresh agent's 26 s film now wins on continuity and polish and ties
-on motion for two of four judges. It still loses on depth, so it does not yet pass. Numbers and method:
-[docs/coldstart](docs/coldstart/README.md).
+**Contents:** [Make your first film](#make-your-first-film) · [How it works](#how-it-works) · [How good is it](#how-good-is-it) ·
+[What else is in the box](#what-else-is-in-the-box) · [Docs map](#docs-map)
 
-## Quickstart
+## Make your first film
+
+You need Python 3.10+ (with Pillow, numpy, requests), ffmpeg, Node 18+ with Playwright, and a Chrome or Chromium.
+No install step: the `bin/filmkit` script runs from any folder.
+
 ```bash
-git clone <this repo> film-kit && FK=$PWD/film-kit/bin/filmkit     # no install; or pip install -e film-kit
-$FK new myfilm --brief film-kit/examples/brief.md                    # plan.json, timeline, one shot file per beat
-$FK make myfilm                                                     # keys -> clips -> sheet -> render -> sound -> review -> REPORT.md
+git clone https://github.com/chimera-defi/film-kit.git
+FK=$PWD/film-kit/bin/filmkit
+$FK doctor                                               # says what is missing; never prints a key
 ```
-Needs Python 3 (Pillow, requests, numpy), ffmpeg, node with Playwright and a Chrome; `$FK doctor` says what is missing.
-Generation uses an APIMart key from `GEN_API_KEY` or `~/secrets/apimart_api_key` (mode 600; never printed or logged).
-Every paid call is capped by `caps` in plan.json, logged to the film's `cost.log`, and never repeated for an output that exists.
-The step-by-step loop (look at `review/keys.jpg` and `review/sheet.jpg` before the one render) is in [QUICKSTART.md](QUICKSTART.md).
 
-## What it does
+Then pick a path:
+
+| path | cost | time | you get |
+|---|---|---|---|
+| **A. Free, no key** | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
+| **B. Real film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
+
+**A. Free, no key**
+1. `$FK new fox --brief film-kit/examples/brief.md`
+2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot)
+3. Run the render command that step 1 printed (`FILMKIT_HOME=... bash fox/render.sh`). The film is `fox/out/film.mp4`.
+
+**B. Real film:** set an APIMart key in `GEN_API_KEY` (or save it in `~/secrets/apimart_api_key`,
+mode 600), then follow [QUICKSTART.md](QUICKSTART.md). Two commands do it all (`$FK new`, `$FK make`); the
+quickstart adds the two look-before-you-pay checkpoints.
+
+Spending is safe by default:
+- every paid call is capped by `caps` in `plan.json`;
+- every call is logged to the film's `cost.log`;
+- an output that already exists is never paid for twice.
+
+## How it works
+
+`make` runs these stages in order. Each one skips work whose output exists, so a re-run is free.
+
 | stage | what happens | you look at |
 |---|---|---|
-| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, optional `(0:00-0:07)` beat times, `palette:` and `avoid:` lines (added to every image prompt), camera, light, sound bed | plan.json |
-| `keys` | one character reference, then per shot an empty plate, a subject and props on magenta, keyed to alpha (retried when the model paints a scene) | review/keys.jpg |
-| `clips` | a veo clip from the shot's plate, only for flagged shots, inside `caps.video` | |
-| `sheet` | a free contact sheet of every shot from the canvas compositor | review/sheet.jpg |
-| `render` | the full film through Playwright, frame-count checked, inside `caps.renders` | out/film.mp4 |
-| `audio` | wind or river bed plus cues, film look, 720p copy and poster | out/final.mp4 |
-| `review` | frame count, duration, black frames, pops, palette continuity, spend; a strip against a reference with `--ref` | review/strip.jpg |
-| `report` | REPORT.md with spend, renders and every failed check | REPORT.md |
+| `new --brief` | brief lines become `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed | `plan.json` |
+| `keys` | one character reference, then per shot an empty plate and the subject and props on magenta, keyed to alpha | `review/keys.jpg` |
+| `clips` | a video clip from the shot's plate, only for flagged shots, inside `caps.video` | |
+| `sheet` | a free contact sheet of every shot | `review/sheet.jpg` |
+| `render` | the full film through Playwright, frame count checked, inside `caps.renders` | `out/film.mp4` |
+| `audio` | wind or river bed plus cue effects, film look, a 720p copy and a poster | `out/final.mp4` |
+| `review` | frame count, duration, black frames, pose pops, palette jumps, spend; a strip against a reference with `--ref` | `review/strip.jpg` |
+| `report` | spend, renders and every failed check | `REPORT.md` |
 
-Shots are `FK.auto({...})` files that follow plan.json until you take one over by hand; the compositor API for hand shots
-is in [docs/CANVAS.md](docs/CANVAS.md). Problem -> tool: [INDEX.md](INDEX.md). Design and model routing:
-[docs/DESIGN.md](docs/DESIGN.md). Full hand-built method (cut 9, 44 s): [recipes/cut9-method.md](recipes/cut9-method.md). The kit was extracted from the
-2026-11 Ghibli Claude film; that film's art, clips and briefs live in their own repo, ghibli-claude-engine.
+The rules behind the stages, learned over six hand-built cuts of one film (cuts 9 to 14):
+1. **Keyframes first, and cheap.** Look at every keyframe before paying for video.
+2. **Code owns what is rigid.** Trains, rails, walls and props are drawn in code; a video model only gets what deforms
+   (faces, hands, cloth, animals).
+3. **Review strips, not the playing video.** Timestamped contact sheets, checked against a reference at every cut.
+4. **Judge blind.** New cuts are ranked against a hidden copy of the old one, so a judge who cannot tell them apart is caught.
 
-## Without generation
-```bash
-python3 -m unittest discover tests && node --test                          # offline; renders a 3 s canvas demo
-python3 examples/canvas_demo/make_assets.py                                # procedural art and a small clip
-bash filmkit/canvas/render.sh examples/canvas_demo demo.mp4 3              # 3 parallel chunks
-bash filmkit/cut/finish.sh demo.mp4 "" final.mp4                           # film look; pass a track.wav to mux sound
-python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg             # before | after
-```
-Set `PW` to a Playwright install and `CHROME` to a browser binary only if `doctor` cannot find them.
+Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md).
 
-## Images without a model
-`python3 -m filmkit image` covers the single-image jobs: `gen`, `edit`, `key`, `finish`, `paint-scene` and `crop-review`.
-- `finish` gives any frame the same film surface (halation, chroma, grain) in under 2 s, offline.
-  ![finish before/after](docs/img/finish_before_after.jpg)
-- `paint-scene` paints a plate in code (numpy and Pillow, about 18 s at 2048x1152) and can write it as far, mid and
-  foreground layers for parallax; [examples/paint-platform](examples/paint-platform) uses one in a shot. Method:
-  [docs/PAINT.md](docs/PAINT.md), after fofr.ai's "Painting 1990s anime scenes in Python".
-- Optional rigid 3D props through `filmkit.model3d` (sand3d over Blender): [docs/SAND3D_ASSESSMENT.md](docs/SAND3D_ASSESSMENT.md).
+## How good is it
 
-Which route to use for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE_TOOLS.md).
+Honest status: a fresh agent's film beats our earlier cold-start film on every judge, and still trails the hand-built film.
 
-## Style packs
-`python3 -m filmkit new NAME --style vox-map --script script.txt` scaffolds a map-and-collage explainer: an engraved
-paper map, marker ink routes, cut-out halftone pieces and typewriter titles, timed to the narration's words (or to a
-syllable model when there is no voice yet). Edit `story.json`, then build, render and mux as the film's README says.
-Notes on what the pack does and where it departs from its brief: [docs/styles/vox-map/NOTES.md](docs/styles/vox-map/NOTES.md).
-Map outlines come from Natural Earth 1:110m and are approximate; cite your facts in the film's folder.
+Every gate below is blind and against **cut 12**, a 44 s film we built by hand on the same engine. Scores are out of 10.
 
-## Prior art
-HyperFrames, Remotion, Motion Canvas, Manim, Lottie and the hosted video tools each cover part of this; none does
-brief -> painted layers -> capped generation -> review for this look, so the kit keeps its own small pieces.
-The comparison, with links: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
+| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | cut 12 |
+|---|---|---|---|
+| depth | 5-7 | 6-7 | 8-9 |
+| motion | 3-5 | 5-6 (ties cut 12 for two of four judges) | 4-7 |
+| continuity, polish | 4-6 | 6-9; above cut 12 for every judge in the final run | 5-6 |
+| result | beat the earlier fox film, 3 of 3 judges | **failed** the cut 12 gate | |
+
+What still loses is depth: cut 12 has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
+front of a prop). The kit's plates are one painting with one subject and a soft foreground strip. Runs, judges and the
+pass rules: [docs/coldstart](docs/coldstart/README.md).
+
+## What else is in the box
+
+| you want | use | more |
+|---|---|---|
+| one frame, no model: film grain, halation, chroma in under 2 s | `filmkit image finish IN OUT` | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md) |
+| a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
+| brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
+| a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [SAND3D_ASSESSMENT](docs/SAND3D_ASSESSMENT.md) |
+| a map-and-collage explainer timed to narration | `filmkit new NAME --style vox-map --script script.txt` | [vox-map notes](docs/styles/vox-map/NOTES.md) |
+| a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
+
+![finish before/after](docs/img/finish_before_after.jpg)
+
+*`finish` on three generated plates: before (left) and after (right).*
+
+The vox-map pack draws an engraved paper map, marker-ink routes, cut-out halftone pieces and typewriter titles. Map
+outlines come from Natural Earth 1:110m and are approximate, so cite your facts in the film's folder.
+
+## Docs map
+
+| read | when |
+|---|---|
+| [QUICKSTART.md](QUICKSTART.md) | making a film from a brief, step by step |
+| [INDEX.md](INDEX.md) | you have a problem and want the tool for it |
+| [recipes/](recipes/README.md) | walk cycles, rigid vehicles, porting an old film, the full hand-built method |
+| [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) | camera, depth, focus and colour rules for a shot |
+| [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
+| [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
+| [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
+| [CHANGELOG.md](CHANGELOG.md) | what changed and when |
+
+Everything else in `docs/` is evidence behind those pages: cold-start runs, review rows, friction status, parity proofs.
 
 ## Working on the kit
-Build in your own `git worktree`, land with `git merge --no-ff`, add a line to [CHANGELOG.md](CHANGELOG.md).
-Cold-start and earlier friction, each row with its fix or open status: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
-The agent skill `skills/code-animation` points agents at this kit; link it into your agent's skills folder (for Claude Code,
-`~/.claude/skills`).
+
+1. Build in your own `git worktree`.
+2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
+3. Land with `git merge --no-ff` and add a line to [CHANGELOG.md](CHANGELOG.md).
+
+Open and closed friction from every cold start: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
+An agent skill ships in `skills/code-animation`; link it into your agent's skills folder so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).
