@@ -75,7 +75,11 @@ class Plan(unittest.TestCase):
         self.assertTrue(p["style"].endswith("; palette: blue night, one warm light; avoid: 3D shading")); self.assertEqual(make.check_plan(p), [])
         p = make.parse_brief("seconds: 20\n- (0:00-0:05) a hill\n- a river\n- a bridge")            # untimed beats share the rest
         self.assertEqual([s["seconds"] for s in p["shots"]], [5.0, 7.5, 7.5]); self.assertEqual(make.check_plan(p), [])
-        for bad in ("seconds: 5\n- (0:00-0:05) a\n- b", "- (0:05-0:02) a"):
+        self.assertIsNotNone(make.parse_brief("- a fox (clip: the fox walks 0:01-0:02)")["shots"][0]["clip"])   # a range in a clip is the clip's
+        self.assertEqual(make.parse_brief("seconds: 6\n- the score reads 1:30 - 2:45\n- b")["seconds"], 6.0)  # prose clock times are not ranges
+        p = make.parse_brief("seconds: 10\n- a\n- b\n- c\n- (0:00-0:03) d"); self.assertEqual(p["shots"][3]["seconds"], 3.0)
+        self.assertAlmostEqual(sum(s["seconds"] for s in p["shots"]), 10.0, places=2)
+        for bad in ("seconds: 5\n- (0:00-0:05) a\n- b", "- (0:05-0:02) a", "- Wide: (0:00-0:05)"):
             with self.assertRaises(ValueError): make.parse_brief(bad)
 
     def test_gaits_and_cast_clips(self):
