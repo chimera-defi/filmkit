@@ -10,6 +10,7 @@
   const img = url => load(new Image(), url);
   FK.mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }); // scratch canvas
   const blurUrl = (id, s) => `/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${s}.jpg`; // render.js --prep writes these
+  FK.wait = []; // helpers push promises (fonts, sub-scripts); FK.init awaits them before any shot
   FK.shot = d => { SHOTS[d.id] = d; };
   function setScale(s) { // canvas pixels = logical size * s
     FK.scale = s;
@@ -41,9 +42,10 @@
     for (const k in MAN) Object.assign(MAN[k], m[k] || {});
     CL = await get('/.fk_cache/clips.json');
     for (const h of m.helpers || []) { // opt-in helper scripts, in order, before any shot
-      if (!/^[a-z]+$/.test(h)) throw new Error('bad helper name ' + h);
-      await load(document.createElement('script'), `/filmkit/helpers/${h}.js`);
+      if (!(h.includes('/') ? /^[a-z_]+(\/[a-z_]+)+$/ : /^[a-z]+$/).test(h)) throw new Error('bad helper name ' + h);
+      await load(document.createElement('script'), `/filmkit/${h.includes('/') ? h : 'helpers/' + h}.js`);
     }
+    await Promise.all(FK.wait);
     for (const l of m.libs || []) { // film-local scripts (paths inside the film dir), after helpers, before shots
       if (/^\/|(^|\/)\.\.(\/|$)|\\/.test(l)) throw new Error('bad lib path ' + l);
       await load(document.createElement('script'), '/' + l);
