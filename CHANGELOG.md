@@ -2,6 +2,13 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.4 vox-map style pack (2026-11-24)
+- `filmkit new NAME --style vox-map [--script s.txt]` scaffolds a map-and-collage explainer: `story.json`, word-timed
+  cues (voice via silence detection, or a syllable model), engraved map with Natural Earth coasts, ink routes, collage
+  pieces, typewriter titles, synth SFX (slap, scratch, tick, scribble, whoosh) mastered to a peak.
+- Test film: a 27.9 s silent-voice voyage film (sources cited), kept out of this repo.
+- Reviews: Haiku and Opus, 20 rows, all resolved or written up (docs/REVIEWS.md).
+
 ## v0.3 character motion (2026-11-24)
 - `make` animates characters. Walk/run verbs in a beat make a pose sheet, which `cells.grid_ok` checks with one retry,
   then cut into cycle frames that `FK.auto` drives with `FK.rig.walk`. Medium and close gait shots get a tracking camera.

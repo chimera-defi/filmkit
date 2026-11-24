@@ -38,7 +38,7 @@ background hint. Status of every row: `../FRICTION_STATUS.md`.
 - Run 2 used kit 6b6e4f4. The fixes made after it (R1, R2, R4, K1) were checked by a keys-only live run on
   `examples/brief.md` (10 of 10 keys clean, $0.204), not by another full cold start; all three render jobs were used.
 
-## v0.3: against cut 12 itself (2026-11-25)
+## v0.3: against cut 12 itself (2026-11-24)
 
 The bar went up: the new film has to beat **cut 12**, the 44 s hand-built film, in a blind gate. The rule
 (`PASS_RULE_v3.md`) was fixed before any v0.3 judging:

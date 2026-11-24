@@ -52,6 +52,13 @@ python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg             # bef
 ```
 Set `PW` to a Playwright install and `CHROME` to a browser binary only if `doctor` cannot find them.
 
+## Style packs
+`python3 -m filmkit new NAME --style vox-map --script script.txt` scaffolds a map-and-collage explainer: an engraved
+paper map, marker ink routes, cut-out halftone pieces and typewriter titles, timed to the narration's words (or to a
+syllable model when there is no voice yet). Edit `story.json`, then build, render and mux as the film's README says.
+Notes on what the pack does and where it departs from its brief: [docs/styles/vox-map/NOTES.md](docs/styles/vox-map/NOTES.md).
+Map outlines come from Natural Earth 1:110m and are approximate; cite your facts in the film's folder.
+
 ## Prior art
 HyperFrames, Remotion, Motion Canvas, Manim, Lottie and the hosted video tools each cover part of this; none does
 brief -> painted layers -> capped generation -> review for this look, so the kit keeps its own small pieces.

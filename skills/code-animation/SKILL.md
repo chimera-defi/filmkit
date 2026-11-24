@@ -39,6 +39,13 @@ Generic helpers are opt-in. Name them in the manifest (`"helpers": ["look", "rai
 Pre-blurred plates come from `FK.plate({blur})` and `FK.blurred`. Example: `examples/film_helpers`. Keep film-only
 helpers in the film's own `lib/`.
 
+## Style packs
+- **vox-map** (map-and-collage explainer: engraved paper map, marker routes, cut-out halftone pieces, typewriter titles):
+  `python3 -m filmkit new NAME --style vox-map --script script.txt`, edit `story.json`, then follow the film's README.txt
+  (build, render, mux). Words are timed from the voice (`--voice`) or a syllable model. Cite the facts in the film's
+  folder; Natural Earth coasts are approximate. Mux with plain ffmpeg, not `finish.sh` (its grade shifts the palette).
+  Notes and known gaps: `docs/styles/vox-map/NOTES.md`.
+
 ## Staffing (when an agent team builds a film)
 Measured on earlier films:
 - Spend the strongest model only where taste decides: the plan review, and one seat on the reviewer panel and the blind
