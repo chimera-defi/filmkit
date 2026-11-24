@@ -119,3 +119,13 @@ node 24, 23 pass, 1 skipped), fixed in b3f7e88 (Python 127 OK, 1 skipped, after 
 | 21 | Haiku | low | `__main__` guard above the Model3D tests | moved to the end |
 | 22 | Haiku | low | unguarded `clip_seg` None; turntable on an empty build | rail skipped; RuntimeError with a message |
 | 23 | Opus | info | model3d never runs in CI (no bpy) | kept: the spike ran it (docs/SAND3D_ASSESSMENT.md); the no-bpy error is tested |
+
+## Final read (Fable, once, before v0.5.0)
+| # | severity | finding | resolution |
+|---|---|---|---|
+| 1 | high | round 2 moved paid `image gen/edit` into a temp dir, so `cost.log` and the in-flight marker were deleted with it (unlogged spend, no resume) | cache, marker and `cost.log` persist beside OUT, keyed by the request; live check: one $0.0085 call logged once with its task id, no marker left, rerun 0 s and not charged |
+| 2 | med | IMAGE_TOOLS gave flare the bench price ($0.0265) | logged price: $0.09-0.11, median $0.101 over 28 calls; caps were safe (image estimate is $0.10) |
+| 3 | med | v0.3's submit/poll/download changes had only run against fakes | the same live call above went through them |
+| 4 | low | OSS scans skipped JSON and some host strings | rescanned with JSON, `~/workspace`, `~/.claude`, bench paths; wording made generic |
+| 5 | low | possible stray card in the vox film at 24 s | checked at full size: the ransom-note "eighteen" building letter by letter, as designed |
+| 6 | low | SAND3D_ASSESSMENT date and line count | fixed |

@@ -1,10 +1,10 @@
-# sand3d assessment (spike, 2026-11-25)
+# sand3d assessment (spike, 2026-11-24)
 
 [sand3d](https://github.com/Sandflow-ai/sand3d) (Apache-2.0, v1.7.0, first public release 2026-11-04) is a Python
 vocabulary for building 3D assets on top of Blender's `bpy`. We checked whether it is worth using as a 3D-to-sprite
 route for props. The budget was one hour and $0. All numbers come from commands run on a 12-core Linux host with no GPU.
 
-**Verdict: wrap.** It stays an optional dependency, behind `filmkit.model3d` (64 lines).
+**Verdict: wrap.** It stays an optional dependency, behind `filmkit.model3d` (65 lines).
 - Use it for rigid props whose perspective or turning has to be right, such as a carriage on rails, a lantern that
   turns or a cart crossing a frame.
 - Don't use it for anything that deforms, like characters, cloth, water or foliage. Those stay as generated art plus
