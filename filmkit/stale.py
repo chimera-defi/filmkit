@@ -1,0 +1,33 @@
+"""Stale-art keys: a sidecar `<art>.key` holds a hash of what made an image, so an edited prompt or reference is noticed
+instead of silently kept (idea from makevoid/claude-make-an-anime, MIT). Nothing here ever pays; a redo archives the old art."""
+import datetime, hashlib, json, pathlib
+
+def input_key(prompt, refs, size):
+    """The exact final prompt, the size and the bytes of each ref in order. Not mtimes, not the routed model."""
+    return hashlib.sha256(json.dumps([prompt, size, [hashlib.sha256(pathlib.Path(r).read_bytes()).hexdigest() for r in refs]]).encode()).hexdigest()
+
+def side(dest): return dest.with_name(dest.name + ".key")
+
+def stamp(dest, key): side(dest).write_text(key)
+
+def state(dest, key, adopt=True):
+    """'missing', 'fresh' or 'stale'. Art with no sidecar is legacy: fresh, and (adopt) given the key, so old films never pay again."""
+    if not dest.exists(): return "missing"
+    s = side(dest)
+    if not s.exists():
+        if adopt: stamp(dest, key)
+        return "fresh"
+    return "fresh" if s.read_text().strip() == key else "stale"
+
+def archive(dest, reason, extra=()):
+    """Move dest, its sidecar and any extra files to rejected/<stem>_<n><suffix> (n = next free integer); log one line."""
+    rej = dest.parent / "rejected"; rej.mkdir(exist_ok=True)
+    def free(p):
+        n = 1
+        while (rej / f"{p.stem}_{n}{p.suffix}").exists(): n += 1
+        return rej / f"{p.stem}_{n}{p.suffix}"
+    for p in [dest, *extra]:
+        if p.exists():
+            q = free(p); p.rename(q)
+            if side(p).exists(): side(p).rename(side(q))
+    with open(rej / "rejected.log", "a") as f: f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')}\t{dest.stem}\t{reason}\n")

@@ -3,7 +3,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from . import env, timeline
+from . import env, stale, timeline
 from .cut.key import key, on_key
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
@@ -207,18 +207,22 @@ def s_plan(f, p, o):
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
 
+def gait_prompt(g, p, retry=False):
+    char_ = re.sub(r"(?i)^(?:a|an|the)\s+", "", p["character"])
+    return GAIT.format(g=g, char=char_, what=WHAT[g]) + (
+        ". Each pose fully inside its own cell: leave wide empty magenta margins, no figure touching a cell edge" if retry else "")
+
 def gait_cycle(gen, f, g, p):
     """One pose sheet per gait -> 8 aligned cells (recipes/walk-cycle.md). The grid is checked (a figure cut by a cell edge makes
     half-frames); one retry with the margin stressed, then an error naming the problem."""
     from .cut import cells
     art, char = f / "art", f / "art/char.png"
-    char_ = re.sub(r"(?i)^(?:a|an|the)\s+", "", p["character"]); msgs = []
+    msgs = []
     for tag in (f"gait_{g}_sheet", f"gait_{g}_sheet2"):
         sh = art / f"{tag}.png"
         if not sh.exists():
-            pr = GAIT.format(g=g, char=char_, what=WHAT[g]) + (
-                ". Each pose fully inside its own cell: leave wide empty magenta margins, no figure touching a cell edge" if tag.endswith("2") else "")
-            gen.image(tag, pr, refs=[char] if char.exists() else [], size="16:9")
+            pr = gait_prompt(g, p, tag.endswith("2")); rf = [char] if char.exists() else []
+            gen.image(tag, pr, refs=rf, size="16:9"); stale.stamp(sh, stale.input_key(pr, rf, "16:9"))
         bad = ([] if on_key(sh) >= .4 else ["not on magenta"]) + cells.grid_ok(sh, 4, 2)
         if not bad: break
         msgs.append(f"{sh.name}: " + ", ".join(bad))
@@ -229,24 +233,41 @@ def gait_cycle(gen, f, g, p):
 def s_keys(f, p, o):
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
-    if p.get("character") and not char.exists():
-        gen.image("char", SPRITE + f"{p['character']}, full body, side view", size="1:1")
+    redo = getattr(o, "redo", False)
+    STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"
+    if p.get("character"):
+        cp = SPRITE + f"{p['character']}, full body, side view"; ck = stale.input_key(cp, [], "1:1"); st = stale.state(char, ck)
+        if st == "stale" and not redo: return False, STALE.format("char")
+        if st == "stale": stale.archive(char, "inputs changed")
+        if st != "fresh": gen.image("char", cp, size="1:1"); stale.stamp(char, ck)
     gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
     for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject")} & set(PACE)) if p.get("character") else []:
+        sh = art / f"gait_{g}_sheet.png"; gk = stale.input_key(gait_prompt(g, p), [char], "16:9")
+        if stale.state(sh, gk) == "stale":
+            if not redo: gerrs.append(STALE.format(sh.stem)); continue
+            stale.archive(sh, "inputs changed", extra=[art / "gait_{}_sheet2.png".format(g)]); m["cycles"].pop(f"gait_{g}", None)
         fr = m["cycles"].get(f"gait_{g}", {}).get("frames")
         if not (fr and all((f / x).exists() for x in fr)):
             try: m["cycles"][f"gait_{g}"] = gait_cycle(gen, f, g, p)
             except Exception as x: gerrs.append(str(x))
-    def one(tag, prompt, size, keyed=False):
-        if (art / f"{tag}.png").exists(): return
-        if keyed: [(art / f"{tag}_raw{x}.png").unlink(missing_ok=True) for x in ("", "2")]       # a deleted keyed png means: generate it again
+    def plan_of(tag, prompt, size, keyed):
         refs = [char] if char.exists() and tag.endswith(("_subj", "_cast")) else []
-        if not keyed: gen.image(tag, prompt + ", " + style, refs=refs, size=size); return print(f"  [keys] {tag} done", flush=True)
-        raw = gen.image(tag + "_raw", SPRITE + prompt, refs=refs, size=size)
+        fp = SPRITE + prompt if keyed else prompt + ", " + style
+        return refs, fp, stale.input_key(fp, refs, size)
+    def one(tag, prompt, size, keyed=False):
+        png = art / f"{tag}.png"; refs, fp, k = plan_of(tag, prompt, size, keyed); st = stale.state(png, k)
+        if st == "fresh": return
+        raws = [art / f"{tag}_raw{x}.png" for x in ("", "2")]
+        if st == "stale":
+            if not redo: raise RuntimeError(STALE.format(tag))
+            stale.archive(png, "inputs changed", extra=raws)
+        if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
+        if not keyed: gen.image(tag, fp, refs=refs, size=size); stale.stamp(png, k); return print(f"  [keys] {tag} done", flush=True)
+        raw = gen.image(tag + "_raw", fp, refs=refs, size=size)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
-            raw = gen.image(tag + "_raw2", SPRITE + prompt + ". The background MUST be flat magenta.", size=size)
+            raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        key(raw, art / f"{tag}.png"); print(f"  [keys] {tag} done", flush=True)
+        key(raw, png); stale.stamp(png, k); print(f"  [keys] {tag} done", flush=True)
     jobs = []
     for s in p["shots"]:   # a gait subject has no sprite job: its frames are the cycle
         cast = (s.get("clip") or {}).get("cast")   # a cast clip starts from a keyframe WITH the character: its own tag, made from char.png
@@ -254,7 +275,7 @@ def s_keys(f, p, o):
         if s.get("subject") and s["subject"].get("motion") not in PACE: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
         for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
-    todo = sum(not (art / f"{j[0]}.png").exists() for j in jobs)
+    todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
     with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
     errs = gerrs + [str(x.exception()) for x in futs if x.exception()]
@@ -408,6 +429,7 @@ def main(argv=None):
     ap.add_argument("--from", dest="a", choices=STAGES, default="plan")
     ap.add_argument("--until", choices=STAGES, default="report"); ap.add_argument("--only", choices=STAGES)
     ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
+    ap.add_argument("--redo", action="store_true")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips

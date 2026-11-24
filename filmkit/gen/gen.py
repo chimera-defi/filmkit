@@ -33,13 +33,14 @@ class ApiMart(Provider):
     name = "apimart"
     base = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
     def __init__(self):
-        self.h = {"Authorization": "Bearer " + load_key(self.name), "Content-Type": "application/json"}
+        self._k = load_key(self.name)
+        self.h = {"Authorization": "Bearer " + self._k, "Content-Type": "application/json"}
     def _post(self, path, body):
         resp = requests.post(self.base + path, headers=self.h, json=body, timeout=120)
-        if 400 <= resp.status_code < 500: raise Refused(f"submit refused: HTTP {resp.status_code} " + resp.text[:200])
+        if 400 <= resp.status_code < 500: raise Refused(f"submit refused: HTTP {resp.status_code} " + resp.text[:200].replace(self._k, "[REDACTED]"))
         r = resp.json()
         try: return r["data"][0]["task_id"]
-        except Exception: raise Refused("submit failed: " + str(r)[:300])
+        except Exception: raise Refused("submit failed: " + str(r)[:300].replace(self._k, "[REDACTED]"))
     def submit_image(self, model, prompt, refs, size):
         body = {"model": model, "prompt": prompt, "size": size, "n": 1}
         if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]
