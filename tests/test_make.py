@@ -279,6 +279,27 @@ class Gen(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
             g.return_value.content = b"png"; genmod.Gen(provider=P(), out=tmp).image("k", "p"); self.assertEqual(seen, ["task5"])
 
+    def test_timeout_keeps_marker_and_resume_past_cap_no_double_record(self):
+        class P(self.Prov):
+            def poll(self, t): return "pending", None, None
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+            g.return_value.content = b"png"; d = pathlib.Path(tmp); mk = d / "k.png.inflight"
+            clk = iter(range(0, 10**6, 100))
+            with mock.patch.object(genmod.time, "time", side_effect=lambda: next(clk)), self.assertRaisesRegex(RuntimeError, "timeout"):
+                genmod.Gen(provider=P(), out=tmp).image("k", "p")
+            self.assertEqual(mk.read_text(), "t")                                      # live task: marker kept
+            gn = genmod.Gen(provider=self.Prov(), out=tmp, cap=0.01)                   # resume is paid already: past the cap
+            (d / "cost.log").write_text("a\tm\t5\tdone\n"); self.assertTrue(gn.image("k", "p").exists()); self.assertFalse(mk.exists())
+            mk.write_text("t2 recorded"); (d / "k.png").unlink()                        # died after _record, before download
+            n = len(gn.log.read_text().splitlines()); gn.image("k", "p"); self.assertEqual(len(gn.log.read_text().splitlines()), n)
+
+    def test_plate_pose_edges(self):
+        c = "the boy in the red coat"
+        self.assertEqual(make.pose_of("the boy in the red coat waves to the crowd by the gate", c).split()[0], "waves")
+        s = make.setting_of("the boy in the red coat waves to the crowd by the gate", c); self.assertIn("by the gate", s); self.assertNotIn("red coat", s)
+        self.assertIn("wet grass", make.setting_of("the fox sniffs the wet grass near the stone wall", "the fox"))
+        self.assertEqual(make.pose_of("the boy sadly", c), "standing")
+
     def test_kite_brief_no_orphaned_verbs(self):
         sh = make.parse_brief(KITE)["shots"]
         for x in sh:
@@ -286,10 +307,10 @@ class Gen(unittest.TestCase):
         self.assertIn("up the meadow path towards the pine tree", sh[1]["plate"])
         self.assertEqual(sh[1]["subject"]["prompt"].split("pose: ")[1], "runs"); self.assertEqual(sh[6]["subject"]["prompt"].split("pose: ")[1], "standing")
 
-    def _review(self, shots, tl_in, fl, light):
+    def _review(self, shots, tl_in, fl, light, jl=0.9):
         tl = {"shots": [{"id": i, "start": k * 2.0, "end": k * 2.0 + 2, "in": {"type": t}} for k, (i, t) in enumerate(tl_in)]}
         st = lambda *a: {"luma": 0.3, "sat": 0.3, "a": 0, "b": 0, "black": 0, "white": 0}
-        jump = iter([{**st(), "luma": 0.9}] * 9); segs = [st(), {**st(), "luma": 0.9}, st(), st()]
+        jump = iter([{**st(), "luma": 0.9}] * 9); segs = [st(), {**st(), "luma": jl}, st(), st()]
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "run") as r, mock.patch.object(make, "probe", return_value="12"), \
              mock.patch.object(make, "nframes", return_value=12), mock.patch.object(make.timeline, "load", return_value=tl), \
              mock.patch.object(make.pops, "analyse", return_value={"flags": fl}), mock.patch.object(make.continuity, "seg_stats", side_effect=segs[:len(tl_in)]), \
@@ -304,7 +325,12 @@ class Gen(unittest.TestCase):
         out = self._review([sh("s1", "day", "walk"), sh("s2", "day", "breathe")], [("s1", "cut"), ("s2", "cut")], [{"shot": "s1", "t": 1.0}], "day")
         self.assertIn("pops PASS", out); self.assertIn("continuity FAIL", out)
         out = self._review([sh("s1", "day", "breathe"), sh("s2", "dusk", "breathe")], [("s1", "cut"), ("s2", "cut")], [{"shot": "s2", "t": 1.0}], "")
-        self.assertIn("pops FAIL", out); self.assertIn("continuity PASS", out)
+        self.assertIn("pops FAIL", out); self.assertIn("continuity FAIL", out)           # +0.6 luma: past 2x the limit
+        dd = [sh("s1", "day", "breathe"), sh("s2", "dusk", "breathe")]; cuts = [("s1", "cut"), ("s2", "cut")]
+        self.assertIn("continuity PASS", self._review(dd, cuts, [], "", jl=0.15))         # day->dusk, darker, bounded
+        self.assertIn("continuity FAIL", self._review(dd, cuts, [], "", jl=0.45))         # brighter: against the plan
+        out = self._review([sh("s1", "day", "walk"), sh("s2", "day", "breathe")], [("s1", "cut"), ("s2", "cut")], [{"shot": "s1", "t": 0.1}], "day")
+        self.assertIn("pops FAIL", out)                                                    # a pop at the cut-in is not gait
 
     def test_cap_video(self):
         with tempfile.TemporaryDirectory() as tmp:

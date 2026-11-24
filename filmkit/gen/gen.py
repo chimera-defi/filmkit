@@ -59,17 +59,23 @@ class Gen:
     def _record(self, tag, model, cost, note=""):
         with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
-        """`<dest>.inflight`, created O_EXCL before submit and holding the provider task id once submit returns:
-        a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted."""
+        """`<dest>.inflight`, created O_EXCL before submit and holding `<task id>[ recorded]` once submit returns:
+        a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted.
+        Known gap: a SIGKILL between the provider accepting the POST and the marker write leaves an empty marker
+        (no task id), so that one call is paid again after the stale timeout."""
         mark = dest.with_name(dest.name + ".inflight")
         for _ in range(2):
-            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark, None
+            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark, None, False
             except FileExistsError:
-                tid = mark.read_text().strip() if mark.exists() else ""
-                if tid: return mark, tid
-                if time.time() - mark.stat().st_mtime < timeout: raise RuntimeError(f"{dest.name}: already in flight")
+                try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
+                except FileNotFoundError: continue          # unlinked under us: claim again
+                if parts: return mark, parts[0], "recorded" in parts[1:]
+                if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
         raise RuntimeError(f"{dest.name}: already in flight")
+    @staticmethod
+    def _mark(mark, text):
+        tmp = mark.with_name(mark.name + ".tmp"); tmp.write_text(text); os.replace(tmp, mark)
     def _wait(self, tid, timeout, every):
         t0 = time.time()
         while time.time() - t0 < timeout:
@@ -81,19 +87,29 @@ class Gen:
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0):
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
-        spent = total_cost(self.log) if self.log.exists() else 0.0
-        if self.cap is not None and spent + est > self.cap:
-            raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
-        if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video:
-            raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
-        mark, tid = self._claim(dest, timeout)
-        try:                                   # marker stays until dest is written
-            if tid is None: tid = submit(); mark.write_text(str(tid))   # from here a dead run can be resumed
+        mark, tid, recorded = self._claim(dest, timeout)
+        if tid is None:                                     # a resumed task is already paid: no cap gates
+            try:
+                spent = total_cost(self.log) if self.log.exists() else 0.0
+                if self.cap is not None and spent + est > self.cap:
+                    raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
+                if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video:
+                    raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
+            except BaseException: mark.unlink(missing_ok=True); raise
+        done = False                                        # marker stays on timeout/interrupt: the task is live
+        try:
+            if tid is None:
+                try: tid = submit()
+                except BaseException: mark.unlink(missing_ok=True); raise   # nothing accepted: free the key
+                if not tid: mark.unlink(missing_ok=True); raise RuntimeError(f"{tag}: submit returned no task id")
+                self._mark(mark, str(tid))                  # from here a dead run can be resumed
             st, url, cost = self._wait(tid, timeout, every)
-            self._record(tag, model, cost, st)
-            if st != "done": raise RuntimeError(f"{tag}: {model} {st}")
-            dest.write_bytes(requests.get(url, timeout=180).content); return dest
-        finally: mark.unlink(missing_ok=True)
+            if st == "timeout": raise RuntimeError(f"{tag}: {model} timeout (task {tid} kept for resume)")
+            if not recorded: self._mark(mark, f"{tid} recorded"); self._record(tag, model, cost, st)
+            if st != "done": done = True; raise RuntimeError(f"{tag}: {model} {st}")
+            dest.write_bytes(requests.get(url, timeout=180).content); done = True; return dest
+        finally:
+            if done: mark.unlink(missing_ok=True)
     def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9", est=0.1):
         from .route import pick
         model = model or pick("image", quality)["model"]
