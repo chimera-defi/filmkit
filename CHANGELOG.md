@@ -2,7 +2,7 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
-## v0.3 character motion (2026-11-25)
+## v0.3 character motion (2026-11-24)
 - `make` animates characters. Walk/run verbs in a beat make a pose sheet, which `cells.grid_ok` checks with one retry,
   then cut into cycle frames that `FK.auto` drives with `FK.rig.walk`. Medium and close gait shots get a tracking camera.
   `(act: ...)` makes a veo i2v acting clip from a keyframe with the character. Default caps: total $1.00, video $0.42.
