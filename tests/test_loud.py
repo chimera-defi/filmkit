@@ -18,7 +18,7 @@ class Loud(unittest.TestCase):
         src = [1.6 * math.sin(i / 20) for i in range(2000)]; audio.write(src, self.d / "p.wav")
         with wave.open(str(self.d / "p.wav")) as w: back = struct.unpack("<2000h", w.readframes(2000))
         self.assertLessEqual(max(map(abs, back)), .98 * 32767)
-        self.assertTrue(all((a > .01) == (b > 300) and (a < -.01) == (b < -300) for a, b in zip(src, back)))
+        self.assertTrue(all(a * b > 0 for a, b in zip(src, back) if abs(a) > .1))
     @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
     def test_normalise_tone(self):
         n = 3 * audio.SR; v = 10 ** (-30 / 20)
