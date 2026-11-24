@@ -51,11 +51,16 @@ def mix(tl, events, base="."):
     for e in events:
         s = read_wav(f"{base}/{e['file']}") if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
         o = int((timeline.cue(tl, e["cue"]) + e.get("offset", 0)) * SR); g = e.get("gain", 1)
+        k = min(int(.01 * SR), len(s) // 2)   # 10 ms linear edge fades so placed samples never click
         for i, v in enumerate(s):
+            if i < k: v *= i / k
+            elif i >= len(s) - k: v *= (len(s) - 1 - i) / k
             if 0 <= o + i < len(buf): buf[o + i] += v * g
     return buf
 
 def write(buf, path):
+    pk = max(map(abs, buf), default=0)
+    if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in buf))

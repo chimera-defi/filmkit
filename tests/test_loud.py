@@ -1,0 +1,34 @@
+"""filmkit.cut.loud (ffmpeg loudness) and audio edge fades / peak scale."""
+import math, pathlib, shutil, struct, sys, tempfile, unittest, wave
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
+from filmkit.cut import audio, loud
+
+def wav(path, vals):
+    audio.write(vals, path)
+def sr(path):
+    with wave.open(str(path)) as w: return w.getframerate()
+
+class Loud(unittest.TestCase):
+    def setUp(self): self.d = pathlib.Path(tempfile.mkdtemp())
+    def test_fades_and_peak_scale(self):
+        wav(self.d / "one.wav", [1.0] * 4410)
+        buf = audio.mix({"duration": 0.5, "cues": {"a": 0.1}}, [{"cue": "a", "kind": "wav", "file": "one.wav"}], str(self.d))
+        o = int(.1 * audio.SR); self.assertAlmostEqual(buf[o], 0, 2); self.assertAlmostEqual(buf[o + 4409], 0, 2)
+        self.assertGreater(buf[o + 2000], .9)
+        src = [1.6 * math.sin(i / 20) for i in range(2000)]; audio.write(src, self.d / "p.wav")
+        with wave.open(str(self.d / "p.wav")) as w: back = struct.unpack("<2000h", w.readframes(2000))
+        self.assertLessEqual(max(map(abs, back)), .98 * 32767)
+        self.assertTrue(all((a > .01) == (b > 300) and (a < -.01) == (b < -300) for a, b in zip(src, back)))
+    @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
+    def test_normalise_tone(self):
+        n = 3 * audio.SR; v = 10 ** (-30 / 20)
+        audio.write([v * math.sin(2 * math.pi * 440 * i / audio.SR) for i in range(n)], self.d / "t.wav")
+        I, TP = loud.normalise(self.d / "t.wav", self.d / "o.wav")
+        self.assertLessEqual(abs(I + 16), 1.5); self.assertLessEqual(TP, -1.0); self.assertEqual(sr(self.d / "o.wav"), 44100)
+    @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
+    def test_silent(self):
+        audio.write([0.0] * audio.SR, self.d / "s.wav"); b = (self.d / "s.wav").read_bytes()
+        self.assertIsNone(loud.measure(self.d / "s.wav")); self.assertIsNone(loud.normalise(self.d / "s.wav"))
+        self.assertEqual((self.d / "s.wav").read_bytes(), b)
+
+if __name__ == "__main__": unittest.main()

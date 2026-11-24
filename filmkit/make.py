@@ -4,6 +4,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import env, estimate, stale, timeline
+from .cut import loud
 from .cut.key import key, on_key
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
@@ -355,6 +356,7 @@ def s_audio(f, p, o):
               ff + ["-ss", p["seconds"] * 0.4, "-i", "out/final.mp4", "-frames:v", 1, "-q:v", 2, "out/poster.jpg"]):
         r = run(c, f)
         if r.returncode: return False, f"{c[0]} {c[-1]}: {r.stderr[-300:]}"
+        if c[-1] == "out/track.wav": loud.normalise(f / "out/track.wav")   # -16 LUFS; a silent track is left alone
     return True, "out/final.mp4, final_720p.mp4, poster.jpg written"
 
 def spend(f):
@@ -397,6 +399,9 @@ def s_review(f, p, o):
     img, vid = spend(f); c = p["caps"]
     chk.append(("spend", img + vid <= c["total"] and vid <= c["video"],
                 f"${img + vid:.3f} of ${c['total']}, video ${vid:.3f} of ${c['video']}"))
+    m = loud.measure(v)                        # after the AAC mux
+    chk.append(("loudness", None, "silent track") if m is None else
+               ("loudness", abs(m[0] + 16) <= 2 and m[1] <= -1.0, f"{m[0]:.1f} LUFS, true peak {m[1]:.1f} dBFS"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
         fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
         r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", fr], f)

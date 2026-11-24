@@ -1,0 +1,26 @@
+"""Loudness: measure integrated LUFS + true peak, normalise a wav to -16 LUFS / -1.5 dBTP (idea from makevoid/claude-make-an-anime, MIT)."""
+import os, re, subprocess, sys
+
+def measure(path):
+    """(I LUFS, true peak dBFS) of an audio or video file, or None for a silent track"""
+    r = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    s = r.stderr[r.stderr.rfind("Summary:"):]
+    i, tp = re.search(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", s), re.search(r"Peak:\s+(-?[\d.]+|-inf)\s+dBFS", s)
+    if not i or not tp or i.group(1) == "-inf" or float(i.group(1)) <= -70: return None
+    return float(i.group(1)), float(tp.group(1))
+
+def normalise(src, dst=None, I=-16, TP=-1.5):
+    """loudnorm to a temp file, then replace dst (default src). None and untouched when silent. -ar is explicit: loudnorm upsamples to 192k"""
+    if measure(src) is None: return None
+    dst = str(dst or src); tmp = dst + ".tmp.wav"
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"loudnorm=I={I}:TP={TP}:LRA=11",
+                        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", tmp], capture_output=True, text=True)
+    if r.returncode: raise RuntimeError(r.stderr[-300:])
+    os.replace(tmp, dst)
+    return measure(dst)
+
+if __name__ == "__main__":  # python -m filmkit.cut.loud in.wav [out.wav]
+    if len(sys.argv) not in (2, 3): sys.exit("usage: python -m filmkit.cut.loud in.wav [out.wav]")
+    m = normalise(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    print("silent" if m is None else f"I {m[0]:.1f} LUFS, TP {m[1]:.1f} dBFS")
