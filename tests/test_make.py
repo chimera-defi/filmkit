@@ -55,6 +55,38 @@ class Plan(unittest.TestCase):
         q = make.parse_brief("seconds: 10\nA fox runs. It stops. It sleeps.")      # no bullets: sentences become beats
         self.assertEqual([s["seconds"] for s in q["shots"]], [3.3, 3.3, 3.4])
 
+    def test_gaits_and_cast_clips(self):
+        P = make.parse_brief("character: a small girl in a raincoat\n- Wide: a valley at dusk\n- The girl walks left along the bridge\n"
+                             "- Wide: she runs across the field\n- Close: she lifts the lantern (act: lifts the lantern, hair moves)\n")
+        w, r, a = P["shots"][1], P["shots"][2], P["shots"][3]
+        self.assertEqual((w["subject"]["motion"], w["subject"]["dir"], w["subject"]["pace"]), ("walk", -1, .9))
+        self.assertEqual((w["camera"]["move"], r["subject"]["motion"], r["camera"]["move"], r["subject"]["x"]), ("track", "run", "rise", .3))
+        self.assertIsNone(a["subject"]); self.assertTrue(a["clip"]["cast"]); self.assertIn("small girl", a["plate"])
+        self.assertNotIn("cast", P["shots"][0]["clip"] or {}); self.assertEqual(P["caps"]["video"], .42)
+        self.assertEqual(make.check_plan(P), []); w["subject"]["pace"] = 0; self.assertIn("pace", make.check_plan(P)[0])
+
+    def test_gait_sheet_keys_and_grid(self):
+        def sheet(path, bad=False):    # 4x2 magenta sheet, one dark ellipse per cell (one crossing the cell edge when bad)
+            from PIL import ImageDraw
+            im = Image.new("RGB", (800, 400), (255, 0, 255)); d = ImageDraw.Draw(im)
+            for i in range(8): x, y = i % 4 * 200 + 100, i // 4 * 200 + 100; d.ellipse([x - 40 - (100 if bad and i == 1 else 0), y - 60, x + 40, y + 70], fill=(60, 40, 40))
+            im.save(path)
+        class G(FakeGen):
+            def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                FakeGen.calls.append((tag, prompt, [str(r) for r in refs]))
+                if "sheet" in tag: sheet(self.out / f"{tag}.png"); return self.out / f"{tag}.png"
+                return super().image(tag, prompt, refs, size)
+        from filmkit.cut import cells
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", G):
+            sheet(tmp + "/b.png", True); self.assertTrue(any("touches" in x for x in cells.grid_ok(tmp + "/b.png")))
+            sheet(tmp + "/g.png"); self.assertEqual(cells.grid_ok(tmp + "/g.png"), [])
+            d = film(tmp, "title: T\nseconds: 8\ncharacter: a girl\n- Wide: a valley\n- The girl walks along the bridge\n"); FakeGen.calls.clear()
+            with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
+            c = json.loads((d / "manifest.json").read_text())["cycles"]["walk"]
+            self.assertEqual(len(c["frames"]), 8); self.assertEqual(c["n"], 8); self.assertGreater(c["stride"], 0)
+            self.assertTrue(all((d / x).is_file() and not x.startswith("/") for x in c["frames"]))
+            self.assertNotIn("s2_subj_raw", [x[0] for x in FakeGen.calls]); self.assertIn("gait_walk_sheet", [x[0] for x in FakeGen.calls])
+
     def test_plan_stage_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = film(tmp); self.assertFalse((d / "shots/open.js").exists()); self.assertTrue((d / "brief.md").exists())

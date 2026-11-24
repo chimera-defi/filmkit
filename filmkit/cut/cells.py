@@ -55,6 +55,22 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
+def grid_ok(sheet, cols=4, rows=2, tol=70):
+    """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
+    empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
+    import numpy as np
+    im = np.array(K.flat(sheet), float); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
+    fig = np.sqrt(((im - [255, 0, 255]) ** 2).sum(2)) > tol
+    for r in range(rows):
+        for c in range(cols):
+            m = fig[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; n = f"cell {r * cols + c}"
+            ys = np.where(m.any(1))[0]
+            if m.sum() < 0.002 * m.size: out.append(f"{n} is empty"); hs.append(0); continue
+            hs.append(ys[-1] - ys[0] + 1)
+            if m[:, :2].sum() > 2 or m[:, -2:].sum() > 2: out.append(f"{n}: figure touches the cell edge (cut by the grid)")
+    med = float(np.median([h for h in hs if h] or [0]))
+    return out + [f"cell {i}: height {h} vs median {med:.0f}" for i, h in enumerate(hs) if h and abs(h - med) > .25 * med]
+
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
           spill=0):
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
