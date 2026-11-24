@@ -47,6 +47,17 @@ python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg             # bef
 ```
 Set `PW` to a Playwright install and `CHROME` to a browser binary only if `doctor` cannot find them.
 
+## Images without a model
+`python3 -m filmkit image` covers the single-image jobs: `gen`, `edit`, `key`, `finish`, `paint-scene` and `crop-review`.
+- `finish` gives any frame the same film surface (halation, chroma, grain) in under 2 s, offline.
+  ![finish before/after](docs/img/finish_before_after.jpg)
+- `paint-scene` paints a plate in code (numpy and Pillow, about 18 s at 2048x1152) and can write it as far, mid and
+  foreground layers for parallax; [examples/paint-platform](examples/paint-platform) uses one in a shot. Method:
+  [docs/PAINT.md](docs/PAINT.md), after fofr.ai's "Painting 1990s anime scenes in Python".
+- Optional rigid 3D props through `filmkit.model3d` (sand3d over Blender): [docs/SAND3D_ASSESSMENT.md](docs/SAND3D_ASSESSMENT.md).
+
+Which route to use for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE_TOOLS.md).
+
 ## Prior art
 HyperFrames, Remotion, Motion Canvas, Manim, Lottie and the hosted video tools each cover part of this; none does
 brief -> painted layers -> capped generation -> review for this look, so the kit keeps its own small pieces.
