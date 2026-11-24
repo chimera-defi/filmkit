@@ -28,7 +28,7 @@ The step-by-step loop (look at `review/keys.jpg` and `review/sheet.jpg` before t
 ## What it does
 | stage | what happens | you look at |
 |---|---|---|
-| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, camera, light, sound bed | plan.json |
+| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, optional `(0:00-0:07)` beat times, `palette:` and `avoid:` lines (added to every image prompt), camera, light, sound bed | plan.json |
 | `keys` | one character reference, then per shot an empty plate, a subject and props on magenta, keyed to alpha (retried when the model paints a scene) | review/keys.jpg |
 | `clips` | a veo clip from the shot's plate, only for flagged shots, inside `caps.video` | |
 | `sheet` | a free contact sheet of every shot from the canvas compositor | review/sheet.jpg |
