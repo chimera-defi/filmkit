@@ -1,0 +1,11 @@
+{
+ "title": "film name",
+ "seconds": "film length; the shot seconds must add up to it (+-0.05)",
+ "size": "WxH of the render",
+ "fps": "frames per second",
+ "style": "appended to every image prompt",
+ "character": "optional: art/char.png is made once and passed as a reference for every subject",
+ "caps": "total and video are USD ceilings on cost.log; renders is the number of full renders allowed",
+ "sound": "bed wind|river|none, cues [{t, kind chime|thud|noise}]; no cues -> a chime at every dissolve",
+ "shots": "id, seconds, beat, in cut|dissolve|fade, plate, subject {prompt x y h motion}, fg {prompt side}, camera {move amount}, fx, light day|dusk, clip null|{prompt, seconds} (a veo clip from the plate)"
+}

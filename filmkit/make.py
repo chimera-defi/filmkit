@@ -1,0 +1,260 @@
+"""make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 1).
+python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
+[--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
+import argparse, json, pathlib, re, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+from . import env, timeline
+from .cut.key import key
+from .gen.gen import Gen, total_cost, video_cost
+from .review import continuity, pops
+
+P = pathlib.Path
+STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
+MOVES = ["push", "pull", "pan-left", "pan-right", "rise", "drift"]
+CYCLE = ["push", "pan-right", "rise", "pull"]
+MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still"]
+FXS = ["mist", "motes", "petals", "shafts"]
+STYLE = "hand-painted watercolour anime background art, soft light, no text"
+MAGENTA = " full body, centred, plain flat solid magenta #ff00ff background, no shadow on the background"
+DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
+
+J = lambda p: json.loads(P(p).read_text())
+def W(p, o):  # only touch the file when the content changes: a re-run must not make the film look out of date
+    t = json.dumps(o, indent=1) + "\n"
+    if not P(p).exists() or P(p).read_text() != t: P(p).write_text(t)
+def run(cmd, f): return subprocess.run([str(c) for c in cmd], cwd=f, env=env.env(), capture_output=True, text=True)
+def probe(path, what, *x):
+    return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
+               ".").stdout.strip()
+
+def parse_brief(text):
+    kv, beats, rest = {}, [], []
+    for ln in (x.strip() for x in text.splitlines()):
+        m = re.match(r"(?i)(title|seconds|duration|style|look|character|size|fps|sound)\s*:\s*(.+)", ln)
+        b = re.match(r"(?:[-*]|\d+\.)\s+(.+)", ln)
+        if m: kv[m[1].lower()] = m[2].strip()
+        elif b: beats.append(b[1].strip())
+        elif ln and not ln.startswith("#"): rest.append(ln)
+    title = kv.get("title", "Untitled")
+    beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
+    n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
+    each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
+    style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
+    shots = []
+    for i, (beat, s) in enumerate(zip(beats, secs)):
+        side, b0 = "left" if i == 0 else "right", beat.rstrip(".!?")
+        shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "dissolve",
+            "plate": f"{b0}, wide background painting, no characters",
+            "subject": {"prompt": f"{char}, {b0}", "x": .5, "y": .86, "h": .4, "motion": "breathe"} if char else None,
+            "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
+            if i in (0, n - 1) else None, "camera": {"move": CYCLE[i % 4], "amount": 1.0},
+            "fx": ["mist", "motes"], "light": "dusk" if re.search("dusk|sunset", beat + style, re.I) else "day",
+            "clip": None})
+    bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
+    return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
+            "style": style, **({"character": char} if char else {}),
+            "caps": {"total": 1.0, "video": 0.40, "renders": 2}, "sound": {"bed": bed, "cues": []}, "shots": shots}
+
+def init_from_brief(film, brief):
+    t = P(brief).read_text(); (film / "brief.md").write_text(t)
+    W(film / "plan.json", {"_doc": DOC, **parse_brief(t)}); print(s_plan(film, load_plan(film), None)[1])
+
+def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
+def check_plan(p):
+    e, sh = [], p["shots"]
+    if len({s["id"] for s in sh}) != len(sh): e.append("shot ids are not unique")
+    if abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    for s in sh:
+        i = s["id"]
+        if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
+        if s.get("subject") and s["subject"]["motion"] not in MOTIONS: e.append(f"{i}: subject.motion not in {MOTIONS}")
+        if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
+        if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
+    if sum(1 for s in sh if s.get("clip")) * 0.14 > p["caps"]["video"] + 1e-9:
+        e.append("clips cost more than caps.video")
+    return e
+
+def build_timeline(p):
+    w, h = (int(x) for x in p["size"].lower().split("x")); t, shots, cues = 0.0, [], {"start": 0.0}
+    for i, s in enumerate(p["shots"]):
+        a, b = round(t, 3), round(t + s["seconds"], 3)
+        if i == len(p["shots"]) - 1: b = p["seconds"]
+        shots.append({"id": s["id"], "start": a, "end": b, "draw": f"shots/{s['id']}.js",
+                      "in": {"type": s["in"], "dur": 0.6} if s["in"] != "cut" else {"type": "cut"}})
+        if i and s["in"] == "dissolve": cues[f"d{i}"] = a
+        t = b
+    cues.update({f"c{i}": c["t"] for i, c in enumerate(p["sound"]["cues"])})
+    return {"fps": p["fps"], "w": w, "h": h, "duration": p["seconds"], "cues": cues, "shots": shots,
+            "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
+
+def s_plan(f, p, o):
+    err = check_plan(p)
+    if err: return False, "plan.json: " + "; ".join(err) + ". Fix plan.json and re-run."
+    tl = build_timeline(p); W(f / "timeline.json", tl)
+    m = J(f / "manifest.json") if (f / "manifest.json").exists() else {}
+    m["helpers"] = list(dict.fromkeys(m.get("helpers", []) + ["particles", "look", "auto"]))
+    for k in ("images", "cycles", "clips"): m.setdefault(k, {})
+    W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
+    for s in p["shots"]:
+        sf = f / "shots" / f"{s['id']}.js"
+        if not sf.exists():
+            sf.write_text(f"// from plan.json: edit the numbers or replace with hand code\n"
+                          f"FK.auto({json.dumps(s, indent=1)});\n")
+    bad = timeline.validate(tl, f)
+    return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
+
+def s_keys(f, p, o):
+    art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
+    gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
+    if p.get("character") and not char.exists():
+        gen.image("char", f"{p['character']}, full body, plain light background, {style}", size="1:1")
+    def one(tag, prompt, size, keyed=False):
+        if (art / f"{tag}.png").exists(): return
+        if keyed: (art / f"{tag}_raw.png").unlink(missing_ok=True)       # a deleted keyed png means: generate it again
+        refs = [char] if char.exists() and tag.endswith("_subj") else []
+        if not keyed: return gen.image(tag, prompt + ", " + style, refs=refs, size=size)
+        raw = gen.image(tag + "_raw", prompt + MAGENTA + ", " + style, refs=refs, size=size)
+        key(raw, art / f"{tag}.png")
+    jobs = []
+    for s in p["shots"]:
+        jobs.append((f"{s['id']}_plate", s["plate"], "16:9", False))
+        if s.get("subject"): jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
+        if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
+    with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
+    errs = [str(x.exception()) for x in futs if x.exception()]
+    for tag, *_ in jobs:
+        if (art / f"{tag}.png").exists():
+            m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if tag.endswith("_subj") else {})}
+    W(f / "manifest.json", m); sheet_keys(f)
+    if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
+    return True, f"{len(m['images'])} images; look at review/keys.jpg; delete a bad png and re-run `make --only keys`"
+
+def sheet_keys(f):
+    from PIL import Image, ImageDraw
+    fs = sorted(x for x in (f / "art").glob("*.png") if not x.stem.endswith("_raw")); c = (320, 180)
+    out = Image.new("RGB", (4 * c[0], (-(-len(fs) // 4) or 1) * c[1]), (110,) * 3); (f / "review").mkdir(exist_ok=True)
+    for i, x in enumerate(fs):
+        im = Image.open(x).convert("RGBA"); im.thumbnail(c); tile = Image.new("RGBA", c, (110, 110, 110, 255))
+        tile.alpha_composite(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2))
+        ImageDraw.Draw(tile).text((4, 4), x.name, fill=(255, 255, 0))
+        out.paste(tile.convert("RGB"), (i % 4 * c[0], i // 4 * c[1]))
+    out.save(f / "review" / "keys.jpg", quality=88)
+
+def s_clips(f, p, o):
+    gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
+    for s in (s for s in p["shots"] if s.get("clip")):
+        tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_plate.png"; dest = f / "art" / f"{tag}.mp4"
+        if not dest.exists():
+            if not plate.exists(): return False, f"{s['id']}: no plate yet; run `make --only keys` first"
+            if video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
+                return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
+            gen.video(tag, s["clip"]["prompt"], image=plate, seconds=s["clip"].get("seconds", 4), est=0.14); n += 1
+        m["clips"][tag] = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
+    W(f / "manifest.json", m); return True, f"{n} new clips"
+
+def s_sheet(f, p, o):
+    sh = timeline.load(f / "timeline.json")["shots"]
+    ts = [round(x, 2) for s in sh for x in (s["start"] + .15, (s["start"] + s["end"]) / 2, s["end"] - .15)]
+    r = run(["node", env.kit() / "filmkit/canvas/render.js", "--project", f, "--sheet", f / "review/sheet.jpg",
+             "--times", ",".join(map(str, ts)), "--cols", 3, "--scale", 0.5], f)
+    if r.returncode: return False, r.stderr[-400:]
+    return True, "look at review/sheet.jpg (free; edit plan.json or shots/*.js, re-run `make --only sheet`)"
+
+def newest(f, names):
+    fs = [x for n in names for x in ([f / n] if (f / n).is_file() else (f / n).rglob("*")) if x.is_file()]
+    return max((x.stat().st_mtime for x in fs), default=0)
+
+def nframes(p): return round(p["seconds"] * p["fps"])
+def s_render(f, p, o):
+    mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
+    if mp4.exists() and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
+        return True, "out/film.mp4 is newer than its sources; skipped"
+    used = len(log.read_text().splitlines()) if log.exists() else 0
+    if used >= p["caps"]["renders"] and not o.force_render:
+        return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
+    t0 = time.time(); r = run(["bash", f / "render.sh", mp4, 3], f)
+    if r.returncode: return False, (r.stdout + r.stderr)[-500:]
+    dt = time.time() - t0
+    with open(log, "a") as fh: fh.write(f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
+    return True, f"rendered in {dt:.0f} s"
+
+def s_audio(f, p, o):
+    fin = f / "out/final.mp4"
+    if fin.exists() and fin.stat().st_mtime >= newest(f, ["out/film.mp4", "plan.json"]):
+        return True, "out/final.mp4 is up to date; skipped"
+    cues, snd = timeline.load(f / "timeline.json")["cues"], p["sound"]
+    ev = [{"cue": "start", "kind": snd["bed"], "dur": p["seconds"], "gain": 0.5}] if snd["bed"] != "none" else []
+    ev += [{"cue": f"c{i}", "kind": c["kind"], "gain": 0.3} for i, c in enumerate(snd["cues"])]
+    if not snd["cues"]: ev += [{"cue": c, "kind": "chime", "gain": 0.2} for c in cues if re.fullmatch(r"d\d+", c)]
+    (f / "audio").mkdir(exist_ok=True); W(f / "audio/events.json", ev)
+    ff = ["ffmpeg", "-y", "-loglevel", "error"]
+    for c in (["python3", "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", "out/track.wav"],
+              ["bash", env.kit() / "filmkit/cut/finish.sh", "out/film.mp4", "out/track.wav", "out/final.mp4"],
+              ff + ["-i", "out/final.mp4", "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", 22, "-c:a", "copy",
+                    "out/final_720p.mp4"],
+              ff + ["-ss", p["seconds"] * 0.4, "-i", "out/final.mp4", "-frames:v", 1, "-q:v", 2, "out/poster.jpg"]):
+        r = run(c, f)
+        if r.returncode: return False, f"{c[0]} {c[-1]}: {r.stderr[-300:]}"
+    return True, "out/final.mp4, final_720p.mp4, poster.jpg written"
+
+def spend(f):
+    log = f / "cost.log"; vid = video_cost(log)
+    return round((total_cost(log) if log.exists() else 0.0) - vid, 4), round(vid, 4)
+
+def s_review(f, p, o):
+    film, fin = f / "out/film.mp4", f / "out/final.mp4"; v = fin if fin.exists() else film
+    fps, sec = p["fps"], p["seconds"]
+    r = run(["bash", f / "review/strip.sh", v] + ([P(o.ref).resolve()] if o.ref else []), f)
+    if r.returncode: return False, r.stderr[-300:]
+    tl = timeline.load(f / "timeline.json"); n = probe(film, "stream=nb_read_frames", "-count_frames")
+    chk = [("frames", n == str(nframes(p)), f"{n} of {nframes(p)}")]
+    d = float(probe(v, "stream=duration") or 0)
+    chk.append(("duration", abs(d - sec) <= 1 / fps + 1e-3, f"{d:.3f} s of {sec} s"))
+    bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
+    blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
+    chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
+    fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]; chk.append(("pops", not fl, f"{len(fl)} flagged"))
+    st = [continuity.seg_stats(str(film), s["start"], s["end"]) for s in tl["shots"]]
+    L = continuity.LIM
+    jumps = [tl["shots"][i]["id"] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
+    chk.append(("continuity", not jumps, f"{len(jumps)} cuts with a palette jump" + (f": {jumps}" if jumps else "")))
+    img, vid = spend(f); c = p["caps"]
+    chk.append(("spend", img + vid <= c["total"] and vid <= c["video"],
+                f"${img + vid:.3f} of ${c['total']}, video ${vid:.3f} of ${c['video']}"))
+    W(f / "review/checks.json", chk)
+    return True, "; ".join(f"{n} {'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
+
+def s_report(f, p, o):
+    chk = J(f / "review/checks.json") if (f / "review/checks.json").exists() else []; img, vid = spend(f)
+    log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() else 0
+    L = [f"# {p['title']}", "", f"{p['seconds']} s, {nframes(p)} frames at {p['fps']} fps, {p['size']}", "",
+         f"- renders: {used} of {p['caps']['renders']}",
+         f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}", "", "## Checks"]
+    L += [f"- {'PASS' if ok else 'FAIL'} {n}: {x}" for n, ok, x in chk]
+    L += ["", "## Files", "- out/final.mp4, out/final_720p.mp4, out/poster.jpg",
+          "- review/strip.jpg, review/sheet.jpg, review/keys.jpg", "", "## Open questions"]
+    L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if not ok]
+    if all(ok for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
+    (f / "REPORT.md").write_text("\n".join(L) + "\n"); return True, "REPORT.md written"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="filmkit make"); ap.add_argument("film")
+    ap.add_argument("--from", dest="a", choices=STAGES, default="plan")
+    ap.add_argument("--until", choices=STAGES, default="report"); ap.add_argument("--only", choices=STAGES)
+    ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
+    ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
+    stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
+    if not (f / "plan.json").exists(): sys.exit(f"{f}/plan.json missing: python3 -m filmkit new NAME --brief brief.md")
+    need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
+    need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []
+    miss = [n for n, ok, d in env.doctor() if n in need and not ok]
+    if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
+    p = load_plan(f)
+    for st in stages:
+        if o.dry: print(f"[{st}] would run"); continue
+        try: ok, msg = globals()["s_" + st](f, p, o)
+        except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
+        print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
+        if not ok: return 1
+    return int("review" in stages and not o.dry and any(not c[1] for c in J(f / "review/checks.json")))

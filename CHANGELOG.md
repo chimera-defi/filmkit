@@ -2,6 +2,12 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.2 one-shot make (2026-11-24)
+- `filmkit new NAME --brief brief.md` writes plan.json, timeline, manifest and a shot file per beat; `filmkit make FILM` runs plan, keys,
+  clips, sheet, render, audio, review, report with spend and render caps. New: `filmkit/make.py`, `filmkit/env.py`, helper `auto`,
+  `doctor`, `pw`, `pyproject.toml`. Film scripts find the kit at run time (no baked path; `repoint` is a no-op).
+- `Gen`: `.inflight` marker so two runs of one key never pay twice; `cap_video=`. `review.pops --tiles N` catches a one-frame eye snap.
+
 ## burn staffing (2026-11-23)
 - code-animation Staffing: Fable only for plan review and one panel seat; Opus orchestrator; Sonnet builder medium; no advisor in subagents; one run per cut; recycle at a landed round. Recipe step 8: mechanical checks before each reviewer round, changed windows only from round 2.
 

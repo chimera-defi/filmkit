@@ -5,8 +5,11 @@ Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's roo
 | problem | use |
 |---|---|
 | **start and plan** | |
-| a new film dir that renders at once | `python3 -m filmkit new NAME [--seconds S] [--size 1920x1080] [--fps 30] [--kit PATH]` (template in `filmkit/template/`) |
-| a film dir moved, or the kit checkout changed | `python3 -m filmkit repoint FILM [--kit PATH]` (rewrites the kit path in render.sh, review/strip.sh, audio/make.sh) |
+| a new film dir that renders at once | `python3 -m filmkit new NAME [--brief brief.md] [--seconds S] [--size 1920x1080] [--fps 30]` (template in `filmkit/template/`) |
+| a whole film from a brief, with caps and a report | `python3 -m filmkit new NAME --brief brief.md`, then `python3 -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]` (`filmkit/make.py`; stages plan, keys, clips, sheet, render, audio, review, report; `examples/brief.md`) |
+| what this machine has (python modules, node, ffmpeg, playwright, chrome, key present/missing); the playwright path | `python3 -m filmkit doctor`, `python3 -m filmkit pw` (`filmkit/env.py`) |
+| a plan shot drawn from art (camera by depth, subject, foreground, fx, grade; placeholders when art is missing) | helper `auto` (`FK.auto(spec)`, manifest `"helpers": ["particles", "look", "auto"]`) |
+| a film dir made before v0.2 that bakes a kit path | edit the path in its scripts by hand; `repoint` is a no-op now (new film scripts find the kit at run time) |
 | reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` -> `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |

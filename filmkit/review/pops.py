@@ -1,7 +1,7 @@
 """Pop finder: per-frame diffs; flags a frame whose diff towers over the median of its +-20 neighbours
 in the same shot (pose swap, one-frame jump).
 Usage: python -m filmkit.review.pops VIDEO --timeline T.json [--box x,y,w,h] [--k 3] [--floor F]
-       [--only a,b] [--near S] [--json out.json]
+       [--only a,b] [--near S] [--tiles N] [--json out.json]
 box is in 1080p px (scaled to the video). Exit 0 always; --strict exits 1 when anything is flagged or a cut fails.
 --near S: a flag within S seconds of a timeline cue (a stamp hit, a landing: meant to jump) is listed as an event, not
 a flag. Read the event list; a real pop can sit on a cue. Cuts: every hard cut must itself tower over its neighbours and
@@ -27,18 +27,22 @@ def read_gray(video, width=480, rgb=False):
     a = np.frombuffer(raw, np.uint8)
     return a.reshape(-1, h, w, 3) if rgb else a.reshape(-1, h, w)
 
-def diffs(g, box=None):
+def diffs(g, box=None, tiles=0):
     g = g.astype(np.float32)
     if box:
         sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
         x, y, w, h = box
         g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
-    return np.abs(np.diff(g, axis=0)).mean(axis=(1, 2))  # d[i] = diff between frame i and i+1
+    d = np.abs(np.diff(g, axis=0))  # d[i] = diff between frame i and i+1
+    if tiles > 1:  # max over a tiles x tiles grid: one small tile changing for one frame is not averaged away
+        n, h, w = d.shape; th, tw = h // tiles, w // tiles
+        return d[:, :th * tiles, :tw * tiles].reshape(n, tiles, th, tiles, tw).mean(axis=(2, 4)).reshape(n, -1).max(1)
+    return d.mean(axis=(1, 2))
 
-def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0):
+def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0, tiles=0):
     _, _, fps = probe(video)
     g = read_gray(video, width)
-    d = diffs(g, box)
+    d = diffs(g, box, tiles)
     tl = json.load(open(timeline)); shots = tl["shots"]
     cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c
     cutset = {c - 1 for c in cuts}
@@ -78,11 +82,11 @@ def main(argv=None):
     p.add_argument("--box"); p.add_argument("--k", type=float, default=3.0); p.add_argument("--floor", type=float,
         default=1.0)
     p.add_argument("--only"); p.add_argument("--json"); p.add_argument("--strict", action="store_true")
-    p.add_argument("--near", type=float, default=0.0)
+    p.add_argument("--near", type=float, default=0.0); p.add_argument("--tiles", type=int, default=0)
     a = p.parse_args(argv)
     box = [float(v) for v in a.box.split(",")] if a.box else None
     r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None,
-                near=a.near)
+                near=a.near, tiles=a.tiles)
     print(f"fps {r['fps']:.2f}  flags {len(r['flags'])}  (k={a.k}, floor={a.floor}, box={box})")
     print("   t(s)  frame  value  ratio  shot")
     for f in r["flags"]: print(f"{f['t']:7.2f} {f['frame']:6d} {f['value']:6.2f} {f['ratio']:6.1f}  {f['shot']}")
