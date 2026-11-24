@@ -12,7 +12,7 @@ def key_jobs(p, shots=None):
     for s in p["shots"]:
         if shots and s["id"] not in shots: continue
         cast = (s.get("clip") or {}).get("cast")        # a cast clip starts from a keyframe WITH the character
-        jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", s["plate"], "16:9", False))
+        jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", s.get("plate", ""), "16:9", False))
         if s.get("subject") and s["subject"].get("motion") not in pace: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
         for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
