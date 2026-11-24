@@ -14,18 +14,18 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - `INDEX.md` first: one screen, problem -> tool, recipe or skill. `CHANGELOG.md` says what is new.
 - `README.md`: install and test commands.
 - `QUICKSTART.md`: a film from a brief in two commands (`bin/filmkit new NAME --brief brief.md`, then `bin/filmkit make NAME`),
-  technique and cost tables. `make` plans, generates keys and clips under caps, animates characters, renders, mixes and reviews.
+  the brief format and the checkpoints. `make` plans, generates keys and clips under caps, animates characters, renders, mixes and reviews.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `examples/code_only`: every layer a shot can draw from code alone, switched on one at a time with captions.
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
   splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s shot using every feature.
-- `docs/DESIGN.md`: model routing from our bench (`filmkit.gen.route`), costs, the ffmpeg edit path.
+- `docs/DESIGN.md`: model routing and cost table from our bench (`filmkit.gen.route`), the ffmpeg edit path.
 - `examples/code_only`: an 18 s shot that is 100 % code (no image file) and switches its nine layers on in turn; read
   it to see each technique alone.
 - An older film on its own engine: `recipes/port-old-film.md` (port with no visual change, prove it with
   `filmkit.review.same`, only then change shots).
-- Camera, cuts, focus, depth and colour: the `cinematic-grammar` skill.
+- Camera, cuts, focus, depth and colour: `docs/CINEMATIC_GRAMMAR.md`. What each film taught: `docs/LESSONS.md`.
 - Motion on an interactive page rather than a rendered film: `live-web-page.md` beside this file.
 
 ## Film helpers
@@ -50,7 +50,7 @@ helpers in the film's own `lib/`.
 - `python3 -m filmkit image gen|edit|key|finish|paint-scene|crop-review`; route choice with cost and speed:
   `docs/IMAGE_TOOLS.md`. Draft free (ChatGPT batch) or with gpt-image-2; flare only where faces or style must be best.
 - `finish` every frame, generated or coded, so they share one film surface (seed per frame for video).
-- Rigid geometry (rails, walls, vehicles) can be painted in code (`filmkit.paint`, `docs/PAINT.md`) or rendered as a
+- Rigid geometry (rails, walls, vehicles) can be painted in code (`filmkit.paint`, `docs/IMAGE_TOOLS.md` "Code painting") or rendered as a
   3D prop (`filmkit.model3d`, optional, `docs/SAND3D_ASSESSMENT.md`); anything that deforms stays generated.
 - Before accepting a frame, look at `review/crops.jpg` (1:1 crops) as well as the scaled sheet.
 

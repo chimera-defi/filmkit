@@ -1,6 +1,6 @@
 # filmkit canvas: deterministic 2D compositor (design, frozen API)
 
-Extracted from the cut 9 film engine (`ghibli-claude-engine`, `work/engine`): only the generic parts. No film art, no
+Extracted from the cut 9 film's own engine (not in this repo): only the generic parts. No film art, no
 shot-name tables, no sprite-name regexes (stamp engraving and per-shot configs stay in the film). The film-only helpers
 were later ported as generic modules: form shade, haze, shafts, dapple, rail, fold, face strokes, blurred plates. Frames are a pure function of
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and

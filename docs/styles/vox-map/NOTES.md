@@ -1,6 +1,6 @@
 # vox-map: notes on the source brief
 
-`PROMPT.md` here is a public post by an unnamed author, kept as the source brief (credited, not our text). This file
+`SOURCE.md` here summarises, in our words, the public post (author unnamed) that the pack started from. This file
 says what we took, what we think is underspecified or wrong in it, and what the kit does instead.
 
 ## What is smart in it

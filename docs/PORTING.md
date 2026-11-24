@@ -1,7 +1,7 @@
 # Porting a shot from the cut 9/10 engine (`L.*`) to film-kit (`FK.*`)
 
-Source: the film repo's cut 10 `work/engine/lib/*.js` and `engine.js`. Cut 11 ported all 13 cut 10 shots with this table and
-checked each against the engine still (the cut 11 `tools/parity.py`: mean abs diff <= 3/255, no 240x180 block above 6/255).
+Source: the cut 10 film's own engine (`lib/*.js` and `engine.js`, not in this repo). Cut 11 ported all 13 cut 10 shots with this table and
+checked each against the engine still (a cut 11 parity script, now `filmkit.review.same`: mean abs diff <= 3/255, no 240x180 block above 6/255).
 Everywhere: assets are `FK.A[id]` / `FK.need(id)` (no `L.img`/`L.cyc`), the logical canvas is the timeline `w x h`, `L.scale`
 is `FK.scale`, and film-specific code (cue tables, sprite-name regexes, measured polygons) goes in the film's `lib/` via the
 manifest `"libs"`.

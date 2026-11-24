@@ -1,6 +1,6 @@
 // vox-map style pack, entry point. Manifest helpers: ["styles/vox_map/vox"]; the film's shots/vox.js calls FK.vox().
 // Reads /story_resolved.json (frames numeric; written by filmkit.styles.vox_map.build), draws everything in code.
-// Brief: docs/styles/vox-map/PROMPT.md (a third-party post, credited there). Pure in t: any frame renders alone.
+// Source brief: docs/styles/vox-map/SOURCE.md (a third-party post, summarised there). Pure in t: any frame renders alone.
 (() => {
   const FK = window.FK, V = (FK.vox_ = FK.vox_ || {}), DIR = '/filmkit/styles/vox_map/';
   const J = u => { const x = new XMLHttpRequest(); x.open('GET', u, false); x.send(); if (x.status >= 400) throw new Error('vox: cannot read ' + u); return JSON.parse(x.responseText); };

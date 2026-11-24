@@ -1,66 +1,102 @@
-# Index: problem -> tool, recipe or skill
+# Index: problem to tool
 
-Start a film with [QUICKSTART.md](QUICKSTART.md). Paths are from this repo's root; "skill" means `~/.claude/skills/<name>`.
+**Find your problem, use the tool on its row.** New to the kit? Start with [QUICKSTART.md](QUICKSTART.md).
+Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](docs/CANVAS.md)).
+
+**Sections:** [Start and plan](#start-and-plan) · [Generate](#generate) · [Single images](#single-images) ·
+[Motion](#motion) · [Render, sound, finish](#render-sound-finish) · [Review](#review)
+
+## Start and plan
 
 | problem | use |
 |---|---|
-| **start and plan** | |
 | a new film dir that renders at once | `python3 -m filmkit new NAME [--brief brief.md] [--seconds S] [--size 1920x1080] [--fps 30]` (template in `filmkit/template/`) |
 | a whole film from a brief, with caps and a report | `python3 -m filmkit new NAME --brief brief.md`, then `python3 -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]` (`filmkit/make.py`; stages plan, keys, clips, sheet, render, audio, review, report; `examples/brief.md`) |
-| what this machine has (python modules, node, ffmpeg, playwright, chrome, key present/missing); the playwright path | `python3 -m filmkit doctor`, `python3 -m filmkit pw` (`filmkit/env.py`) |
+| a map-and-collage explainer timed to narration | `python3 -m filmkit new NAME --style vox-map --script script.txt`; edit `story.json`, then follow the film's `README.txt` ([notes](docs/styles/vox-map/NOTES.md)) |
+| what this machine has (Python modules, node, ffmpeg, Playwright, Chrome, key present or missing); the Playwright path | `python3 -m filmkit doctor`, `python3 -m filmkit pw` (`filmkit/env.py`) |
 | a plan shot drawn from art (camera by depth, subject, foreground, fx, grade; placeholders when art is missing) | helper `auto` (`FK.auto(spec)`, manifest `"helpers": ["particles", "look", "auto"]`) |
 | a film dir made before v0.2 that bakes a kit path | edit the path in its scripts by hand; `repoint` is a no-op now (new film scripts find the kit at run time) |
-| reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` -> `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
+| reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` to `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |
-| the order of work for a whole film | `recipes/cut9-method.md`; skill `code-animation` |
-| an older film (own engine) moved onto the kit, proven unchanged | `recipes/port-old-film.md` (`filmkit.port`, `filmkit import --shots`, `review.same`); name map `docs/PORTING.md` |
+| the order of work for a whole film | [recipes/cut9-method.md](recipes/cut9-method.md); the agent skill `skills/code-animation` |
+| camera, cuts, focus, depth and colour rules | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
+| an older film (own engine) moved onto the kit, proven unchanged | [recipes/port-old-film.md](recipes/port-old-film.md) (`filmkit.port`, `filmkit import --shots`, `review.same`); name map [docs/PORTING.md](docs/PORTING.md) |
 | one timeline for picture, sound and validation | `filmkit/timeline.py` (`validate`, `cue`; `python3 -m filmkit.timeline T.json`) |
-| camera, cuts, focus, depth and colour rules | skill `cinematic-grammar` |
-| **generate** | |
-| cheapest image/video model that passes our bench | `filmkit.gen.route.pick(kind, min_quality)`, `route.table(kind)`; data `filmkit/gen/models.json` |
-| keyframes and video clips, cost-logged, never paid twice | `filmkit.gen.Gen` (`image`, `video`); costs in QUICKSTART and `docs/DESIGN.md` |
-| sprite on flat magenta -> RGBA; plate top fade to open a farther layer | `filmkit.cut.key` (`key`, `fade_alpha`; `--spill 40` for a pink fringe) |
-| pose sheet -> cells cut at a common scale and foot line | `python3 -m filmkit.cut.cells` (`--ref`, `--scale`, `--align`, `--tol`, `--spill`) |
-| **motion** | |
-| a wide that reads as a pan over one picture | camera layers by depth (1 : 2 : 4), `FK.camera`; skill `cinematic-grammar` |
-| plates, sprites, tints, contact and cast shadows (`FK.castShadow`), a clip as a layer | `filmkit/canvas` (`docs/CANVAS.md`; `examples/canvas_demo` shows most of it) |
+
+## Generate
+
+| problem | use |
+|---|---|
+| the cheapest image or video model that passes our bench | `filmkit.gen.route.pick(kind, min_quality)`, `route.table(kind)`; data `filmkit/gen/models.json`; table in [docs/DESIGN.md](docs/DESIGN.md#model-routing) |
+| keyframes and video clips, cost-logged, never paid twice | `filmkit.gen.Gen` (`image`, `video`) |
+| a still or cut-out from ChatGPT Instant (free on a plan) in one cheap batch | [recipes/chatgpt-images.md](recipes/chatgpt-images.md) (`filmkit.gen.chatgpt`) |
+| a sprite on flat magenta to RGBA; a plate top fade to open a farther layer | `filmkit.cut.key` (`key`, `fade_alpha`; `--spill 40` for a pink fringe) |
+| a pose sheet to cells cut at a common scale and foot line | `python3 -m filmkit.cut.cells` (`--ref`, `--scale`, `--align`, `--tol`, `--spill`) |
+
+## Single images
+
+Which route for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE_TOOLS.md).
+
+| problem | use |
+|---|---|
+| one image, generated or edited | `python3 -m filmkit image gen PROMPT OUT [--route flare]`, `image edit IN PROMPT OUT` |
+| the same film surface on every frame (halation, chroma, grain) | `image finish IN OUT [--seed N]` |
+| a plate with exact perspective, as parallax layers | `image paint-scene NAME OUT [--layers DIR]` ([code painting](docs/IMAGE_TOOLS.md#code-painting)) |
+| brush strokes that follow the forms | `image repaint IN OUT [--labels L.png] [--seed N]` |
+| texture and edges at 1:1 before you accept a frame | `image crop-review IN OUT`; `make` writes `review/crops.jpg` |
+| a rigid 3D prop on a plate's perspective, or turning | `filmkit.model3d` over sand3d, optional ([assessment](docs/SAND3D_ASSESSMENT.md)) |
+
+## Motion
+
+| problem | use |
+|---|---|
+| a wide that reads as a pan over one picture | 3+ camera layers by depth (1 : 2 : 4), camera travels: `FK.camera`; [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
+| plates, sprites, tints, contact and cast shadows (`FK.castShadow`), a clip as a layer | `filmkit/canvas` ([docs/CANVAS.md](docs/CANVAS.md); `examples/canvas_demo` shows most of it: `python3 examples/canvas_demo/make_assets.py`, then `bash filmkit/canvas/render.sh examples/canvas_demo demo.mp4 3`, no model needed) |
 | breathing, blinks, sway, limbs | `FK.rig.*` in `filmkit/rig/rig.js` (small angles) |
 | a cutout puppet from one sprite (ears on a head on a body), nod, flick, crank | helper `puppet` (`FK.puppet.part`, `.nod`, `.flick`, `.crank`, `.life`, `.lid`) |
 | an animal breathing or an ear flicking inside a video clip; a point tracked on a clip | helper `clipfx` (`FK.clipfx.*`) |
 | a bird along a path, dust, thrown paper | helper `flight` (`FK.bird`, `FK.dust`, `FK.scraps`) |
-| a character that walks with planted feet; sniffs, head turns | `recipes/walk-cycle.md` (`cells` -> `FK.rig.walk(dist)` + `FK.rig.strips`) |
-| a still or cut-out from ChatGPT Instant (free) in one cheap batch | `recipes/chatgpt-images.md` (`filmkit.gen.chatgpt`) |
-| a train, car or boat that a video model morphs | `recipes/rigid-vehicle.md` + helper `rigid` (`FK.rigid`: code in fitted perspective over an empty plate) |
+| a character that walks with planted feet; sniffs, head turns | [recipes/walk-cycle.md](recipes/walk-cycle.md): one 8-pose sheet ($0.01), `cells`, then `FK.rig.walk(dist)` + `FK.rig.strips` |
+| a train, car or boat that a video model morphs | [recipes/rigid-vehicle.md](recipes/rigid-vehicle.md) + helper `rigid` (`FK.rigid`: code in fitted perspective over an empty plate) |
 | wheel spokes, a cycle driven by distance, wind on a plant | helper `wheel` (`FK.spokes`, `FK.cycle`, `FK.warp`) |
-| a vehicle on a track, through a tunnel | helper `rail` (`FK.rail`) |
-| card or paper becomes a bird | helper `fold` (`FK.fold`, `FK.bakeCycle`) |
-| expression change on painted art | helper `face` (`FK.face.*`) |
+| a vehicle on a track, through a tunnel | helper `rail` (`FK.rail`: ride a rail by arc length, clip at the mouth) |
+| card or paper becomes a bird | helper `fold` (`FK.fold`, `FK.bakeCycle`: fold plus a decal-baked cycle) |
+| expression change on painted art | helper `face` (`FK.face.*`: strokes coloured from the art) |
 | flat-lit sprites: form shadow, haze, light shafts, dapple | helper `look`; `FK.sprite(..., {form: FK.LIGHT.day})` shades any sprite, also inside `FK.bird` / `FK.cycle` |
-| petals, motes (`{soft: true}`: glowing dots), splash | helper `particles`; water shimmer `FK.water` (core) |
+| petals, motes (`{soft: true}`: glowing dots), splash | helper `particles` (pure in t); water shimmer `FK.water` (core) |
 | water plane: rings, splash crown, wake, a floating bird, glints | helper `water` (`FK.surf.*`) |
-| rack focus | manifest `"blur"` + `FK.plate({blur})`, `FK.blurred` |
-| faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`; `cut9-method.md` step 5 |
+| rack focus | manifest `"blur"` (pre-blurred plate copies) + `FK.plate({blur})`, `FK.blurred` |
+| faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`, code does the rest; [cut9-method](recipes/cut9-method.md) step 5 |
 | a clip upscaled or sharpened at extraction; a bad stretch held or skipped | manifest clip `"vf"`; `FK.clip(..., {map})`, `P.n`, `FK.clipN` |
-| a pose that jumps in one frame, or a take held on threes, inside a generated clip | `python3 -m filmkit.cut.seam IN OUT --between A B [--hard box]` (flow in-betweens; output 4:4:4); a detail the take dissolves: `--hold A --poly ... --track box` |
+| a pose that jumps in one frame, or a take held on threes, inside a generated clip | `python3 -m filmkit.cut.seam IN OUT --between A B [--hard box]` (flow in-betweens; output 4:4:4); code picks the frame with `FK.clip(.., {rate: 0, map})`; a detail the take dissolves: `--hold A --poly ... --track box` |
 | code owns the timing of a generated take (landing on a cue) | `FK.clip(g, id, t, {rate: 0, map: () => frame})` (core) |
 | stills with camera moves and clips, cut by ffmpeg only (no canvas) | `filmkit.cut.render` + `filmkit/cut/camera.py` |
 | motion on an interactive web page, not a film | `skills/code-animation/live-web-page.md` |
-| **render, sound, finish** | |
+
+Helpers are opt-in, by name in the film's `manifest.json`: `"helpers": ["look", "rail", "fold", "face", "particles",
+"flight", "clipfx", "water", "rigid", "wheel", "puppet"]`. Film-only code goes in `"libs": ["lib/x.js"]`.
+A small complete film that is 100 % code and switches its layers on one by one: `examples/code_only`.
+
+## Render, sound, finish
+
+| problem | use |
+|---|---|
 | render in parallel chunks; stills and contact sheets | `filmkit/canvas/render.sh DIR out.mp4 [jobs] [scale]`; `node filmkit/canvas/render.js --still/--sheet` |
 | a still or sheet with the camera held still (breathing evidence); one shot alone | `render.js ... --lock`; `--shot ID` |
 | cue-locked sound effects, wind and river beds | `python3 -m filmkit.cut.audio timeline.json events.json out.wav` |
-| film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh in.mp4 track.wav out.mp4` |
-| **review** | |
+| film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh in.mp4 track.wav out.mp4` (`""` for no track); before and after side by side: `python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg` |
+
+## Review
+
+| problem | use |
+|---|---|
 | compare with a reference; timestamped strips; did the camera move | `filmkit.review.strip`, `filmkit/review/strip.sh`, `filmkit/review/camcheck.py` |
-| three independent reviewers and a stop rule | `filmkit/review/README.md` (`review_tmpl.txt`, `reviewers.sh`) |
+| three independent reviewers and a stop rule | [filmkit/review/README.md](filmkit/review/README.md) (`review_tmpl.txt`, `reviewers.sh`) |
 | one-frame pops (pose swaps) inside a shot; is every cut a cut | `python3 -m filmkit.review.pops VIDEO --timeline T [--box x,y,w,h --only ids]`; takes on threes: `--k 1.7 --floor 3 --near 0.2` |
 | palette drift between shots; a character crop sheet | `python3 -m filmkit.review.continuity VIDEO --timeline T [--allow ids] [--crops c.json --sheet o.jpg] [--de 15]` |
 | does each sound land on its cue | `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids]` |
-| is this cut better than the last ones, judged blind | `python3 -m filmkit.review.blind SPEC --out DIR --reviewers a,b,c` (shuffled labels per judge, `KEY.json` kept apart) |
+| is this cut better than the last ones, judged blind | `python3 -m filmkit.review.blind SPEC --out DIR --reviewers a,b,c` (shuffled labels per judge, `KEY.json` kept apart); run the pop scan with an older cut as a control |
 | did a port or a kit change move any pixel | `python3 -m filmkit.review.same A B --times 1,2 [--map new:old] [--tol 2]` |
 
-Helpers are opt-in, by name in the project's `manifest.json`: `"helpers": ["look", "rail", "fold", "face", "particles", "flight",
-"clipfx", "water", "rigid", "wheel", "puppet"]`; film-only code goes in `"libs": ["lib/x.js"]`. Moving a film from the cut 9/10 engine: [docs/PORTING.md](docs/PORTING.md).
-What two leads on one film taught us (pass limits, control twin, own-pack bias): [docs/LESSONS-cut11-ab.md](docs/LESSONS-cut11-ab.md).
-What changed and when: [CHANGELOG.md](CHANGELOG.md).
+What changed and when: [CHANGELOG.md](CHANGELOG.md). What each film taught the kit: [docs/LESSONS.md](docs/LESSONS.md).
