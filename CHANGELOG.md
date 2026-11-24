@@ -10,6 +10,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 - Cold-start fixes (docs/FRICTION_STATUS.md C1-C8): `bin/filmkit` runs from anywhere; brief lines take `Wide:` / `Close:` and
   `(clip: ...)`; shot files with the `made from plan.json` marker follow the plan; shot `props` (extra keyed sprites, motion `rise`);
   `key()` refuses an image with no key colour; `make` prints progress; review expects motion in clips and transitions; beats default to cuts.
+- Run 2 fixes (R1-R4): plates anchored on the first setting, clip subject painted into clip plates, sprites without a base.
+- Cold-start proof in docs/coldstart: 25 turns, 11 min, $0.28, blind gate 3 of 3.
 - Cut 12 renders bit-exact from this tree (docs/parity/cut12.md). README, MIT LICENSE, docs/PRIOR_ART.md, docs/LEAK_SCAN.md.
 
 ## burn staffing (2026-11-23)
