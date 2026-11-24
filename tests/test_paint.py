@@ -37,3 +37,12 @@ class Paint(unittest.TestCase):
             r = subprocess.run([sys.executable, "-m", "filmkit", "image", sub, "-h"], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
 
 if __name__ == "__main__": unittest.main()
+
+
+class Model3D(unittest.TestCase):
+    def test_clear_error_without_bpy(self):
+        import importlib.util
+        if importlib.util.find_spec("bpy"): self.skipTest("bpy installed")
+        from filmkit import model3d
+        with self.assertRaisesRegex(RuntimeError, "pip install sand3d"):
+            model3d.render(lambda: None, "x.png", None)
