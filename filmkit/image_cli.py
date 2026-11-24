@@ -12,7 +12,12 @@ def _need(path):
     if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
 def _save(im, out):                                   # format follows the extension (a .jpg name never holds PNG bytes)
     out = pathlib.Path(out); jpg = out.suffix.lower() in (".jpg", ".jpeg")
-    im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(out, **({"quality": 92} if jpg else {})); return out
+    try: out.parent.mkdir(parents=True, exist_ok=True); im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(out, **({"quality": 92} if jpg else {}))
+    except (OSError, ValueError, KeyError) as e: _die(f"cannot write {out}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
+    return out
+def _open(path):
+    try: return Image.open(path)
+    except OSError as e: _die(f"not an image: {path} ({type(e).__name__})")
 def _size(text):
     m = re.fullmatch(r"(\d+)[xX](\d+)", text)
     if not m or not int(m[1]) or not int(m[2]): _die(f"--size must look like 600x450, got {text!r}")
@@ -21,7 +26,7 @@ def _size(text):
 def crop_review(src, dst, n=3, size=(600, 450)):
     """Sheet: the full frame scaled, then up to n (1..3) 1:1 crops at the most detailed, brightest and darkest regions (deterministic;
     crops come from a half-overlapping grid, and a region is never shown twice, so small frames give fewer crops)."""
-    im = Image.open(src).convert("RGB"); a = np.asarray(im, np.float32).mean(-1); cw, ch = min(size[0], im.width), min(size[1], im.height)
+    im = _open(src).convert("RGB"); a = np.asarray(im, np.float32).mean(-1); cw, ch = min(size[0], im.width), min(size[1], im.height)
     ax = lambda full, c: sorted({*range(0, full - c + 1, max(1, c // 2)), full - c})
     pos = [(x, y) for y in ax(im.height, ch) for x in ax(im.width, cw)]; cells = [a[y:y + ch, x:x + cw] for x, y in pos]
     score = {"detail": [np.abs(np.diff(c, axis=1)).mean() + np.abs(np.diff(c, axis=0)).mean() if c.size > 2 else 0 for c in cells], "brightest": [c.mean() for c in cells], "darkest": [-c.mean() for c in cells]}
@@ -36,14 +41,13 @@ def crop_review(src, dst, n=3, size=(600, 450)):
         d.rectangle([x * full.width / im.width, y * full.height / im.height, (x + cw) * full.width / im.width, (y + ch) * full.height / im.height], outline=(255, 255, 0))
     _save(sheet, dst); return sheet.size
 
-def _chatgpt(o, out):                                 # the chatgpt route drives your signed-in Chrome via gen/chatgpt.py (one request, refs attached)
+def _chatgpt(o, d):                                   # the chatgpt route drives your signed-in Chrome via gen/chatgpt.py (one request, refs attached); d = scratch dir
     from .gen import chatgpt
-    name = re.sub(r"[^\w.-]", "-", out.stem) or "image"; prompt = " ".join(o.prompt.replace("[attach", "(attach").split())
+    name = "img"; prompt = " ".join(o.prompt.replace("[attach", "(attach").split())
+    if any(re.search(r"\s", str(r)) for r in o.ref): _die("--ref paths with spaces are not supported on the chatgpt route")
     refs = f" [attach {' '.join(str(pathlib.Path(r).resolve()) for r in o.ref)}]" if o.ref else ""
-    with tempfile.TemporaryDirectory() as t:
-        req = pathlib.Path(t, "req.txt"); req.write_text(f"Generate one image.\n{name}: {prompt}{refs}\n"); out.parent.mkdir(parents=True, exist_ok=True)
-        chatgpt.main([str(req), "--out", str(out.parent)])
-    got = out.parent / f"{name}.png"
+    req = pathlib.Path(d, "req.txt"); req.write_text(f"Generate one image.\n{name}: {prompt}{refs}\n"); chatgpt.main([str(req), "--out", str(d)])
+    got = pathlib.Path(d) / f"{name}.png"
     if not got.is_file(): _die(f"chatgpt route produced no {got.name} (see messages above)")
     return got
 
@@ -62,20 +66,24 @@ def main(a=None):
     if o.cmd == "gen" or o.cmd == "edit":
         from .gen.gen import Gen
         out = pathlib.Path(o.out)
-        if o.cmd == "gen" and o.route == "chatgpt": p = _chatgpt(o, out)
-        else:
-            model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference (no separate edit endpoint in gen.py)
-            p = Gen(out=out.parent).image(out.stem, o.prompt, refs=refs, model=model)
-        if p != out: _save(Image.open(p), out)
+        if o.cmd == "edit" and out.parent.resolve() == pathlib.Path(o.src).resolve().parent and out.stem == pathlib.Path(o.src).stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
+        with tempfile.TemporaryDirectory() as t:                  # generate into a fresh scratch dir: no stale <stem>.png is ever reused, none is left behind
+            if o.cmd == "gen" and o.route == "chatgpt": p = _chatgpt(o, t)
+            else:
+                model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference (no separate edit endpoint in gen.py)
+                p = Gen(out=t).image("img", o.prompt, refs=refs, model=model)
+            im = _open(p); im.load(); _save(im, out)
         print(out)
     elif o.cmd == "key":
-        from .cut.key import key; print(key(o.src, o.out, key=o.key))
+        from .cut.key import key
+        try: print(key(o.src, o.out, key=o.key))
+        except (OSError, ValueError) as e: _die(f"key failed: {str(e).splitlines()[0]}")
     elif o.cmd == "finish":
-        from .paint.finish import finish; _save(finish(Image.open(o.src), o.seed, o.strength), o.out); print(o.out)
+        from .paint.finish import finish; _save(finish(_open(o.src), o.seed, o.strength), o.out); print(o.out)
     elif o.cmd == "paint-scene":
         from .paint.scene import paint_scene, SCENES
         if o.name not in SCENES: _die(f"unknown scene {o.name!r}; have {sorted(SCENES)}")
-        r = paint_scene(o.name, seed=o.seed); r.image.save(o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
+        r = paint_scene(o.name, seed=o.seed); _save(r.image, o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
         if o.layers:
             d = pathlib.Path(o.layers); d.mkdir(parents=True, exist_ok=True)
             for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")

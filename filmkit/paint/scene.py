@@ -46,6 +46,7 @@ def platform(w, h, seed):
     rk = Ink(w, h); ysm = np.r_[np.linspace(-5, 20, 30), np.linspace(21, 150, 40)]
     for xr in (4.8, 6.235):
         sg = cam.clip_seg((xr, -5, -.68), (xr, 150, -.68), .2)                                   # rail = one 3D segment clipped at the lens, then projected
+        if sg is None: continue
         P = np.stack(cam.project(sg[0] + (sg[1] - sg[0]) * (ysm - ysm[0])[:, None] / (ysm[-1] - ysm[0]))); px = P[:2].T; zz = P[2]
         stroke(rk, px, .09 * cam.fl / zz, 0, (.20, .19, .22), seed, 0, .05); stroke(rk, px + (.25 * k, -.4 * k), .035 * cam.fl / zz, 0, (.95, .72, .5), seed, 0, .05)
     ro = rk.result(); ro[..., :3] = fog(ro[..., :3], rowd(-.7), MIST, 4, .018); far = over(far, ro)
@@ -79,8 +80,9 @@ def platform(w, h, seed):
     wl[..., :3] = wl[..., :3] * (np.array([.46, .52, .70]) * (1 - wlit) + np.array([.95, .8, .62]) * wlit) * (.7 + .3 * np.clip(wz / .8, 0, 1))[..., None]
     o, d = pl((-1.5, -3, 3.6), (0, 40, 0), (0, 0, -3.6), Wp, Hp, wl); o[..., :3] = fog(o[..., :3], d, MIST, 4, .018); mid = over(mid, o)
     CP = max(8, round(100 * q)); cp = np.ones((int(4.1 * CP), 28 * CP, 4), np.float32); cy = (np.arange(28 * CP) / CP)[None]; cx = (np.arange(int(4.1 * CP)) / CP)[:, None]
-    cp[..., :3] = np.array([.34, .25, .19]) * (1 - .35 * ((cx % .13) < .012)[..., None] * np.ones((1, 1, 1))) * (.5 + .55 * cx / 4.1)[..., None]; q = (cy % 3.3)
-    cp[..., :3] = lerp(cp[..., :3], (.18, .13, .10) * np.ones(3), ((q > 2.35) * np.ones_like(cx)).astype(np.float32)); cp[..., 3] = (q < 2.6) * np.ones_like(cx)
+    cp[..., :3] = np.array([.34, .25, .19]) * (1 - .35 * ((cx % .13) < .012)[..., None] * np.ones((1, 1, 1))) * (.5 + .55 * cx / 4.1)[..., None]; qc = (cy % 3.3)
+    cp[..., :3] = lerp(cp[..., :3], (.18, .13, .10) * np.ones(3), ((qc > 2.35) * np.ones_like(cx)).astype(np.float32)); cp[..., 3] = (qc < 2.6) * np.ones_like(cx)
+    cp[..., :3] *= np.array([1, .9, .8], np.float32)                                          # warm canopy tint
     o, d = pl((-1.5, 6, 3.1), (0, 28, 0), (4.1, 0, 0), 28 * CP, int(4.1 * CP), cp); o[..., :3] = fog(o[..., :3], d, MIST, 4, .018); mid = over(mid, o)
     ik, sk = Ink(w, h), Ink(w, h); PO = [6 + 6.6 * i for i in range(5)]
     for yp in PO: prism_shadow(cam, sk, (2.43, 2.57, yp - .07, yp + .07), 0, 3.1, S)

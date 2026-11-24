@@ -367,9 +367,9 @@ def s_review(f, p, o):
         from .image_cli import crop_review; crop_review(fr, f / "review/crops.jpg")
         chk.append(("crop-review", True, "review/crops.jpg"))
     except Exception as e:                     # a review extra, never a failure: the reason lands in checks.json
-        chk.append(("crop-review", True, f"skipped: {type(e).__name__}: {e}"[:200]))
+        chk.append(("crop-review", None, f"skipped: {type(e).__name__}: {e}"[:200]))
     W(f / "review/checks.json", chk)
-    return True, "; ".join(f"{n} {'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
+    return True, "; ".join(f"{n} {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
 
 def s_report(f, p, o):
     chk = J(f / "review/checks.json") if (f / "review/checks.json").exists() else []; img, vid = spend(f)
@@ -377,11 +377,11 @@ def s_report(f, p, o):
     L = [f"# {p['title']}", "", f"{p['seconds']} s, {nframes(p)} frames at {p['fps']} fps, {p['size']}", "",
          f"- renders: {used} of {p['caps']['renders']}",
          f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}", "", "## Checks"]
-    L += [f"- {'PASS' if ok else 'FAIL'} {n}: {x}" for n, ok, x in chk]
+    L += [f"- {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} {n}: {x}" for n, ok, x in chk]
     L += ["", "## Files", "- out/final.mp4, out/final_720p.mp4, out/poster.jpg",
           "- review/strip.jpg, review/sheet.jpg, review/keys.jpg", "", "## Open questions"]
-    L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if not ok]
-    if all(ok for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
+    L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if ok is False]
+    if all(ok is not False for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
     (f / "REPORT.md").write_text("\n".join(L) + "\n"); return True, "REPORT.md written"
 
 
@@ -407,4 +407,4 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    return int("review" in stages and not o.dry and any(not c[1] for c in J(f / "review/checks.json")))
+    return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))

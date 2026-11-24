@@ -1,4 +1,4 @@
-import io, pathlib, subprocess, sys, tempfile, unittest
+import io, json, pathlib, subprocess, sys, tempfile, unittest
 import numpy as np
 from PIL import Image
 from filmkit.paint import cam, finish, ink, scene, texture
@@ -64,8 +64,6 @@ class Paint(unittest.TestCase):
                 self.assertEqual(image_cli.main(["gen", "a fox", d + "/fox.jpg", "--route", "chatgpt", "--ref", str(a)]), 0)
             self.assertEqual(pathlib.Path(d, "fox.jpg").read_bytes()[:2], b"\xff\xd8")
 
-if __name__ == "__main__": unittest.main()
-
 
 class Model3D(unittest.TestCase):
     def test_clear_error_without_bpy(self):
@@ -74,3 +72,54 @@ class Model3D(unittest.TestCase):
         from filmkit import model3d
         with self.assertRaisesRegex(RuntimeError, "pip install sand3d"):
             model3d.render(lambda: None, "x.png", None)
+
+class V05Round2(unittest.TestCase):
+    def test_canopy_tint_direction(self):
+        a = scene.paint_scene("platform", 256, 144, 1).array; reg = a[26:45, 100:174, :3].reshape(-1, 3).mean(0)   # canopy underside strip
+        self.assertGreater(reg[0], reg[1]); self.assertGreater(reg[1], reg[2])        # warm: R > G > B
+        self.assertLess(abs(reg[1] / reg[0] - .8747), .005, reg); self.assertLess(abs(reg[2] / reg[0] - .7250), .006, reg)   # [1, .9, .8] tint; without it G/R is .885, B/R .741
+    def test_gen_edit_scratch_and_same_stem(self):
+        from unittest import mock
+        calls = []; tc = self
+        def img(self, tag, prompt, refs=(), model=None, **k):
+            dest = pathlib.Path(self.out, tag + ".png"); tc.assertFalse(dest.exists()); calls.append(prompt)
+            Image.new("RGB", (8, 8), (len(calls) * 40, 0, 0)).save(dest); return dest
+        with tempfile.TemporaryDirectory() as d, mock.patch("filmkit.gen.gen.Gen.image", img):
+            for pr in ("one", "two"): self.assertEqual(image_cli.main(["gen", pr, d + "/foo.jpg"]), 0)
+            self.assertEqual(sorted(x.name for x in pathlib.Path(d).iterdir()), ["foo.jpg"])           # no stray png
+            self.assertEqual(calls, ["one", "two"]); self.assertGreater(Image.open(d + "/foo.jpg").getpixel((1, 1))[0], 60)   # second prompt really ran
+            a = pathlib.Path(d, "a.png"); Image.new("RGB", (8, 8)).save(a)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "image", "edit", str(a), "x", d + "/a.jpg"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2); self.assertEqual(len(calls), 2)
+    def test_finish_palette_and_modes(self):
+        pal = [200, 120, 90, 10, 10, 10, 250, 250, 250] + [0] * 759; im = Image.new("P", (16, 16), 0); im.putpalette(pal)
+        r = finish.finish(im, 1, .02); self.assertEqual(r.mode, "P"); self.assertEqual(r.convert("RGB").getpixel((3, 3)), (200, 120, 90))
+        self.assertEqual(finish.finish(Image.new("La", (16, 16), (100, 255)), 1, .5).mode, "LA")
+        self.assertEqual(finish.finish(np.full((16, 16, 1), 100, np.uint8), 1, .5).shape, (16, 16, 1))
+    def test_cli_bad_files(self):
+        run = lambda *a: subprocess.run([sys.executable, "-m", "filmkit", "image", *a], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as d:
+            t, a = pathlib.Path(d, "t.txt"), pathlib.Path(d, "a.png"); t.write_text("x"); Image.new("RGB", (16, 16)).save(a)
+            for args in (("finish", str(t), d + "/o.png"), ("finish", str(a), d + "/o.xyz")):
+                r = run(*args); self.assertEqual(r.returncode, 2, args); self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(run("finish", str(a), d + "/new/sub/o.png").returncode, 0)
+    def test_crop_review_skip_is_info(self):
+        from unittest import mock
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d); (f / "review").mkdir(); (f / "out").mkdir(); (f / "out/film.mp4").write_text("")
+            ns = lambda rc, err="": subprocess.CompletedProcess([], rc, "", err)
+            run = lambda cmd, f: ns(1, "boom") if cmd[0] == "ffmpeg" and "-ss" in cmd else ns(0)
+            p = {"fps": 24, "seconds": 1, "shots": [{"id": "a"}], "caps": {"total": 9, "video": 9}}
+            tl = {"shots": [{"id": "a", "start": 0, "end": 1, "in": {"type": "cut"}}]}
+            with mock.patch.object(make, "run", run), mock.patch.object(make, "probe", lambda *a, **k: "24" if "nb_read_frames" in a else "1.0"), \
+                 mock.patch.object(make.timeline, "load", lambda x: tl), mock.patch.object(make.pops, "analyse", lambda *a: {"flags": []}), \
+                 mock.patch.object(make.continuity, "seg_stats", lambda *a: {k: 0 for k in make.continuity.LIM}):
+                ok, msg = make.s_review(f, p, argparse_ns())
+            chk = json.loads((f / "review/checks.json").read_text()); row = [c for c in chk if c[0] == "crop-review"][0]
+            self.assertTrue(ok); self.assertIsNone(row[1]); self.assertIn("crop-review INFO (skipped", msg); self.assertNotIn("crop-review PASS", msg)
+
+def argparse_ns():
+    import argparse; return argparse.Namespace(ref=None)
+
+if __name__ == "__main__": unittest.main()

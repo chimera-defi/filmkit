@@ -53,6 +53,7 @@ def turntable(build, out_dir, n=16, size=512, elev=.35, dist=1.6, light="FLAT", 
     bpy, sc, root, ob, cd = _scene(build, size, size, light, outline)
     from mathutils import Vector
     pts = [o.matrix_world @ Vector(c) for o in [root, *root.children_recursive] if o.type == "MESH" for c in o.bound_box]
+    if not pts: raise RuntimeError("turntable: the built prop has no MESH objects to frame")
     lo = Vector([min(p[k] for p in pts) for k in range(3)]); hi = Vector([max(p[k] for p in pts) for k in range(3)])
     c, d = (lo + hi) / 2, dist * (hi - lo).length; cd.clip_start, cd.clip_end = d * .2, d * 3
     tgt = bpy.data.objects.new("fk_tgt", None); sc.collection.objects.link(tgt); tgt.location = c
