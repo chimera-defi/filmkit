@@ -64,10 +64,11 @@
         const fr = cyc && FK.A[gait].frames[0]; kk = fr ? (gs.h * H) / fr.naturalHeight : 1;
         const st = cyc ? cyc.stride : gs.h * H * 0.9; dist = tt => gs.pace * tt * st * kk;
       }
-      const trk = c.move === 'track', tx = trk ? gd * dist(t) : 0, tmax = trk ? dist(spec.seconds || 0) : 0;
-      // a tracked walker's feet are planted on the plate's ground only if the plate moves with the walker: depth .9, not .35
-      // (at .35 the ground slides under the feet at 65 % of the walking speed); mist (.6) and foreground (1.5) keep the parallax
-      const pd = trk ? 0.9 : 0.35, cover = 1.04 + 2 * pd * Math.max(px / W, py / H) + 2 * pd * tmax / W; // CANVAS.md Gotchas
+      // track = the anime walk: the walker holds its place on screen (feet below the frame edge, make sets y > 1), the camera
+      // pans 160 px x amount in the walking direction and the plate slides by parallax. Following the true walking distance
+      // would need ~1600 px of plate per shot (a 2.3x zoom); with the feet out of frame nothing can be seen to slide.
+      const trk = c.move === 'track', tx = trk ? gd * 160 * a * (2 * e - 1) : 0, tmax = trk ? 160 * a : 0;
+      const pd = 0.35, cover = 1.04 + 2 * pd * Math.max(px / W, py / H, tmax / W); // CANVAS.md Gotchas: no edge at depth .35
       const cam = FK.camera(g, { x: cx + tx, y: cy, zoom, t });
       cam.layer(pd, g => {
         if (hasClip) FK.clip(g, spec.id + '_clip', t, { zoom: cover });
@@ -75,7 +76,7 @@
         else placeholderPlate(g, light, seed);
       });
       if (fxs.includes('mist')) { // twice the frame wide: a pan at depth .6 must not show the band's edge
-        const mm = Math.max(W / 2, 0.6 * tmax + 40); // half-margin: a track at depth .6 slides the band by .6 x travel
+        const mm = W / 2; // a pan of 160 px at depth .6 stays inside the doubled band
         cam.layer(0.6, g => {
           g.save(); g.translate(-mm, 0); g.scale((W + 2 * mm) / W, 1);
           FK.haze(g, { y: H * 0.64, h: H * 0.16, a: 0.16, t }); g.restore();
@@ -84,7 +85,7 @@
       cam.layer(1, g => {
         const s = spec.subject;
         if (s && gait) {
-          const x = s.x * W + gd * dist(t), y = s.y * H;
+          const x = s.x * W + (trk ? tx : gd * dist(t)), y = s.y * H; // tracked: rides with the camera
           if (cyc) {
             const w = FK.rig.walk(dist(t), { n: cyc.n || cyc.frames.length, stride: cyc.stride, s: kk, bob: (gait === 'run' ? 0.025 : 0.012) * s.h * H });
             const fr = FK.A[gait].frames[w.frame];

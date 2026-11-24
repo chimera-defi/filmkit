@@ -30,6 +30,7 @@ GAIT = ("{style}. A character animation {g}-cycle sheet: the same {char}, side p
 WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the other legs)",
         "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
+TRACK = {"medium": (.75, 1.17), "close": (.9, 1.2)}   # tracked gaits: no planted foot on screen to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
@@ -81,6 +82,7 @@ def parse_brief(text):
         act = bool(cm and char and cm[1].lower() == "act")   # a cast clip carries the character: no subject sprite
         gait = None if act or not char else "run" if RUN.search(pose) else "walk" if WALK.search(pose) else None
         d = -1 if gait and re.search(r"(?i)\bleft(?:ward)?\b", b0) else 1
+        if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: waist-up, the feet below the frame edge
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
                  + (f"{where}; same place and light as: {base}" if where and where != base else base))
@@ -90,7 +92,7 @@ def parse_brief(text):
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
             "plate": plate,
             "subject": None if act or not char else {"prompt": f"{char}, full body, pose: {pose}", "h": h, "y": y,
-                "x": round(.5 - d * .2, 2) if gait and fr == "wide" else .5, "motion": gait or "breathe",
+                "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": gait or "breathe",   # x: room ahead of the walker
                 **({"dir": d, "pace": PACE[gait]} if gait else {})},
             "props": [],
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
