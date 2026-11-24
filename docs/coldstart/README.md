@@ -29,7 +29,7 @@ shot's plate paints the clip subject, sprites ask for no base); row 3 (long stag
 background hint. Status of every row: `../FRICTION_STATUS.md`.
 
 ## Caveats
-- The operator's bar was "a better film than cut 12 in fewer turns". Turns: yes (25 against many sessions). Film: no;
+- The bar was "a better film than cut 12 in fewer turns". Turns: yes (25 against many sessions). Film: no;
   judges put it at 3-7 of 10 against cut 12.
 - The control (a re-encode of the fox film) was spotted as a duplicate by every judge, so "control gap 0" says little
   about judge noise.

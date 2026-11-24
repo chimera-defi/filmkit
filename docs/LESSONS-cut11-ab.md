@@ -1,6 +1,6 @@
 # Cut 11 A/B: what the Fable-led run added, and what hurt
 
-Two leads rebuilt the same film on the kit at once. The operator's neutral blind rank: cut 10 first, the Opus-led
+Two leads rebuilt the same film on the kit at once. A neutral blind rank: cut 10 first, the Opus-led
 cut 11 second, the Fable-led cut 11 third (richest beats, fidelity 8; flat wolf head layered into the bike, off-model
 dusk boy, semi-transparent wolf). The numbers below are from that run's `REVIEW11.md` and `METRICS.md`.
 

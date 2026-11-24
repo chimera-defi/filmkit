@@ -56,7 +56,7 @@ Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.revi
 
 ## 6. Publish
 `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4`
-(grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is the operator's call.
+(grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is your call.
 
 ## Which technique for which problem (every tool: [INDEX.md](INDEX.md))
 | problem | technique | where |

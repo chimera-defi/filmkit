@@ -43,3 +43,15 @@ Haiku review at 5896de6. Fixes in 907a816 (builder) and 64cd90a (run 4 friction)
 | 10 | Haiku | high | the gait pops exemption covered the whole shot, cut-in included | exempt only after 0.25 s into a gait or clip shot |
 | 11 | Haiku | medium | any palette jump passed on a planned light change | fails above 2x the limit or against the planned direction |
 | 12 | Haiku | low | test gaps (timeout, resume past cap, plate edge cases) | tests added |
+| 13 | Opus | high | any submit error freed the inflight key, including a ReadTimeout or Ctrl-C after the provider took the POST: pays twice | key freed only on a provable refusal (4xx, no task id, connect failure); otherwise the marker stays and the error says to check the provider |
+| 14 | Opus | high | `s_clips` checked the video cap itself and blocked resuming a paid task | skipped when a marker holds a task id |
+| 15 | Opus | medium | an expired task id polled pending forever | 404 or empty `data` counts as failed and clears the marker |
+| 16 | Opus | medium | marker set "recorded" before the cost row: a kill lost the cost | cost row first, with the task id; resume skips a logged id |
+| 17 | Opus | medium | two live runs polled one task; shared tmp name crashed | O_EXCL `.poll` lock with the owner's pid (dead owner taken over); `.tmp.<pid>` |
+| 18 | Opus | medium | `strip_dress` took clothing words ending in -s as the verb | clothing nouns skipped |
+| 19 | Opus | low | download saved a 403 page as the image | `raise_for_status`, `text/*` rejected, `.part` then rename |
+| 20 | Opus | low | the -ly filter dropped lily, belly, family | exception list |
+| 21 | Opus | low | 4 key threads could pass the cap together | Gen checks and reserves `est` under its lock |
+
+After fixes (34007bb): Python 95 OK (1 skipped); node 21 (20 pass, 1 skipped). Not done from row 15: a resume-count fallback;
+a 404 or empty reply is enough on ApiMart.
