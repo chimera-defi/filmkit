@@ -28,7 +28,7 @@ The step-by-step loop (look at `review/keys.jpg` and `review/sheet.jpg` before t
 ## What it does
 | stage | what happens | you look at |
 |---|---|---|
-| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, camera, light, sound bed | plan.json |
+| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, optional `(0:00-0:07)` beat times, `palette:` and `avoid:` lines (added to every image prompt), camera, light, sound bed | plan.json |
 | `keys` | one character reference, then per shot an empty plate, a subject and props on magenta, keyed to alpha (retried when the model paints a scene) | review/keys.jpg |
 | `clips` | a veo clip from the shot's plate, only for flagged shots, inside `caps.video` | |
 | `sheet` | a free contact sheet of every shot from the canvas compositor | review/sheet.jpg |
@@ -78,7 +78,7 @@ The comparison, with links: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
 ## Working on the kit
 Build in your own `git worktree`, land with `git merge --no-ff`, add a line to [CHANGELOG.md](CHANGELOG.md).
 Cold-start and earlier friction, each row with its fix or open status: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
-The agent skill `skills/code-animation` points agents at this kit; link it into `~/.claude/skills` (the agent-skills repo's
-`install.sh` does this); `cinematic-grammar` lives in agent-skills itself.
+The agent skill `skills/code-animation` points agents at this kit; link it into your agent's skills folder (for Claude Code,
+`~/.claude/skills`).
 
 MIT licence ([LICENSE](LICENSE)).

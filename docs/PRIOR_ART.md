@@ -20,3 +20,19 @@ Overlapping local skills: `hyperframes*` is a parallel HTML-to-video stack, best
 over a film (its registry has about 450 blocks). `media-use` supplies music, SFX and voice assets. `reverse-any-video` and
 `style-sampling` rebuild a given video or template. They are companions to this kit, not replacements.
 Licences marked here are from each project's repository; check one again before adopting it.
+
+## Inspiration for the code-painting path (ideas only; no code or text copied)
+
+| source | licence | what we took | where it lives |
+|---|---|---|---|
+| fofr.ai, "Painting 1990s anime scenes in Python" (2026-11-20) | article, no code licence stated | paint each plane flat, warp it through one metric camera, one sun vector, depth bands, tapered ink, gouache dabs, 35mm finish, the 1:1 crop audit | `filmkit/paint/*` (our own implementation), [PAINT.md](PAINT.md) |
+| [The Last Page](https://github.com/ChetasLua/the-last-page) (ChetasLua, 2026-11-24, commit c41fef3) | **no LICENSE file: all rights reserved** | read for ideas only: form-following stroke repaint with label-clipped edges, per-beat time ranges and a colour script in the brief, a "must not look like" list, a per-frame CPU budget | `filmkit/paint/strokes.py`, `parse_brief`; [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md) |
+| Hertzmann, "Painterly Rendering with Curved Brush Strokes of Multiple Sizes" (SIGGRAPH 1998) | published paper | coarse-to-fine curved strokes placed where the canvas differs from the guide | `filmkit/paint/strokes.py` |
+| Vox-style map explainer prompt (a public post, author unnamed) | none stated | the brief behind the vox-map style pack | `filmkit/styles/vox_map`; the post itself is copied verbatim in `docs/styles/vox-map/PROMPT.md` (see [PUBLIC_READINESS.md](PUBLIC_READINESS.md)) |
+| [sand3d](https://github.com/Sandflow-ai/sand3d) | Apache-2.0 | optional 3D props, imported at run time only, never bundled | `filmkit/model3d.py`, [SAND3D_ASSESSMENT.md](SAND3D_ASSESSMENT.md) |
+
+The Last Page and the fofr.ai article are the same technique family, so one implementation (`filmkit.paint`) serves both.
+Neither project's code, text or frames are in this repo. `strokes.py` was written by an agent that was given only a
+technique-level spec and the Hertzmann paper, not The Last Page's source. A check of the new
+code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
+decimals (.1 to .8), none of its distinctive constants or function shapes.

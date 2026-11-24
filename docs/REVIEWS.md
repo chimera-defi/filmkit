@@ -129,3 +129,17 @@ node 24, 23 pass, 1 skipped), fixed in b3f7e88 (Python 127 OK, 1 skipped, after 
 | 4 | low | OSS scans skipped JSON and some host strings | rescanned with JSON, `~/workspace`, `~/.claude`, bench paths; wording made generic |
 | 5 | low | possible stray card in the vox film at 24 s | checked at full size: the ransom-note "eighteen" building letter by letter, as designed |
 | 6 | low | SAND3D_ASSESSMENT date and line count | fixed |
+
+## v0.5.1 Last Page learnings and public readiness (independent Opus read of the frozen diff 2f26bdb..b6f91b2)
+
+| # | sev | finding | resolution |
+|---|---|---|---|
+| 1 | med | a time range inside `(clip: ...)` was taken as the beat's time, and the clip was lost | ranges are matched only outside the clip; test |
+| 2 | med | a clock range in prose (`1:30 - 2:45`) was read as the beat's time | only `(0:00-0:07)` anywhere, or a bare range opening the beat; test |
+| 3 | low | the rounding remainder could land on a timed last beat | the remainder goes on an untimed beat; test |
+| 4 | low | a beat holding only a time range became an empty beat | rejected with a message; test |
+| 5 | low | `repaint` raises on a 1-pixel-high image (`np.gradient`) | kept as is: plates are never that thin |
+| 6 | low | commit counts in LEAK_SCAN and PUBLIC_READINESS were stale | re-counted; re-count again on the release tag |
+
+The reviewer found nothing in `canvas/render.sh` (`set -e` safe; an empty `PW` falls back to node's resolve), the
+`repaint` CLI, the doc claims or leaks.

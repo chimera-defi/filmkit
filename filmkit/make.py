@@ -20,6 +20,11 @@ SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, 
           "no ground, no base or platform under the feet, no shadow, no frame. " + LOOK + ". Subject: ")
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
 CLIP = re.compile(r"(?i)\s*\((clip|veo|video|act)\s*:\s*([^)]+)\)")   # act = the character acts in the clip (cast)
+RANGE = r"(\d+):(\d{2}(?:\.\d+)?)\s*[-\u2013]\s*(\d+):(\d{2}(?:\.\d+)?)"
+def span_of(beat):
+    """A beat's own time range: "(0:00-0:07)" anywhere outside a (clip: ...), or a bare range opening the beat (after Wide: etc.)."""
+    c = CLIP.sub("", beat)
+    return re.search(rf"\(\s*{RANGE}\s*\)[.,:]?", c) or re.match(rf"\s*{RANGE}\b[.,:]?", FRAMING.sub("", c))
 WV, RV = r"walk\w*|stroll\w*|wander\w*|strides?", r"runs?|running|dash\w*|hurr\w*|races?|racing|chases?"
 WALK, RUN = re.compile(rf"(?i)\b(?:{WV})\b"), re.compile(rf"(?i)\b(?:{RV})\b")
 LEFT = re.compile(rf"(?i)\b(?:{WV}|{RV})\s+(?:to the\s+)?left(?:ward)?\b")   # "walks left", "runs to the left"; not "walks past the left bank"
@@ -89,7 +94,7 @@ def pose_of(beat, char):
 def parse_brief(text):
     kv, beats, rest = {}, [], []
     for ln in (x.strip() for x in text.splitlines()):
-        m = re.match(r"(?i)(title|seconds|duration|style|look|character|size|fps|sound)\s*:\s*(.+)", ln)
+        m = re.match(r"(?i)(title|seconds|duration|style|look|character|size|fps|sound|palette|avoid)\s*:\s*(.+)", ln)
         b = re.match(r"(?:[-*]|\d+\.)\s+(.+)", ln)
         if m: kv[m[1].lower()] = m[2].strip()
         elif b: beats.append(b[1].strip())
@@ -97,8 +102,19 @@ def parse_brief(text):
     title = kv.get("title", "Untitled")
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
     n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
-    each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
+    span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
+    if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
+    if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
+        dur = [round(int(m[3]) * 60 + float(m[4]) - int(m[1]) * 60 - float(m[2]), 2) if m else None for m in span]
+        if any(d is not None and d <= 0 for d in dur): raise ValueError("brief: a beat's time range ends before it starts")
+        left, free = sec - sum(d for d in dur if d), dur.count(None)
+        if free and left <= 0: raise ValueError(f"brief: timed beats fill {sec - left:g} s, nothing left of seconds: {sec:g} for untimed beats")
+        secs = [d if d is not None else round(left / free, 2) for d in dur]; sec = round(sum(secs), 2) if not free else sec
+        if free: j = max(i for i, d in enumerate(dur) if d is None); secs[j] = round(sec - sum(secs) + secs[j], 2)   # remainder on an untimed beat
+    else:
+        each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
     style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
+    style += "".join(f"; {k}: {kv[k]}" for k in ("palette", "avoid") if kv.get(k))   # every image prompt carries the colour script and the don'ts
     shots, base = [], ""
     for i, (beat, s) in enumerate(zip(beats, secs)):
         side, fm, cm = "left" if i == 0 else "right", FRAMING.match(beat), CLIP.search(beat)
@@ -136,7 +152,9 @@ def parse_brief(text):
 
 def init_from_brief(film, brief):
     t = P(brief).read_text(); (film / "brief.md").write_text(t)
-    W(film / "plan.json", {"_doc": DOC, **parse_brief(t)}); print(s_plan(film, load_plan(film), None)[1])
+    try: plan = parse_brief(t)
+    except ValueError as e: sys.exit(str(e))
+    W(film / "plan.json", {"_doc": DOC, **plan}); print(s_plan(film, load_plan(film), None)[1])
 
 def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
 def check_plan(p):
