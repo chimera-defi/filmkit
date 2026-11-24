@@ -293,6 +293,89 @@ class Gen(unittest.TestCase):
             mk.write_text("t2 recorded"); (d / "k.png").unlink()                        # died after _record, before download
             n = len(gn.log.read_text().splitlines()); gn.image("k", "p"); self.assertEqual(len(gn.log.read_text().splitlines()), n)
 
+    def _gn(self, prov, tmp, **kw): return genmod.Gen(provider=prov, out=tmp, **kw)
+
+    def test_submit_timeout_keeps_marker_refusal_frees_it(self):   # M2 row 1
+        for exc, kept in ((genmod.requests.ReadTimeout("slow"), True), (KeyboardInterrupt(), True),
+                          (genmod.Refused("HTTP 400"), False), (genmod.requests.ConnectTimeout("x"), False)):
+            class P(self.Prov):
+                def submit_image(self, *a): raise exc
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaises(BaseException): self._gn(P(), tmp).image("k", "p")
+                self.assertEqual((pathlib.Path(tmp) / "k.png.inflight").exists(), kept)
+
+    def test_resume_skips_video_cap_when_task_id_marker(self):   # M2 row 2
+        with tempfile.TemporaryDirectory() as tmp:
+            f = pathlib.Path(tmp); (f / "art").mkdir(); (f / "art/s1_plate.png").write_bytes(b"x")
+            (f / "manifest.json").write_text('{"clips": {}}'); (f / "cost.log").write_text("a\tveo3\t9\tdone\n")
+            (f / "art/s1_clip.mp4.inflight").write_text("task3")
+            seen = []
+            class G:
+                def __init__(self, **k): pass
+                def video(self, tag, *a, **k): seen.append(tag); (f / "art/s1_clip.mp4").write_bytes(b"v"); return f
+            p = {"caps": {"total": 1, "video": 0.01}, "shots": [{"id": "s1", "clip": {"prompt": "x"}}]}
+            with mock.patch.object(make, "Gen", G), mock.patch.object(make, "video_cost", return_value=9.0), \
+                 mock.patch.object(make.pops, "probe", return_value=(0, 0, 24.0)):
+                ok, msg = make.s_clips(f, p, None)
+            self.assertTrue(ok, msg); self.assertEqual(seen, ["s1_clip"])
+
+    def test_missing_task_is_failed_and_marker_cleared(self):   # M2 row 3
+        r = mock.Mock(status_code=404)
+        with mock.patch.object(genmod.requests, "get", return_value=r), mock.patch.object(genmod, "load_key", return_value="k"):
+            self.assertEqual(genmod.ApiMart().poll("gone")[0], "failed")
+            r.status_code = 200; r.json.return_value = {"data": None}; self.assertEqual(genmod.ApiMart().poll("gone")[0], "failed")
+        class P(self.Prov):
+            def poll(self, t): return "failed", None, None
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.time, "sleep"):
+            (pathlib.Path(tmp) / "k.png.inflight").write_text("old")
+            with self.assertRaisesRegex(RuntimeError, "failed"): self._gn(P(), tmp).image("k", "p")
+            self.assertFalse((pathlib.Path(tmp) / "k.png.inflight").exists())
+
+    def test_cost_row_before_recorded_and_no_dup_on_resume(self):   # M2 row 4
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+            g.return_value.content = b"png"; d = pathlib.Path(tmp); gn = self._gn(self.Prov(), tmp)
+            order = []
+            real = gn._mark; gn._mark = lambda m, t: (order.append(("mark", t, gn.log.exists())), real(m, t))
+            gn.image("k", "p"); self.assertIn(("mark", "t recorded", True), order)          # row already on disk when "recorded" is set
+            self.assertIn("t", gn.log.read_text().split("\t")[3].split())                    # task id in the note
+            (d / "k.png").unlink(); (d / "k.png.inflight").write_text("t")                  # killed between row and marker
+            gn.image("k", "p"); self.assertEqual(len(gn.log.read_text().splitlines()), 1)
+
+    def test_second_poller_refused_and_tmp_unique(self):   # M2 row 5
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp); (d / "k.png.inflight").write_text("t"); (d / "k.png.inflight.poll").write_text(str(os.getpid()))
+            with self.assertRaisesRegex(RuntimeError, "already being polled"): self._gn(self.Prov(), tmp).image("k", "p")
+            self.assertEqual((d / "k.png.inflight").read_text(), "t")                         # the live run's marker untouched
+            (d / "k.png.inflight.poll").write_text("999999999")                              # dead owner: taken over
+            with mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+                g.return_value.content = b"png"; self.assertTrue(self._gn(self.Prov(), tmp).image("k", "p").exists())
+            m = d / "z.inflight"; genmod.Gen._mark(m, "a"); self.assertEqual(list(d.glob("z.inflight.tmp*")), [])
+
+    def test_parallel_cap_reserved(self):   # M2 row 9: a call in flight holds its estimate against the cap
+        inner = []
+        class P(self.Prov):
+            def submit_image(s, *a):
+                if not inner:                                   # a second call arrives while the first is submitting
+                    inner.append(1)
+                    with self.assertRaisesRegex(RuntimeError, "spend cap"): gn.image("b", "p", est=0.1)
+                return "t"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+            g.return_value.content = b"png"; gn = self._gn(P(), tmp, cap=0.15); gn.image("a", "p", est=0.1)
+        self.assertEqual(inner, [1])
+
+    def test_download_http_error_not_cached(self):   # M2 row 7
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+            g.return_value.raise_for_status.side_effect = genmod.requests.HTTPError("403")
+            with self.assertRaises(genmod.requests.HTTPError): self._gn(self.Prov(), tmp).image("k", "p")
+            self.assertFalse((pathlib.Path(tmp) / "k.png").exists())
+
+    def test_clothing_noun_not_verb_and_ly_nouns(self):   # M2 rows 6, 8
+        c = "the girl in the blue dress"
+        self.assertEqual(make.pose_of("the girl in the blue dress waves by the river", c).split()[0], "waves")
+        self.assertEqual(make.pose_of("the girl in the blue dress waves by the river", c), "waves")
+        self.assertIn("lily", make.pose_of("the girl holds a lily", "the girl"))
+        self.assertEqual(make.pose_of("the boy sadly", "the boy"), "standing")
+
     def test_plate_pose_edges(self):
         c = "the boy in the red coat"
         self.assertEqual(make.pose_of("the boy in the red coat waves to the crowd by the gate", c).split()[0], "waves")

@@ -46,6 +46,7 @@ def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
                ".").stdout.strip()
 
+CLOTHES = {"dress", "boots", "jeans", "glasses", "pants", "shorts", "trousers", "socks", "shoes", "gloves", "pajamas", "clothes", "overalls", "slippers", "sandals", "leggings", "tights", "dungarees"}
 def strip_dress(c, who):
     """"the boy in the red coat waves" -> "the boy waves": a character's "in the <clothes>" runs up to its verb (a word in -s/-ed/-ing)."""
     w = c.split(); out = []; i = 0
@@ -53,7 +54,7 @@ def strip_dress(c, who):
         out.append(w[i])
         if re.sub(r"\W", "", w[i].lower()) in who and i + 2 < len(w) and w[i + 1].lower() == "in" and w[i + 2].lower() in ("the", "a", "an"):
             j = i + 3
-            while j < len(w) and j < i + 6 and not re.search(r"[a-z]{2,}(?:s|ed|ing)\W*$", w[j]) : j += 1
+            while j < len(w) and j < i + 6 and not (re.search(r"[a-z]{2,}(?:s|ed|ing)\W*$", w[j]) and re.sub(r"\W", "", w[j].lower()) not in CLOTHES): j += 1
             i = j; continue
         i += 1
     return " ".join(out)
@@ -74,6 +75,7 @@ def setting_of(beat, char):
     return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
 
 PLACE = r"\b(?:up|down|along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+NOT_ADV = {"lily", "belly", "family", "jelly", "holly", "bully", "rally", "ally", "butterfly", "july", "molly", "polly", "sally", "emily", "reply", "supply", "fly", "ugly"}
 ADV = {"alone", "together", "there", "here", "just", "still", "again"}
 def pose_of(beat, char):
     """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
@@ -81,7 +83,7 @@ def pose_of(beat, char):
     c = next((c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))), "")
     act = " ".join(w for w in re.split(PLACE, strip_dress(c, who), maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
     act = " ".join(w for w in act.split() if w.lower().strip(".,!?") not in ADV)   # "the boy alone on the hill" -> no verb
-    act = " ".join(w for w in act.split() if not re.search(r"ly\W*$", w))   # "the boy sadly" -> no verb
+    act = " ".join(w for w in act.split() if not (re.search(r"ly\W*$", w) and re.sub(r"\W", "", w.lower()) not in NOT_ADV))   # "the boy sadly" -> no verb
     return act.strip() or "standing"
 
 def parse_brief(text):
@@ -266,7 +268,8 @@ def s_clips(f, p, o):
         tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
-            if video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
+            mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
+            if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, seconds=s["clip"].get("seconds", 4), est=0.14); n += 1
         m["clips"][tag] = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
