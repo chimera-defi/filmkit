@@ -86,7 +86,8 @@ class V05Round2(unittest.TestCase):
             Image.new("RGB", (8, 8), (len(calls) * 40, 0, 0)).save(dest); return dest
         with tempfile.TemporaryDirectory() as d, mock.patch("filmkit.gen.gen.Gen.image", img):
             for pr in ("one", "two"): self.assertEqual(image_cli.main(["gen", pr, d + "/foo.jpg"]), 0)
-            self.assertEqual(sorted(x.name for x in pathlib.Path(d).iterdir()), ["foo.jpg"])           # no stray png
+            self.assertEqual(sorted(x.name for x in pathlib.Path(d).iterdir()), [".filmkit-image", "foo.jpg"])   # no stray png beside OUT
+            self.assertEqual(len(list(pathlib.Path(d, ".filmkit-image").glob("foo-*.png"))), 2)        # cache keyed by request: resumable, never reused for a new prompt
             self.assertEqual(calls, ["one", "two"]); self.assertGreater(Image.open(d + "/foo.jpg").getpixel((1, 1))[0], 60)   # second prompt really ran
             a = pathlib.Path(d, "a.png"); Image.new("RGB", (8, 8)).save(a)
             r = subprocess.run([sys.executable, "-m", "filmkit", "image", "edit", str(a), "x", d + "/a.jpg"], capture_output=True, text=True)

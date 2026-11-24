@@ -1,7 +1,7 @@
 """python3 -m filmkit image <cmd>: gen PROMPT OUT [--route chatgpt|gpt-image-2|flare] [--ref R]... | edit IN PROMPT OUT [--model M]
 | key IN OUT [--key ff00ff] | finish IN OUT [--seed N] [--strength S] | paint-scene NAME OUT [--seed N] [--layers DIR]
 | crop-review IN OUT [--n 3] [--size 600x450]"""
-import argparse, pathlib, re, sys, tempfile
+import argparse, hashlib, pathlib, re, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -67,11 +67,12 @@ def main(a=None):
         from .gen.gen import Gen
         out = pathlib.Path(o.out)
         if o.cmd == "edit" and out.parent.resolve() == pathlib.Path(o.src).resolve().parent and out.stem == pathlib.Path(o.src).stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
-        with tempfile.TemporaryDirectory() as t:                  # generate into a fresh scratch dir: no stale <stem>.png is ever reused, none is left behind
-            if o.cmd == "gen" and o.route == "chatgpt": p = _chatgpt(o, t)
-            else:
-                model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference (no separate edit endpoint in gen.py)
-                p = Gen(out=t).image("img", o.prompt, refs=refs, model=model)
+        if o.cmd == "gen" and o.route == "chatgpt":
+            with tempfile.TemporaryDirectory() as t: im = _open(_chatgpt(o, t)); im.load(); _save(im, out)   # free route: nothing to resume
+        else:   # paid: cache + in-flight marker + cost.log persist beside OUT, keyed by the request, so a rerun resumes or reuses, never pays twice
+            model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference
+            h = hashlib.sha256(repr((o.cmd, model, o.prompt, [(str(pathlib.Path(r).resolve()), pathlib.Path(r).stat().st_mtime_ns) for r in refs])).encode()).hexdigest()[:12]
+            p = Gen(out=out.parent / ".filmkit-image", log=out.parent / "cost.log").image(f"{out.stem}-{h}", o.prompt, refs=refs, model=model)
             im = _open(p); im.load(); _save(im, out)
         print(out)
     elif o.cmd == "key":

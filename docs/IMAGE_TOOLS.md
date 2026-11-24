@@ -1,14 +1,15 @@
 # Image tools: which route for which job
 
-Every number below came from a command on our host (12-core Linux, no GPU) or from the bench in
-`filmkit/gen/models.json`. Costs are per image, in USD, at the provider's price when measured. Quality is the bench's
+Every number below came from a command on our host (12-core Linux, no GPU), from film `cost.log` files, or from the bench in
+`filmkit/gen/models.json`. Where the logged price differs from the bench, the table gives the logged one: the router's
+`models.json` prices are list prices at the bench's size. Costs are per image, in USD, at the provider's price when measured. Quality is the bench's
 1-5 score for our gouache film look.
 
 | route | how | cost | speed | quality | use it for |
 |---|---|---|---|---|---|
 | ChatGPT Instant batch | `python3 -m filmkit.gen.chatgpt REQUESTS --out DIR` ([recipe](../recipes/chatgpt-images.md)) | $0 extra on a ChatGPT plan | about 70 s an image, one worker per batch | strong; check each image (HAZE flag) | drafts, many keyframes, redraws with attached references, when a browser session is available |
 | gpt-image-2 (API) | `filmkit image gen PROMPT OUT` (default route) | $0.0085 | 22.8 s (bench) | 4.5 | the default paid image: keyframes, pose sheets, walk-cycle sheets |
-| gpt-image-2.6-flare | `filmkit image gen PROMPT OUT --route flare` | $0.0265 | 13.2 s (bench) | 5.0 | hero frames where faces and style must be best; 3x the price of gpt-image-2 |
+| gpt-image-2.6-flare | `filmkit image gen PROMPT OUT --route flare` | $0.09-0.11 logged (median $0.101 over 28 film calls; the bench lists $0.0265) | 13.2 s (bench) | 5.0 | hero frames where faces and style must be best; about 12x the logged price of gpt-image-2 |
 | other bench models | `filmkit.gen.route.table("image")` | $0.019-0.08 | 13-57 s | 2.5-3.75 | rarely; none beats gpt-image-2 on cost at quality ≥ 4.5 |
 | edit an image | `filmkit image edit IN PROMPT OUT` | $0.0085 | about 30 s | keeps the composition | changing light, weather or a detail on an existing frame |
 | keying | `filmkit image key IN OUT [--key ff00ff]` | $0 | 0.69 s at 1536x1024 | clean on a flat key colour | cut-outs from images generated on magenta |
