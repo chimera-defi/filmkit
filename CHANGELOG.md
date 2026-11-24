@@ -2,6 +2,18 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.2 one-shot make (2026-11-24)
+- `filmkit new NAME --brief brief.md` writes plan.json, timeline, manifest and a shot file per beat; `filmkit make FILM` runs plan, keys,
+  clips, sheet, render, audio, review, report with spend and render caps. New: `filmkit/make.py`, `filmkit/env.py`, helper `auto`,
+  `doctor`, `pw`, `pyproject.toml`. Film scripts find the kit at run time (no baked path; `repoint` is a no-op).
+- `Gen`: `.inflight` marker so two runs of one key never pay twice; `cap_video=`. `review.pops --tiles N` catches a one-frame eye snap.
+- Cold-start fixes (docs/FRICTION_STATUS.md C1-C8): `bin/filmkit` runs from anywhere; brief lines take `Wide:` / `Close:` and
+  `(clip: ...)`; shot files with the `made from plan.json` marker follow the plan; shot `props` (extra keyed sprites, motion `rise`);
+  `key()` refuses an image with no key colour; `make` prints progress; review expects motion in clips and transitions; beats default to cuts.
+- Run 2 fixes (R1-R4): plates anchored on the first setting, clip subject painted into clip plates, sprites without a base.
+- Cold-start proof in docs/coldstart: 25 turns, 11 min, $0.28, blind gate 3 of 3.
+- Cut 12 renders bit-exact from this tree (docs/parity/cut12.md). README, MIT LICENSE, docs/PRIOR_ART.md, docs/LEAK_SCAN.md.
+
 ## burn staffing (2026-11-23)
 - code-animation Staffing: Fable only for plan review and one panel seat; Opus orchestrator; Sonnet builder medium; no advisor in subagents; one run per cut; recycle at a landed round. Recipe step 8: mechanical checks before each reviewer round, changed windows only from round 2.
 

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Run filmkit from anywhere without installing it: path/to/film-kit/bin/filmkit new myfilm --brief brief.md
+K="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+export PYTHONPATH="$K${PYTHONPATH:+:$PYTHONPATH}" FILMKIT_HOME="${FILMKIT_HOME:-$K}"
+exec python3 -m filmkit "$@"

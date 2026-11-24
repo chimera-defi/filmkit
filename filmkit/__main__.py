@@ -1,24 +1,31 @@
-"""python -m filmkit new NAME [--seconds 2] [--size 1920x1080] [--fps 30] [--kit PATH]: a ready film dir.
-python -m filmkit repoint FILM [--kit PATH]: rewrite the baked kit path in FILM's scripts.
+"""python -m filmkit new NAME [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
+python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]: brief to film.
+python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
-Files come from filmkit/template/; scripts in the film dir call this film-kit checkout by absolute path."""
-import argparse, json, pathlib, re, sys
+python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
+Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
+import argparse, json, pathlib, sys
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
 
-def new(name, seconds=2.0, size=(1280, 720), fps=30, kit=KIT):
+def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None):
     d = pathlib.Path(name)
     if d.exists() and any(d.iterdir()):
         sys.exit(f"{d} exists and is not empty")
     for src in sorted(TEMPLATE.rglob("*")):
-        if src.is_dir():
+        if src.is_dir() or (brief and src.name == "open.js"):
             continue
         dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(src.read_text().replace("__KIT__", str(kit)).replace("__SECONDS__", str(seconds)))
+        dst.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
         if dst.suffix == ".sh":
             dst.chmod(0o755)
     (d / "out").mkdir(exist_ok=True)
+    if brief:
+        from . import make
+        make.init_from_brief(d, pathlib.Path(brief))
+        print(f"{d}/ ready: edit {d}/plan.json, then `python3 -m filmkit make {d} --until keys`")
+        return d
     tl = {"fps": fps, "w": size[0], "h": size[1], "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
           "shots": [{"id": "open", "start": 0, "end": seconds, "draw": "shots/open.js",
                      "in": {"type": "fade", "dur": 0.4}}],
@@ -27,29 +34,33 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, kit=KIT):
     print(f"{d}/ ready. Render: bash {d}/render.sh   Review: bash {d}/review/strip.sh   Sound: bash {d}/audio/make.sh")
     return d
 
-def repoint(film, kit=KIT):
-    pats = [(r'"[^"\n]*?(/filmkit/)', f'"{kit}\\1'), (r'(?<=mux with )\S*?(?=/filmkit/)', str(kit)),
-            (r'PYTHONPATH="[^"]*"', f'PYTHONPATH="{kit}"')]
-    for f in ("render.sh", "review/strip.sh", "audio/make.sh"):
-        p = pathlib.Path(film) / f
-        t = p.read_text()
-        for a, b in pats:
-            t = re.sub(a, b, t)
-        p.write_text(t)
-    print(f"{film}: scripts point at {kit}")
-
-if __name__ == "__main__":
-    a = sys.argv[1:]
+def main(a=None):
+    a = sys.argv[1:] if a is None else list(a)
     if a[:1] == ["import"]:
-        from .importart import main
-        main(a[1:])
-    ap = argparse.ArgumentParser(prog="filmkit", description=__doc__)
+        from .importart import main as imp
+        return imp(a[1:])
+    if a[:1] == ["make"]:
+        from . import make
+        return make.main(a[1:])
+    if a[:1] == ["doctor"]:
+        from . import env
+        rows = env.doctor()
+        for n, ok, det in rows: print(f"{'ok  ' if ok else 'MISS'} {n:11s} {det}")
+        return 0 if all(ok for _, ok, _ in rows) else 1
+    if a[:1] == ["pw"]:
+        from . import env
+        p = env.playwright(); print(p or ""); return 0 if p else 1
+    ap = argparse.ArgumentParser(prog="filmkit", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("cmd", choices=["new", "repoint"]); ap.add_argument("name")
     ap.add_argument("--seconds", type=float, default=2.0); ap.add_argument("--size", default="1280x720")
-    ap.add_argument("--fps", type=int, default=30); ap.add_argument("--kit", type=pathlib.Path, default=KIT)
+    ap.add_argument("--fps", type=int, default=30); ap.add_argument("--kit", type=pathlib.Path, help="ignored")
+    ap.add_argument("--brief", help="brief.md: also write plan.json, timeline, manifest and a shot file per beat")
     o = ap.parse_args(a)
-    kit = o.kit.resolve()
     if o.cmd == "repoint":
-        repoint(o.name, kit)
+        print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
-        new(o.name, o.seconds, tuple(int(x) for x in o.size.lower().split("x")), o.fps, kit)
+        new(o.name, o.seconds, tuple(int(x) for x in o.size.lower().split("x")), o.fps, o.brief)
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

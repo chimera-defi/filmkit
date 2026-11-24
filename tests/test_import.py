@@ -1,3 +1,4 @@
+import os
 """python -m filmkit import, new --size/--fps, repoint, Gen default cost.log (no network, no API)."""
 import json, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image
@@ -73,24 +74,22 @@ class Import(unittest.TestCase):
         b = json.loads(self.mp.read_text())["images"]["b"]; self.assertEqual((b["fx"], b["fy"]), (0.5, 1))
 
     def test_real_manifests(self):
-        base = pathlib.Path("<host-path>")
+        base = pathlib.Path(os.environ.get("CUT10_WORK", "/nonexistent"))   # optional: a cut 10 engine work dir
         for rel in ("art/manifest.json", "engine/extra_art/manifest.json"):
             if not (base / rel).exists(): self.skipTest("cut10 work dir not present")
             r = run("import", base / rel, self.film, "--all"); self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(len(json.loads(self.mp.read_text())["images"]), 20)
 
 class NewRepointGen(unittest.TestCase):
-    def test_size_fps_kit_repoint(self):
+    def test_size_fps_and_repoint_noop(self):
         with tempfile.TemporaryDirectory() as t:
             f = pathlib.Path(t) / "f"
-            self.assertEqual(run("new", f, "--size", "640x360", "--fps", "24", "--kit", "/k/old").returncode, 0)
+            self.assertEqual(run("new", f, "--size", "640x360", "--fps", "24").returncode, 0)
             tl = json.loads((f / "timeline.json").read_text())
             self.assertEqual((tl["w"], tl["h"], tl["fps"]), (640, 360, 24))
-            for s in ("render.sh", "review/strip.sh", "audio/make.sh"): self.assertIn("/k/old", (f / s).read_text())
-            self.assertEqual(run("repoint", f, "--kit", "/k/new").returncode, 0)
-            for s in ("render.sh", "review/strip.sh", "audio/make.sh"):
-                x = (f / s).read_text(); self.assertIn("/k/new", x); self.assertNotIn("/k/old", x)
-            run("repoint", f); self.assertIn(str(ROOT), (f / "render.sh").read_text())
+            before = {s: (f / s).read_text() for s in ("render.sh", "review/strip.sh", "audio/make.sh")}
+            r = run("repoint", f, "--kit", "/k/new"); self.assertEqual(r.returncode, 0)
+            for s, x in before.items(): self.assertEqual((f / s).read_text(), x); self.assertNotIn("/k/new", x)
 
     def test_gen_log_default(self):
         from filmkit.gen.gen import Gen

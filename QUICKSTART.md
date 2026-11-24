@@ -5,11 +5,21 @@ One page. Problem -> tool: `INDEX.md`. The details live in `recipes/cut9-method.
 
 ## 1. Idea -> film dir
 ```bash
-python3 -m filmkit new myfilm --seconds 8   # from this repo's root: timeline, manifest, shots/open.js, art/, scripts
+FK=path/to/film-kit/bin/filmkit                  # runs from any directory, no install (or: pip install -e path/to/film-kit)
+$FK doctor                                       # what this machine has (key shown as present/missing only)
+$FK new myfilm --brief brief.md                  # brief.md, plan.json, timeline, manifest, one shot file per beat
+$EDITOR myfilm/plan.json                         # shots, prompts, camera, props, caps (fields: the "_doc" key)
+$FK make myfilm --until keys                     # art (paid, capped, ~3 min: run it in the background) -> myfilm/review/keys.jpg
+$FK make myfilm --until sheet                    # free contact sheet -> look at myfilm/review/sheet.jpg
+$FK make myfilm                                  # render (capped), sound, review, REPORT.md
 ```
-The example shot is procedural (no art needed), so `bash myfilm/render.sh` works at once. The film dir's scripts call
-this checkout by absolute path and can be run from anywhere. `--size 1920x1080 --fps 30` set the canvas (the example scales);
-a film made from a worktree keeps calling that worktree until `python3 -m filmkit repoint myfilm [--kit PATH]`.
+A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot;
+a shot line may start with `Wide:`, `Medium:` or `Close:` (framing, subject size) and end with `(clip: what moves)` (one veo clip).
+The film renders before any art exists (placeholder plates), so `--until sheet` works at once. Shot files are `FK.auto({...})`
+(helper `auto`) and follow plan.json while their first line is the `made from plan.json` marker; delete that line before
+hand-editing a file and `make` leaves it alone. Extra sprites (a lantern, a bird) go in a shot's `props`. Finished art is kept: delete a
+bad png and re-run `make --only keys`. Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit` (no baked path).
+`python3 -m filmkit new myfilm --seconds 8` (no brief) still makes the one-shot procedural example: `bash myfilm/render.sh`.
 Art from an earlier film: `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors).
 What a shot can draw from code alone, layer by layer: `examples/code_only`.
 Write the finish line first (duration, look, "three reviewers PASS on the same render"), then the shots and cues in
@@ -35,7 +45,6 @@ A take with a one-frame pose swap or a move held on threes: `python3 -m filmkit.
 -> `out/track.wav` from cue events. Stills while working:
 `node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (or `--sheet` for a contact sheet; `--shot ID`
 for one shot alone, `--lock` to hold the camera still when judging small motion).
-The film's scripts call the kit checkout they were made from; `python3 -m filmkit repoint myfilm --kit PATH` points them at another.
 
 ## 5. Strip review
 `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` -> `review/strip.jpg` (4 fps, timestamps) and, with a

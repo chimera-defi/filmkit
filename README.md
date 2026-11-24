@@ -1,37 +1,61 @@
 # film-kit
 
-Make short, good-looking videos cheaply by mixing code motion, image models and (only where needed) video models.
-Built from the 2026-11 Ghibli Claude film (cut 9); the film's art and story stay in its own repo.
-Design and model routing: [docs/DESIGN.md](docs/DESIGN.md). Compositor API: [docs/CANVAS.md](docs/CANVAS.md).
-New film in six steps: [QUICKSTART.md](QUICKSTART.md) (`python3 -m filmkit new NAME`). Problem -> tool: [INDEX.md](INDEX.md).
-Full method: [recipes/cut9-method.md](recipes/cut9-method.md).
+Turn a ten-line brief into a short hand-painted-looking animated film: image-model keyframes, code camera and parallax,
+a video-model clip only where a shot needs real motion, then render, sound and an automatic review. One agent, a few turns.
+
+![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
+
+*The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 25 turns, 11 minutes,
+$0.28 in image and video generation, one render. All three blind judges scored it above our earlier cold-start film;
+against the 44 s hand-built film it still trails on motion. Numbers and method: [docs/coldstart](docs/coldstart/README.md).
 
 ## Quickstart
-Run from this repo's root, or from another dir with `export PYTHONPATH=<this repo>` (imports are `filmkit...`). Canvas needs Playwright:
-find one with `find ~ -maxdepth 6 -type d -path '*node_modules/playwright'` and `export PW=<that dir>`; without it the Playwright tests skip.
 ```bash
-python3 -c 'import requests, PIL' || sudo apt install python3-requests python3-pil   # or pip in a venv; plus ffmpeg
-# canvas also needs node, playwright and chrome
-python3 -m unittest discover tests && node --test              # offline; renders the 3 s canvas demo if playwright resolves
-python3 -c "from filmkit.gen import route; print(route.pick('image')['model'], route.pick('video')['model'])"
-python3 -c "from filmkit.gen import Gen; Gen(out='keys').image('a', 'hand-painted meadow, 16:9')"   # ~$0.01, key below
-python3 examples/canvas_demo/make_assets.py      # procedural art + a small mp4 clip, into examples/canvas_demo/assets
-python3 -m filmkit.timeline examples/canvas_demo/timeline.json            # validate: gaps, overlaps, files, cues
-bash filmkit/canvas/render.sh examples/canvas_demo demo.mp4 3             # 3 parallel chunks, frame-count checked
-node filmkit/canvas/render.js --project examples/canvas_demo --sheet sheet.jpg --from 0.2 --to 2.9 --n 6 --cols 3
-bash filmkit/cut/finish.sh demo.mp4 "" final.mp4                          # film look; pass a track.wav to mux sound
-python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg            # before | after; a reference film goes first
+git clone <this repo> film-kit && FK=$PWD/film-kit/bin/filmkit     # no install; or pip install -e film-kit
+$FK new myfilm --brief film-kit/examples/brief.md                    # plan.json, timeline, one shot file per beat
+$FK make myfilm                                                     # keys -> clips -> sheet -> render -> sound -> review -> REPORT.md
 ```
-Key for generation: `GEN_API_KEY`, else `~/secrets/apimart_api_key` (mode 600; never printed or logged).
-Costs append to `cost.log`; an existing output is never regenerated. Set `PW` to a Playwright install and `CHROME`
-to a browser binary if they are not found on their own.
+Needs Python 3 (Pillow, requests, numpy), ffmpeg, node with Playwright and a Chrome; `$FK doctor` says what is missing.
+Generation uses an APIMart key from `GEN_API_KEY` or `~/secrets/apimart_api_key` (mode 600; never printed or logged).
+Every paid call is capped by `caps` in plan.json, logged to the film's `cost.log`, and never repeated for an output that exists.
+The step-by-step loop (look at `review/keys.jpg` and `review/sheet.jpg` before the one render) is in [QUICKSTART.md](QUICKSTART.md).
 
-## What to use for what
-[INDEX.md](INDEX.md): one table, problem -> tool, recipe or skill. Changes: [CHANGELOG.md](CHANGELOG.md).
-The `code-animation` skill (`skills/code-animation`) is linked into `~/.claude/skills` by the agent-skills repo's
-`install.sh`; `cinematic-grammar` lives in agent-skills itself.
+## What it does
+| stage | what happens | you look at |
+|---|---|---|
+| `new --brief` | brief lines -> plan.json: one shot per beat, framing (`Wide:` / `Close:`), `(clip: ...)` flags, camera, light, sound bed | plan.json |
+| `keys` | one character reference, then per shot an empty plate, a subject and props on magenta, keyed to alpha (retried when the model paints a scene) | review/keys.jpg |
+| `clips` | a veo clip from the shot's plate, only for flagged shots, inside `caps.video` | |
+| `sheet` | a free contact sheet of every shot from the canvas compositor | review/sheet.jpg |
+| `render` | the full film through Playwright, frame-count checked, inside `caps.renders` | out/film.mp4 |
+| `audio` | wind or river bed plus cues, film look, 720p copy and poster | out/final.mp4 |
+| `review` | frame count, duration, black frames, pops, palette continuity, spend; a strip against a reference with `--ref` | review/strip.jpg |
+| `report` | REPORT.md with spend, renders and every failed check | REPORT.md |
 
-## Working here
-Several sessions share this repo. Build in your own `git worktree`; never switch branches in `~/workspace/film-kit`.
-Land with `git merge --no-ff` from a temporary worktree on main, add a line to `CHANGELOG.md`, then refresh the
-checkout the installed skill reads: `git -C ~/workspace/film-kit-live checkout -q --detach main`.
+Shots are `FK.auto({...})` files that follow plan.json until you take one over by hand; the compositor API for hand shots
+is in [docs/CANVAS.md](docs/CANVAS.md). Problem -> tool: [INDEX.md](INDEX.md). Design and model routing:
+[docs/DESIGN.md](docs/DESIGN.md). Full hand-built method (cut 9, 44 s): [recipes/cut9-method.md](recipes/cut9-method.md). The kit was extracted from the
+2026-11 Ghibli Claude film; that film's art, clips and briefs live in their own repo, ghibli-claude-engine.
+
+## Without generation
+```bash
+python3 -m unittest discover tests && node --test                          # offline; renders a 3 s canvas demo
+python3 examples/canvas_demo/make_assets.py                                # procedural art and a small clip
+bash filmkit/canvas/render.sh examples/canvas_demo demo.mp4 3              # 3 parallel chunks
+bash filmkit/cut/finish.sh demo.mp4 "" final.mp4                           # film look; pass a track.wav to mux sound
+python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg             # before | after
+```
+Set `PW` to a Playwright install and `CHROME` to a browser binary only if `doctor` cannot find them.
+
+## Prior art
+HyperFrames, Remotion, Motion Canvas, Manim, Lottie and the hosted video tools each cover part of this; none does
+brief -> painted layers -> capped generation -> review for this look, so the kit keeps its own small pieces.
+The comparison, with links: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
+
+## Working on the kit
+Build in your own `git worktree`, land with `git merge --no-ff`, add a line to [CHANGELOG.md](CHANGELOG.md).
+Cold-start and earlier friction, each row with its fix or open status: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
+The agent skill `skills/code-animation` points agents at this kit; link it into `~/.claude/skills` (the agent-skills repo's
+`install.sh` does this); `cinematic-grammar` lives in agent-skills itself.
+
+MIT licence ([LICENSE](LICENSE)).

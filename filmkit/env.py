@@ -1,0 +1,50 @@
+"""Where things are: the kit, Playwright, Chrome, the API key. `doctor()` lists them; `env()` is for subprocesses."""
+import importlib.util, os, pathlib, shutil, subprocess
+
+CACHE = pathlib.Path.home() / ".cache" / "filmkit" / "pw"
+
+def kit():
+    return pathlib.Path(__file__).resolve().parents[1]
+
+def _ok(p):
+    return bool(p) and (pathlib.Path(p) / "package.json").is_file()
+
+def _sh(*cmd):
+    try: return subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.SubprocessError): return ""
+
+def playwright():
+    """Path of the playwright package: $PW, cache, node resolve, global npm root, bounded search of ~."""
+    pw = os.environ.get("PW")
+    if _ok(pw): return pathlib.Path(pw)
+    cached = CACHE.read_text().strip() if CACHE.is_file() else ""
+    r = _sh("node", "-e", "console.log(require.resolve('playwright'))")
+    hits = [cached, str(pathlib.Path(r).parent) if r else "", _sh("npm", "root", "-g") + "/playwright"]
+    if not any(_ok(h) for h in hits):
+        found = _sh("find", str(pathlib.Path.home()), "-maxdepth", "8", "-type", "d", "-path",
+                    "*node_modules/playwright")
+        hits = sorted(found.splitlines(), key=lambda p: "backups" in p)
+    pw = next((h for h in hits if _ok(h)), None)
+    if pw and pw != cached:
+        CACHE.parent.mkdir(parents=True, exist_ok=True); CACHE.write_text(pw)
+    return pathlib.Path(pw) if pw else None
+
+def doctor():
+    """[(name, ok, detail)]: what a film needs on this machine. The key is only ever 'present' or 'missing'."""
+    out = [(m, importlib.util.find_spec(m) is not None, "") for m in ("PIL", "requests", "numpy")]
+    out += [(b, shutil.which(b) is not None, shutil.which(b) or "not on PATH") for b in ("node", "ffmpeg", "ffprobe")]
+    pw = playwright(); out.append(("playwright", bool(pw), str(pw or "set PW=/path/to/node_modules/playwright")))
+    ch = next((c for c in (os.environ.get("CHROME"), "/usr/bin/google-chrome") if c and os.path.exists(c)), None)
+    out.append(("chrome", True, ch or "playwright chromium"))
+    f = pathlib.Path.home() / "secrets" / "apimart_api_key"
+    ok = bool(os.environ.get("GEN_API_KEY")) or f.is_file()
+    warn = "; WARNING file mode is not 600" if f.is_file() and f.stat().st_mode & 0o077 else ""
+    out.append(("api key", ok, ("present" if ok else "missing") + warn))
+    return out
+
+def env():
+    py = os.pathsep.join(filter(None, [str(kit()), os.environ.get("PYTHONPATH")]))
+    e = dict(os.environ, FILMKIT_HOME=str(kit()), PYTHONPATH=py)
+    pw = playwright()
+    if pw: e["PW"] = str(pw)
+    return e

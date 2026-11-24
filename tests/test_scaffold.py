@@ -22,11 +22,30 @@ class Scaffold(unittest.TestCase):
             self.assertTrue((self.d / f).is_file(), f)
         for f in ("render.sh", "audio/make.sh", "review/strip.sh"):
             self.assertTrue(os.access(self.d / f, os.X_OK), f)
-            self.assertNotIn("__KIT__", (self.d / f).read_text())
+            t = (self.d / f).read_text()
+            self.assertNotIn("__KIT__", t); self.assertIn("FILMKIT_HOME", t); self.assertNotIn(str(ROOT), t)
         self.assertIn("2.0", (self.d / "shots/open.js").read_text())
         r = subprocess.run([sys.executable, "-m", "filmkit.timeline", str(self.d / "timeline.json")], cwd=ROOT,
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_no_kit_path_anywhere(self):  # a film dir is portable: no absolute path of this checkout in any file
+        for f in self.d.rglob("*"):
+            if f.is_file(): self.assertNotIn(str(ROOT), f.read_text(), f)
+
+    def test_repoint_is_a_noop_and_pw_doctor_run(self):
+        before = (self.d / "render.sh").read_text()
+        r = subprocess.run([sys.executable, "-m", "filmkit", "repoint", str(self.d)], cwd=ROOT, capture_output=True,
+                           text=True)
+        self.assertEqual(r.returncode, 0); self.assertIn("nothing to do", r.stdout)
+        self.assertEqual((self.d / "render.sh").read_text(), before)
+        r = subprocess.run([sys.executable, "-m", "filmkit", "doctor"], cwd=ROOT, capture_output=True, text=True)
+        self.assertIn("playwright", r.stdout); self.assertNotIn("sk-", r.stdout)
+
+    def test_scripts_find_the_kit_from_elsewhere(self):  # no FILMKIT_HOME, cwd elsewhere: one-line error
+        env = {k: v for k, v in os.environ.items() if k not in ("FILMKIT_HOME", "PYTHONPATH")}
+        r = subprocess.run(["bash", str(self.d / "audio/make.sh")], cwd="/", capture_output=True, text=True, env=env)
+        self.assertNotEqual(r.returncode, 0); self.assertIn("FILMKIT_HOME", r.stdout + r.stderr)
 
     def test_refuses_option_as_name(self):  # `new --help` used to create a directory called --help
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", "--help"], cwd=self.tmp.name, capture_output=True,
@@ -51,7 +70,7 @@ class Scaffold(unittest.TestCase):
         # paths given to the film's scripts are relative to the caller, not to the film dir
         rel = os.path.relpath(self.d / "out/film.mp4", self.d.parent)
         subprocess.run(["bash", str(self.d / "review/strip.sh"), rel, rel], check=True, capture_output=True,
-                       cwd=self.d.parent)
+                       cwd=self.d.parent, env={**os.environ, "FILMKIT_HOME": str(ROOT)})
         self.assertTrue((self.d / "review/compare.jpg").exists())
 
 if __name__ == "__main__":

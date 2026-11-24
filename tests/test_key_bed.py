@@ -1,5 +1,5 @@
 """filmkit.cut.key (chroma key, alpha fade) and audio beds."""
-import unittest, tempfile, pathlib, sys
+import os, unittest, tempfile, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from PIL import Image
 from filmkit.cut import key, audio
@@ -62,3 +62,29 @@ class Cells(unittest.TestCase):
         hind = [cells.contacts(Image.open(f))[0] - c["fx"] * Image.open(f).width for f in c["frames"]]
         self.assertLess(max(hind) - min(hind), 1.5, hind)                      # hind paw on one anchor-relative x in every cell
         self.assertGreater(max(abs(v) for v in c["align_dx"]), 5)              # and the shift was needed
+
+class OnKeyTest(__import__("unittest").TestCase):
+    def test_scene_in_vignette_scores_low(self):
+        import tempfile, os
+        from PIL import Image, ImageDraw
+        from filmkit.cut.key import on_key
+        d = tempfile.mkdtemp(); a, b = os.path.join(d, "a.png"), os.path.join(d, "b.png")
+        im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([150, 120, 250, 380], fill=(200, 90, 30))
+        im.save(a)                                                   # a small sprite on the key
+        im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([20, 20, 380, 380], fill=(90, 160, 80))
+        im.save(b)                                                   # a painted scene filling the frame
+        self.assertGreater(on_key(a), .55); self.assertLess(on_key(b), .55)
+
+    def test_key_refuses_an_image_without_the_key_colour(self):
+        from filmkit.cut.key import key
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.png"); Image.new("RGB", (64, 64), (10, 10, 10)).save(a)
+            with self.assertRaises(ValueError): key(a, os.path.join(tmp, "b.png"))
+            key(a, os.path.join(tmp, "b.png"), require=0)                  # cells pass require=0 on purpose
+
+    def test_transparent_background_counts_as_key(self):            # a model answering a keyed ref with alpha
+        from filmkit.cut.key import key, on_key
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.png"); im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); im.paste((200, 90, 30, 255), (20, 20, 44, 44))
+            im.save(a); self.assertGreater(on_key(a), .55)
+            key(a, os.path.join(tmp, "b.png")); self.assertEqual(Image.open(os.path.join(tmp, "b.png")).getpixel((0, 0))[3], 0)
