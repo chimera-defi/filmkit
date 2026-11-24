@@ -5,15 +5,16 @@ description: Use when asked to make or recreate a short animated film, motion pi
 
 # Code-made animated shorts
 
-Everything reusable lives in the repo `chimera-defi/film-kit`. Read a checkout of its latest release tag, and build in
-your own `git worktree` (a shared checkout may be on someone else's branch). Start
+Everything reusable lives in the film-kit repo (this skill ships inside it). Read a checkout of its latest release tag,
+and build in your own `git worktree` (a shared checkout may be on someone else's branch). Start
 there instead of writing an engine: the compositor, generation clients, review tools and the method are already
 built and tested, and rewriting them cost most of the time on earlier films.
 
 ## What to open
 - `INDEX.md` first: one screen, problem -> tool, recipe or skill. `CHANGELOG.md` says what is new.
 - `README.md`: install and test commands.
-- `QUICKSTART.md`: a new film dir in one command (`python3 -m filmkit new NAME`), six steps, technique and cost tables.
+- `QUICKSTART.md`: a film from a brief in two commands (`bin/filmkit new NAME --brief brief.md`, then `bin/filmkit make NAME`),
+  technique and cost tables. `make` plans, generates keys and clips under caps, animates characters, renders, mixes and reviews.
 - `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `examples/code_only`: every layer a shot can draw from code alone, switched on one at a time with captions.
@@ -27,29 +28,33 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - Camera, cuts, focus, depth and colour: the `cinematic-grammar` skill.
 - Motion on an interactive page rather than a rendered film: `live-web-page.md` beside this file.
 
-## Past films (read for examples, do not copy art)
-- `chimera-defi/ghibli-claude-engine`: cut 9 and cut 12 (the final film; `vendor/filmkit` is the kit release it renders from). `work/engine/LIB_API.md` documents the
-  film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/helpers/look.js` (`formShade`, `haze`,
-  `shafts`, `dapple`, `LIGHT`), `filmkit/helpers/rail.js`, `filmkit/helpers/fold.js` (`bakeCycle`, `fold`),
-  `filmkit/helpers/face.js` (plus `particles.js`: petals, motes, splash). Helpers are opt-in: name them in the manifest, `"helpers": ["look", "rail"]`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.
-- `chimera-defi/ghibli-claude` (`best-cut/`): the first film. Article: chimericlabs.xyz/research/ghibli-astra/.
+## Film helpers
+Generic helpers are opt-in. Name them in the manifest (`"helpers": ["look", "rail"]`):
+- `filmkit/helpers/look.js` (`formShade`, `haze`, `shafts`, `dapple`, `LIGHT`);
+- `rail.js`;
+- `fold.js` (`bakeCycle`, `fold`);
+- `face.js`;
+- `particles.js` (petals, motes, splash).
 
-## Staffing
-Fable only where taste decides: the plan review (direction) and one seat in the reviewer panel and blind gate. In cut 9
-Fable alone caught 3 of the blocking items (bird colour r2, window mismatch r4, collar flip r5), so the panel keeps it.
-Everything else is cheaper (operator 2026-11-23, weekly-limit burn):
-- Orchestrator on Opus, not Fable (cut 11's rebuild spent $109 of $140 on a Fable main loop). Planner writes tasks with
-  owned files, the frozen API and one acceptance still per task.
-- Builders: Sonnet `builder` at effort medium, at most 3 at once, disjoint files, stills-only checks, short reports.
-  Renders, re-rolls, strip and crop extraction are shell steps (`render.sh`, `strip.sh`), not model work.
-- Every builder or scanner brief says "do not call advisor" (subagents inherit it at ~$1.3 a call). The orchestrator
-  calls advisor at plan and at done only.
-- Look at one contact sheet per check, not dozens of stills: each image read is re-written into the cache.
-- One run per cut. A/B only a single shot, never two parallel full runs (cut 11 ran two and merged them).
-- Recycle the orchestrator at a landed round (handoff, fresh session) once context passes ~120k or it will sit idle >1 h.
+Pre-blurred plates come from `FK.plate({blur})` and `FK.blurred`. Example: `examples/film_helpers`. Keep film-only
+helpers in the film's own `lib/`.
+
+## Staffing (when an agent team builds a film)
+Measured on earlier films:
+- Spend the strongest model only where taste decides: the plan review, and one seat on the reviewer panel and the blind
+  gate. On one film that seat alone caught 3 of the blocking items.
+- The orchestrator runs on a strong mid-cost model, not the top one. A top-tier main loop once spent most of a
+  rebuild's budget.
+- The planner writes tasks with owned files, the frozen API and one acceptance still per task.
+- Builders run on a cheaper model: at most 3 at once, on disjoint files, with stills-only checks and short reports.
+  Renders, re-rolls, strips and crop extraction are shell steps (`render.sh`, `strip.sh`), not model work.
+- Look at one contact sheet per check, not dozens of stills; every image read costs context.
+- One run per cut. A/B-test a single shot only, never two parallel full runs.
+- Recycle a long-running orchestrator at a landed round (handoff, fresh session) once its context is large.
+
 Audio comes from a seeded Python script mixed to about -16 LUFS (`filmkit.cut.audio` places cue-locked sounds).
 
-## Taste (operator)
+## Taste
 - Natural and hand-made, not AI-slop: small visible motion, soft grain, no glow stacks.
 - More pictures and more motion beat clever effects. Every moving object has a part in the story: keep a
   `PROPS.md` with plant time and payoff time per object.
@@ -62,7 +67,12 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
 
 ## Characters that walk
-A 2-frame swap or one pose slid along the ground reads as a puppet and shows in any close shot. Ask for one 8-pose cell sheet (one
+`make` does this by itself:
+- A walk or run verb in a beat gives the subject a gait. One pose sheet per gait is checked by `cells.grid_ok` (with
+  one retry), cut into cycle frames, and driven by `FK.auto`. Medium and close shots get a tracking camera.
+- `(act: ...)` on a beat makes an acting clip: veo from a keyframe that shows the character.
+
+By hand, the rules are the same. A 2-frame swap or one pose slid along the ground reads as a puppet and shows in any close shot. Ask for one 8-pose cell sheet (one
 gpt-image-2 call, about $0.01), then `filmkit.cut.cells` + `FK.rig.walk(dist)` + `FK.rig.strips` (tail): the frame comes from distance
 travelled, never from time, so feet stay planted and a stop lands on a pose. Recipe: `recipes/walk-cycle.md`. Check four consecutive
 frames of the close shot before a full render.
@@ -70,7 +80,7 @@ Sniffs, head dips and turns to camera are their own 4-cell pose sheets sliced wi
 the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase offset so the stop lands on frame 0. Align pose cells on the hind paw (`cells --align`). A painted prop
 (leaf), with `FK.castShadow` for a shadow cast from its own alpha silhouette, is a keyed sprite from one image call, not a polygon. Projects list moved helpers in the manifest: `"helpers": ["look","particles"]`.
 
-## Proving a new cut is better (cut 11)
+## Proving a new cut is better
 - A generated take that moves "on threes" reads as a pose swap: `filmkit.cut.seam` puts in-betweens on the stepped
   stretch, and `FK.clip(.., {rate: 0, map})` lets code pick the source frame, so a
   landing can be timed to a cue.
@@ -92,20 +102,19 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
   frames locked to the motion instead of rotating far.
 - Trains and vehicles: draw on a measured rail line and clip at a tunnel mouth; never translate through stone.
 - Rigid objects (trains, cars, boats) morph in video-model clips, and more keyframes do not fix it: veo first+last-frame mode always
-  renders 8 s and invents in between (cut 10, 3 probes: a second train, or a restart of the whole approach). Code the object along measured geometry (camera fitted to the
+  renders 8 s and invents in between (3 probes on one film: a second train, or a restart of the whole approach). Code the object along measured geometry (camera fitted to the
   plate, sprite drawn in true perspective) over an empty plate; generate only what deforms. `recipes/rigid-vehicle.md`.
 - Subtle motion (breathing, blinks) is invisible on a moving camera: judge it from locked-camera crops (`render.js --lock`).
 - A generated take with a one-frame pose swap or a move held on threes: repair it with `filmkit.cut.seam` (flow in-betweens,
-  `--hard` box on eyes), never with a frame `map` that holds frames (cut 10 hid a pop that way and showed a see-through sleeve).
-  A costume detail the take dissolves (cut 11: a rolled sleeve, 9 frames): `seam --hold` keeps it from the last good frame, moved
+  `--hard` box on eyes), never with a frame `map` that holds frames (that once hid a pop and showed a see-through sleeve).
+  A costume detail the take dissolves (e.g. a rolled sleeve for 9 frames): `seam --hold` keeps it from the last good frame, moved
   with the set's drift; check a strip of every 4th frame for a frozen-patch look.
 - Porting a shot from an older engine: `docs/PORTING.md`, and prove it with a still-diff against the old render (mean <= 3/255,
   no 240x180 block above 6/255) before changing anything; a missing haze band or form shadow shows as blocks of 13-16.
 - Automated checks before any reviewer round: `filmkit.review.pops`, `.continuity`, `.cues` (on the effects stem).
-- Image generation through the operator's Chrome (`operator-chrome/chatgpt-images.md`) only when asked and
-  signed in.
+- Image generation through a signed-in ChatGPT browser session (`filmkit.gen.chatgpt`) only when the user asks and is signed in.
 - Reviewers on three models can all hit a usage limit at once: check limits before a review round.
-- Costs: measure by clock window over the session and subagent transcripts, only this session's files.
+- Costs: read each film's `cost.log` (every paid call is logged) plus the agent's own usage report.
 
 ## Existing tools (licences and quality on painted art not verified)
 Search before building something new. HyperFrames (Apache-2.0, deterministic Chrome+ffmpeg) or Revideo/Motion
