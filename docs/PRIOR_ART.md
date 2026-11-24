@@ -33,4 +33,6 @@ Licences marked here are from each project's repository; check one again before 
 
 The Last Page and the fofr.ai article are the same technique family, so one implementation (`filmkit.paint`) serves both.
 Neither project's code, text or frames are in this repo. `strokes.py` was written by an agent that was given only a
-technique-level spec and the Hertzmann paper, not The Last Page's source.
+technique-level spec and the Hertzmann paper, not The Last Page's source. A check of the new
+code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
+decimals (.1 to .8), none of its distinctive constants or function shapes.

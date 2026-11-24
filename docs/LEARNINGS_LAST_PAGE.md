@@ -41,7 +41,8 @@ film.
 1. **Stroke repaint** (`filmkit.paint.strokes.repaint`, `filmkit image repaint IN OUT [--labels L.png]`). Strokes are curved,
    follow the form, go coarse to fine and are clipped by labels. This is the public technique from Hertzmann (1998),
    implemented by an agent that saw only a technique-level spec. It applies to code-painted plates and to generated
-   frames alike.
+   frames alike. First proof on the `platform` plate: the marks follow the stair edges and posts, but at 1:1 many read as
+   short blocks, and the bristle streaks are faint.
 2. **Timed beats in the brief.** A beat can carry its own range, such as `- Wide: (0:00-0:07) ...`. Timed beats keep their
    length, and untimed beats share what is left of `seconds:`.
 3. **A colour script in the brief.** A `palette:` line is added to every image prompt.
@@ -73,7 +74,7 @@ then `finish()`.
 | `finish` by step | halation 0.57 s, grain 0.22 s, corner fringing and vignette 0.20 s, YIQ 0.16 s, tape 0.08 s, tone 0.08 s |
 | throughput, 2 / 4 / 8 / 12 workers | 0.93 / 1.47 / 1.60 / 1.59 fps |
 | 1,560 frames (65 s) at 12 workers | **16.3 min**, about 0.7 GB RSS per worker |
-| stroke repaint of one 2048x1152 plate | REPAINT_TIME |
+| stroke repaint of one 2048x1152 plate (default radii 16, 8, 4) | 31.0 s, one core, once per plate |
 
 **Verdict: no, not on this host.** 1,560 frames take about 16 minutes against their 7. Per frame we are inside their
 budget (about 1.9 s of CPU against their 2.5 s cap), but throughput stops growing at 4 workers. Every `finish` step is a
