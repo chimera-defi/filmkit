@@ -1,0 +1,3 @@
+{"helpers": ["particles", "look"],
+ "images": {"far": {"file": "assets/far.png"}, "mid": {"file": "assets/mid.png"}, "fg": {"file": "assets/fg.png"}},
+ "cycles": {}, "clips": {}}
