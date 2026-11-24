@@ -3,7 +3,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from . import env, stale, timeline
+from . import env, estimate, stale, timeline
 from .cut.key import key, on_key
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
@@ -231,17 +231,19 @@ def gait_cycle(gen, f, g, p):
     return {"frames": [str(P(x).relative_to(f)) for x in r["frames"]], "fx": r["fx"], "fy": r["fy"], "stride": r["stride"], "n": len(r["frames"])}
 
 def s_keys(f, p, o):
+    shots = getattr(o, "shots", None); t = estimate.table(f, p, shots, getattr(o, "redo", False)); print(estimate.render(t), flush=True)
+    if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     redo = getattr(o, "redo", False)
     STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"
-    if p.get("character"):
+    if estimate.needs_char(p, shots):
         cp = SPRITE + f"{p['character']}, full body, side view"; ck = stale.input_key(cp, [], "1:1"); st = stale.state(char, ck)
         if st == "stale" and not redo: return False, STALE.format("char")
         if st == "stale": stale.archive(char, "inputs changed")
         if st != "fresh": gen.image("char", cp, size="1:1"); stale.stamp(char, ck)
     gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
-    for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject")} & set(PACE)) if p.get("character") else []:
+    for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject") and (not shots or s["id"] in shots)} & set(PACE)) if p.get("character") else []:
         sh = art / f"gait_{g}_sheet.png"; gk = stale.input_key(gait_prompt(g, p), [char], "16:9")
         if stale.state(sh, gk) == "stale":
             if not redo: gerrs.append(STALE.format(sh.stem)); continue
@@ -268,13 +270,7 @@ def s_keys(f, p, o):
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
         key(raw, png); stale.stamp(png, k); print(f"  [keys] {tag} done", flush=True)
-    jobs = []
-    for s in p["shots"]:   # a gait subject has no sprite job: its frames are the cycle
-        cast = (s.get("clip") or {}).get("cast")   # a cast clip starts from a keyframe WITH the character: its own tag, made from char.png
-        jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", s["plate"], "16:9", False))
-        if s.get("subject") and s["subject"].get("motion") not in PACE: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
-        for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
-        if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
+    jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
     with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
@@ -300,10 +296,12 @@ def sheet_keys(f):
 
 def s_clips(f, p, o):
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
-    todo = [s for s in p["shots"] if s.get("clip") and not (f / "art" / f"{s['id']}_clip.mp4").exists()]
+    shots = getattr(o, "shots", None)
+    todo = [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (f / "art" / f"{s['id']}_clip.mp4").exists()]
+    if todo: print(estimate.render(estimate.table(f, p, shots)), flush=True)
     if todo: print(f"clips: {len(todo)} paid video clip(s), about {3 * len(todo)} min or more; run make in the background "
                    "(nohup ... > make.log &) and tail the log: a killed run resumes from the task id in art/*.inflight", flush=True)
-    for s in (s for s in p["shots"] if s.get("clip")):
+    for s in (s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots)):
         tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
@@ -429,8 +427,9 @@ def main(argv=None):
     ap.add_argument("--from", dest="a", choices=STAGES, default="plan")
     ap.add_argument("--until", choices=STAGES, default="report"); ap.add_argument("--only", choices=STAGES)
     ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
-    ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--redo", action="store_true"); ap.add_argument("--shot", action="append", help="shot id(s), comma list or repeated: pilot a few shots")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
+    o.shots = {x for a in o.shot or [] for x in a.split(",") if x} or None
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
         stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
@@ -447,4 +446,5 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
+    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo)))
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))

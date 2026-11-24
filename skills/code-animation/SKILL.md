@@ -86,6 +86,7 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 - A walk or run verb in a beat gives the subject a gait. One pose sheet per gait is checked by `cells.grid_ok` (with
   one retry), cut into cycle frames, and driven by `FK.auto`. Medium and close shots get a tracking camera.
 - `(act: ...)` on a beat makes an acting clip: veo from a keyframe that shows the character.
+- Pilot first: `make FILM --until keys --shot <hook id>,<peak id>`, look at review/keys.jpg, then run the rest.
 
 By hand, the rules are the same. A 2-frame swap or one pose slid along the ground reads as a puppet and shows in any close shot. Ask for one 8-pose cell sheet (one
 gpt-image-2 call, about $0.01), then `filmkit.cut.cells` + `FK.rig.walk(dist)` + `FK.rig.strips` (tail): the frame comes from distance
