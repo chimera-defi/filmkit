@@ -5,8 +5,8 @@ description: Use when asked to make or recreate a short animated film, motion pi
 
 # Code-made animated shorts
 
-Everything reusable lives in the private repo `chimera-defi/film-kit` (`~/workspace/film-kit-live` always holds main;
-read there, and build in your own `git worktree`, since other sessions switch branches in `~/workspace/film-kit`). Start
+Everything reusable lives in the repo `chimera-defi/film-kit`. Read a checkout of its latest release tag, and build in
+your own `git worktree` (a shared checkout may be on someone else's branch). Start
 there instead of writing an engine: the compositor, generation clients, review tools and the method are already
 built and tested, and rewriting them cost most of the time on earlier films.
 
@@ -28,7 +28,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - Motion on an interactive page rather than a rendered film: `live-web-page.md` beside this file.
 
 ## Past films (read for examples, do not copy art)
-- `chimera-defi/ghibli-claude-engine` (`~/workspace/ghibli-fable2`): cut 9. `work/engine/LIB_API.md` documents the
+- `chimera-defi/ghibli-claude-engine`: cut 9 and cut 12 (the final film; `vendor/filmkit` is the kit release it renders from). `work/engine/LIB_API.md` documents the
   film helpers; the generic ones are now in film-kit, so do not copy them: `filmkit/helpers/look.js` (`formShade`, `haze`,
   `shafts`, `dapple`, `LIGHT`), `filmkit/helpers/rail.js`, `filmkit/helpers/fold.js` (`bakeCycle`, `fold`),
   `filmkit/helpers/face.js` (plus `particles.js`: petals, motes, splash). Helpers are opt-in: name them in the manifest, `"helpers": ["look", "rail"]`, and pre-blurred plates (`FK.plate({blur})`, `FK.blurred`). Example: `examples/film_helpers`.

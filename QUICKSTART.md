@@ -15,7 +15,7 @@ $FK make myfilm                                  # render (capped), sound, revie
 ```
 A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot;
 a shot line may start with `Wide:`, `Medium:` or `Close:` (framing, subject size) and end with `(clip: what moves)` (one veo clip).
-A walk or run verb in the character's clause (`The girl walks left along the bridge`) makes a gait: one pose sheet per gait becomes a cycle, a wide shot lets her cross the frame, medium and close shots track her (`left` turns her round).
+A walk or run verb in the character's clause (`The girl walks left along the bridge`) makes a gait: one pose sheet per gait becomes a cycle, a wide shot lets her cross a near-still frame, medium and close shots walk her in place waist-up while the camera pans (`left` turns her round). Check `review/keys.jpg`: the gait sheet must show 8 whole poses, one per cell.
 `(act: lifts the lantern, hair moves)` makes a clip of the character herself (veo from a keyframe that shows her; she has no sprite in that shot).
 The film renders before any art exists (placeholder plates), so `--until sheet` works at once. Shot files are `FK.auto({...})`
 (helper `auto`) and follow plan.json while their first line is the `made from plan.json` marker; delete that line before
