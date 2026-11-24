@@ -9,3 +9,4 @@
 7. Look at the images yourself, not page screenshots. Retry a HAZE or wrong image with a new line naming the fault, at most twice.
 8. Your own context holds the requests file and the result lines only; the worker's screenshots stay in its process.
 9. Tests: `python3 -m unittest tests.test_chatgpt` (parse, brief rules, inbox matching; no browser).
+Set `CHATGPT_INBOX` to the directory where your host delivers the PNGs (on our Agent Host: the control-files inbox under the deploy dir); the tool exits with a message when it is unset.

@@ -6,6 +6,13 @@ skin: a pixel whose key channels beat its other channel by more than N. Off by d
 import sys
 from PIL import Image, ImageFilter
 
+def on_key(src, key="ff00ff", tol=70):
+    """Fraction of the image near the key colour (128 px grid). Sprites on the key score .7-.9; a painted scene
+    in a magenta vignette scored .43 (v0.2 smoke run), so under .55 means: generate it again."""
+    im = Image.open(src).convert("RGB").resize((128, 128)); kc = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
+    px = [im.getpixel((x, y)) for x in range(128) for y in range(128)]
+    return sum(sum((a - b) ** 2 for a, b in zip(p, kc)) ** .5 < tol for p in px) / len(px)
+
 def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0):
     im = Image.open(src).convert("RGB"); kc = kr, kg, kb = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
     px = im.load(); w, h = im.size; a = Image.new("L", im.size, 255); ap = a.load()

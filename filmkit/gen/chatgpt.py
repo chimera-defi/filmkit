@@ -5,7 +5,7 @@ REQUESTS: line 1 is the style header sent with every request; then one 'name: pr
 Prints only 'name -> path, size, PASS|HAZE' or 'name -> FAILED: reason'. Recipe: recipes/chatgpt-images.md."""
 import argparse, os, pathlib, re, subprocess, sys, time
 COLLECT = os.path.expanduser("~/.claude/skills/operator-chrome/collect_sheet.py")
-INBOX = os.environ.get("CHATGPT_INBOX", "<host-path>")
+INBOX = os.environ.get("CHATGPT_INBOX", "")   # host-specific: the directory where the delivered PNGs land
 DELIVER = "Deliver the PNG to claude through Agent Host (control-files inbox)."
 REDELIVER = "Please deliver that PNG to claude through Agent Host (control-files inbox) now."
 # selectors from research/image-model-bench/code/chatgpt_images.js (Playwright over CDP). The extension's javascript_tool returns about
@@ -59,6 +59,7 @@ def main(argv=None):
     a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
     head, reqs = parse(pathlib.Path(a.requests).read_text()); b = brief(head, reqs, a.chat)
     if a.dry: print(b); return
+    if not INBOX: sys.exit("set CHATGPT_INBOX to the directory the delivered PNGs land in")
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", *[x for d in dirs for x in ("--add-dir", d)],
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)

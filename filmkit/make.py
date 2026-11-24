@@ -4,7 +4,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import env, timeline
-from .cut.key import key
+from .cut.key import key, on_key
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
 
@@ -15,7 +15,8 @@ CYCLE = ["push", "pan-right", "rise", "pull"]
 MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still"]
 FXS = ["mist", "motes", "petals", "shafts"]
 STYLE = "hand-painted watercolour anime background art, soft light, no text"
-MAGENTA = " full body, centred, plain flat solid magenta #ff00ff background, no shadow on the background"
+SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
+          "no ground, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
 J = lambda p: json.loads(P(p).read_text())
@@ -44,8 +45,8 @@ def parse_brief(text):
     for i, (beat, s) in enumerate(zip(beats, secs)):
         side, b0 = "left" if i == 0 else "right", beat.rstrip(".!?")
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "dissolve",
-            "plate": f"{b0}, wide background painting, no characters",
-            "subject": {"prompt": f"{char}, {b0}", "x": .5, "y": .86, "h": .4, "motion": "breathe"} if char else None,
+            "plate": f"empty background plate, the setting only (no animals, people or characters; added later): {b0}",
+            "subject": {"prompt": f"{char}, full body, pose for: {b0}", "x": .5, "y": .86, "h": .4, "motion": "breathe"} if char else None,
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
             if i in (0, n - 1) else None, "camera": {"move": CYCLE[i % 4], "amount": 1.0},
             "fx": ["mist", "motes"], "light": "dusk" if re.search("dusk|sunset", beat + style, re.I) else "day",
@@ -107,13 +108,16 @@ def s_keys(f, p, o):
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     if p.get("character") and not char.exists():
-        gen.image("char", f"{p['character']}, full body, plain light background, {style}", size="1:1")
+        gen.image("char", SPRITE + f"{p['character']}, full body, side view", size="1:1")
     def one(tag, prompt, size, keyed=False):
         if (art / f"{tag}.png").exists(): return
-        if keyed: (art / f"{tag}_raw.png").unlink(missing_ok=True)       # a deleted keyed png means: generate it again
+        if keyed: [(art / f"{tag}_raw{x}.png").unlink(missing_ok=True) for x in ("", "2")]       # a deleted keyed png means: generate it again
         refs = [char] if char.exists() and tag.endswith("_subj") else []
         if not keyed: return gen.image(tag, prompt + ", " + style, refs=refs, size=size)
-        raw = gen.image(tag + "_raw", prompt + MAGENTA + ", " + style, refs=refs, size=size)
+        raw = gen.image(tag + "_raw", SPRITE + prompt, refs=refs, size=size)
+        if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
+            raw = gen.image(tag + "_raw2", SPRITE + prompt + ". The background MUST be flat magenta.", size=size)
+            if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
         key(raw, art / f"{tag}.png")
     jobs = []
     for s in p["shots"]:
@@ -131,7 +135,7 @@ def s_keys(f, p, o):
 
 def sheet_keys(f):
     from PIL import Image, ImageDraw
-    fs = sorted(x for x in (f / "art").glob("*.png") if not x.stem.endswith("_raw")); c = (320, 180)
+    fs = sorted(x for x in (f / "art").glob("*.png") if not re.search(r"_raw2?$", x.stem)); c = (320, 180)
     out = Image.new("RGB", (4 * c[0], (-(-len(fs) // 4) or 1) * c[1]), (110,) * 3); (f / "review").mkdir(exist_ok=True)
     for i, x in enumerate(fs):
         im = Image.open(x).convert("RGBA"); im.thumbnail(c); tile = Image.new("RGBA", c, (110, 110, 110, 255))

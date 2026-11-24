@@ -62,3 +62,15 @@ class Cells(unittest.TestCase):
         hind = [cells.contacts(Image.open(f))[0] - c["fx"] * Image.open(f).width for f in c["frames"]]
         self.assertLess(max(hind) - min(hind), 1.5, hind)                      # hind paw on one anchor-relative x in every cell
         self.assertGreater(max(abs(v) for v in c["align_dx"]), 5)              # and the shift was needed
+
+class OnKeyTest(__import__("unittest").TestCase):
+    def test_scene_in_vignette_scores_low(self):
+        import tempfile, os
+        from PIL import Image, ImageDraw
+        from filmkit.cut.key import on_key
+        d = tempfile.mkdtemp(); a, b = os.path.join(d, "a.png"), os.path.join(d, "b.png")
+        im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([150, 120, 250, 380], fill=(200, 90, 30))
+        im.save(a)                                                   # a small sprite on the key
+        im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([20, 20, 380, 380], fill=(90, 160, 80))
+        im.save(b)                                                   # a painted scene filling the frame
+        self.assertGreater(on_key(a), .55); self.assertLess(on_key(b), .55)
