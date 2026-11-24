@@ -1,7 +1,7 @@
 import io, json, pathlib, subprocess, sys, tempfile, unittest
 import numpy as np
 from PIL import Image
-from filmkit.paint import cam, finish, ink, scene, texture
+from filmkit.paint import cam, finish, ink, scene, texture, strokes
 from filmkit import image_cli
 
 class Paint(unittest.TestCase):
@@ -124,3 +124,23 @@ def argparse_ns():
     import argparse; return argparse.Namespace(ref=None)
 
 if __name__ == "__main__": unittest.main()
+
+
+class Repaint(unittest.TestCase):
+    def setUp(self): self.g = np.random.default_rng(1).random((72, 128, 3)).astype(np.float32) * .3 + .35
+    def test_determinism_shape_range(self):
+        a, b = strokes.repaint(self.g, seed=3), strokes.repaint(self.g, seed=3)
+        self.assertTrue((a == b).all()); self.assertEqual((a.shape, a.dtype), (self.g.shape, np.float32)); self.assertTrue(0 <= a.min() and a.max() <= 1)
+        self.assertFalse((a == strokes.repaint(self.g, seed=4)).all())
+    def test_labels_respected(self):
+        g = np.zeros((72, 128, 3), np.float32); g[:, :64] = (1, 0, 0); g[:, 64:] = (0, 0, 1); lab = np.zeros((72, 128), int); lab[:, 64:] = 1
+        o = strokes.repaint(g, labels=lab, seed=2); self.assertTrue((o[:, :64, 0] > o[:, :64, 2]).all()); self.assertTrue((o[:, 64:, 2] > o[:, 64:, 0]).all())
+    def test_mask_respected(self):
+        m = np.zeros((72, 128), np.float32); m[:, 64:] = 1; o = strokes.repaint(self.g, mask=m, seed=2)
+        self.assertTrue((o[:, :64] == self.g[:, :64]).all()); self.assertFalse((o[:, 64:] == self.g[:, 64:]).all())
+    def test_cli_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, lab, out = (pathlib.Path(d, n) for n in ("a.png", "l.png", "o.png")); Image.fromarray((self.g * 255).astype(np.uint8)).save(src)
+            l = np.zeros((72, 128, 3), np.uint8); l[:, 64:] = (255, 0, 0); Image.fromarray(l).save(lab)
+            self.assertEqual(image_cli.main(["repaint", str(src), str(out), "--labels", str(lab), "--seed", "1"]), 0); self.assertEqual(Image.open(out).size, (128, 72))
+            with self.assertRaises(SystemExit): image_cli.main(["repaint", str(src) + "x", str(out)])

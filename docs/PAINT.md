@@ -8,3 +8,4 @@ metric camera; one sun vector; depth bands with tapered ink; gouache dabs; 35mm 
 - `image crop-review IN OUT` writes a sheet: the full frame plus 1:1 crops at the busiest, brightest and darkest regions. Look at it before shipping; `make` writes `review/crops.jpg` from a mid-film frame.
 - `image key|gen|edit`: wrappers for `cut.key` and `Gen.image` (`edit` is `image` with the input as the reference; gen.py has no separate edit endpoint).
 - Audit loop that caught the flaws: symmetric tunnel (off-axis camera), grid paving (Voronoi), striped noise (square-celled noise only), washed corners (vignette, fog), misaligned shadows (one sun vector).
+| `paint.strokes.repaint(guide, labels, mask, radii, seed, angle)` / `image repaint IN OUT [--labels L.png] [--seed N]` | Coarse-to-fine curved brush strokes along the forms (bristle streaks, dry tails, label-confined). Method: Hertzmann 1998. | ~31 s at 2048x1152, one core |

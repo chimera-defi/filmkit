@@ -1,6 +1,7 @@
 """python3 -m filmkit image <cmd>: gen PROMPT OUT [--route chatgpt|gpt-image-2|flare] [--ref R]... | edit IN PROMPT OUT [--model M]
 | key IN OUT [--key ff00ff] | finish IN OUT [--seed N] [--strength S] | paint-scene NAME OUT [--seed N] [--layers DIR]
-| crop-review IN OUT [--n 3] [--size 600x450]"""
+| crop-review IN OUT [--n 3] [--size 600x450]
+| repaint IN OUT [--labels LABELS.png] [--seed N]"""
 import argparse, hashlib, pathlib, re, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
@@ -59,8 +60,10 @@ def main(a=None):
     f = sp.add_parser("finish"); f.add_argument("src"); f.add_argument("out"); f.add_argument("--seed", type=int, default=0); f.add_argument("--strength", type=float, default=1.0)
     p = sp.add_parser("paint-scene"); p.add_argument("name"); p.add_argument("out"); p.add_argument("--seed", type=int, default=1); p.add_argument("--layers")
     c = sp.add_parser("crop-review"); c.add_argument("src"); c.add_argument("out"); c.add_argument("--n", type=int, default=3, choices=[1, 2, 3]); c.add_argument("--size", default="600x450")
+    r_ = sp.add_parser("repaint"); r_.add_argument("src"); r_.add_argument("out"); r_.add_argument("--labels"); r_.add_argument("--seed", type=int, default=0)
     o = ap.parse_args(a)
-    if o.cmd in ("edit", "key", "finish", "crop-review"): _need(o.src)
+    if o.cmd in ("edit", "key", "finish", "crop-review", "repaint"): _need(o.src)
+    if o.cmd == "repaint" and o.labels: _need(o.labels)
     for r in getattr(o, "ref", []): _need(r)
     if o.cmd == "crop-review": size = _size(o.size)
     if o.cmd == "gen" or o.cmd == "edit":
@@ -88,6 +91,12 @@ def main(a=None):
         if o.layers:
             d = pathlib.Path(o.layers); d.mkdir(parents=True, exist_ok=True)
             for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
+    elif o.cmd == "repaint":
+        from .paint.strokes import repaint
+        im = _open(o.src).convert("RGB"); lab = None
+        if o.labels:
+            L = np.asarray(_open(o.labels).convert("RGB").resize(im.size, Image.NEAREST)).astype(np.int64); lab = np.unique((L[..., 0] << 16) | (L[..., 1] << 8) | L[..., 2], return_inverse=True)[1].reshape(L.shape[:2])
+        _save(Image.fromarray(np.round(repaint(im, lab, seed=o.seed) * 255).astype(np.uint8)), o.out); print(o.out)
     else:
         print(crop_review(o.src, o.out, o.n, size))
     return 0
