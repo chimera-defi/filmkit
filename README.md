@@ -30,10 +30,10 @@ Then pick a path:
 | **A. Free, no key** | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
 | **B. Real film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
 
-**A. Free, no key**
+**A. Free, no key** (run from the folder you cloned into)
 1. `$FK new fox --brief film-kit/examples/brief.md`
 2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot)
-3. Run the render command that step 1 printed (`FILMKIT_HOME=... bash fox/render.sh`). The film is `fox/out/film.mp4`.
+3. `FILMKIT_HOME=$PWD/film-kit bash fox/render.sh` renders 660 frames with placeholder art. The film is `fox/out/film.mp4`.
 
 **B. Real film:** set an APIMart key in `GEN_API_KEY` (or save it in `~/secrets/apimart_api_key`,
 mode 600), then follow [QUICKSTART.md](QUICKSTART.md). Two commands do it all (`$FK new`, `$FK make`); the
@@ -51,7 +51,7 @@ Spending is safe by default:
 | stage | what happens | you look at |
 |---|---|---|
 | `new --brief` | brief lines become `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed | `plan.json` |
-| `keys` | one character reference, then per shot an empty plate and the subject and props on magenta, keyed to alpha | `review/keys.jpg` |
+| `keys` | one character reference, then per shot an empty plate and the subject and props on magenta, keyed to alpha (one retry when the model paints a scene instead) | `review/keys.jpg` |
 | `clips` | a video clip from the shot's plate, only for flagged shots, inside `caps.video` | |
 | `sheet` | a free contact sheet of every shot | `review/sheet.jpg` |
 | `render` | the full film through Playwright, frame count checked, inside `caps.renders` | `out/film.mp4` |
@@ -77,7 +77,7 @@ Every gate below is blind and against **cut 12**, a 44 s film we built by hand o
 | | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | cut 12 |
 |---|---|---|---|
 | depth | 5-7 | 6-7 | 8-9 |
-| motion | 3-5 | 5-6 (ties cut 12 for two of four judges) | 4-7 |
+| motion | 3-5 | 5-6 (ties cut 12 for two judges in run 3) | 4-7 |
 | continuity, polish | 4-6 | 6-9; above cut 12 for every judge in the final run | 5-6 |
 | result | beat the earlier fox film, 3 of 3 judges | **failed** the cut 12 gate | |
 
@@ -125,6 +125,6 @@ Everything else in `docs/` is evidence behind those pages: cold-start runs, revi
 3. Land with `git merge --no-ff` and add a line to [CHANGELOG.md](CHANGELOG.md).
 
 Open and closed friction from every cold start: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
-An agent skill ships in `skills/code-animation`; link it into your agent's skills folder so agents find the kit.
+An agent skill ships in `skills/code-animation`; link it into your agent's skills folder (for Claude Code, `~/.claude/skills/code-animation`) so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).

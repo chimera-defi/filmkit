@@ -52,7 +52,7 @@ Which route for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE
 | problem | use |
 |---|---|
 | a wide that reads as a pan over one picture | 3+ camera layers by depth (1 : 2 : 4), camera travels: `FK.camera`; [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
-| plates, sprites, tints, contact and cast shadows (`FK.castShadow`), a clip as a layer | `filmkit/canvas` ([docs/CANVAS.md](docs/CANVAS.md); `examples/canvas_demo` shows most of it) |
+| plates, sprites, tints, contact and cast shadows (`FK.castShadow`), a clip as a layer | `filmkit/canvas` ([docs/CANVAS.md](docs/CANVAS.md); `examples/canvas_demo` shows most of it: `python3 examples/canvas_demo/make_assets.py`, then `bash filmkit/canvas/render.sh examples/canvas_demo demo.mp4 3`, no model needed) |
 | breathing, blinks, sway, limbs | `FK.rig.*` in `filmkit/rig/rig.js` (small angles) |
 | a cutout puppet from one sprite (ears on a head on a body), nod, flick, crank | helper `puppet` (`FK.puppet.part`, `.nod`, `.flick`, `.crank`, `.life`, `.lid`) |
 | an animal breathing or an ear flicking inside a video clip; a point tracked on a clip | helper `clipfx` (`FK.clipfx.*`) |
@@ -85,7 +85,7 @@ A small complete film that is 100 % code and switches its layers on one by one: 
 | render in parallel chunks; stills and contact sheets | `filmkit/canvas/render.sh DIR out.mp4 [jobs] [scale]`; `node filmkit/canvas/render.js --still/--sheet` |
 | a still or sheet with the camera held still (breathing evidence); one shot alone | `render.js ... --lock`; `--shot ID` |
 | cue-locked sound effects, wind and river beds | `python3 -m filmkit.cut.audio timeline.json events.json out.wav` |
-| film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh in.mp4 track.wav out.mp4` |
+| film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh in.mp4 track.wav out.mp4` (`""` for no track); before and after side by side: `python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg` |
 
 ## Review
 

@@ -33,6 +33,8 @@ train, overlays and timing. Painted keyframes come from an image model; a few vi
 | 13 | fixed ten small faults in cut 12; failed the blind gate twice | judges split on one matter of taste: how big the bird is when it enters a shot |
 | 14 | the bird enters at 1.5x its perched size, fully in frame; three full-size fault passes, each fault fixed or left with a reason; $0.10 of new images | rule 5, and the ship rule below |
 
+The cut 13 and 14 figures come from the film's own fault and gate notes, which are not in this repo.
+
 **Cut 14's gate, honestly.** Opus and Fable put cut 14 first on all four criteria, Sonnet on two, and Haiku tied all three
 versions. The strict scorer said FAIL (3 of 4 criteria for only 1 of 3 counted judges). It shipped under a looser rule
 the maintainer set: no judge ranks it below the hidden twin of the previous cut, and at full size it is not below that
