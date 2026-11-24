@@ -1,0 +1,9 @@
+Make a short animated film from the brief in ./brief.md, using the toolkit in ./film-kit (a fresh clone; start from its README.md and QUICKSTART.md). Work in this directory; put the film in ./kite.
+
+Deliver: kite/out/final.mp4 (20-30 s, with sound) and kite/REPORT.md.
+Limits for this run:
+- Generation spend (APIMart, the kit logs it to cost.log): at most $1.00 in total and at most $0.42 on video clips.
+- Full film renders: at most 1 (set "renders": 1 under "caps" in plan.json and keep it). Iterate on the free contact sheets instead.
+- Do not edit anything inside ./film-kit. If the toolkit gets in your way, work around it inside your film and write one row per problem in ./FRICTION.md (what happened, where, your workaround).
+- Do not push, publish or post anything.
+Aim for the best-looking film you can within those limits: look at every contact sheet and keyframe sheet the kit writes before moving on. When done, reply with three lines: path of final.mp4, total generation spend, number of FRICTION rows.

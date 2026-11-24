@@ -21,15 +21,25 @@ def load_key(name):
     if f.exists(): return f.read_text().strip()
     raise RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
 
+class Refused(RuntimeError):
+    """Raised by a provider when the submit was provably not accepted (HTTP 4xx, no task in the reply)."""
+
+def never_sent(e):
+    """True only for errors that prove the POST never reached the provider (connect failed); a ReadTimeout or reset may have."""
+    return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
+        isinstance(e, requests.ConnectionError) and ("NewConnectionError" in str(e) or "Failed to establish" in str(e)))
+
 class ApiMart(Provider):
     name = "apimart"
     base = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
     def __init__(self):
         self.h = {"Authorization": "Bearer " + load_key(self.name), "Content-Type": "application/json"}
     def _post(self, path, body):
-        r = requests.post(self.base + path, headers=self.h, json=body, timeout=120).json()
+        resp = requests.post(self.base + path, headers=self.h, json=body, timeout=120)
+        if 400 <= resp.status_code < 500: raise Refused(f"submit refused: HTTP {resp.status_code} " + resp.text[:200])
+        r = resp.json()
         try: return r["data"][0]["task_id"]
-        except Exception: raise RuntimeError("submit failed: " + str(r)[:300])
+        except Exception: raise Refused("submit failed: " + str(r)[:300])
     def submit_image(self, model, prompt, refs, size):
         body = {"model": model, "prompt": prompt, "size": size, "n": 1}
         if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]
@@ -39,7 +49,10 @@ class ApiMart(Provider):
                            files={"file": (pathlib.Path(image).name, open(image, "rb"), "image/jpeg")}, timeout=120).json()["url"]
         return self._post("/v1/videos/generations", {"model": model, "prompt": prompt, "duration": seconds, "image_urls": [up]})
     def poll(self, tid):
-        d = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60).json().get("data") or {}
+        resp = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60)
+        if resp.status_code == 404: return "failed", None, None      # expired/unknown task: never pending forever
+        d = resp.json().get("data")
+        if not d: return "failed", None, None
         st = d.get("status")
         if st in ("completed", "succeeded"):
             res = d["result"]; kind = "videos" if "videos" in res else "images"
@@ -55,18 +68,41 @@ class Gen:
         self.p = provider or ApiMart(); self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
         # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
         self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
-        self.log = pathlib.Path(self.log); self._lock = threading.Lock()
+        self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0]
     def _record(self, tag, model, cost, note=""):
         with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
-        """`<dest>.inflight`, created O_EXCL before submit: a second run of one key never pays twice."""
+        """`<dest>.inflight`, created O_EXCL before submit and holding `<task id>[ recorded]` once submit returns:
+        a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted.
+        Known gap: a SIGKILL between the provider accepting the POST and the marker write leaves an empty marker
+        (no task id), so that one call is paid again after the stale timeout. An empty marker also stays after a
+        ReadTimeout or Ctrl-C during submit (the POST may have been accepted): check the provider, then delete it."""
         mark = dest.with_name(dest.name + ".inflight")
         for _ in range(2):
-            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark
+            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark, None, False
             except FileExistsError:
-                if time.time() - mark.stat().st_mtime < timeout: raise RuntimeError(f"{dest.name}: already in flight")
+                try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
+                except FileNotFoundError: continue          # unlinked under us: claim again
+                if parts: return mark, parts[0], "recorded" in parts[1:]
+                if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
         raise RuntimeError(f"{dest.name}: already in flight")
+    @staticmethod
+    def _mark(mark, text):
+        tmp = mark.with_name(f"{mark.name}.tmp.{os.getpid()}"); tmp.write_text(text); os.replace(tmp, mark)
+    @staticmethod
+    def _lock_poll(mark):
+        """O_EXCL `<marker>.poll` holding our pid: two live runs never poll one task. A dead owner's lock is taken over."""
+        pl = mark.with_name(mark.name + ".poll")
+        for _ in range(3):
+            try: fd = os.open(pl, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(fd, str(os.getpid()).encode()); os.close(fd); return pl
+            except FileExistsError:
+                try: os.kill(int(pl.read_text() or 0), 0)
+                except (ProcessLookupError, ValueError): pl.unlink(missing_ok=True); continue    # owner is dead
+                except FileNotFoundError: continue
+                except PermissionError: pass
+                break
+        raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
     def _wait(self, tid, timeout, every):
         t0 = time.time()
         while time.time() - t0 < timeout:
@@ -78,18 +114,49 @@ class Gen:
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0):
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
-        spent = total_cost(self.log) if self.log.exists() else 0.0
-        if self.cap is not None and spent + est > self.cap:
-            raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
-        if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video:
-            raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
-        mark = self._claim(dest, timeout)
-        try:                                   # marker stays until dest is written
-            st, url, cost = self._wait(submit(), timeout, every)
-            self._record(tag, model, cost, st)
-            if st != "done": raise RuntimeError(f"{tag}: {model} {st}")
-            dest.write_bytes(requests.get(url, timeout=180).content); return dest
-        finally: mark.unlink(missing_ok=True)
+        mark, tid, recorded = self._claim(dest, timeout)
+        try: pl = self._lock_poll(mark)
+        except BaseException:
+            if tid is None: mark.unlink(missing_ok=True)
+            raise
+        res = [0.0, 0.0]                                    # this call's reservation: [total, video]
+        if tid is None:                                     # a resumed task is already paid: no cap gates
+            try:
+                with self._lock:                            # check + reserve atomically: parallel calls can't all pass
+                    spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0]
+                    if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
+                        raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
+                    isv = model in video_models()
+                    if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
+                        raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
+                    self._res[0] += est; res[0] = est
+                    if isv: self._res[1] += est; res[1] = est
+            except BaseException: pl.unlink(missing_ok=True); mark.unlink(missing_ok=True); raise
+        done = False                                        # marker stays on timeout/Ctrl-C/unknown submit error: the task may be live
+        try:
+            if tid is None:
+                try: tid = submit()
+                except BaseException as e:
+                    if never_sent(e): mark.unlink(missing_ok=True); raise      # provably refused / never sent: free the key
+                    raise RuntimeError(f"{tag}: submit may have been accepted ({type(e).__name__}); empty marker {mark.name} kept so "
+                                       "it is not paid twice. Check the provider, then delete the marker to retry") from e
+                if not tid: mark.unlink(missing_ok=True); raise RuntimeError(f"{tag}: submit returned no task id")
+                self._mark(mark, str(tid))                  # from here a dead run can be resumed
+            st, url, cost = self._wait(tid, timeout, every)
+            if st == "timeout": raise RuntimeError(f"{tag}: {model} timeout (task {tid} kept for resume)")
+            if not recorded and not self._logged(tid):      # cost row first (task id in the note), then the marker
+                self._record(tag, model, cost, f"{st} {tid}")
+            if not recorded: self._mark(mark, f"{tid} recorded")
+            if st != "done": done = True; raise RuntimeError(f"{tag}: {model} {st}")
+            r = requests.get(url, timeout=180); r.raise_for_status()
+            if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
+            tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(r.content); os.replace(tmp, dest); done = True; return dest
+        finally:
+            with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]
+            pl.unlink(missing_ok=True)
+            if done: mark.unlink(missing_ok=True)
+    def _logged(self, tid):
+        return self.log.exists() and any(tid in l.split("\t")[3:4][0].split() for l in self.log.read_text().splitlines() if l.count("\t") >= 3)
     def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9", est=0.1):
         from .route import pick
         model = model or pick("image", quality)["model"]

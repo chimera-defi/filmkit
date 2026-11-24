@@ -18,7 +18,8 @@
     push: (e, a) => [0, 0, 1 + 0.12 * a * e], pull: (e, a) => [0, 0, 1 + 0.12 * a * (1 - e)],
     'pan-left': (e, a) => [-160 * a * (2 * e - 1), 0, 1],
     'pan-right': (e, a) => [160 * a * (2 * e - 1), 0, 1],
-    rise: (e, a) => [0, -120 * a * e, 1], drift: (e, a) => [40 * a * (2 * e - 1), 0, 1 + 0.04 * a * e],
+    rise: (e, a) => [0, -120 * a * e, 1], track: () => [0, 0, 1], // track: x follows the walker (below)
+    drift: (e, a) => [40 * a * (2 * e - 1), 0, 1 + 0.04 * a * e],
   };
   const MAXPAN = { 'pan-left': [160, 0], 'pan-right': [160, 0], rise: [0, 120], drift: [40, 0] }; // [x, y] px x amount
   const GRADE = { day: [{ mode: 'soft-light', c: '#ffd9a0', a: 0.3 }],
@@ -50,28 +51,50 @@
     const hasClip = !!(m.clips || {})[spec.id + '_clip'], fxs = spec.fx || [];
     const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
     const props = (spec.props || []).filter(p => has('_' + p.name));   // extra keyed sprites, art/<id>_<name>.png
-    const assets = ['_plate', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
-      .concat(hasClip ? [spec.id + '_clip'] : []);
-    const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push;
+    const gait = spec.subject && ['walk', 'run'].includes(spec.subject.motion) ? spec.subject.motion : null;
+    const gid = 'gait_' + gait, cyc = gait && (m.cycles || {})[gid];   // cycle art (manifest cycles.gait_walk|gait_run); without it a placeholder travels
+    const assets = ['_plate', '_cast', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
+      .concat(hasClip ? [spec.id + '_clip'] : []).concat(cyc ? [gid] : []);
+    const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push, trk = c.move === 'track';
+    const castShot = !!(spec.clip && spec.clip.cast), pk = castShot && has('_cast') ? '_cast' : has('_plate') ? '_plate' : null; // cast keyframe shows the character
     FK.shot({ id: spec.id, assets, draw(g, t, u) {
       const W = FK.W, H = FK.H, e = FK.ease.inOut3(FK.clamp(u)), [ox, oy, zoom] = mv(e, a);
       const [px, py] = (MAXPAN[c.move] || [0, 0]).map(v => v * a), cx = W / 2 + ox, cy = H / 2 + oy;
-      const cover = 1.04 + 2 * 0.35 * Math.max(px / W, py / H); // CANVAS.md Gotchas: no edge at depth .35
-      const cam = FK.camera(g, { x: cx, y: cy, zoom, t });
-      cam.layer(0.35, g => {
+      const gs = spec.subject, gd = (gs && gs.dir) || 1; let dist = () => 0, kk = 1;
+      if (gait) { // world px walked after tt s: pace cycles/s x stride, in screen px (k scales the cycle art)
+        const fr = cyc && FK.A[gid].frames[0]; kk = fr ? (gs.h * H) / fr.naturalHeight : 1;
+        const st = cyc ? cyc.stride : gs.h * H * 0.9; // wide shots: the walker stays in frame (<= .45 W), cadence follows distance so the feet stay planted
+        const pc = trk ? gs.pace : Math.min(gs.pace, 0.45 * W / (spec.seconds * st * kk)); dist = tt => pc * tt * st * kk;
+      }
+      // track = the anime walk: the walker holds its place on screen (feet below the frame edge, make sets y > 1), the camera
+      // pans 160 px x amount in the walking direction and the plate slides by parallax. Following the true walking distance
+      // would need ~1600 px of plate per shot (a 2.3x zoom); with the feet out of frame nothing can be seen to slide.
+      const tx = trk ? gd * 160 * a * (2 * e - 1) : 0, tmax = trk ? 160 * a : 0;
+      const pd = 0.35, cover = 1.04 + 2 * pd * Math.max(px / W, py / H, tmax / W); // CANVAS.md Gotchas: no edge at depth .35
+      const cam = FK.camera(g, { x: cx + tx, y: cy, zoom, t });
+      cam.layer(pd, g => {
         if (hasClip) FK.clip(g, spec.id + '_clip', t, { zoom: cover });
-        else if (has('_plate')) FK.plate(g, spec.id + '_plate', { cover });
+        else if (pk) FK.plate(g, spec.id + pk, { cover });
         else placeholderPlate(g, light, seed);
       });
       if (fxs.includes('mist')) { // twice the frame wide: a pan at depth .6 must not show the band's edge
+        const mm = W / 2; // a pan of 160 px at depth .6 stays inside the doubled band
         cam.layer(0.6, g => {
-          g.save(); g.translate(-W / 2, 0); g.scale(2, 1);
+          g.save(); g.translate(-mm, 0); g.scale((W + 2 * mm) / W, 1);
           FK.haze(g, { y: H * 0.64, h: H * 0.16, a: 0.16, t }); g.restore();
         });
       }
       cam.layer(1, g => {
         const s = spec.subject;
-        if (s) {
+        if (s && gait) {
+          const x = s.x * W + (trk ? tx : gd * dist(t)), y = s.y * H; // tracked: rides with the camera
+          if (cyc) {
+            const w = FK.rig.walk(dist(t), { n: cyc.n || cyc.frames.length, stride: cyc.stride, s: kk, bob: (gait === 'run' ? 0.025 : 0.012) * s.h * H });
+            const fr = FK.A[gid].frames[w.frame];
+            FK.shadow(g, x, y, fr.naturalWidth * kk * 0.6, 26, { a: 0.4 }); // the shadow stays on the ground
+            FK.sprite(g, gid, x, y - w.bob, { frame: w.frame, sx: gd * kk, sy: kk, form: FK.LIGHT[light] });
+          } else placeholderSubject(g, x, y, s.h * H);
+        } else if (s) {
           const dir = s.motion === 'drift-left' ? -1 : s.motion === 'drift-right' ? 1 : 0, bob = s.motion === 'bob';
           const x = s.x * W + dir * 80 * (FK.clamp(u) - 0.5), y = s.y * H + (bob ? 4 * Math.sin(t * 2.4) : 0);
           if (has('_subj')) {
@@ -90,8 +113,8 @@
           const br = p.motion === 'breathe' ? FK.rig.breath(t) : 0;
           FK.sprite(g, spec.id + '_' + p.name, x, y, { sx: k, sy: k * (1 + br), rot: rise ? 0.06 * Math.sin(t * 1.7) : 0 });
         });
-        if (fxs.includes('motes')) FK.motes(g, t, { soft: true, n: 18, seed, rect: [-200, 0, W + 400, H] });
-        if (fxs.includes('petals')) FK.petals(g, t, { n: 16, seed, rect: [-200, -100, W + 400, H + 100] });
+        if (fxs.includes('motes')) FK.motes(g, t, { soft: true, n: 18, seed, rect: [-200 + tx, 0, W + 400, H] });
+        if (fxs.includes('petals')) FK.petals(g, t, { n: 16, seed, rect: [-200 + tx, -100, W + 400, H + 100] });
       });
       if (fxs.includes('shafts')) FK.shafts(g, t, { n: 2, seed });
       if (spec.fg && has('_fg')) cam.layer(1.5, g => {

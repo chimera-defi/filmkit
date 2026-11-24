@@ -10,16 +10,30 @@ from .review import continuity, pops
 
 P = pathlib.Path
 STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
-MOVES = ["push", "pull", "pan-left", "pan-right", "rise", "drift"]
+MOVES = ["push", "pull", "pan-left", "pan-right", "rise", "drift", "track"]
 CYCLE = ["push", "pan-right", "rise", "pull"]
-MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise"]
+MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise", "walk", "run"]
 FXS = ["mist", "motes", "petals", "shafts"]
 STYLE = "hand-painted watercolour anime background art, soft light, no text"
+LOOK = "Hand-painted anime watercolour look"
 SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
-          "no ground, no base or platform under the feet, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
+          "no ground, no base or platform under the feet, no shadow, no frame. " + LOOK + ". Subject: ")
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
-CLIP = re.compile(r"\s*\((?:clip|veo|video)\s*:\s*([^)]+)\)")
+CLIP = re.compile(r"(?i)\s*\((clip|veo|video|act)\s*:\s*([^)]+)\)")   # act = the character acts in the clip (cast)
+WV, RV = r"walk\w*|stroll\w*|wander\w*|strides?", r"runs?|running|dash\w*|hurr\w*|races?|racing|chases?"
+WALK, RUN = re.compile(rf"(?i)\b(?:{WV})\b"), re.compile(rf"(?i)\b(?:{RV})\b")
+LEFT = re.compile(rf"(?i)\b(?:{WV}|{RV})\s+(?:to the\s+)?left(?:ward)?\b")   # "walks left", "runs to the left"; not "walks past the left bank"
+PACE = {"walk": .9, "run": 1.6}                    # gait cycles per second
+CAST = ". Keep the character's face, clothes and colours exactly as in the first frame; natural small movement, hair and cloth move; camera still; no text."
+GAIT = (LOOK + ". A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
+        "{g} poses in a grid of 4 columns by 2 rows, reading left to right then top to bottom, one full {what}, each pose "
+        "fully inside its own cell with clear space between cells, same size, feet on one shared baseline, no ground line drawn, plain flat "
+        "solid magenta #ff00ff background, no text, no numbers, no grid lines, no shadows")
+WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the other legs)",
+        "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
+FG = ("leafy foreground branches", "tall grass blades and wild flowers", "out-of-focus leaves and twigs")
+TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
@@ -32,21 +46,44 @@ def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
                ".").stdout.strip()
 
+CLOTHES = {"dress", "boots", "jeans", "glasses", "pants", "shorts", "trousers", "socks", "shoes", "gloves", "pajamas", "clothes", "overalls", "slippers", "sandals", "leggings", "tights", "dungarees"}
+def strip_dress(c, who):
+    """"the boy in the red coat waves" -> "the boy waves": a character's "in the <clothes>" runs up to its verb (a word in -s/-ed/-ing)."""
+    w = c.split(); out = []; i = 0
+    while i < len(w):
+        out.append(w[i])
+        if re.sub(r"\W", "", w[i].lower()) in who and i + 2 < len(w) and w[i + 1].lower() == "in" and w[i + 2].lower() in ("the", "a", "an"):
+            j = i + 3
+            while j < len(w) and j < i + 6 and not (re.search(r"[a-z]{2,}(?:s|ed|ing)\W*$", w[j]) and re.sub(r"\W", "", w[j].lower()) not in CLOTHES): j += 1
+            i = j; continue
+        i += 1
+    return " ".join(out)
+
 PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
 def setting_of(beat, char):
     """The beat without its character clauses: plates are empty, and a plate prompt naming the character paints it in."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
     who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
-    cl = [" ".join(w for w in c.split() if w.lower().strip(".,!?") not in who) for c in re.split(r",|;|\band\b", beat)]
+    def clause(c):   # the character's clause keeps only its place ("the boy runs up the path" -> "up the path"): no orphaned verb
+        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if w.lower().strip(".,!?") not in who)
+        c = strip_dress(c, who)
+        w = c.split(); k = max(i for i, x in enumerate(w) if x.lower().strip(".,!?") in who)
+        c = " ".join(w[k + 2:]) if not re.match(PLACE, w[k + 1] if k + 1 < len(w) else "", re.I) else " ".join(w[k + 1:])   # drop "sniffs", keep what it acts on
+        return " ".join(w for w in c.split() if w.lower().strip(".,!?") not in who)
+    cl = [clause(c) for c in re.split(r",|;|\band\b", beat) if not re.match(r"\s*(?:holding|carrying|wearing)\b", c)]
     return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
 
-PLACE = r"\b(?:along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+PLACE = r"\b(?:up|down|along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+NOT_ADV = {"lily", "belly", "family", "jelly", "holly", "bully", "rally", "ally", "butterfly", "july", "molly", "polly", "sally", "emily", "reply", "supply", "fly", "ugly"}
+ADV = {"alone", "together", "there", "here", "just", "still", "again"}
 def pose_of(beat, char):
     """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
     who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]))
     c = next((c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))), "")
-    act = " ".join(w for w in re.split(PLACE, c, maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
+    act = " ".join(w for w in re.split(PLACE, strip_dress(c, who), maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
+    act = " ".join(w for w in act.split() if w.lower().strip(".,!?") not in ADV)   # "the boy alone on the hill" -> no verb
+    act = " ".join(w for w in act.split() if not (re.search(r"ly\W*$", w) and re.sub(r"\W", "", w.lower()) not in NOT_ADV))   # "the boy sadly" -> no verb
     return act.strip() or "standing"
 
 def parse_brief(text):
@@ -67,25 +104,35 @@ def parse_brief(text):
         side, fm, cm = "left" if i == 0 else "right", FRAMING.match(beat), CLIP.search(beat)
         b0 = CLIP.sub("", FRAMING.sub("", beat)).strip().rstrip(".!?")   # "Close: x (clip: y)" -> x; framing and clip kept apart
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, char)
+        h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, char); pose = pose_of(b0, char)
+        act = bool(cm and char and cm[1].lower() == "act")   # a cast clip carries the character: no subject sprite
+        gait = None if act or not char else "run" if RUN.search(pose) else "walk" if WALK.search(pose) else None
+        d = -1 if gait and LEFT.search(b0) else 1
+        if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
                  + (f"{where}; same place and light as: {base}" if where and where != base else base))
-        if cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
-            f". The clip starts from this frame, so paint its subject in place: {cm[1].strip()}"
+        cw = "" if len(set(where.lower().split()) & set(pose.lower().split())) > len(where.split()) / 2 else where   # where = the action, not a place
+        if act: plate = f"{fr} view: {cw or base}; {char}, {pose}; same place and light as: {base}"   # a keyframe WITH the character
+        elif cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
+            f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
             "plate": plate,
-            "subject": {"prompt": f"{char}, full body, pose: {pose_of(b0, char)}", "x": .5, "y": y, "h": h, "motion": "breathe"} if char else None,
+            "subject": None if act or not char else {"prompt": f"{char}, full body, pose: {pose}", "h": h, "y": y,
+                "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": gait or "breathe",   # x: room ahead of the walker
+                **({"dir": d, "pace": PACE[gait]} if gait else {})},
             "props": [],
-            "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
-            if i in (0, n - 1) else None, "camera": {"move": CYCLE[i % 4], "amount": 1.0},
+            "fg": {"prompt": f"{FG[i % 3]} framing the {side} edge, soft, no characters", "side": side}   # depth on every
+            if fr != "close" and not act else None,   # non-close shot (run-3 gate: judges scored depth below cut 12's framed shots)
+            "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
+                                         "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": "dusk" if re.search("dusk|sunset|evening", beat + style, re.I) else "day",
-            "clip": {"prompt": cm[1].strip(), "seconds": 4} if cm else None})
+            "clip": {"prompt": cm[2].strip(), "seconds": 4, **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
             "style": style, **({"character": char} if char else {}),
-            "caps": {"total": 1.0, "video": 0.40, "renders": 2}, "sound": {"bed": bed, "cues": []}, "shots": shots}
+            "caps": {"total": 1.0, "video": 0.42, "renders": 2}, "sound": {"bed": bed, "cues": []}, "shots": shots}
 
 def init_from_brief(film, brief):
     t = P(brief).read_text(); (film / "brief.md").write_text(t)
@@ -101,6 +148,11 @@ def check_plan(p):
         if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
         for x in [s.get("subject")] + list(s.get("props") or []):
             if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
+        if any(x.get("motion") in PACE for x in s.get("props") or []): e.append(f"{i}: motion walk or run is for the subject only, not props")
+        if not p.get("character") and ((s.get("subject") or {}).get("motion") in PACE or (s.get("clip") or {}).get("cast")):
+            e.append(f"{i}: a walk or run subject, or a cast clip, needs plan `character` (the sheet and keyframe are drawn from it)")
+        if any(x and x.get("motion") in ("walk", "run") and not x.get("pace", 0) > 0 for x in [s.get("subject")]):
+            e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
         if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
@@ -137,15 +189,40 @@ def s_plan(f, p, o):
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
 
+def gait_cycle(gen, f, g, p):
+    """One pose sheet per gait -> 8 aligned cells (recipes/walk-cycle.md). The grid is checked (a figure cut by a cell edge makes
+    half-frames); one retry with the margin stressed, then an error naming the problem."""
+    from .cut import cells
+    art, char = f / "art", f / "art/char.png"
+    char_ = re.sub(r"(?i)^(?:a|an|the)\s+", "", p["character"]); msgs = []
+    for tag in (f"gait_{g}_sheet", f"gait_{g}_sheet2"):
+        sh = art / f"{tag}.png"
+        if not sh.exists():
+            pr = GAIT.format(g=g, char=char_, what=WHAT[g]) + (
+                ". Each pose fully inside its own cell: leave wide empty magenta margins, no figure touching a cell edge" if tag.endswith("2") else "")
+            gen.image(tag, pr, refs=[char] if char.exists() else [], size="16:9")
+        bad = ([] if on_key(sh) >= .4 else ["not on magenta"]) + cells.grid_ok(sh, 4, 2)
+        if not bad: break
+        msgs.append(f"{sh.name}: " + ", ".join(bad))
+    if bad: raise RuntimeError(f"{g} sheets failed ({'; '.join(msgs)}); delete them and re-run `make --only keys`")
+    r = cells.build(sh, art / f"gait_{g}", g, 4, 2)      # frames relative to the film dir, as the manifest wants them
+    return {"frames": [str(P(x).relative_to(f)) for x in r["frames"]], "fx": r["fx"], "fy": r["fy"], "stride": r["stride"], "n": len(r["frames"])}
+
 def s_keys(f, p, o):
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     if p.get("character") and not char.exists():
         gen.image("char", SPRITE + f"{p['character']}, full body, side view", size="1:1")
+    gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
+    for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject")} & set(PACE)) if p.get("character") else []:
+        fr = m["cycles"].get(f"gait_{g}", {}).get("frames")
+        if not (fr and all((f / x).exists() for x in fr)):
+            try: m["cycles"][f"gait_{g}"] = gait_cycle(gen, f, g, p)
+            except Exception as x: gerrs.append(str(x))
     def one(tag, prompt, size, keyed=False):
         if (art / f"{tag}.png").exists(): return
         if keyed: [(art / f"{tag}_raw{x}.png").unlink(missing_ok=True) for x in ("", "2")]       # a deleted keyed png means: generate it again
-        refs = [char] if char.exists() and tag.endswith("_subj") else []
+        refs = [char] if char.exists() and tag.endswith(("_subj", "_cast")) else []
         if not keyed: gen.image(tag, prompt + ", " + style, refs=refs, size=size); return print(f"  [keys] {tag} done", flush=True)
         raw = gen.image(tag + "_raw", SPRITE + prompt, refs=refs, size=size)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
@@ -153,18 +230,19 @@ def s_keys(f, p, o):
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
         key(raw, art / f"{tag}.png"); print(f"  [keys] {tag} done", flush=True)
     jobs = []
-    for s in p["shots"]:
-        jobs.append((f"{s['id']}_plate", s["plate"], "16:9", False))
-        if s.get("subject"): jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
+    for s in p["shots"]:   # a gait subject has no sprite job: its frames are the cycle
+        cast = (s.get("clip") or {}).get("cast")   # a cast clip starts from a keyframe WITH the character: its own tag, made from char.png
+        jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", s["plate"], "16:9", False))
+        if s.get("subject") and s["subject"].get("motion") not in PACE: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
         for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
     todo = sum(not (art / f"{j[0]}.png").exists() for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
     with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
-    errs = [str(x.exception()) for x in futs if x.exception()]
+    errs = gerrs + [str(x.exception()) for x in futs if x.exception()]
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
-            sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|fg)$", tag)
+            sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|cast|fg)$", tag)
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     W(f / "manifest.json", m); sheet_keys(f)
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
@@ -183,13 +261,17 @@ def sheet_keys(f):
 
 def s_clips(f, p, o):
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
+    todo = [s for s in p["shots"] if s.get("clip") and not (f / "art" / f"{s['id']}_clip.mp4").exists()]
+    if todo: print(f"clips: {len(todo)} paid video clip(s), about {3 * len(todo)} min or more; run make in the background "
+                   "(nohup ... > make.log &) and tail the log: a killed run resumes from the task id in art/*.inflight", flush=True)
     for s in (s for s in p["shots"] if s.get("clip")):
-        tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_plate.png"; dest = f / "art" / f"{tag}.mp4"
+        tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
         if not dest.exists():
-            if not plate.exists(): return False, f"{s['id']}: no plate yet; run `make --only keys` first"
-            if video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
+            if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
+            mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
+            if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
-            gen.video(tag, s["clip"]["prompt"], image=plate, seconds=s["clip"].get("seconds", 4), est=0.14); n += 1
+            gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, seconds=s["clip"].get("seconds", 4), est=0.14); n += 1
         m["clips"][tag] = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
     W(f / "manifest.json", m); return True, f"{n} new clips"
 
@@ -254,16 +336,25 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    clip = {s["id"] for s in p["shots"] if s.get("clip")}; tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
+    clip = {s["id"] for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
+    lit = {s["id"]: s.get("light") for s in p["shots"]}; ids = [s["id"] for s in p["shots"]]
+    tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
-    ok = [x for x in fl if x["shot"] not in clip and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
+    t0 = {s["id"]: s["start"] for s in tl["shots"]}
+    ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + .25) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
                 + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
     st = [continuity.seg_stats(str(film), s["start"], s["end"]) for s in tl["shots"]]
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
-    hard = [s["id"] for s in jumps if s["in"]["type"] == "cut"]; soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
+    def bad(s):   # a planned light change excuses a palette jump only toward the planned light, and not wildly
+        i = tl["shots"].index(s); a, b = lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"])
+        if a == b: return True
+        d = {k: st[i][k] - st[i - 1][k] for k in L}; o = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
+        return any(abs(d[k]) > 2 * L[k] for k in L) or (a in o and b in o and o[a] != o[b] and abs(d["luma"]) > L["luma"] and (d["luma"] < 0) != (o[b] < o[a]))
+    hard = [s["id"] for s in jumps if s["in"]["type"] == "cut" and bad(s)]
+    soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
     chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
                 + (f"; {soft} change palette across a dissolve (planned scene change: check the strip)" if soft else "")))
     img, vid = spend(f); c = p["caps"]
@@ -293,6 +384,8 @@ def main(argv=None):
     ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
+    if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
+        stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
     if not (f / "plan.json").exists(): sys.exit(f"{f}/plan.json missing: python3 -m filmkit new NAME --brief brief.md")
     need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
     need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []
