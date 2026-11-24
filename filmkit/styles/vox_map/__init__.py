@@ -50,7 +50,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
     (d / "story.json").write_text(json.dumps(story(sents, size, fps), indent=1) + "\n")
     (d / "script.txt").write_text("\n".join(sents) + "\n")
-    (d / "manifest.json").write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": "art/paper.png"},
+    (d / "manifest.json").write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
                                                   "cycles": {}, "clips": {}}, indent=1) + "\n")
     (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json\nFK.vox();\n")
     (d / "art").mkdir(exist_ok=True); paper().save(d / "art/paper.png")

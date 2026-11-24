@@ -24,7 +24,7 @@
       const [x, y] = P(a, b);
       return [x + (x < 1 ? -3000 : x > Wm - 1 ? 3000 : 0), y + (y < 1 ? -3000 : y > Hm - 1 ? 3000 : 0)];
     }), M.chaikin, true);
-    const land = m.land.map(l => ({ ...l, p: poly(l.pts) })), R = {};
+    const land = m.land.map(l => ({ ...l, p: poly(l.pts) })), R = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
     land.forEach(l => { R[l.name] = l; });
     const path = (g, ps, close = true) => ps.forEach(p => {
       p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -39,7 +39,7 @@
         for (let x = 0; x <= Wm; x += 12) { const yy = y + 3.2 * Math.sin(x / 41 + j * 1.9) + 1.6 * Math.sin(x / 17 + j); x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
       }
       stroke(2.4, ink);
-      g.beginPath(); path(g, land.map(l => l.p)); // 4 coast-parallel lines: wide ink stroke, then a narrower board stroke
+      g.beginPath(); path(g, coast.map(l => l.p)); // 4 coast-parallel lines: wide ink stroke, then a narrower board stroke
       g.lineWidth = 2 * (M.sea[3] + 10); g.strokeStyle = board; g.stroke();
       for (const d of [...M.sea].reverse()) { stroke(2 * d + M.sea_line, ink); stroke(2 * d - M.sea_line, board); }
       g.fillStyle = board; g.fill(); // land
@@ -60,7 +60,7 @@
         for (let x = 0; x < Wm; x += 16) g.rect(x, P(0, la)[1] - 1.5, 3, 3);
       }
       g.fill();
-      g.beginPath(); path(g, land.map(l => l.p)); stroke(M.coast, ink); // coastline
+      g.beginPath(); path(g, coast.map(l => l.p)); stroke(M.coast, ink); // coastline
       for (const b of m.borders || []) { g.beginPath(); path(g, [chaikin(b.map(([a, c2]) => P(a, c2)), 2, false)], false); stroke(M.border, ink, M.dash); }
       if (m.compass) compass(g, ...P(...m.compass), ink, board);
       g.setLineDash([]); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';

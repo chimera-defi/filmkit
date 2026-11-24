@@ -4,7 +4,8 @@ Timing: faster-whisper word stamps, else ffmpeg silencedetect spans, else a syll
 import json, math, pathlib, re, subprocess, sys
 from ...cut import audio
 
-V0, LEAD, TAIL, MERGE, REL, PEAK = 4, 6, 1.3, 3, .32, -0.3   # TODO read tokens.json (builder A) when present
+TOK = json.loads((pathlib.Path(__file__).parent / "tokens.json").read_text())["sfx"]
+V0, LEAD, TAIL, MERGE, REL, PEAK = 4, 6, 1.3, TOK["merge"], TOK["gain"], TOK["peak_db"]
 DUR = {"slap": .18, "scratch": .25, "tick": .05, "scribble": .5, "whoosh": .35}
 INK = ("arrow", "circle", "x", "note", "trail", "highlight")
 key = lambda w: re.sub(r"[^\w]", "", w.lower())
@@ -83,15 +84,32 @@ class Cues:
             if k >= len(self.beats): raise ValueError(f"cue {c!r}: beat {k} not in script ({len(self.beats)} beats)")
             return self.beats[k] + off
         w, _, n = ref.partition("#"); hits = [x for x in self.w if key(x["w"]) == key(w)]
-        if not hits or not n.isdigit() and n: raise ValueError(f"cue {c!r}: word {w!r} not in script")
+        if not hits: raise ValueError(f"cue {c!r}: word {w!r} not in script")
+        if n and not (n.isdigit() and int(n) >= 1): raise ValueError(f"cue {c!r}: occurrence must be #1, #2, ...")
         if int(n or 1) > len(hits): raise ValueError(f"cue {c!r}: word {w!r} occurs only {len(hits)}x")
         return self.fr(hits[int(n or 1) - 1]["t0"]) + off
     def next_beat(self, f):
         return next((b for b in self.beats if b > f), self.frames)
 
+def earth(m):
+    """map.natural_earth: true -> land = Natural Earth 1:110m coasts (approximate; public domain), copied every 360 deg
+    so a voyage can run past the antimeridian; map.featured country names -> yellow regions (outline only, no coast)."""
+    ne = json.loads((pathlib.Path(__file__).parent / "ne110.json").read_text()); lo0, la0, lo1, la1 = m["bounds"]
+    def place(name, rings, **kw):
+        for k in range(-2, 2):
+            for i, r in enumerate(sorted(rings, key=len, reverse=True)):
+                xs = [x + 360 * k for x, _ in r]
+                if max(xs) > lo0 and min(xs) < lo1 and max(y for _, y in r) > la0 and min(y for _, y in r) < la1:
+                    m["land"].append({"name": name if not (i or k) else f"{name}#{k}.{i}",
+                                      "pts": [[x + 360 * k, y] for x, y in r], **kw})
+    m.setdefault("land", [])
+    if m.pop("natural_earth", False): place("land", ne["land"], featured=False)
+    for n in m.pop("featured", []): place(n, ne["countries"][n], featured=True, region=True)
+
 def resolve(story, words):
     """every cue string -> integer frame; missing `end` -> start of the next beat after `at`"""
     c = Cues(words, story.get("fps", 30)); r = json.loads(json.dumps(story)); r["fps"] = c.fps; r["frames"] = c.frames
+    earth(r["map"])
     for k in r.get("camera", []): k["at"] = c(k["at"])
     for i, e in enumerate(r["elements"]):
         for f in ("at", "end", "swap_sad"):
@@ -142,6 +160,7 @@ def audio_events(r, voice=None, base="."):
 
 def timeline(r, cues):
     w, h = map(int, r["size"].split("x")); d = r["frames"] / r["fps"]
+    cues = {**cues, **{f"beat{k}": b / r["fps"] for k, b in enumerate(r["beats"])}}
     return {"fps": r["fps"], "w": w, "h": h, "duration": d, "cues": cues,
             "shots": [{"id": "vox", "start": 0, "end": d, "draw": "shots/vox.js"}]}
 

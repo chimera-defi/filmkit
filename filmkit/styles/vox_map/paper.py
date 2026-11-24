@@ -3,7 +3,11 @@ python -m filmkit.styles.vox_map.paper OUT.png [seed]. Multiplied over the board
 import sys
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+
+def gaussian_filter(a, s):
+    """FFT gaussian blur with wrap-around (fine for a texture); numpy only, no scipy"""
+    h, w = a.shape; fy, fx = np.fft.fftfreq(h)[:, None], np.fft.rfftfreq(w)[None]
+    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * s) ** 2 * (fx ** 2 + fy ** 2)), s=(h, w))
 
 def paper(w=1920, h=1080, seed=7, mean=0.93):
     r = np.random.default_rng(seed)

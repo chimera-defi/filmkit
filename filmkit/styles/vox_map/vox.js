@@ -18,6 +18,7 @@
     const S = J('/story_resolved.json'), W = FK.W || 1920, H = FK.H || 1080, fps = S.fps || 30, K = S.camera, A = T.anim;
     let man = {}; try { man = J('/manifest.json'); } catch (e) { /* no manifest: no paper texture */ }
     const E = S.elements.map((e, i) => ({ ...e, i, end: e.end ?? 1e9, fig: S.fig })), live = (e, f) => f >= e.at && f < e.end;
+    const SH = [...E].sort((a, b) => (b.type === 'sheet') - (a.type === 'sheet'));
     let M, I, L;
     const camAt = f => { // smoothstep between keys over `dur` frames from `at`; zoom in log space
       let a = K[0];
@@ -49,7 +50,7 @@
         if (e.type === 'x') I.cross(g, ...c.s(e.lon, e.lat), f - e.at, sd);
       }
       let word = null;
-      for (const e of E) { // paper, marker notes
+      for (const e of SH) { // paper, marker notes (sheets first, so a highlight finds its word)
         if (!live(e, f) || f < e.at) continue;
         const k = f - e.at, [x, y] = e.lon == null ? [0, 0] : px(e.lon, e.lat, e.dx, e.dy), on = e.lon == null || x > -500 && x < W + 500 && y > -500 && y < H + 500;
         if (e.type === 'title') L.title(g, e, k, f);

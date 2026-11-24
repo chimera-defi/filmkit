@@ -20,6 +20,17 @@ class Cue(unittest.TestCase):
             with self.assertRaises(ValueError) as cm: cues()(bad)
             self.assertIn(bad.split("#")[0].split(":")[0] if bad != "Lisbon" else "Lisbon", str(cm.exception))
 
+    def test_bad_occurrence(self):
+        for bad in ("Seville#0", "Seville#x"):
+            with self.assertRaisesRegex(ValueError, "occurrence"): cues()(bad)
+
+    def test_natural_earth_wraps_and_features(self):
+        m = {"bounds": [-400, -58, 12, 62], "natural_earth": True, "featured": ["Spain"]}; B.earth(m)
+        names = [l["name"] for l in m["land"]]
+        self.assertIn("Spain", names); self.assertIn("Spain#-1.0", names)          # the second copy, 360 deg west
+        self.assertTrue(all(l.get("region") for l in m["land"] if l["name"].startswith("Spain")))
+        self.assertTrue(any(min(x for x, _ in l["pts"]) < -360 for l in m["land"] if l["name"] == "land"))
+
 class Timing(unittest.TestCase):
     def test_model_monotone_start_and_duration(self):
         w = B.model_timing(SCRIPT); c = cues()
