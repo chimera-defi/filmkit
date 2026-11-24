@@ -60,7 +60,7 @@ class Plan(unittest.TestCase):
                              "- Wide: she runs across the field\n- Close: she lifts the lantern (act: lifts the lantern, hair moves)\n")
         w, r, a = P["shots"][1], P["shots"][2], P["shots"][3]
         self.assertEqual((w["subject"]["motion"], w["subject"]["dir"], w["subject"]["pace"]), ("walk", -1, .9))
-        self.assertEqual((w["camera"]["move"], r["subject"]["motion"], r["camera"]["move"], r["subject"]["x"]), ("track", "run", "rise", .3))
+        self.assertEqual((w["camera"]["move"], r["subject"]["motion"], r["camera"]["move"], r["subject"]["x"]), ("track", "run", "drift", .3))
         self.assertIsNone(a["subject"]); self.assertTrue(a["clip"]["cast"]); self.assertIn("small girl", a["plate"])
         self.assertNotIn("cast", P["shots"][0]["clip"] or {}); self.assertEqual(P["caps"]["video"], .42)
         self.assertEqual(make.check_plan(P), []); w["subject"]["pace"] = 0; self.assertIn("pace", make.check_plan(P)[0])

@@ -6,17 +6,18 @@ import sys, json, pathlib
 from PIL import Image
 from . import key as K
 
-def _ground(im):                                   # erase the thin dark ground line the model likes to draw under the feet
+def _ground(im):                                   # erase the thin ground line the model likes to draw under the feet
     a = im.getchannel("A"); w, h = im.size; px = im.load(); ap = a.load()
     b = a.point(lambda v: 255 if v > 20 else 0).getbbox()
     for y in range(int(b[3] - 0.06 * (b[3] - b[1])), b[3]):   # bottom rows only: a body row can be as wide as the line
-        row = [x for x in range(w) if ap[x, y] > 20]
-        if len(row) > 0.6 * w and sum(sum(px[x, y][:3]) / 3 for x in row) / len(row) < 150:
+        run = best = 0
+        for x in range(w): run = run + 1 if ap[x, y] > 20 else 0; best = max(best, run)
+        if best > 0.35 * w:   # one unbroken run, dark or light (feet are separate blobs; the model also draws white lines)
             for x in range(w): ap[x, y] = 0
     im.putalpha(a); return im
 
 def feet(im, frac=0.1):                             # x range of opaque pixels in the bottom `frac` of the sprite
-    a = im.getchannel("A"); box = a.getbbox(); h0 = int(box[3] - (box[3] - box[1]) * frac)
+    a = im.getchannel("A"); box = a.point(lambda v: 255 if v > 128 else 0).getbbox(); h0 = int(box[3] - (box[3] - box[1]) * frac)
     xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
     return min(xs), max(xs)
 

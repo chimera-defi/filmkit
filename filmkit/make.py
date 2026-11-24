@@ -94,7 +94,8 @@ def parse_brief(text):
                 **({"dir": d, "pace": PACE[gait]} if gait else {})},
             "props": [],
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
-            if i in (0, n - 1) else None, "camera": {"move": "track" if gait and fr != "wide" else CYCLE[i % 4], "amount": 1.0},   # wide: the walker crosses the frame
+            if i in (0, n - 1) else None, "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
+                                         "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": "dusk" if re.search("dusk|sunset|evening", beat + style, re.I) else "day",
             "clip": {"prompt": cm[2].strip(), "seconds": 4, **({"cast": True} if act else {})} if cm else None})

@@ -65,9 +65,11 @@
         const st = cyc ? cyc.stride : gs.h * H * 0.9; dist = tt => gs.pace * tt * st * kk;
       }
       const trk = c.move === 'track', tx = trk ? gd * dist(t) : 0, tmax = trk ? dist(spec.seconds || 0) : 0;
-      const cover = 1.04 + 2 * 0.35 * Math.max(px / W, py / H) + 2 * 0.35 * tmax / W; // CANVAS.md Gotchas: no edge at depth .35
+      // a tracked walker's feet are planted on the plate's ground only if the plate moves with the walker: depth .9, not .35
+      // (at .35 the ground slides under the feet at 65 % of the walking speed); mist (.6) and foreground (1.5) keep the parallax
+      const pd = trk ? 0.9 : 0.35, cover = 1.04 + 2 * pd * Math.max(px / W, py / H) + 2 * pd * tmax / W; // CANVAS.md Gotchas
       const cam = FK.camera(g, { x: cx + tx, y: cy, zoom, t });
-      cam.layer(0.35, g => {
+      cam.layer(pd, g => {
         if (hasClip) FK.clip(g, spec.id + '_clip', t, { zoom: cover });
         else if (has('_plate')) FK.plate(g, spec.id + '_plate', { cover });
         else placeholderPlate(g, light, seed);
