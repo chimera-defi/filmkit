@@ -54,11 +54,11 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
                                                   "cycles": {}, "clips": {}}, indent=1) + "\n")
     (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json\nFK.vox();\n")
     (d / "art").mkdir(exist_ok=True); paper().save(d / "art/paper.png")
+    kit = pathlib.Path(__file__).resolve().parents[3]; d = d.resolve()
     (d / "README.txt").write_text(f"""vox-map film. Edit story.json (script, map, camera, elements); script.txt is the narration.
- 1. python3 -m filmkit.styles.vox_map.build {d.name} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio, review/sheet.jpg
- 2. bash {d.name}/render.sh                                            out/film.mp4 (parallel chunks)
- 3. bash {d.name}/review/strip.sh                                      timestamped strip
- 4. python3 -m filmkit.cut.audio {d.name}/timeline.json {d.name}/audio/events.json {d.name}/out/track.wav
- 5. ffmpeg -i out/film.mp4 -i out/track.wav -c:v copy -c:a aac out/final.mp4   (not finish.sh: its grade shifts the palette)
+ 1. PYTHONPATH={kit} python3 -m filmkit.styles.vox_map.build {d} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio + out/track.wav, review/sheet.jpg
+ 2. bash {d}/render.sh                                            out/film.mp4 (parallel chunks)
+ 3. bash {d}/review/strip.sh                                      timestamped strip
+ 4. cd {d} && ffmpeg -i out/film.mp4 -i out/track.wav -c:v copy -c:a aac out/final.mp4   (not finish.sh: its grade shifts the palette)
 Cues in story.json: "word", "word#2", "beat:3", seconds, each with an optional +N/-N frames.
 """)
