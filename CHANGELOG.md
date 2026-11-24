@@ -2,6 +2,9 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.5 code painting (unreleased)
+- `filmkit/paint/` (cam, light, texture, ink, finish, scene) and `filmkit image gen|edit|key|finish|paint-scene|crop-review`; `make` review writes `review/crops.jpg`. See docs/PAINT.md.
+
 ## v0.2 one-shot make (2026-11-24)
 - `filmkit new NAME --brief brief.md` writes plan.json, timeline, manifest and a shot file per beat; `filmkit make FILM` runs plan, keys,
   clips, sheet, render, audio, review, report with spend and render caps. New: `filmkit/make.py`, `filmkit/env.py`, helper `auto`,
