@@ -46,6 +46,14 @@ helpers in the film's own `lib/`.
   folder; Natural Earth coasts are approximate. Mux with plain ffmpeg, not `finish.sh` (its grade shifts the palette).
   Notes and known gaps: `docs/styles/vox-map/NOTES.md`.
 
+## Single images and code painting
+- `python3 -m filmkit image gen|edit|key|finish|paint-scene|crop-review`; route choice with cost and speed:
+  `docs/IMAGE_TOOLS.md`. Draft free (ChatGPT batch) or with gpt-image-2; flare only where faces or style must be best.
+- `finish` every frame, generated or coded, so they share one film surface (seed per frame for video).
+- Rigid geometry (rails, walls, vehicles) can be painted in code (`filmkit.paint`, `docs/PAINT.md`) or rendered as a
+  3D prop (`filmkit.model3d`, optional, `docs/SAND3D_ASSESSMENT.md`); anything that deforms stays generated.
+- Before accepting a frame, look at `review/crops.jpg` (1:1 crops) as well as the scaled sheet.
+
 ## Staffing (when an agent team builds a film)
 Measured on earlier films:
 - Spend the strongest model only where taste decides: the plan review, and one seat on the reviewer panel and the blind

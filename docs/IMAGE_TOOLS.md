@@ -14,7 +14,7 @@ Every number below came from a command on our host (12-core Linux, no GPU) or fr
 | keying | `filmkit image key IN OUT [--key ff00ff]` | $0 | 0.69 s at 1536x1024 | clean on a flat key colour | cut-outs from images generated on magenta |
 | local upscale | Pillow `resize(..., Image.LANCZOS)` or ffmpeg `scale=...:flags=lanczos` | $0 | 1.9 s for 2x of 1536x1024 | soft, no new detail | final size only; `finish()` after it hides the softness |
 | finish | `filmkit image finish IN OUT [--seed N]` | $0 | 1.6-1.7 s per 1536x1024 frame | film halation, grain, chroma | any frame, generated or coded; seed per frame for video |
-| code painting | `filmkit image paint-scene NAME OUT [--layers DIR]` ([PAINT.md](PAINT.md)) | $0 | 17-20 s per 2048x1152 plate | exact geometry, deterministic | plates whose perspective must be right and which you want as parallax layers |
+| code painting | `filmkit image paint-scene NAME OUT [--layers DIR]` ([PAINT.md](PAINT.md)) | $0 | 17-21 s and 1.7 GB peak per 2048x1152 plate | exact geometry, deterministic | plates whose perspective must be right and which you want as parallax layers |
 | 3D prop (optional) | `filmkit.model3d` over sand3d ([assessment](SAND3D_ASSESSMENT.md)) | $0, 1 GB install | 1.3-1.6 s per 2048x1152 view | cel-flat, needs the paint pass | rigid props that turn or must sit on a plate's perspective |
 | crop review | `filmkit image crop-review IN OUT` | $0 | 0.35 s for a 2048x1152 frame | — | checking texture and edges at 1:1 before you accept a frame; `make` writes `review/crops.jpg` |
 
