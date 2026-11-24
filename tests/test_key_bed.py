@@ -81,3 +81,10 @@ class OnKeyTest(__import__("unittest").TestCase):
             a = os.path.join(tmp, "a.png"); Image.new("RGB", (64, 64), (10, 10, 10)).save(a)
             with self.assertRaises(ValueError): key(a, os.path.join(tmp, "b.png"))
             key(a, os.path.join(tmp, "b.png"), require=0)                  # cells pass require=0 on purpose
+
+    def test_transparent_background_counts_as_key(self):            # a model answering a keyed ref with alpha
+        from filmkit.cut.key import key, on_key
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.png"); im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); im.paste((200, 90, 30, 255), (20, 20, 44, 44))
+            im.save(a); self.assertGreater(on_key(a), .55)
+            key(a, os.path.join(tmp, "b.png")); self.assertEqual(Image.open(os.path.join(tmp, "b.png")).getpixel((0, 0))[3], 0)

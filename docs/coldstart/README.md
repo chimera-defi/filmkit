@@ -27,3 +27,13 @@ while the camera moves. Character animation (walk cycles, acting) is still hand 
 Run 2's rows 1, 2 and 4 were fixed after the run (plates anchored on the first setting without the character, a clip
 shot's plate paints the clip subject, sprites ask for no base); row 3 (long stages) is covered by progress lines and the
 background hint. Status of every row: `../FRICTION_STATUS.md`.
+
+## Caveats
+- The operator's bar was "a better film than cut 12 in fewer turns". Turns: yes (25 against many sessions). Film: no;
+  judges put it at 3-7 of 10 against cut 12.
+- The control (a re-encode of the fox film) was spotted as a duplicate by every judge, so "control gap 0" says little
+  about judge noise.
+- `gate.py` was written for this proof, on the pattern of `filmkit.review.blind` (shuffled letters, a hidden twin);
+  after run 1 it was changed only so that a judge who returns no score sheet counts as a fail.
+- Run 2 used kit 6b6e4f4. The fixes made after it (R1, R2, R4, K1) were checked by a keys-only live run on
+  `examples/brief.md` (10 of 10 keys clean, $0.204), not by another full cold start; all three render jobs were used.

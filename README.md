@@ -55,6 +55,7 @@ The comparison, with links: [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
 ## Working on the kit
 Build in your own `git worktree`, land with `git merge --no-ff`, add a line to [CHANGELOG.md](CHANGELOG.md).
 Cold-start and earlier friction, each row with its fix or open status: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
-The agent skill `skills/code-animation` points agents at this kit.
+The agent skill `skills/code-animation` points agents at this kit; link it into `~/.claude/skills` (the agent-skills repo's
+`install.sh` does this); `cinematic-grammar` lives in agent-skills itself.
 
 MIT licence ([LICENSE](LICENSE)).

@@ -38,8 +38,16 @@ def setting_of(beat, char):
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
     who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
-    keep = [c.strip() for c in re.split(r",|;|\band\b", beat) if not who & set(re.findall(r"[a-z]+", c.lower()))]
-    return ", ".join(x for x in keep if x) or " ".join(w for w in beat.split() if w.lower().strip(".,") not in who)
+    cl = [" ".join(w for w in c.split() if w.lower().strip(".,!?") not in who) for c in re.split(r",|;|\band\b", beat)]
+    return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
+
+PLACE = r"\b(?:along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+def pose_of(beat, char):
+    """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
+    who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]))
+    c = next((c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))), "")
+    act = " ".join(w for w in re.split(PLACE, c, maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
+    return act.strip() or "standing"
 
 def parse_brief(text):
     kv, beats, rest = {}, [], []
@@ -61,12 +69,13 @@ def parse_brief(text):
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
         h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, char)
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
-        plate = (f"empty background plate, {fr} view, the setting only (no people or characters; added later): {base}"
-                 + (f"; in this shot: {where}" if where and where != base else ""))
-        if cm: plate += f". The clip starts from this frame, so paint its subject in place: {cm[1].strip()}"
+        plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
+                 + (f"{where}; same place and light as: {base}" if where and where != base else base))
+        if cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
+            f". The clip starts from this frame, so paint its subject in place: {cm[1].strip()}"
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
             "plate": plate,
-            "subject": {"prompt": f"{char}, full body, pose for: {b0}", "x": .5, "y": y, "h": h, "motion": "breathe"} if char else None,
+            "subject": {"prompt": f"{char}, full body, pose: {pose_of(b0, char)}", "x": .5, "y": y, "h": h, "motion": "breathe"} if char else None,
             "props": [],
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
             if i in (0, n - 1) else None, "camera": {"move": CYCLE[i % 4], "amount": 1.0},
