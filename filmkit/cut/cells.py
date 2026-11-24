@@ -3,21 +3,36 @@ python -m filmkit.cut.cells sheet.png outdir name --cols 4 --rows 2 [--key ff00f
 Writes outdir/name_0.png .. name_N-1.png (same size, same registration, union-trimmed), ground line removed, and prints
 a manifest 'cycles' entry: {"frames": [...], "fx": .., "fy": .., "stride": px per full cycle (front-paw to rear-paw travel x2)}."""
 import sys, json, pathlib
+import numpy as np
 from PIL import Image
 from . import key as K
 
-def _ground(im):                                   # erase the thin ground line the model likes to draw under the feet
-    a = im.getchannel("A"); w, h = im.size; px = im.load(); ap = a.load()
-    b = a.point(lambda v: 255 if v > 20 else 0).getbbox()
-    for y in range(int(b[3] - 0.06 * (b[3] - b[1])), b[3]):   # bottom rows only: a body row can be as wide as the line
-        run = best = 0
-        for x in range(w): run = run + 1 if ap[x, y] > 20 else 0; best = max(best, run)
-        if best > 0.35 * w:   # one unbroken run, dark or light (feet are separate blobs; the model also draws white lines)
-            for x in range(w): ap[x, y] = 0
+def _longest(m):                                   # longest unbroken True run of each row of a bool array
+    out = []
+    for r in m:
+        d = np.diff(np.concatenate(([0], r.astype(np.int8), [0]))); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
+        out.append(int((en - st).max()) if len(st) else 0)
+    return np.array(out)
+
+def ground_rows(m):
+    """Rows of the thin ground line the model likes to draw under the feet (dark or light; feet are separate blobs): in the bottom
+    6 % of the figure, rows whose longest run is > max(.35 cell width, 1.25 x the widest run above that band), so a wide hem or
+    cape survives and a line sticking out past the figure goes."""
+    ys = np.where(m.any(1))[0]
+    if not len(ys): return []
+    y0, y1 = ys[0], ys[-1] + 1; b = int(y1 - 0.06 * (y1 - y0)); L = _longest(m[y0:y1]); above = L[:max(0, b - y0)]
+    lim = max(.35 * m.shape[1], 1.25 * (above.max() if len(above) else 0))
+    return [y for y in range(b, y1) if L[y - y0] > lim]
+
+def _ground(im):
+    a = im.getchannel("A"); m = np.array(a) > 20; rows = ground_rows(m)
+    if rows: x = np.array(a); x[rows] = 0; a = Image.fromarray(x)
     im.putalpha(a); return im
 
 def feet(im, frac=0.1):                             # x range of opaque pixels in the bottom `frac` of the sprite
-    a = im.getchannel("A"); box = a.point(lambda v: 255 if v > 128 else 0).getbbox(); h0 = int(box[3] - (box[3] - box[1]) * frac)
+    a = im.getchannel("A"); box = a.point(lambda v: 255 if v > 128 else 0).getbbox()
+    if box is None: return 0, im.width
+    h0 = int(box[3] - (box[3] - box[1]) * frac)
     xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
     return min(xs), max(xs)
 
@@ -59,16 +74,16 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
     empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
-    import numpy as np
     im = np.array(K.flat(sheet), float); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
     fig = np.sqrt(((im - [255, 0, 255]) ** 2).sum(2)) > tol
     for r in range(rows):
         for c in range(cols):
-            m = fig[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; n = f"cell {r * cols + c}"
+            m = fig[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw].copy(); n = f"cell {r * cols + c}"; m[ground_rows(m)] = False   # the line goes first
             ys = np.where(m.any(1))[0]
             if m.sum() < 0.002 * m.size: out.append(f"{n} is empty"); hs.append(0); continue
             hs.append(ys[-1] - ys[0] + 1)
-            if m[:, :2].sum() > 2 or m[:, -2:].sum() > 2: out.append(f"{n}: figure touches the cell edge (cut by the grid)")
+            if m[:, :2].sum() > 2 or m[:, -2:].sum() > 2 or m[:2].sum() > 2 or m[-2:].sum() > 2:
+                out.append(f"{n}: figure touches the cell edge (cut by the grid)")
     med = float(np.median([h for h in hs if h] or [0]))
     return out + [f"cell {i}: height {h} vs median {med:.0f}" for i, h in enumerate(hs) if h and abs(h - med) > .25 * med]
 

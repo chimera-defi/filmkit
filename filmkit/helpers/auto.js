@@ -52,27 +52,29 @@
     const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
     const props = (spec.props || []).filter(p => has('_' + p.name));   // extra keyed sprites, art/<id>_<name>.png
     const gait = spec.subject && ['walk', 'run'].includes(spec.subject.motion) ? spec.subject.motion : null;
-    const cyc = gait && (m.cycles || {})[gait];   // cycle art (manifest cycles.walk|run); without it a placeholder travels
-    const assets = ['_plate', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
-      .concat(hasClip ? [spec.id + '_clip'] : []).concat(cyc ? [gait] : []);
-    const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push;
+    const gid = 'gait_' + gait, cyc = gait && (m.cycles || {})[gid];   // cycle art (manifest cycles.gait_walk|gait_run); without it a placeholder travels
+    const assets = ['_plate', '_cast', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
+      .concat(hasClip ? [spec.id + '_clip'] : []).concat(cyc ? [gid] : []);
+    const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push, trk = c.move === 'track';
+    const castShot = !!(spec.clip && spec.clip.cast), pk = castShot && has('_cast') ? '_cast' : has('_plate') ? '_plate' : null; // cast keyframe shows the character
     FK.shot({ id: spec.id, assets, draw(g, t, u) {
       const W = FK.W, H = FK.H, e = FK.ease.inOut3(FK.clamp(u)), [ox, oy, zoom] = mv(e, a);
       const [px, py] = (MAXPAN[c.move] || [0, 0]).map(v => v * a), cx = W / 2 + ox, cy = H / 2 + oy;
       const gs = spec.subject, gd = (gs && gs.dir) || 1; let dist = () => 0, kk = 1;
       if (gait) { // world px walked after tt s: pace cycles/s x stride, in screen px (k scales the cycle art)
-        const fr = cyc && FK.A[gait].frames[0]; kk = fr ? (gs.h * H) / fr.naturalHeight : 1;
-        const st = cyc ? cyc.stride : gs.h * H * 0.9; dist = tt => gs.pace * tt * st * kk;
+        const fr = cyc && FK.A[gid].frames[0]; kk = fr ? (gs.h * H) / fr.naturalHeight : 1;
+        const st = cyc ? cyc.stride : gs.h * H * 0.9; // wide shots: the walker stays in frame (<= .45 W), cadence follows distance so the feet stay planted
+        const pc = trk ? gs.pace : Math.min(gs.pace, 0.45 * W / (spec.seconds * st * kk)); dist = tt => pc * tt * st * kk;
       }
       // track = the anime walk: the walker holds its place on screen (feet below the frame edge, make sets y > 1), the camera
       // pans 160 px x amount in the walking direction and the plate slides by parallax. Following the true walking distance
       // would need ~1600 px of plate per shot (a 2.3x zoom); with the feet out of frame nothing can be seen to slide.
-      const trk = c.move === 'track', tx = trk ? gd * 160 * a * (2 * e - 1) : 0, tmax = trk ? 160 * a : 0;
+      const tx = trk ? gd * 160 * a * (2 * e - 1) : 0, tmax = trk ? 160 * a : 0;
       const pd = 0.35, cover = 1.04 + 2 * pd * Math.max(px / W, py / H, tmax / W); // CANVAS.md Gotchas: no edge at depth .35
       const cam = FK.camera(g, { x: cx + tx, y: cy, zoom, t });
       cam.layer(pd, g => {
         if (hasClip) FK.clip(g, spec.id + '_clip', t, { zoom: cover });
-        else if (has('_plate')) FK.plate(g, spec.id + '_plate', { cover });
+        else if (pk) FK.plate(g, spec.id + pk, { cover });
         else placeholderPlate(g, light, seed);
       });
       if (fxs.includes('mist')) { // twice the frame wide: a pan at depth .6 must not show the band's edge
@@ -88,9 +90,9 @@
           const x = s.x * W + (trk ? tx : gd * dist(t)), y = s.y * H; // tracked: rides with the camera
           if (cyc) {
             const w = FK.rig.walk(dist(t), { n: cyc.n || cyc.frames.length, stride: cyc.stride, s: kk, bob: (gait === 'run' ? 0.025 : 0.012) * s.h * H });
-            const fr = FK.A[gait].frames[w.frame];
+            const fr = FK.A[gid].frames[w.frame];
             FK.shadow(g, x, y, fr.naturalWidth * kk * 0.6, 26, { a: 0.4 }); // the shadow stays on the ground
-            FK.sprite(g, gait, x, y - w.bob, { frame: w.frame, sx: gd * kk, sy: kk, form: FK.LIGHT[light] });
+            FK.sprite(g, gid, x, y - w.bob, { frame: w.frame, sx: gd * kk, sy: kk, form: FK.LIGHT[light] });
           } else placeholderSubject(g, x, y, s.h * H);
         } else if (s) {
           const dir = s.motion === 'drift-left' ? -1 : s.motion === 'drift-right' ? 1 : 0, bob = s.motion === 'bob';

@@ -15,22 +15,24 @@ CYCLE = ["push", "pan-right", "rise", "pull"]
 MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise", "walk", "run"]
 FXS = ["mist", "motes", "petals", "shafts"]
 STYLE = "hand-painted watercolour anime background art, soft light, no text"
+LOOK = "Hand-painted anime watercolour look"
 SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
-          "no ground, no base or platform under the feet, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
+          "no ground, no base or platform under the feet, no shadow, no frame. " + LOOK + ". Subject: ")
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
 CLIP = re.compile(r"(?i)\s*\((clip|veo|video|act)\s*:\s*([^)]+)\)")   # act = the character acts in the clip (cast)
-WALK = re.compile(r"(?i)\b(?:walk\w*|stroll\w*|wander\w*|steps?|strides?)\b")
-RUN = re.compile(r"(?i)\b(?:runs?|running|dash\w*|hurr\w*|races?|racing|chases?)\b")
+WV, RV = r"walk\w*|stroll\w*|wander\w*|strides?", r"runs?|running|dash\w*|hurr\w*|races?|racing|chases?"
+WALK, RUN = re.compile(rf"(?i)\b(?:{WV})\b"), re.compile(rf"(?i)\b(?:{RV})\b")
+LEFT = re.compile(rf"(?i)\b(?:{WV}|{RV})\s+(?:to the\s+)?left(?:ward)?\b")   # "walks left", "runs to the left"; not "walks past the left bank"
 PACE = {"walk": .9, "run": 1.6}                    # gait cycles per second
 CAST = ". Keep the character's face, clothes and colours exactly as in the first frame; natural small movement, hair and cloth move; camera still; no text."
-GAIT = ("{style}. A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
+GAIT = (LOOK + ". A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
         "{g} poses in a grid of 4 columns by 2 rows, reading left to right then top to bottom, one full {what}, each pose "
-        "fully inside its own cell with clear space between cells, same size and same ground line in every cell, plain flat "
+        "fully inside its own cell with clear space between cells, same size, feet on one shared baseline, no ground line drawn, plain flat "
         "solid magenta #ff00ff background, no text, no numbers, no grid lines, no shadows")
 WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the other legs)",
         "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
-TRACK = {"medium": (.75, 1.17), "close": (.9, 1.2)}   # tracked gaits: no planted foot on screen to slide (auto.js track)
+TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
@@ -81,12 +83,13 @@ def parse_brief(text):
         h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, char); pose = pose_of(b0, char)
         act = bool(cm and char and cm[1].lower() == "act")   # a cast clip carries the character: no subject sprite
         gait = None if act or not char else "run" if RUN.search(pose) else "walk" if WALK.search(pose) else None
-        d = -1 if gait and re.search(r"(?i)\bleft(?:ward)?\b", b0) else 1
-        if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: waist-up, the feet below the frame edge
+        d = -1 if gait and LEFT.search(b0) else 1
+        if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
                  + (f"{where}; same place and light as: {base}" if where and where != base else base))
-        if act: plate = f"{fr} view: {where or base}; {char}, {pose}; same place and light as: {base}"   # a keyframe WITH the character
+        cw = "" if len(set(where.lower().split()) & set(pose.lower().split())) > len(where.split()) / 2 else where   # where = the action, not a place
+        if act: plate = f"{fr} view: {cw or base}; {char}, {pose}; same place and light as: {base}"   # a keyframe WITH the character
         elif cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
             f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
@@ -120,6 +123,9 @@ def check_plan(p):
         if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
         for x in [s.get("subject")] + list(s.get("props") or []):
             if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
+        if any(x.get("motion") in PACE for x in s.get("props") or []): e.append(f"{i}: motion walk or run is for the subject only, not props")
+        if not p.get("character") and ((s.get("subject") or {}).get("motion") in PACE or (s.get("clip") or {}).get("cast")):
+            e.append(f"{i}: a walk or run subject, or a cast clip, needs plan `character` (the sheet and keyframe are drawn from it)")
         if any(x and x.get("motion") in ("walk", "run") and not x.get("pace", 0) > 0 for x in [s.get("subject")]):
             e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
         if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
@@ -163,15 +169,17 @@ def gait_cycle(gen, f, g, p):
     half-frames); one retry with the margin stressed, then an error naming the problem."""
     from .cut import cells
     art, char = f / "art", f / "art/char.png"
+    char_ = re.sub(r"(?i)^(?:a|an|the)\s+", "", p["character"]); msgs = []
     for tag in (f"gait_{g}_sheet", f"gait_{g}_sheet2"):
         sh = art / f"{tag}.png"
         if not sh.exists():
-            pr = GAIT.format(style=p["style"], g=g, char=p["character"], what=WHAT[g]) + (
+            pr = GAIT.format(g=g, char=char_, what=WHAT[g]) + (
                 ". Each pose fully inside its own cell: leave wide empty magenta margins, no figure touching a cell edge" if tag.endswith("2") else "")
             gen.image(tag, pr, refs=[char] if char.exists() else [], size="16:9")
         bad = ([] if on_key(sh) >= .4 else ["not on magenta"]) + cells.grid_ok(sh, 4, 2)
         if not bad: break
-    if bad: raise RuntimeError(f"{g} sheet {sh.name}: " + "; ".join(bad) + f"; delete it and re-run `make --only keys`")
+        msgs.append(f"{sh.name}: " + ", ".join(bad))
+    if bad: raise RuntimeError(f"{g} sheets failed ({'; '.join(msgs)}); delete them and re-run `make --only keys`")
     r = cells.build(sh, art / f"gait_{g}", g, 4, 2)      # frames relative to the film dir, as the manifest wants them
     return {"frames": [str(P(x).relative_to(f)) for x in r["frames"]], "fx": r["fx"], "fy": r["fy"], "stride": r["stride"], "n": len(r["frames"])}
 
@@ -180,14 +188,16 @@ def s_keys(f, p, o):
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     if p.get("character") and not char.exists():
         gen.image("char", SPRITE + f"{p['character']}, full body, side view", size="1:1")
-    cast = {f"{s['id']}_plate" for s in p["shots"] if (s.get("clip") or {}).get("cast")}   # plates that must show the character
+    gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
     for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject")} & set(PACE)) if p.get("character") else []:
-        fr = m["cycles"].get(g, {}).get("frames")
-        if not (fr and all((f / x).exists() for x in fr)): m["cycles"][g] = gait_cycle(gen, f, g, p)
+        fr = m["cycles"].get(f"gait_{g}", {}).get("frames")
+        if not (fr and all((f / x).exists() for x in fr)):
+            try: m["cycles"][f"gait_{g}"] = gait_cycle(gen, f, g, p)
+            except Exception as x: gerrs.append(str(x))
     def one(tag, prompt, size, keyed=False):
         if (art / f"{tag}.png").exists(): return
         if keyed: [(art / f"{tag}_raw{x}.png").unlink(missing_ok=True) for x in ("", "2")]       # a deleted keyed png means: generate it again
-        refs = [char] if char.exists() and (tag.endswith("_subj") or tag in cast) else []
+        refs = [char] if char.exists() and tag.endswith(("_subj", "_cast")) else []
         if not keyed: gen.image(tag, prompt + ", " + style, refs=refs, size=size); return print(f"  [keys] {tag} done", flush=True)
         raw = gen.image(tag + "_raw", SPRITE + prompt, refs=refs, size=size)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
@@ -196,17 +206,18 @@ def s_keys(f, p, o):
         key(raw, art / f"{tag}.png"); print(f"  [keys] {tag} done", flush=True)
     jobs = []
     for s in p["shots"]:   # a gait subject has no sprite job: its frames are the cycle
-        jobs.append((f"{s['id']}_plate", s["plate"], "16:9", False))
+        cast = (s.get("clip") or {}).get("cast")   # a cast clip starts from a keyframe WITH the character: its own tag, made from char.png
+        jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", s["plate"], "16:9", False))
         if s.get("subject") and s["subject"].get("motion") not in PACE: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
         for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
     todo = sum(not (art / f"{j[0]}.png").exists() for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
     with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
-    errs = [str(x.exception()) for x in futs if x.exception()]
+    errs = gerrs + [str(x.exception()) for x in futs if x.exception()]
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
-            sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|fg)$", tag)
+            sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|cast|fg)$", tag)
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     W(f / "manifest.json", m); sheet_keys(f)
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
@@ -226,9 +237,9 @@ def sheet_keys(f):
 def s_clips(f, p, o):
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
     for s in (s for s in p["shots"] if s.get("clip")):
-        tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_plate.png"; dest = f / "art" / f"{tag}.mp4"
+        tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
         if not dest.exists():
-            if not plate.exists(): return False, f"{s['id']}: no plate yet; run `make --only keys` first"
+            if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             if video_cost(f / "cost.log") + 0.14 > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, seconds=s["clip"].get("seconds", 4), est=0.14); n += 1

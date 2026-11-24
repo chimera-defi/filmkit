@@ -82,10 +82,78 @@ class Plan(unittest.TestCase):
             sheet(tmp + "/g.png"); self.assertEqual(cells.grid_ok(tmp + "/g.png"), [])
             d = film(tmp, "title: T\nseconds: 8\ncharacter: a girl\n- Wide: a valley\n- The girl walks along the bridge\n"); FakeGen.calls.clear()
             with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
-            c = json.loads((d / "manifest.json").read_text())["cycles"]["walk"]
+            c = json.loads((d / "manifest.json").read_text())["cycles"]["gait_walk"]
             self.assertEqual(len(c["frames"]), 8); self.assertEqual(c["n"], 8); self.assertGreater(c["stride"], 0)
             self.assertTrue(all((d / x).is_file() and not x.startswith("/") for x in c["frames"]))
             self.assertNotIn("s2_subj_raw", [x[0] for x in FakeGen.calls]); self.assertIn("gait_walk_sheet", [x[0] for x in FakeGen.calls])
+
+    def test_gait_detection_and_plan_checks(self):
+        def sh(beat):
+            return make.parse_brief(f"character: a small girl\n- Wide: a valley\n- {beat}\n")["shots"][1]["subject"]
+        for beat, d in [("She walks left along the bridge", -1), ("She runs to the left", -1), ("She walks leftward", -1), ("She walks past the left bank", 1), ("She walks along the bridge", 1)]:
+            self.assertEqual(sh(beat)["dir"], d, beat)
+        self.assertEqual(sh("She climbs the steps")["motion"], "breathe"); self.assertNotIn("dir", sh("She climbs the steps"))
+        self.assertEqual(sh("She runs to the left")["motion"], "run")
+        P = make.parse_brief("character: a small girl\n- Wide: a valley\n- She walks along the bridge\n- Close: she lifts the lantern (act: lifts it)\n")
+        self.assertEqual(make.check_plan(P), [])
+        P["shots"][0]["props"] = [{"name": "bird", "motion": "walk", "pace": 1}]; self.assertIn("subject only", make.check_plan(P)[0]); P["shots"][0]["props"] = []
+        del P["character"]; e = " ".join(make.check_plan(P)); self.assertIn("needs plan `character`", e)
+        self.assertEqual(sum("needs plan" in x for x in make.check_plan(P)), 2)
+        P2 = make.parse_brief("character: a small girl\n- Wide: a valley\n- Close: she lifts the lantern (act: lifts it)\n")
+        self.assertNotIn("lifts the lantern", P2["shots"][1]["plate"].split(";")[0])      # where = the action: the plate uses the base place
+        self.assertTrue(P2["shots"][1]["plate"].startswith("close view: a valley"))
+
+    def test_gait_prompt_ground_line_and_sheet_failures(self):
+        from PIL import ImageDraw
+        def sheet(path, line=False, bad=False):
+            im = Image.new("RGB", (800, 400), (255, 0, 255)); d = ImageDraw.Draw(im)
+            for i in range(8):
+                x, y = i % 4 * 200 + 100, i // 4 * 200 + 100; d.ellipse([x - 40 - (100 if bad and i == 1 else 0), y - 60, x + 40, y + 70], fill=(60, 40, 40))
+                if line: d.rectangle([x - 90, y + 70, x + 90, y + 72], fill=(245, 245, 245))   # ground line below the feet
+            im.save(path)
+        from filmkit.cut import cells
+        with tempfile.TemporaryDirectory() as tmp:
+            sheet(tmp + "/l.png", line=True); self.assertEqual(cells.grid_ok(tmp + "/l.png"), [])      # the line is erased before the edge test
+        mode = {"first": "line", "both": "bad"}
+        class G(FakeGen):
+            def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                FakeGen.calls.append((tag, prompt, [str(r) for r in refs]))
+                if "sheet" in tag:
+                    sheet(self.out / f"{tag}.png", bad=mode["cur"] == "both" or (mode["cur"] == "retry" and not tag.endswith("2"))); return self.out / f"{tag}.png"
+                return super().image(tag, prompt, refs, size)
+        B = "title: T\nseconds: 8\ncharacter: a small girl\n- Wide: a valley\n- The girl walks along the bridge\n- Close: she lifts the lantern (act: lifts it)\n"
+        for cur in ("retry", "both"):
+            mode["cur"] = cur
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", G):
+                d = film(tmp, B); FakeGen.calls.clear()
+                with redirect_stdout(io.StringIO()): rc = make.main([str(d), "--only", "keys"])
+                pr = [c[1] for c in FakeGen.calls if c[0] == "gait_walk_sheet"][0]
+                self.assertTrue(pr.startswith("Hand-painted anime watercolour look")); self.assertNotIn("background art", pr)
+                self.assertIn("the same small girl", pr); self.assertIn("no ground line drawn", pr); self.assertNotIn("same ground line", pr)
+                tags = [c[0] for c in FakeGen.calls]; m = json.loads((d / "manifest.json").read_text())
+                if cur == "retry":
+                    self.assertEqual(rc, 0); self.assertIn("gait_walk_sheet2", tags); self.assertIn("gait_walk", m["cycles"]); self.assertEqual(len(m["cycles"]["gait_walk"]["frames"]), 8)
+                else:
+                    self.assertNotEqual(rc, 0); self.assertNotIn("gait_walk", m["cycles"]); self.assertIn("s1_plate", m["images"]); self.assertIn("s3_cast", m["images"])
+                    self.assertTrue((d / "art/s1_plate.png").is_file()); self.assertTrue((d / "art/char.png").is_file())
+                    ok, msg = make.s_keys(d, make.load_plan(d), None); self.assertFalse(ok)
+                    self.assertIn("gait_walk_sheet.png", msg); self.assertIn("gait_walk_sheet2.png", msg)
+
+    def test_cast_plate_tag_refs_clip_suffix_and_free_rerun(self):
+        B = "title: T\nseconds: 8\ncharacter: a small girl\n- Wide: a valley\n- Close: she lifts the lantern (act: lifts it)\n"
+        vids = []
+        class G(FakeGen):
+            def video(self, tag, prompt, image=None, **k): vids.append((tag, prompt, str(image))); (self.out / f"{tag}.mp4").write_bytes(b"x")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", G), mock.patch.object(make.pops, "probe", return_value=(0, 0, 24.0)):
+            d = film(tmp, B); FakeGen.calls.clear()
+            with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
+            c = [x for x in FakeGen.calls if x[0] == "s2_cast"][0]; self.assertTrue(c[2][0].endswith("char.png"))
+            self.assertNotIn("s2_plate", [x[0] for x in FakeGen.calls]); self.assertTrue((d / "art/s2_cast.png").is_file())
+            n = len(FakeGen.calls)
+            with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
+            self.assertEqual(len(FakeGen.calls), n)                                  # a re-run of keys makes no paid call
+            ok, msg = make.s_clips(d, make.load_plan(d), None); self.assertTrue(ok, msg)
+            self.assertEqual(vids[0][0], "s2_clip"); self.assertTrue(vids[0][2].endswith("s2_cast.png")); self.assertTrue(vids[0][1].endswith(make.CAST))
 
     def test_plan_stage_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
