@@ -91,9 +91,9 @@ class Gen:
         if tid is None:                                     # a resumed task is already paid: no cap gates
             try:
                 spent = total_cost(self.log) if self.log.exists() else 0.0
-                if self.cap is not None and spent + est > self.cap:
+                if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                     raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
-                if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video:
+                if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video + 1e-9:
                     raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
             except BaseException: mark.unlink(missing_ok=True); raise
         done = False                                        # marker stays on timeout/interrupt: the task is live

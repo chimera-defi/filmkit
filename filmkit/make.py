@@ -381,6 +381,8 @@ def main(argv=None):
     ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
+    if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
+        stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
     if not (f / "plan.json").exists(): sys.exit(f"{f}/plan.json missing: python3 -m filmkit new NAME --brief brief.md")
     need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
     need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []

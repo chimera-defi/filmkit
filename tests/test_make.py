@@ -339,6 +339,13 @@ class Gen(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "video cap"):
                 gn.video("v", "p", image="x.png", model="veo3.1-fast")
 
+    def test_cap_float_sum_not_refused(self):                    # run 4: 3 x 0.14 = 0.42000000000000004 > 0.42
+        with tempfile.TemporaryDirectory() as tmp:
+            gn = genmod.Gen(provider=self.Prov(), out=tmp, cap_video=0.42)
+            (pathlib.Path(tmp) / "cost.log").write_text("a\tveo3.1-fast\t0.14\tdone\nb\tveo3.1-fast\t0.14\tdone\n")
+            try: gn.video("v", "p", image="x.png", model="veo3.1-fast", est=0.14)
+            except Exception as e: self.assertNotIn("cap", str(e))
+
 class Tiles(unittest.TestCase):
     def test_small_tile_one_frame(self):
         with tempfile.TemporaryDirectory() as tmp:
