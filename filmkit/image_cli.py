@@ -1,27 +1,51 @@
 """python3 -m filmkit image <cmd>: gen PROMPT OUT [--route chatgpt|gpt-image-2|flare] [--ref R]... | edit IN PROMPT OUT [--model M]
 | key IN OUT [--key ff00ff] | finish IN OUT [--seed N] [--strength S] | paint-scene NAME OUT [--seed N] [--layers DIR]
 | crop-review IN OUT [--n 3] [--size 600x450]"""
-import argparse, pathlib, sys
+import argparse, pathlib, re, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
 
 ROUTES = {"gpt-image-2": "gpt-image-2", "flare": "gpt-image-2.6-flare"}   # names in gen/models.json
 
+def _die(msg): print(f"filmkit image: error: {msg}", file=sys.stderr); sys.exit(2)
+def _need(path):
+    if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
+def _save(im, out):                                   # format follows the extension (a .jpg name never holds PNG bytes)
+    out = pathlib.Path(out); jpg = out.suffix.lower() in (".jpg", ".jpeg")
+    im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(out, **({"quality": 92} if jpg else {})); return out
+def _size(text):
+    m = re.fullmatch(r"(\d+)[xX](\d+)", text)
+    if not m or not int(m[1]) or not int(m[2]): _die(f"--size must look like 600x450, got {text!r}")
+    return int(m[1]), int(m[2])
+
 def crop_review(src, dst, n=3, size=(600, 450)):
-    """Sheet: the full frame scaled, then n 1:1 crops at the most detailed, brightest and darkest regions (deterministic)."""
+    """Sheet: the full frame scaled, then up to n (1..3) 1:1 crops at the most detailed, brightest and darkest regions (deterministic;
+    crops come from a half-overlapping grid, and a region is never shown twice, so small frames give fewer crops)."""
     im = Image.open(src).convert("RGB"); a = np.asarray(im, np.float32).mean(-1); cw, ch = min(size[0], im.width), min(size[1], im.height)
-    gx, gy = max(1, im.width // cw), max(1, im.height // ch)
-    cells = [(a[j * ch:(j + 1) * ch, i * cw:(i + 1) * cw]) for j in range(gy) for i in range(gx)]; pos = [(i * cw, j * ch) for j in range(gy) for i in range(gx)]
-    score = {"detail": [np.abs(np.diff(c, axis=1)).mean() + np.abs(np.diff(c, axis=0)).mean() for c in cells], "brightest": [c.mean() for c in cells], "darkest": [-c.mean() for c in cells]}
-    picks, used = [], set()
-    for name in list(score)[:max(1, n)]:
-        i = next(i for i in np.argsort(score[name])[::-1] if i not in used); used.add(i); picks.append((name, pos[i]))
+    ax = lambda full, c: sorted({*range(0, full - c + 1, max(1, c // 2)), full - c})
+    pos = [(x, y) for y in ax(im.height, ch) for x in ax(im.width, cw)]; cells = [a[y:y + ch, x:x + cw] for x, y in pos]
+    score = {"detail": [np.abs(np.diff(c, axis=1)).mean() + np.abs(np.diff(c, axis=0)).mean() if c.size > 2 else 0 for c in cells], "brightest": [c.mean() for c in cells], "darkest": [-c.mean() for c in cells]}
+    picks, used = [], []
+    for name in list(score)[:min(3, max(1, n))]:
+        i = next((i for i in np.argsort(score[name], kind="stable")[::-1] if all(abs(pos[i][0] - u[0]) >= cw or abs(pos[i][1] - u[1]) >= ch for u in used)), None)
+        if i is not None: used.append(pos[i]); picks.append((name, pos[i]))
     full = im.copy(); full.thumbnail((cw * len(picks), ch * 2)); sheet = Image.new("RGB", (cw * len(picks), full.height + ch + 40), (20, 20, 20)); sheet.paste(full, (0, 0))
     d = ImageDraw.Draw(sheet); d.text((6, 4), f"full frame {im.width}x{im.height}", fill=(255, 255, 0))
     for k, (name, (x, y)) in enumerate(picks):
         sheet.paste(im.crop((x, y, x + cw, y + ch)), (k * cw, full.height + 20)); d.text((k * cw + 6, full.height + 4), f"{name} 1:1 @ {x},{y}", fill=(255, 255, 0))
         d.rectangle([x * full.width / im.width, y * full.height / im.height, (x + cw) * full.width / im.width, (y + ch) * full.height / im.height], outline=(255, 255, 0))
-    sheet.save(dst, quality=90); return sheet.size
+    _save(sheet, dst); return sheet.size
+
+def _chatgpt(o, out):                                 # the chatgpt route drives the operator's Chrome via gen/chatgpt.py (one request, refs attached)
+    from .gen import chatgpt
+    name = re.sub(r"[^\w.-]", "-", out.stem) or "image"; prompt = " ".join(o.prompt.replace("[attach", "(attach").split())
+    refs = f" [attach {' '.join(str(pathlib.Path(r).resolve()) for r in o.ref)}]" if o.ref else ""
+    with tempfile.TemporaryDirectory() as t:
+        req = pathlib.Path(t, "req.txt"); req.write_text(f"Generate one image.\n{name}: {prompt}{refs}\n"); out.parent.mkdir(parents=True, exist_ok=True)
+        chatgpt.main([str(req), "--out", str(out.parent)])
+    got = out.parent / f"{name}.png"
+    if not got.is_file(): _die(f"chatgpt route produced no {got.name} (see messages above)")
+    return got
 
 def main(a=None):
     ap = argparse.ArgumentParser(prog="filmkit image", description=__doc__); sp = ap.add_subparsers(dest="cmd", required=True)
@@ -30,25 +54,31 @@ def main(a=None):
     k = sp.add_parser("key"); k.add_argument("src"); k.add_argument("out"); k.add_argument("--key", default="ff00ff")
     f = sp.add_parser("finish"); f.add_argument("src"); f.add_argument("out"); f.add_argument("--seed", type=int, default=0); f.add_argument("--strength", type=float, default=1.0)
     p = sp.add_parser("paint-scene"); p.add_argument("name"); p.add_argument("out"); p.add_argument("--seed", type=int, default=1); p.add_argument("--layers")
-    c = sp.add_parser("crop-review"); c.add_argument("src"); c.add_argument("out"); c.add_argument("--n", type=int, default=3); c.add_argument("--size", default="600x450")
+    c = sp.add_parser("crop-review"); c.add_argument("src"); c.add_argument("out"); c.add_argument("--n", type=int, default=3, choices=[1, 2, 3]); c.add_argument("--size", default="600x450")
     o = ap.parse_args(a)
-    if o.cmd in ("gen", "edit"):
+    if o.cmd in ("edit", "key", "finish", "crop-review"): _need(o.src)
+    for r in getattr(o, "ref", []): _need(r)
+    if o.cmd == "crop-review": size = _size(o.size)
+    if o.cmd == "gen" or o.cmd == "edit":
         from .gen.gen import Gen
         out = pathlib.Path(o.out)
-        if o.cmd == "gen" and o.route == "chatgpt":
-            sys.exit("chatgpt route: write a REQUESTS file and run `python3 -m filmkit.gen.chatgpt REQUESTS --out DIR` (it drives the operator's Chrome)")
-        model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference (no separate edit endpoint in gen.py)
-        p = Gen(out=out.parent).image(out.stem, o.prompt, refs=refs, model=model); p.replace(out) if p != out else None; print(out)
+        if o.cmd == "gen" and o.route == "chatgpt": p = _chatgpt(o, out)
+        else:
+            model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference (no separate edit endpoint in gen.py)
+            p = Gen(out=out.parent).image(out.stem, o.prompt, refs=refs, model=model)
+        if p != out: _save(Image.open(p), out)
+        print(out)
     elif o.cmd == "key":
         from .cut.key import key; print(key(o.src, o.out, key=o.key))
     elif o.cmd == "finish":
-        from .paint.finish import finish; finish(Image.open(o.src).convert("RGB"), o.seed, o.strength).save(o.out); print(o.out)
+        from .paint.finish import finish; _save(finish(Image.open(o.src), o.seed, o.strength), o.out); print(o.out)
     elif o.cmd == "paint-scene":
-        from .paint.scene import paint_scene
+        from .paint.scene import paint_scene, SCENES
+        if o.name not in SCENES: _die(f"unknown scene {o.name!r}; have {sorted(SCENES)}")
         r = paint_scene(o.name, seed=o.seed); r.image.save(o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
         if o.layers:
             d = pathlib.Path(o.layers); d.mkdir(parents=True, exist_ok=True)
             for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
     else:
-        print(crop_review(o.src, o.out, o.n, tuple(int(x) for x in o.size.lower().split("x"))))
+        print(crop_review(o.src, o.out, o.n, size))
     return 0

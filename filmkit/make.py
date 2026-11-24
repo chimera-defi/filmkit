@@ -323,9 +323,13 @@ def s_review(f, p, o):
     chk.append(("spend", img + vid <= c["total"] and vid <= c["video"],
                 f"${img + vid:.3f} of ${c['total']}, video ${vid:.3f} of ${c['video']}"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
-        fr = f / "review/mid.png"; run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", fr], f)
+        fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
+        r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", fr], f)
+        if r.returncode or not fr.exists(): raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
         from .image_cli import crop_review; crop_review(fr, f / "review/crops.jpg")
-    except Exception: pass                     # a review extra, never a failure
+        chk.append(("crop-review", True, "review/crops.jpg"))
+    except Exception as e:                     # a review extra, never a failure: the reason lands in checks.json
+        chk.append(("crop-review", True, f"skipped: {type(e).__name__}: {e}"[:200]))
     W(f / "review/checks.json", chk)
     return True, "; ".join(f"{n} {'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
 

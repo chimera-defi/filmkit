@@ -1,7 +1,6 @@
 """Tapered cel ink (drawn at 2x, Lanczos-reduced) and disc bokeh."""
 import numpy as np
 from PIL import Image, ImageDraw
-from .texture import _res
 
 def catmull_rom(pts, n=10):
     p = np.asarray(pts, float)

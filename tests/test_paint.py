@@ -35,6 +35,34 @@ class Paint(unittest.TestCase):
             self.assertEqual(image_cli.crop_review(src, pathlib.Path(d, "c.jpg"), 3, (600, 450))[0], 1800); self.assertTrue(pathlib.Path(d, "c.jpg").exists())
         for sub in ("gen", "edit", "key", "finish", "paint-scene", "crop-review"):
             r = subprocess.run([sys.executable, "-m", "filmkit", "image", sub, "-h"], capture_output=True, text=True); self.assertEqual(r.returncode, 0, r.stderr)
+    def test_finish_modes_and_tiny_strength(self):
+        base = Image.fromarray((np.random.default_rng(2).random((60, 80, 3)) * 255).astype(np.uint8))
+        for m in ("L", "P", "LA", "I;16", "RGBA"):
+            im = base.convert("L").convert("I;16") if m == "I;16" else base.convert(m)
+            o = finish.finish(im, 1); self.assertEqual((o.mode, o.size), (im.mode, im.size), m)
+        bright = Image.new("RGB", (80, 60), (235, 225, 215)); o = np.asarray(finish.finish(bright, 1, .02), float) - np.asarray(bright, float)
+        self.assertLess(np.abs(o).max(), 3)
+    def test_crop_review_small_inputs(self):
+        with tempfile.TemporaryDirectory() as d:
+            for w, h in ((1280, 720), (160, 90)):
+                src = pathlib.Path(d, "a.png"); Image.fromarray((np.random.default_rng(1).random((h, w, 3)) * 255).astype(np.uint8)).save(src)
+                self.assertGreater(image_cli.crop_review(src, pathlib.Path(d, "c.jpg"), 3, (600, 450))[0], 0)
+    def test_cli_errors_alpha_jpg_chatgpt(self):
+        run = lambda *a: subprocess.run([sys.executable, "-m", "filmkit", "image", *a], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as d:
+            a, o = pathlib.Path(d, "a.png"), pathlib.Path(d, "o.png"); Image.new("RGBA", (64, 48), (200, 100, 50, 90)).save(a)
+            self.assertEqual(run("finish", str(a), str(o)).returncode, 0); r = Image.open(o); self.assertEqual(r.mode, "RGBA"); self.assertEqual(set(np.asarray(r)[..., 3].ravel()), {90})
+            for args in (("finish", d + "/nope.png", str(o)), ("paint-scene", "nonesuch", str(o)), ("crop-review", str(a), str(o), "--size", "big")):
+                r = run(*args); self.assertEqual(r.returncode, 2, args); self.assertNotIn("Traceback", r.stderr); self.assertEqual(len(r.stderr.strip().splitlines()), 1)
+            self.assertEqual(run("crop-review", str(a), str(o), "--n", "5").returncode, 2)
+            j = pathlib.Path(d, "o.jpg"); image_cli._save(Image.new("RGBA", (8, 8), (1, 2, 3, 4)), j); self.assertEqual(j.read_bytes()[:2], b"\xff\xd8")
+            from unittest import mock
+            def fake(argv):                                    # stands in for the Chrome worker: no live call
+                req = pathlib.Path(argv[0]).read_text(); name = req.splitlines()[1].split(":")[0]; self.assertIn("[attach", req)
+                Image.new("RGB", (8, 8), (9, 9, 9)).save(pathlib.Path(argv[2], name + ".png"))
+            with mock.patch("filmkit.gen.chatgpt.main", fake):
+                self.assertEqual(image_cli.main(["gen", "a fox", d + "/fox.jpg", "--route", "chatgpt", "--ref", str(a)]), 0)
+            self.assertEqual(pathlib.Path(d, "fox.jpg").read_bytes()[:2], b"\xff\xd8")
 
 if __name__ == "__main__": unittest.main()
 

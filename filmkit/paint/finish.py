@@ -2,7 +2,7 @@
 yiq=1, tape=1): each step takes a 0..1+ multiplier on top of `strength` (0 = off). PIL images and float arrays (0..1) in, same type out."""
 import numpy as np
 from PIL import Image
-from .texture import gblur, _res
+from .texture import gblur
 
 LUM = np.array([.2126, .7152, .0722], np.float32)
 
@@ -15,9 +15,21 @@ def _hblur(a, sigma):                                  # horizontal Gaussian, re
     p = np.pad(a, ((0, 0), (r, r)), mode="reflect"); return sum(k[i] * p[:, i:i + a.shape[1]] for i in range(2 * r + 1))
 
 def finish(img, seed=0, strength=1.0, **opt):
+    """Any PIL mode (L, LA, P, I;16 ... are processed as RGB(A) and converted back) or uint8/float RGB, RGBA or gray array."""
     if strength <= 0: return img
-    pil = isinstance(img, Image.Image); src = np.asarray(img)
-    a = src.astype(np.float32) / (255 if src.dtype == np.uint8 else 1)
+    if isinstance(img, Image.Image):
+        m = img.mode
+        if m in ("I;16", "I"):
+            g = np.asarray(img, np.float32) / 65535; o = _fin(np.stack([g] * 3, -1), seed, strength, opt)[..., 0] * 65535
+            return Image.fromarray(np.round(o).astype(np.uint16)) if m == "I;16" else Image.fromarray(np.round(o).astype(np.int32))
+        im = img if m in ("RGB", "RGBA") else img.convert("RGBA" if m in ("LA", "PA", "La", "RGBa") or "transparency" in img.info else "RGB")
+        r = Image.fromarray(np.round(_fin(np.asarray(im).astype(np.float32) / 255, seed, strength, opt) * 255).astype(np.uint8), im.mode)
+        return r if m == im.mode else r.convert(m)
+    src = np.asarray(img); a = src.astype(np.float32) / (255 if src.dtype == np.uint8 else 1)
+    o = _fin(a[..., None].repeat(3, -1) if a.ndim == 2 else a, seed, strength, opt); o = o[..., 0] if a.ndim == 2 else o
+    return np.round(o * 255).astype(np.uint8) if src.dtype == np.uint8 else o.astype(np.float32)
+
+def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1 -> same, clipped
     alpha = a[..., 3:] if a.shape[-1] == 4 else None; x = a[..., :3].copy(); h, w, _ = x.shape; k = w / 2048
     o = {n: opt.get(n, 1) * strength for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
     if o["halation"] > 0:                                                                # 1 halation: warm bloom off highlights
@@ -29,7 +41,7 @@ def finish(img, seed=0, strength=1.0, **opt):
         x = x * (1 - .22 * o["ca"] * r2 ** 1.3)[..., None]
     if o["tone"] > 0:                                                                    # 3 black lift + C1 tanh shoulder
         lift = .02 * o["tone"]; x = lift * np.array([.9, 1, 1.25], np.float32) + (1 - lift) * x; kn, ce = .80, .965
-        x = np.where(x > kn, kn + (ce - kn) * np.tanh((x - kn) / (ce - kn)), x)
+        x = x + min(o["tone"], 1) * (np.where(x > kn, kn + (ce - kn) * np.tanh((x - kn) / (ce - kn)), x) - x)
     if o["grain"] > 0:                                                                   # 4 clumped grain, strongest in shadows
         n = gblur(rng.standard_normal((h, w)).astype(np.float32), .7); n /= n.std() + 1e-6; lum = np.clip(x @ LUM, 0, 1)
         env = np.clip(1.12 - .95 * lum ** 1.55, .12, 1.12); x = x + (n * env * .017 * o["grain"])[..., None] * np.array([1, 1, 1.1], np.float32)
@@ -42,6 +54,4 @@ def finish(img, seed=0, strength=1.0, **opt):
         left, right = np.roll(x, 1, 1), np.roll(x, -1, 1); left[:, 0], right[:, -1] = x[:, 0], x[:, -1]
         x = np.where((s > 0)[:, None, None], x + (left - x) * np.abs(s)[:, None, None], x + (right - x) * np.abs(s)[:, None, None])
         x = x * (1 - .008 * min(o["tape"], 1) * (np.arange(h) % 2))[:, None, None]
-    x = np.clip(x, 0, 1); out = x if alpha is None else np.concatenate([x, alpha], -1)
-    if pil: return Image.fromarray(np.round(out * 255).astype(np.uint8), img.mode)
-    return np.round(out * 255).astype(np.uint8) if src.dtype == np.uint8 else out.astype(np.float32)
+    x = np.clip(x, 0, 1); return x if alpha is None else np.concatenate([x, alpha], -1)
