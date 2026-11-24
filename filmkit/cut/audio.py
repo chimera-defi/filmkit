@@ -1,5 +1,5 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
-events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
+events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
 import math, random, struct, sys, wave
 from .. import timeline
 SR = 44100
@@ -13,8 +13,24 @@ def bed(kind, dur, seed=1):
         out.append(lp * sw * min(1, t, dur - t) * (6 if kind == "wind" else 3))
     return out
 
+def vox(kind, dur, seed=1):
+    """vox-map paper sounds: slap (thump + paper burst), scratch/scribble (band-passed noise, fluttering), tick, whoosh"""
+    n = int(SR * dur); r = random.Random(seed); a = b = 0.0; out = []
+    for i in range(n):
+        t = i / SR; x = r.uniform(-1, 1); p = t / dur; a += .35 * (x - a); b += .04 * (x - b)
+        if kind == "slap": v = math.sin(2 * math.pi * (140 - 80 * p) * t) + .7 * (a - b) * math.exp(-30 * t); e = math.exp(-14 * p)
+        elif kind == "tick": v = (a - b) * 2 + math.sin(2 * math.pi * 1800 * t); e = math.exp(-60 * t)
+        elif kind == "whoosh":
+            c = .02 + .3 * math.sin(math.pi * p); b += (c - .04) * (x - b); v = b * 2.2; e = math.sin(math.pi * p) ** 2
+        else:  # scratch, scribble: wavering strokes
+            f = 40 if kind == "scratch" else 9 + 6 * math.sin(2 * math.pi * 3 * t)
+            v = (a - b) * 2.5 * (.55 + .45 * math.sin(2 * math.pi * f * t)); e = min(1, t * 80, (dur - t) * 40)
+        out.append(v * e * .5)
+    return out
+
 def synth(kind, dur, seed=1):
     if kind in ("wind", "river"): return bed(kind, dur, seed)
+    if kind in ("slap", "scratch", "tick", "scribble", "whoosh"): return vox(kind, dur, seed)
     n = int(SR * dur); r = random.Random(seed); out = []
     for i in range(n):
         t = i / SR; env = math.exp(-5 * t / dur) * min(1, t * 200)

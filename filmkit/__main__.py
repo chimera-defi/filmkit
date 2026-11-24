@@ -1,4 +1,4 @@
-"""python -m filmkit new NAME [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
+"""python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]: brief to film.
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
@@ -9,18 +9,23 @@ import argparse, json, pathlib, sys
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
 
-def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None):
+def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, script=None):
     d = pathlib.Path(name)
     if d.exists() and any(d.iterdir()):
         sys.exit(f"{d} exists and is not empty")
     for src in sorted(TEMPLATE.rglob("*")):
-        if src.is_dir() or (brief and src.name == "open.js"):
+        if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue
         dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
         if dst.suffix == ".sh":
             dst.chmod(0o755)
     (d / "out").mkdir(exist_ok=True)
+    if style:
+        from .styles import vox_map
+        vox_map.scaffold(d, script, size, fps)
+        print(f"{d}/ ready (vox-map): see {d}/README.txt; first `python3 -m filmkit.styles.vox_map.build {d}`")
+        return d
     if brief:
         from . import make
         make.init_from_brief(d, pathlib.Path(brief))
@@ -52,14 +57,17 @@ def main(a=None):
         p = env.playwright(); print(p or ""); return 0 if p else 1
     ap = argparse.ArgumentParser(prog="filmkit", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("cmd", choices=["new", "repoint"]); ap.add_argument("name")
-    ap.add_argument("--seconds", type=float, default=2.0); ap.add_argument("--size", default="1280x720")
+    ap.add_argument("--seconds", type=float, default=2.0); ap.add_argument("--size", default=None)
     ap.add_argument("--fps", type=int, default=30); ap.add_argument("--kit", type=pathlib.Path, help="ignored")
+    ap.add_argument("--style", choices=["vox-map"], help="vox-map: an engraved-map explainer (default size 1920x1080)")
+    ap.add_argument("--script", help="with --style: narration text, one sentence per beat")
     ap.add_argument("--brief", help="brief.md: also write plan.json, timeline, manifest and a shot file per beat")
     o = ap.parse_args(a)
     if o.cmd == "repoint":
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
-        new(o.name, o.seconds, tuple(int(x) for x in o.size.lower().split("x")), o.fps, o.brief)
+        sz = o.size or ("1920x1080" if o.style else "1280x720")
+        new(o.name, o.seconds, tuple(int(x) for x in sz.lower().split("x")), o.fps, o.brief, o.style, o.script)
     return 0
 
 if __name__ == "__main__":
