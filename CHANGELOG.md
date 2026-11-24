@@ -2,6 +2,14 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.5.1 Last Page learnings, public readiness (2026-11-24)
+- `paint.strokes.repaint` and `filmkit image repaint IN OUT [--labels L.png]`: coarse-to-fine curved strokes along the
+  forms, clipped by labels (Hertzmann 1998; ideas from The Last Page, no code copied). 31 s per 2048x1152 plate.
+- Brief: optional `(0:00-0:07)` beat times, plus `palette:` and `avoid:` lines added to every image prompt. Old briefs parse as before.
+- `new` prints `FILMKIT_HOME=...` with its commands; `canvas/render.sh` finds Playwright itself (both failed from a fresh clone).
+- docs: LEARNINGS_LAST_PAGE (render time: 16.3 min for 65 s at 2048x1152 on 12 cores), PRIOR_ART credits,
+  LEAK_SCAN rerun on every ref, PUBLIC_READINESS checklist.
+
 ## v0.5 image tools and code painting (2026-11-24)
 - `filmkit image gen|edit|key|finish|paint-scene|crop-review`; `make` review writes `review/crops.jpg` (1:1 crops).
 - `filmkit/paint/` (numpy and Pillow): pinhole camera and plane homographies, sun shadows and beams, Voronoi stones,

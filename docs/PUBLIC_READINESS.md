@@ -1,7 +1,7 @@
 # Public readiness checklist
 
 The repo is private. These checks were run on 2026-11-24, on branch `last-page` (main plus the Last Page work), across
-every ref in the repository: 41 refs, 120 commits (88 of them non-merge). Re-run them on the release tag before the
+every ref in the repository: 41 refs, 126 commits (94 of them non-merge) when last scanned. Re-run them on the release tag before the
 maintainer changes visibility. Nothing here rewrites history.
 
 | # | check | result | evidence / what to do |
@@ -19,7 +19,7 @@ maintainer changes visibility. Nothing here rewrites history.
 | 11 | tests green from a fresh clone, documented deps only | PASS | `git clone` of this branch into an empty folder, then a new venv with only Pillow 13.0, numpy 2.5 and requests, plus system ffmpeg, node 24, Chrome and Playwright. `python3 -m unittest discover -s tests`: `Ran 132 tests`, `OK (skipped=1)`. `node --test tests/*.test.js`: 24 tests, 23 pass, 0 fail, 1 skipped. `filmkit doctor`: all ok. |
 | 12 | example film renders from a fresh clone | PASS after two fixes | From the same clone with no API key: `bin/filmkit new demo` then the printed render command gave 90 of 90 frames, 1280x720. `filmkit/canvas/render.sh examples/code_only` gave 540 of 540 frames, 1920x1080, in 15 s. Fixed on this branch: `new` now prints `FILMKIT_HOME=...` with its render and review commands (they failed without a pip install), and `canvas/render.sh` finds Playwright itself (it failed unless `PW` was set). On a machine without Playwright, the user installs it (`npm i playwright`); `doctor` reports it missing. |
 | 13 | repo size | PASS | Packed clone of every branch: 2.0 MB. Working tree: 3.1 MB. Media ever committed: 1.5 MB (see #7). Films and generated art live outside this repo. |
-| 14 | git author email | FLAG (maintainer's decision) | All 120 commits are authored by the maintainer's personal handle and email address. Hiding it needs a history rewrite (for example to a GitHub noreply address) and a force-push. Not done. Commit trailers name only models (Opus, Sonnet, Fable); there are no session links. |
+| 14 | git author email | FLAG (maintainer's decision) | All 126 commits are authored by the maintainer's personal handle and email address. Hiding it needs a history rewrite (for example to a GitHub noreply address) and a force-push. Not done. Commit trailers name only models (Opus, Sonnet, Fable); there are no session links. |
 | 15 | docs point only at things in the repo | FAIL | 7 files point at the `cinematic-grammar` skill or "the film repo's" `CINEMATIC_GRAMMAR.md` and plans, none of which ship here (`INDEX.md`, `QUICKSTART.md`, `recipes/README.md`, `recipes/cut9-method.md`, `skills/code-animation/SKILL.md` and others; `git grep -E "the film repo\|cinematic-grammar"`). Ship the skill under `skills/`, or drop or summarise the pointers in the docs rework. |
 
 ## Before flipping to public
