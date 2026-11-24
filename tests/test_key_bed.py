@@ -1,5 +1,5 @@
 """filmkit.cut.key (chroma key, alpha fade) and audio beds."""
-import unittest, tempfile, pathlib, sys
+import os, unittest, tempfile, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from PIL import Image
 from filmkit.cut import key, audio
@@ -74,3 +74,10 @@ class OnKeyTest(__import__("unittest").TestCase):
         im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([20, 20, 380, 380], fill=(90, 160, 80))
         im.save(b)                                                   # a painted scene filling the frame
         self.assertGreater(on_key(a), .55); self.assertLess(on_key(b), .55)
+
+    def test_key_refuses_an_image_without_the_key_colour(self):
+        from filmkit.cut.key import key
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.png"); Image.new("RGB", (64, 64), (10, 10, 10)).save(a)
+            with self.assertRaises(ValueError): key(a, os.path.join(tmp, "b.png"))
+            key(a, os.path.join(tmp, "b.png"), require=0)                  # cells pass require=0 on purpose

@@ -61,7 +61,7 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
     for r in range(rows):
         for c in range(cols):
             t = pathlib.Path(outdir) / "_c.png"; pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
-            sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill)
+            sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill, require=0)
             cells.append(_ground(Image.open(t).convert("RGBA")))
     if ref:
         return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale,

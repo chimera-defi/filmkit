@@ -40,10 +40,14 @@ class Plan(unittest.TestCase):
         self.assertEqual([s["seconds"] for s in p["shots"]], [5.5] * 4); self.assertEqual(p["size"], "1920x1080")
         self.assertEqual((p["fps"], p["sound"]["bed"], p["caps"]["renders"]), (30, "river", 2))
         self.assertEqual([s["camera"]["move"] for s in p["shots"]], ["push", "pan-right", "rise", "pull"])
-        self.assertEqual([s["in"] for s in p["shots"]], ["fade", "dissolve", "dissolve", "dissolve"])
+        self.assertEqual([s["in"] for s in p["shots"]], ["fade", "cut", "cut", "cut"])
         self.assertEqual([bool(s["fg"]) for s in p["shots"]], [True, False, False, True])
         self.assertTrue(all(s["subject"] and "small red fox" in s["subject"]["prompt"] for s in p["shots"]))
         self.assertNotIn("subject", [k for s in make.parse_brief("title: x\n- a\n")["shots"] for k in s if s[k]])
+        c = make.parse_brief("character: a girl\n- Wide: a valley at dusk\n- Close: she waves (clip: a heron lands)\n")["shots"]
+        self.assertNotIn("Wide", c[0]["plate"]); self.assertIn("wide view", c[0]["plate"]); self.assertIsNone(c[0]["clip"])
+        self.assertNotIn("heron", c[1]["subject"]["prompt"]); self.assertEqual(c[1]["clip"]["prompt"], "a heron lands")
+        self.assertGreater(c[1]["subject"]["h"], c[0]["subject"]["h"]); self.assertEqual(c[0]["light"], "dusk")
         q = make.parse_brief("seconds: 10\nA fox runs. It stops. It sleeps.")      # no bullets: sentences become beats
         self.assertEqual([s["seconds"] for s in q["shots"]], [3.3, 3.3, 3.4])
 
@@ -60,6 +64,7 @@ class Plan(unittest.TestCase):
             m["extra"] = {"keep": 1}; (d / "manifest.json").write_text(json.dumps(m))
             with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--until", "plan"]), 0)
             self.assertEqual((d / "shots/s2.js").read_text(), "// hand code\n")
+            self.assertIn('"pull"', (d / "shots/s1.js").read_text())     # untouched shot file follows plan.json
             self.assertEqual(json.loads((d / "manifest.json").read_text())["extra"], {"keep": 1})
             for f in d.rglob("*"):
                 if f.is_file(): self.assertNotIn(str(ROOT), f.read_text(errors="ignore"), f)
@@ -112,7 +117,12 @@ class Plan(unittest.TestCase):
             st = sheet("--only", "sheet")                                  # no art at all: placeholders
             self.assertFalse((d / "art/s1_plate.png").exists()); self.assertGreater(st.mean[0], 30)
             self.assertGreater(st.stddev[0], 8)
-            st = sheet("--from", "keys", "--until", "sheet")               # with art
+            plan = json.loads((d / "plan.json").read_text())               # a prop: an extra keyed sprite that rises
+            plan["shots"][0]["props"] = [{"name": "lamp", "prompt": "a paper lamp", "x": .3, "y": .5, "h": .1, "motion": "rise"}]
+            (d / "plan.json").write_text(json.dumps(plan))
+            st = sheet("--from", "plan", "--until", "sheet")               # with art
+            self.assertEqual(json.loads((d / "manifest.json").read_text())["images"]["s1_lamp"]["fy"], .5)
+            self.assertIn('"name": "lamp"', (d / "shots/s1.js").read_text())
             self.assertIn("s1_plate", (d / "manifest.json").read_text()); self.assertGreater(st.mean[0], 30)
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=2",
                             "-pix_fmt", "yuv420p", str(d / "art/s1_clip.mp4")], check=True)       # the clip branch of auto.js

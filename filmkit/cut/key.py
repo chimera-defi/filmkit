@@ -13,7 +13,8 @@ def on_key(src, key="ff00ff", tol=70):
     px = [im.getpixel((x, y)) for x in range(128) for y in range(128)]
     return sum(sum((a - b) ** 2 for a, b in zip(p, kc)) ** .5 < tol for p in px) / len(px)
 
-def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0):
+def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02):
+    """require: least fraction of the image that must key out; an image with no key-colour background raises."""
     im = Image.open(src).convert("RGB"); kc = kr, kg, kb = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
     px = im.load(); w, h = im.size; a = Image.new("L", im.size, 255); ap = a.load()
     for y in range(h):
@@ -29,6 +30,8 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0):
                 if m > spill:
                     ap[x, y] = int(255 * max(0.0, 1 - (m - spill) / 80))
                     px[x, y] = tuple(c - (m - spill) if k > 200 else c for c, k in zip((r, g, b), kc))
+    if require and sum(1 for v in a.getdata() if v == 0) < require * w * h:
+        raise ValueError(f"{src}: under {require:.0%} of it is near #{key}; not a sprite on the key colour, generate it again")
     a = a.filter(ImageFilter.GaussianBlur(.7)); im.putalpha(a)
     box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))

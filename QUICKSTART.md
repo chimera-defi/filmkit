@@ -5,16 +5,19 @@ One page. Problem -> tool: `INDEX.md`. The details live in `recipes/cut9-method.
 
 ## 1. Idea -> film dir
 ```bash
-python3 -m filmkit doctor                                    # what this machine has (key shown as present/missing only)
-python3 -m filmkit new myfilm --brief examples/brief.md      # brief.md, plan.json, timeline, manifest, one shot file per beat
-$EDITOR myfilm/plan.json                                     # shots, prompts, camera, caps (fields: the "_doc" key)
-python3 -m filmkit make myfilm --until keys                  # art (paid, capped) -> look at myfilm/review/keys.jpg
-python3 -m filmkit make myfilm --until sheet                 # free contact sheet -> look at myfilm/review/sheet.jpg
-python3 -m filmkit make myfilm                               # render (capped), sound, review, REPORT.md
+FK=path/to/film-kit/bin/filmkit                  # runs from any directory, no install (or: pip install -e path/to/film-kit)
+$FK doctor                                       # what this machine has (key shown as present/missing only)
+$FK new myfilm --brief brief.md                  # brief.md, plan.json, timeline, manifest, one shot file per beat
+$EDITOR myfilm/plan.json                         # shots, prompts, camera, props, caps (fields: the "_doc" key)
+$FK make myfilm --until keys                     # art (paid, capped, ~3 min: run it in the background) -> myfilm/review/keys.jpg
+$FK make myfilm --until sheet                    # free contact sheet -> look at myfilm/review/sheet.jpg
+$FK make myfilm                                  # render (capped), sound, review, REPORT.md
 ```
-A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot.
+A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot;
+a shot line may start with `Wide:`, `Medium:` or `Close:` (framing, subject size) and end with `(clip: what moves)` (one veo clip).
 The film renders before any art exists (placeholder plates), so `--until sheet` works at once. Shot files are `FK.auto({...})`
-(helper `auto`): edit the numbers or replace a file with hand code; `make` never overwrites one. Finished art is kept: delete a
+(helper `auto`) and follow plan.json while their first line is the `made from plan.json` marker; delete that line before
+hand-editing a file and `make` leaves it alone. Extra sprites (a lantern, a bird) go in a shot's `props`. Finished art is kept: delete a
 bad png and re-run `make --only keys`. Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit` (no baked path).
 `python3 -m filmkit new myfilm --seconds 8` (no brief) still makes the one-shot procedural example: `bash myfilm/render.sh`.
 Art from an earlier film: `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors).

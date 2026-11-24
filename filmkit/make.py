@@ -12,11 +12,15 @@ P = pathlib.Path
 STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
 MOVES = ["push", "pull", "pan-left", "pan-right", "rise", "drift"]
 CYCLE = ["push", "pan-right", "rise", "pull"]
-MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still"]
+MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise"]
 FXS = ["mist", "motes", "petals", "shafts"]
 STYLE = "hand-painted watercolour anime background art, soft light, no text"
 SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
           "no ground, no shadow, no frame. Hand-painted anime watercolour look. Subject: ")
+FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
+CLIP = re.compile(r"\s*\((?:clip|veo|video)\s*:\s*([^)]+)\)")
+SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
+MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
 J = lambda p: json.loads(P(p).read_text())
@@ -43,14 +47,19 @@ def parse_brief(text):
     style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
     shots = []
     for i, (beat, s) in enumerate(zip(beats, secs)):
-        side, b0 = "left" if i == 0 else "right", beat.rstrip(".!?")
-        shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "dissolve",
-            "plate": f"empty background plate, the setting only (no animals, people or characters; added later): {b0}",
-            "subject": {"prompt": f"{char}, full body, pose for: {b0}", "x": .5, "y": .86, "h": .4, "motion": "breathe"} if char else None,
+        side, fm, cm = "left" if i == 0 else "right", FRAMING.match(beat), CLIP.search(beat)
+        b0 = CLIP.sub("", FRAMING.sub("", beat)).strip().rstrip(".!?")   # "Close: x (clip: y)" -> x; framing and clip kept apart
+        fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
+        h, y = SIZE.get(fr, (.4, .9))
+        shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
+            "plate": f"empty background plate, {fr} view, the setting only (no animals, people or characters; added later): {b0}",
+            "subject": {"prompt": f"{char}, full body, pose for: {b0}", "x": .5, "y": y, "h": h, "motion": "breathe"} if char else None,
+            "props": [],
             "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
             if i in (0, n - 1) else None, "camera": {"move": CYCLE[i % 4], "amount": 1.0},
-            "fx": ["mist", "motes"], "light": "dusk" if re.search("dusk|sunset", beat + style, re.I) else "day",
-            "clip": None})
+            "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
+            "light": "dusk" if re.search("dusk|sunset|evening", beat + style, re.I) else "day",
+            "clip": {"prompt": cm[1].strip(), "seconds": 4} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
             "style": style, **({"character": char} if char else {}),
@@ -68,7 +77,10 @@ def check_plan(p):
     for s in sh:
         i = s["id"]
         if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
-        if s.get("subject") and s["subject"]["motion"] not in MOTIONS: e.append(f"{i}: subject.motion not in {MOTIONS}")
+        for x in [s.get("subject")] + list(s.get("props") or []):
+            if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
+        if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
+            e.append(f"{i}: every prop needs a name of lowercase letters or digits")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
     if sum(1 for s in sh if s.get("clip")) * 0.14 > p["caps"]["video"] + 1e-9:
@@ -98,9 +110,8 @@ def s_plan(f, p, o):
     W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
-        if not sf.exists():
-            sf.write_text(f"// from plan.json: edit the numbers or replace with hand code\n"
-                          f"FK.auto({json.dumps(s, indent=1)});\n")
+        body = MARK + f"FK.auto({json.dumps(s, indent=1)});\n"   # a file that still starts with MARK follows plan.json
+        if not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): sf.write_text(body)
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
 
@@ -113,22 +124,26 @@ def s_keys(f, p, o):
         if (art / f"{tag}.png").exists(): return
         if keyed: [(art / f"{tag}_raw{x}.png").unlink(missing_ok=True) for x in ("", "2")]       # a deleted keyed png means: generate it again
         refs = [char] if char.exists() and tag.endswith("_subj") else []
-        if not keyed: return gen.image(tag, prompt + ", " + style, refs=refs, size=size)
+        if not keyed: gen.image(tag, prompt + ", " + style, refs=refs, size=size); return print(f"  [keys] {tag} done", flush=True)
         raw = gen.image(tag + "_raw", SPRITE + prompt, refs=refs, size=size)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", SPRITE + prompt + ". The background MUST be flat magenta.", size=size)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        key(raw, art / f"{tag}.png")
+        key(raw, art / f"{tag}.png"); print(f"  [keys] {tag} done", flush=True)
     jobs = []
     for s in p["shots"]:
         jobs.append((f"{s['id']}_plate", s["plate"], "16:9", False))
         if s.get("subject"): jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
+        for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
+    todo = sum(not (art / f"{j[0]}.png").exists() for j in jobs)
+    print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
     with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
     errs = [str(x.exception()) for x in futs if x.exception()]
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
-            m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if tag.endswith("_subj") else {})}
+            sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|fg)$", tag)
+            m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     W(f / "manifest.json", m); sheet_keys(f)
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
     return True, f"{len(m['images'])} images; look at review/keys.jpg; delete a bad png and re-run `make --only keys`"
@@ -217,11 +232,18 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]; chk.append(("pops", not fl, f"{len(fl)} flagged"))
+    clip = {s["id"] for s in p["shots"] if s.get("clip")}; tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
+          for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
+    fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
+    ok = [x for x in fl if x["shot"] not in clip and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
+    chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
+                + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
     st = [continuity.seg_stats(str(film), s["start"], s["end"]) for s in tl["shots"]]
     L = continuity.LIM
-    jumps = [tl["shots"][i]["id"] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
-    chk.append(("continuity", not jumps, f"{len(jumps)} cuts with a palette jump" + (f": {jumps}" if jumps else "")))
+    jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
+    hard = [s["id"] for s in jumps if s["in"]["type"] == "cut"]; soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
+    chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
+                + (f"; {soft} change palette across a dissolve (planned scene change: check the strip)" if soft else "")))
     img, vid = spend(f); c = p["caps"]
     chk.append(("spend", img + vid <= c["total"] and vid <= c["video"],
                 f"${img + vid:.3f} of ${c['total']}, video ${vid:.3f} of ${c['video']}"))
@@ -255,6 +277,7 @@ def main(argv=None):
     miss = [n for n, ok, d in env.doctor() if n in need and not ok]
     if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     p = load_plan(f)
+    if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue
         try: ok, msg = globals()["s_" + st](f, p, o)

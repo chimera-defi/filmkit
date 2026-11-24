@@ -1,5 +1,5 @@
 // filmkit helper auto (needs helpers particles + look): FK.auto(spec) registers one shot from a plan.json shot
-// ({id, camera, subject, fg, fx, light, clip}). Art missing from manifest.json is drawn as a placeholder.
+// ({id, camera, subject, props, fg, fx, light, clip}). Art missing from manifest.json is drawn as a placeholder.
 // Layers by depth .35 plate, .6 mist, 1 subject, 1.5 foreground (parallax 1 : 2 : 4). Pure in t.
 (() => {
   const FK = window.FK;
@@ -49,7 +49,8 @@
     const m = manifest(), has = k => !!(m.images || {})[spec.id + k], light = spec.light || 'day';
     const hasClip = !!(m.clips || {})[spec.id + '_clip'], fxs = spec.fx || [];
     const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
-    const assets = ['_plate', '_subj', '_fg'].filter(has).map(k => spec.id + k)
+    const props = (spec.props || []).filter(p => has('_' + p.name));   // extra keyed sprites, art/<id>_<name>.png
+    const assets = ['_plate', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
       .concat(hasClip ? [spec.id + '_clip'] : []);
     const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push;
     FK.shot({ id: spec.id, assets, draw(g, t, u) {
@@ -80,6 +81,15 @@
               shadow: { w: el.naturalWidth * k * 0.9, h: 26, a: 0.4 } });
           } else placeholderSubject(g, x, y, s.h * H);
         }
+        props.forEach(p => { // motion: still, breathe, bob, drift-left/right, rise (up half the frame, shrinking)
+          const r = FK.ease.inOut3(FK.clamp(u)), rise = p.motion === 'rise' ? r : 0, el = FK.img(spec.id + '_' + p.name).el;
+          const dir = p.motion === 'drift-left' ? -1 : p.motion === 'drift-right' ? 1 : 0;
+          const x = (p.x ?? 0.5) * W + dir * 80 * (FK.clamp(u) - 0.5) + 30 * Math.sin(t * 1.3) * rise;
+          const y = (p.y ?? 0.5) * H - 0.5 * H * rise + (p.motion === 'bob' ? 4 * Math.sin(t * 2.4) : 0);
+          const k = ((p.h ?? 0.1) * H) / el.naturalHeight * (1 - 0.4 * rise);
+          const br = p.motion === 'breathe' ? FK.rig.breath(t) : 0;
+          FK.sprite(g, spec.id + '_' + p.name, x, y, { sx: k, sy: k * (1 + br), rot: rise ? 0.06 * Math.sin(t * 1.7) : 0 });
+        });
         if (fxs.includes('motes')) FK.motes(g, t, { soft: true, n: 18, seed, rect: [-200, 0, W + 400, H] });
         if (fxs.includes('petals')) FK.petals(g, t, { n: 16, seed, rect: [-200, -100, W + 400, H + 100] });
       });
