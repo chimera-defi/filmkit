@@ -29,7 +29,7 @@ class Cue(unittest.TestCase):
         names = [l["name"] for l in m["land"]]
         self.assertIn("Spain", names); self.assertIn("Spain#-1.0", names)          # the second copy, 360 deg west
         self.assertTrue(all(l.get("region") for l in m["land"] if l["name"].startswith("Spain")))
-        self.assertTrue(any(min(x for x, _ in l["pts"]) < -360 for l in m["land"] if l["name"] == "land"))
+        self.assertTrue(any(min(x for x, _ in l["pts"]) < -360 for l in m["land"] if l["name"].startswith("land")))
 
 class Timing(unittest.TestCase):
     def test_model_monotone_start_and_duration(self):
