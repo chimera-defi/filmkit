@@ -1,6 +1,6 @@
-<!-- Credit: a public post by an unnamed author, supplied by the operator. Kept here as the source brief for the vox-map style pack; it is not our text and is not republished as ours. -->
+<!-- Credit: a public post by an unnamed author. Kept here as the source brief for the vox-map style pack; it is not our text and is not republished as ours. -->
 
-# Vox-style map explainer prompt (source: operator-supplied from a public post; credit the unnamed author in docs, do not claim it)
+# Vox-style map explainer prompt (source: a public post; credit the unnamed author in docs, do not claim it)
 
 <inputs>
 Ask me for my voiceover (mp3 or wav) and its exact script, pasted as text. If I don't have one, pitch 3 map stories (a war, a voyage, a trade route, how a country was made), each with one surprising true fact, then write a 25-35 s script for me to record, one short sentence per beat. Ask if I have an SFX pack to upload. Then show me the beat list and the camera plan before you render anything.

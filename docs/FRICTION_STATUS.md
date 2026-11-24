@@ -77,4 +77,16 @@ Rows that were process, not kit, say so. Status as of v0.2.0.
 | R3 | `make` stages run past a 2-minute tool timeout | closed (docs + output) | per-image progress lines, a background hint at start, QUICKSTART says to background it |
 | R4 | a keyed sprite came back standing on a little platform | closed in code | `SPRITE` asks for no base or platform; `test_brief_to_plan` |
 | K1 | (keys-only live check on `examples/brief.md` after run 2) subject prompts carried the place, and alpha answers scored 0 on the key check | closed in code | subject prompt is the action only (`pose_of`); `flat` above; the check's 10 keys all clean, $0.204 |
-| open | subjects mostly hold a pose; judges rate motion 3-5 of 10 vs cut 12 | open | walk cycles and acting stay hand work (`recipes/walk-cycle.md`); not automated in `make` |
+| M | subjects mostly hold a pose; judges rate motion 3-5 of 10 vs cut 12 | closed in code (v0.3) | walk/run verbs make gait cycles from a pose sheet, `(act: ...)` makes a veo acting clip; motion 5-6 in the v0.3 gate (ties cut 12 for Opus and Sonnet) |
+
+## Found in the v0.3 cold starts (runs 3 and 4, brief3.md)
+| # | row | status | fix |
+|---|---|---|---|
+| V1 | a 115 s tool timeout killed `make` mid-clip; the `.inflight` marker held no task id, so the clip was orphaned (maybe billed, never logged) | closed in code | the marker holds the provider task id; a re-run resumes polling it, skips the caps (already paid) and never logs twice; timeout keeps the marker |
+| V2 | plate prompts read "the runs up the meadow path", poses "alone" | closed in code | character clause dropped from plates, clothing phrase stripped, lone adverbs dropped; `test_plate_pose_edges` |
+| V3 | review FAILed the planned sunset grade change and the in-place walk cycle | closed in code | continuity passes a planned light change within bounds and in the planned direction; pops are exempt only inside the gait span after the cut-in |
+| V4 | `new` printed `python3 -m filmkit make`, which fails without an install | closed in code | prints the kit's `bin/filmkit` path |
+| V5 | 3 x 0.14 = 0.42000000000000004 > cap 0.42 refused a third clip | closed in code | caps compare with a 1e-9 tolerance; `test_cap_float_sum_not_refused` |
+| V6 | `make --until sheet` ran the paid clips stage first | closed in code | `--until sheet` skips clips (clip shots show their plate) |
+| V7 | `new` writes caps.renders 2; the task wanted 1 | kept | 2 is the default for a draft plus a final; the plan says so and is editable |
+| open | depth: 6-7 vs cut 12's 8-9 in the v0.3 gate | open | needs per-shot depth planning (mid layer, overlap, parallax move); see `coldstart/README.md` |

@@ -15,7 +15,8 @@ LAND = [("Iberia", True, [[-9, 37], [-9, 43.5], [-1.5, 43.5], [3, 42.5], [3, 39]
 
 def story(script, size=(1920, 1080), fps=30):
     """A small drawable template (a true voyage); cues are beat numbers so any script fits."""
-    n = len(script); b = lambda k, o=0: f"beat:{min(k, n - 1)}" + (f"{o:+d}" if o else "")
+    n = len(script); b = lambda k, o=0: f"beat:{k}" + (f"{o:+d}" if o else "")
+    live = lambda e: int(e["at"].split(":")[1].split("+")[0].split("-")[0]) < n      # beats the script lacks drop their elements
     return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "script": script,
             "map": {"bounds": [-85, -55, 15, 62], "width": 7200,
                     "land": [{"name": a, "pts": p, "featured": f} for a, f, p in LAND],
@@ -23,12 +24,12 @@ def story(script, size=(1920, 1080), fps=30):
                     "labels": [{"text": "ATLANTIC OCEAN", "lon": -38, "lat": 30, "size": 40, "italic": True},
                                {"text": "SPAIN", "lon": -4, "lat": 40, "size": 30}, {"text": "AFRICA", "lon": 0, "lat": 12, "size": 36},
                                {"text": "SOUTH AMERICA", "lon": -60, "lat": -12, "size": 34}]},
-            "camera": [{"at": b(0), "lon": -6, "lat": 38, "zoom": 1.3, "dur": 1}, {"at": b(1), "lon": -30, "lat": 20, "zoom": .7, "dur": 40},
-                       {"at": b(3), "lon": -60, "lat": -25, "zoom": .9, "dur": 45}, {"at": b(4), "lon": -6, "lat": 38, "zoom": 1.2, "dur": 50}],
-            "elements": [
+            "camera": [k for k in [{"at": b(0), "lon": -6, "lat": 38, "zoom": .9, "dur": 1}, {"at": b(1), "lon": -30, "lat": 20, "zoom": .7, "dur": 40},
+                       {"at": b(3), "lon": -60, "lat": -25, "zoom": .9, "dur": 45}, {"at": b(4), "lon": -6, "lat": 38, "zoom": .9, "dur": 50}] if live(k)],
+            "elements": [e for e in [
                 {"type": "reveal", "region": "Iberia", "at": b(0, 10)},
                 {"type": "title", "lines": ["Five ships", "west for spice"], "date": "1519", "at": b(0)},
-                {"type": "tag", "text": "SEVILLE 1519", "lon": SEV[0], "lat": SEV[1], "dx": 0, "dy": -50, "at": b(0, 20), "end": b(2)},
+                {"type": "tag", "text": "SEVILLE 1519", "lon": SEV[0], "lat": SEV[1], "dx": 0, "dy": -50, "at": b(0, 20), **({"end": b(2)} if n > 2 else {})},
                 {"type": "piece", "kind": "ship", "lon": SEV[0], "lat": SEV[1], "dx": 50, "dy": 50, "at": b(0, 30)},
                 {"type": "ransom", "text": "5", "lon": SEV[0], "lat": SEV[1], "dx": 120, "dy": -130, "at": b(0, 40)},
                 {"type": "piece", "kind": "king", "lon": -4, "lat": 40.5, "at": b(1)},
@@ -39,7 +40,7 @@ def story(script, size=(1920, 1080), fps=30):
                 {"type": "trail", "pts": [STRAIT, [-30, 0], SEV], "at": b(4), "mover": "ship"},
                 {"type": "circle", "lon": SEV[0], "lat": SEV[1], "r": 60, "at": b(4, 40)},
                 {"type": "sheet", "line": "Only one ship made it back", "word": "eighteen", "at": b(5)},
-                {"type": "highlight", "target": "sheet", "at": b(5, 15)}]}
+                {"type": "highlight", "target": "sheet", "at": b(5, 15)}] if live(e)]}
 
 def scaffold(d, script=None, size=(1920, 1080), fps=30):
     """Add the vox-map files to an already-copied template film dir d."""

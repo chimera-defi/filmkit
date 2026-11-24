@@ -7,7 +7,12 @@ a video-model clip only where a shot needs real motion, then render, sound and a
 
 *The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 25 turns, 11 minutes,
 $0.28 in image and video generation, one render. All three blind judges scored it above our earlier cold-start film;
-against the 44 s hand-built film it still trails on motion. Numbers and method: [docs/coldstart](docs/coldstart/README.md).
+against the 44 s hand-built film it still trailed on motion.
+
+Since v0.3, `make` animates characters itself: walk and run verbs become gait cycles, and `(act: ...)` becomes an acting
+clip. In a blind gate against that hand-built film, a fresh agent's 26 s film now wins on continuity and polish and ties
+on motion for two of four judges. It still loses on depth, so it does not yet pass. Numbers and method:
+[docs/coldstart](docs/coldstart/README.md).
 
 ## Quickstart
 ```bash
@@ -57,6 +62,13 @@ Set `PW` to a Playwright install and `CHROME` to a browser binary only if `docto
 - Optional rigid 3D props through `filmkit.model3d` (sand3d over Blender): [docs/SAND3D_ASSESSMENT.md](docs/SAND3D_ASSESSMENT.md).
 
 Which route to use for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE_TOOLS.md).
+
+## Style packs
+`python3 -m filmkit new NAME --style vox-map --script script.txt` scaffolds a map-and-collage explainer: an engraved
+paper map, marker ink routes, cut-out halftone pieces and typewriter titles, timed to the narration's words (or to a
+syllable model when there is no voice yet). Edit `story.json`, then build, render and mux as the film's README says.
+Notes on what the pack does and where it departs from its brief: [docs/styles/vox-map/NOTES.md](docs/styles/vox-map/NOTES.md).
+Map outlines come from Natural Earth 1:110m and are approximate; cite your facts in the film's folder.
 
 ## Prior art
 HyperFrames, Remotion, Motion Canvas, Manim, Lottie and the hosted video tools each cover part of this; none does

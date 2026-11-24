@@ -65,7 +65,7 @@
           const sad = e.swap_sad != null && f >= e.swap_sad;
           L.piece(g, e.kind, sad || e.sad, x, y, sad ? f - e.swap_sad : k, e.i, f, e.scale || 1);
         } else if ((e.type === 'arrow' || e.type === 'trail') && e.mover) { // the prop rides the arrow's spline, then lands
-          const sp = spl(e), a = along(sp, sm(clamp((k - 4) / (e.type === 'trail' ? 50 : 40)))), kk = k < 6 ? k : 6 + Math.max(0, f - e.at - 46);
+          const sp = spl(e), a = along(sp, sm(clamp((k - 4) / (e.type === 'trail' ? 50 : 40)))), kk = k < 6 ? k : k < 46 ? 11 : k - 40;
           L.piece(g, e.mover, false, a[0], a[1], kk, e.i, f, e.scale || 0.8);
         }
       }

@@ -1,6 +1,6 @@
 [project]
 name = "filmkit"
-version = "0.2.0"
+version = "0.4.0"
 description = "Code-driven short films: brief to film, deterministic canvas compositor"
 requires-python = ">=3.9"
 dependencies = ["pillow", "requests", "numpy"]
@@ -16,4 +16,4 @@ build-backend = "setuptools.build_meta"
 include = ["filmkit*"]
 
 [tool.setuptools.package-data]
-filmkit = ["plan_doc.json", "template/**/*", "canvas/*", "helpers/*", "rig/*", "gen/models.json", "cut/*.sh", "review/*.sh"]
+filmkit = ["plan_doc.json", "template/**/*", "canvas/*", "helpers/*", "rig/*", "gen/models.json", "cut/*.sh", "review/*.sh", "styles/vox_map/*", "styles/vox_map/fonts/*"]
