@@ -1,0 +1,7 @@
+{
+  "name": "film-kit",
+  "owner": {"name": "chimera-defi"},
+  "plugins": [
+    {"name": "film-kit", "source": "./", "description": "Code-driven short films: brief to plan to canvas-composited film."}
+  ]
+}

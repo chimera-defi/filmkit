@@ -1,0 +1,139 @@
+{
+  "_doc": "Offline output of make.parse_brief on brief.md, no media made. Regenerate if parse_brief changes (tests/test_package.py checks it).",
+  "title": "The Lantern Keeper",
+  "seconds": 24.0,
+  "size": "1920x1080",
+  "fps": 30,
+  "style": "hand-painted Ghibli-like watercolour and gouache background art, warm dusk light, soft clouds, no text",
+  "character": "a small girl in a yellow raincoat holding a glowing paper lantern, side view",
+  "caps": {
+    "total": 1.0,
+    "video": 0.42,
+    "renders": 2
+  },
+  "sound": {
+    "bed": "wind",
+    "cues": []
+  },
+  "shots": [
+    {
+      "id": "s1",
+      "seconds": 6.0,
+      "beat": "Wide: a river valley at dusk, an old stone bridge below, the first lights in the village houses",
+      "in": "fade",
+      "plate": "empty background plate, wide view, the setting only (no people, animals or characters; added later): a river valley at dusk, an old stone bridge below, the first lights in the village houses",
+      "subject": {
+        "prompt": "a small girl in a yellow raincoat holding a glowing paper lantern, side view, full body, pose: standing",
+        "h": 0.28,
+        "y": 0.88,
+        "x": 0.5,
+        "motion": "breathe"
+      },
+      "props": [],
+      "fg": {
+        "prompt": "leafy foreground branches framing the left edge, soft, no characters",
+        "side": "left"
+      },
+      "camera": {
+        "move": "push",
+        "amount": 1.0
+      },
+      "fx": [
+        "mist",
+        "motes"
+      ],
+      "light": "dusk",
+      "clip": null
+    },
+    {
+      "id": "s2",
+      "seconds": 6.0,
+      "beat": "The girl walks onto the bridge, the lantern swinging, petals drifting past",
+      "in": "cut",
+      "plate": "empty background plate, medium view, the setting only (no people, animals or characters; added later): onto the bridge, petals drifting past; same place and light as: a river valley at dusk, an old stone bridge below, the first lights in the village houses",
+      "subject": {
+        "prompt": "a small girl in a yellow raincoat holding a glowing paper lantern, side view, full body, pose: walks",
+        "h": 0.95,
+        "y": 1.27,
+        "x": 0.38,
+        "motion": "walk",
+        "dir": 1,
+        "pace": 0.9
+      },
+      "props": [],
+      "fg": {
+        "prompt": "tall grass blades and wild flowers framing the right edge, soft, no characters",
+        "side": "right"
+      },
+      "camera": {
+        "move": "track",
+        "amount": 1.0
+      },
+      "fx": [
+        "mist",
+        "motes",
+        "petals"
+      ],
+      "light": "dusk",
+      "clip": null
+    },
+    {
+      "id": "s3",
+      "seconds": 6.0,
+      "beat": "Close: she lifts the lantern and a white heron lands on the bridge rail beside her (clip: the heron folds its wings)",
+      "in": "cut",
+      "plate": "empty background plate, close view, the setting only (no people or main character; added later): a river valley at dusk, an old stone bridge below, the first lights in the village houses. The clip starts from this frame, so paint its subject in place: the heron folds its wings",
+      "subject": {
+        "prompt": "a small girl in a yellow raincoat holding a glowing paper lantern, side view, full body, pose: lifts lantern",
+        "h": 0.62,
+        "y": 0.97,
+        "x": 0.5,
+        "motion": "breathe"
+      },
+      "props": [],
+      "fg": null,
+      "camera": {
+        "move": "rise",
+        "amount": 1.0
+      },
+      "fx": [
+        "mist",
+        "motes"
+      ],
+      "light": "dusk",
+      "clip": {
+        "prompt": "the heron folds its wings",
+        "seconds": 4
+      }
+    },
+    {
+      "id": "s4",
+      "seconds": 6.0,
+      "beat": "Wide: the lantern drifts up into the evening sky over the valley as the village lights come on",
+      "in": "cut",
+      "plate": "empty background plate, wide view, the setting only (no people, animals or characters; added later): up into the evening sky over the valley as the village lights come on; same place and light as: a river valley at dusk, an old stone bridge below, the first lights in the village houses",
+      "subject": {
+        "prompt": "a small girl in a yellow raincoat holding a glowing paper lantern, side view, full body, pose: standing",
+        "h": 0.28,
+        "y": 0.88,
+        "x": 0.5,
+        "motion": "breathe"
+      },
+      "props": [],
+      "fg": {
+        "prompt": "leafy foreground branches framing the right edge, soft, no characters",
+        "side": "right"
+      },
+      "camera": {
+        "move": "pull",
+        "amount": 1.0
+      },
+      "fx": [
+        "mist",
+        "motes"
+      ],
+      "light": "dusk",
+      "clip": null
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 name = "filmkit"
 version = "0.5.1"
 description = "Code-driven short films: brief to film, deterministic canvas compositor"
+license = {text = "MIT"}
 requires-python = ">=3.9"
 dependencies = ["pillow", "requests", "numpy"]
 

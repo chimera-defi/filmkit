@@ -1,9 +1,13 @@
 ---
 name: code-animation
 description: Use when asked to make or recreate a short animated film, motion piece, explainer clip or "Ghibli-style" video in code (canvas + Playwright + ffmpeg), when mixing generated keyframes and video-model clips (veo, kling) with code motion, when choosing the cheapest image or video model for a shot, or when adding character motion, parallax, water, particles or a grade to such a video.
+license: MIT
+compatibility: Requires Python 3.9+ (Pillow, requests, numpy), ffmpeg, Node with Playwright and Chrome; a generation key only for paid keyframes and clips; `python3 -m filmkit doctor` checks
 ---
 
 # Code-made animated shorts
+
+Before writing a brief, read examples/lantern (brief.md and the plan.json it makes): copy the mechanics, not the story or style.
 
 Everything reusable lives in the film-kit repo (this skill ships inside it). Read a checkout of its latest release tag,
 and build in your own `git worktree` (a shared checkout may be on someone else's branch). Start
