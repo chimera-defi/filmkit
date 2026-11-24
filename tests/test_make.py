@@ -53,7 +53,7 @@ class Plan(unittest.TestCase):
         self.assertEqual((p["fps"], p["sound"]["bed"], p["caps"]["renders"]), (30, "river", 2))
         self.assertEqual([s["camera"]["move"] for s in p["shots"]], ["push", "pan-right", "rise", "pull"])
         self.assertEqual([s["in"] for s in p["shots"]], ["fade", "cut", "cut", "cut"])
-        self.assertEqual([bool(s["fg"]) for s in p["shots"]], [True, False, False, True])
+        self.assertEqual([bool(s["fg"]) for s in p["shots"]], [True] * 4)   # no close or act shot in BRIEF
         self.assertTrue(all(s["subject"] and "small red fox" in s["subject"]["prompt"] for s in p["shots"]))
         self.assertNotIn("subject", [k for s in make.parse_brief("title: x\n- a\n")["shots"] for k in s if s[k]])
         c = make.parse_brief("character: a girl\n- Wide: a valley at dusk\n- Close: she waves (clip: a heron lands)\n")["shots"]
@@ -194,7 +194,7 @@ class Plan(unittest.TestCase):
             d = film(tmp); FakeGen.calls.clear()
             with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
             m = json.loads((d / "manifest.json").read_text())["images"]
-            self.assertEqual(len(m), 4 + 4 + 2); self.assertEqual(m["s1_subj"]["fy"], 1)
+            self.assertEqual(len(m), 4 + 4 + 4); self.assertEqual(m["s1_subj"]["fy"], 1)   # plates, subjects, fg
             self.assertTrue((d / "review/keys.jpg").is_file()); self.assertTrue((d / "art/s1_subj.png").is_file())
             with Image.open(d / "art/s1_subj.png") as im: self.assertEqual(im.mode, "RGBA")
             subj = [c for c in FakeGen.calls if c[0] == "s1_subj_raw"][0]

@@ -32,6 +32,7 @@ GAIT = (LOOK + ". A character animation {g}-cycle sheet: the same {char}, side p
 WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the other legs)",
         "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
+FG = ("leafy foreground branches", "tall grass blades and wild flowers", "out-of-focus leaves and twigs")
 TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
@@ -104,8 +105,9 @@ def parse_brief(text):
                 "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": gait or "breathe",   # x: room ahead of the walker
                 **({"dir": d, "pace": PACE[gait]} if gait else {})},
             "props": [],
-            "fg": {"prompt": f"leafy foreground branches framing the {side} edge, soft, no characters", "side": side}
-            if i in (0, n - 1) else None, "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
+            "fg": {"prompt": f"{FG[i % 3]} framing the {side} edge, soft, no characters", "side": side}   # depth on every
+            if fr != "close" and not act else None,   # non-close shot (run-3 gate: judges scored depth below cut 12's framed shots)
+            "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
                                          "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": "dusk" if re.search("dusk|sunset|evening", beat + style, re.I) else "day",
