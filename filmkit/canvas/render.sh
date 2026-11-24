@@ -2,6 +2,7 @@
 # render.sh PROJECT_DIR out.mp4 [jobs=3] [scale=1]: parallel chunks via render.js, ffmpeg concat, frame-count check
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath "$1"); OUT=$(realpath -m "$2"); JOBS=${3:-3}; SCALE=${4:-1}
+[ -n "${PW:-}" ] || export PW=$(PYTHONPATH="$HERE/../.." python3 -m filmkit pw 2>/dev/null || true)   # Playwright not on node's path
 TOTAL=$(node -p "const t=require('$DIR/timeline.json');Math.round(t.duration*t.fps)")
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT; PER=$(( (TOTAL + JOBS - 1) / JOBS ))
 node "$HERE/render.js" --project "$DIR" --prep
