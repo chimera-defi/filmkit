@@ -36,7 +36,7 @@ def crop_review(src, dst, n=3, size=(600, 450)):
         d.rectangle([x * full.width / im.width, y * full.height / im.height, (x + cw) * full.width / im.width, (y + ch) * full.height / im.height], outline=(255, 255, 0))
     _save(sheet, dst); return sheet.size
 
-def _chatgpt(o, out):                                 # the chatgpt route drives the operator's Chrome via gen/chatgpt.py (one request, refs attached)
+def _chatgpt(o, out):                                 # the chatgpt route drives your signed-in Chrome via gen/chatgpt.py (one request, refs attached)
     from .gen import chatgpt
     name = re.sub(r"[^\w.-]", "-", out.stem) or "image"; prompt = " ".join(o.prompt.replace("[attach", "(attach").split())
     refs = f" [attach {' '.join(str(pathlib.Path(r).resolve()) for r in o.ref)}]" if o.ref else ""
