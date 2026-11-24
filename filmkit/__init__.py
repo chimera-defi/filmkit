@@ -1,2 +1,2 @@
 """filmkit: cheap, readable, mixed-media video making. See README.md and docs/DESIGN.md."""
-__version__ = "0.2"
+__version__ = "0.3"
