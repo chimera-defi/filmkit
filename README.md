@@ -7,7 +7,12 @@ a video-model clip only where a shot needs real motion, then render, sound and a
 
 *The Lantern Keeper*, 24 s, made from a 9-line brief by a fresh agent that had only this repo: 25 turns, 11 minutes,
 $0.28 in image and video generation, one render. All three blind judges scored it above our earlier cold-start film;
-against the 44 s hand-built film it still trails on motion. Numbers and method: [docs/coldstart](docs/coldstart/README.md).
+against the 44 s hand-built film it still trailed on motion.
+
+Since v0.3, `make` animates characters itself: walk and run verbs become gait cycles, and `(act: ...)` becomes an acting
+clip. In a blind gate against that hand-built film, a fresh agent's 26 s film now wins on continuity and polish and ties
+on motion for two of four judges. It still loses on depth, so it does not yet pass. Numbers and method:
+[docs/coldstart](docs/coldstart/README.md).
 
 ## Quickstart
 ```bash

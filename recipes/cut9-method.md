@@ -1,9 +1,9 @@
 # Cut 9 method (steps for the next film)
 
-Sources (read in the Ghibli project): `ghibli-fable2/NOTES9.md` (results, rounds, spend), `PLAN9.md` (defects, gates), `PROPS.md`, `AUDIT7.md`, `CINEMATIC_GRAMMAR.md`; `ghibli-scratch/overnight/BRIEF.md`, `b_*.md`; `docs/DESIGN.md`.
+Sources (in the film's own repo): `NOTES9.md` (results, rounds, spend), `PLAN9.md` (defects, gates), `PROPS.md`, `AUDIT7.md`, `CINEMATIC_GRAMMAR.md`; the overnight `BRIEF.md` and `b_*.md` briefs; `docs/DESIGN.md`.
 
 1. **Write the finish line first.** Duration range, deliverables, and "three independent review rounds end with no blocking finding" (PLAN9.md, top). List the owner's complaints as numbered pointers, each blocking if broken; they become the reviewer checklist.
-2. **Reference strip + defects table.** Cut the reference into strips (`filmkit/review/strip.sh`, `strip.py`), read it frame by frame, write shot times and camera moves (`ghibli-fable2/CINEMATIC_GRAMMAR.md`, skill `cinematic-grammar`; not repeated here). Then a table: pointer | where (s) | what is wrong | fix | owner (PLAN9.md "Defects"). Same strips of your own previous cut give the before.
+2. **Reference strip + defects table.** Cut the reference into strips (`filmkit/review/strip.sh`, `strip.py`), read it frame by frame, write shot times and camera moves (the film repo's `CINEMATIC_GRAMMAR.md`, skill `cinematic-grammar`; not repeated here). Then a table: pointer | where (s) | what is wrong | fix | owner (PLAN9.md "Defects"). Same strips of your own previous cut give the before.
 3. **Storyboard to `timeline.json`.** Shots, start/end, transitions, absolute cues that picture and audio both read (`filmkit/timeline.py`, DESIGN.md "Pipeline"). Retiming later shifts everything after it; regenerate audio from the cue table, never hand-place.
 4. **Keyframes first.** One per shot, 16:9, character sheet and the engine's own art as `refs` so identity holds by construction (PLAN9.md "Decision"). Model by `filmkit.gen.route.pick("image", min_quality=...)`: cheapest at the quality floor (DESIGN.md bench table). View each at full size next to the existing character before spending on video. Prompt only what is in the frame: naming a forbidden object makes the video model draw it (PLAN9.md gate result).
 5. **Per-shot motion decision, cheapest first.** (a) camera move over the still; (b) canvas code motion: rigs, parallax, breathing, water (`filmkit/canvas`, `docs/CANVAS.md`); (c) a video clip (`filmkit.gen`, `route.pick("video")`) only where code motion is weak: faces, hands, fabric, animals. Every clip shot also gets a code push or pull. Probe each clip before use; keep only the usable window, and log a rejected take (cut 9 rejected `tunnel_a`: reframed, train barely moved).
@@ -15,7 +15,7 @@ Sources (read in the Ghibli project): `ghibli-fable2/NOTES9.md` (results, rounds
 11. **Notes.** Per pointer: before strip, what changed, after strip, rounds table, spend, open notes (NOTES9.md is the template).
 
 ## Cost in cut 9
-- Generation, from `ghibli-scratch/cost.log` entries `c9_*` as reported in NOTES9.md "Spend": $1.09 total: 4 keyframes with `gpt-image-2.6-flare` $0.39, 5 `veo3.1-fast` image-to-video takes $0.70; 3 clips are in the film. No spend after the first render.
+- Generation, from the film's `cost.log` entries `c9_*` as reported in NOTES9.md "Spend": $1.09 total: 4 keyframes with `gpt-image-2.6-flare` $0.39, 5 `veo3.1-fast` image-to-video takes $0.70; 3 clips are in the film. No spend after the first render.
 - Budget and prices (not spend): PLAN9.md "Budget" (hard stop at $5; about $7.48 left at start); per-8 s clip cost $0.14 for veo3.1-fast and bench scores in `docs/DESIGN.md` (bench data, not cut-9 receipts).
 - Reviews: three `claude -p` processes per round, 7 rounds plus a plan review; no dollar figure was recorded. Not measured.
 - Per-step time and token cost of the build: not recorded.

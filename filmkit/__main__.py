@@ -29,7 +29,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if brief:
         from . import make
         make.init_from_brief(d, pathlib.Path(brief))
-        print(f"{d}/ ready: edit {d}/plan.json, then `python3 -m filmkit make {d} --until keys`")
+        from . import env
+        print(f"{d}/ ready: edit {d}/plan.json, then `{env.kit() / 'bin/filmkit'} make {d} --until keys`")
         return d
     tl = {"fps": fps, "w": size[0], "h": size[1], "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
           "shots": [{"id": "open", "start": 0, "end": seconds, "draw": "shots/open.js",

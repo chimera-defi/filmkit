@@ -2,6 +2,26 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.4 vox-map style pack (2026-11-24)
+- `filmkit new NAME --style vox-map [--script s.txt]` scaffolds a map-and-collage explainer: `story.json`, word-timed
+  cues (voice via silence detection, or a syllable model), engraved map with Natural Earth coasts, ink routes, collage
+  pieces, typewriter titles, synth SFX (slap, scratch, tick, scribble, whoosh) mastered to a peak.
+- Test film: a 27.9 s silent-voice voyage film (sources cited), kept out of this repo.
+- Reviews: Haiku and Opus, 20 rows, all resolved or written up (docs/REVIEWS.md).
+
+## v0.3 character motion (2026-11-24)
+- `make` animates characters. Walk/run verbs in a beat make a pose sheet, which `cells.grid_ok` checks with one retry,
+  then cut into cycle frames that `FK.auto` drives with `FK.rig.walk`. Medium and close gait shots get a tracking camera.
+  `(act: ...)` makes a veo i2v acting clip from a keyframe with the character. Default caps: total $1.00, video $0.42.
+- Plate prompts: the character clause is dropped, the clothing phrase stripped and lone adverbs dropped. Every non-close,
+  non-act shot gets a soft foreground layer for depth.
+- `Gen` resumes an in-flight task by its provider id: no double pay or double log on a timeout, an interrupt or a re-run.
+  Caps compare with a float tolerance.
+- Review: gait and clip pops are exempt only inside the motion span; a planned light change passes within bounds and in
+  the planned direction. `--until sheet` skips the paid clips.
+- Gate v3 against cut 12 itself (docs/coldstart: `gate3.py`, `PASS_RULE_v3.md`, runs 3 and 4). It still fails: the new film
+  wins continuity and polish, and motion ties for 2 of 4 judges, but depth loses (6-7 vs 8-9). Reviews: docs/REVIEWS.md M1, M2.
+
 ## v0.2 one-shot make (2026-11-24)
 - `filmkit new NAME --brief brief.md` writes plan.json, timeline, manifest and a shot file per beat; `filmkit make FILM` runs plan, keys,
   clips, sheet, render, audio, review, report with spend and render caps. New: `filmkit/make.py`, `filmkit/env.py`, helper `auto`,

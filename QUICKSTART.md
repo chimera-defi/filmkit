@@ -11,7 +11,7 @@ $FK new myfilm --brief brief.md                  # brief.md, plan.json, timeline
 $EDITOR myfilm/plan.json                         # shots, prompts, camera, props, caps (fields: the "_doc" key)
 $FK make myfilm --until keys                     # art (paid, capped, ~3 min: run it in the background) -> myfilm/review/keys.jpg
 $FK make myfilm --until sheet                    # free contact sheet -> look at myfilm/review/sheet.jpg
-$FK make myfilm                                  # render (capped), sound, review, REPORT.md
+$FK make myfilm                                  # clips are paid and take minutes: run it as `nohup ... > make.log 2>&1 &` and `tail -f make.log`; render (capped), sound, review, REPORT.md
 ```
 A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot;
 a shot line may start with `Wide:`, `Medium:` or `Close:` (framing, subject size) and end with `(clip: what moves)` (one veo clip).
@@ -56,7 +56,7 @@ Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.revi
 
 ## 6. Publish
 `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4`
-(grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is the operator's call.
+(grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is your call.
 
 ## Which technique for which problem (every tool: [INDEX.md](INDEX.md))
 | problem | technique | where |

@@ -1,7 +1,7 @@
 # Porting a shot from the cut 9/10 engine (`L.*`) to film-kit (`FK.*`)
 
-Source: `ghibli-fable2-cut10/work/engine/lib/*.js` and `engine.js`. Cut 11 ported all 13 cut 10 shots with this table and
-checked each against the engine still (`ghibli-cut11/tools/parity.py`: mean abs diff <= 3/255, no 240x180 block above 6/255).
+Source: the film repo's cut 10 `work/engine/lib/*.js` and `engine.js`. Cut 11 ported all 13 cut 10 shots with this table and
+checked each against the engine still (the cut 11 `tools/parity.py`: mean abs diff <= 3/255, no 240x180 block above 6/255).
 Everywhere: assets are `FK.A[id]` / `FK.need(id)` (no `L.img`/`L.cyc`), the logical canvas is the timeline `w x h`, `L.scale`
 is `FK.scale`, and film-specific code (cue tables, sprite-name regexes, measured polygons) goes in the film's `lib/` via the
 manifest `"libs"`.
