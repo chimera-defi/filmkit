@@ -83,3 +83,49 @@ node 24, 23 pass, 1 skipped).
 | 18 | Opus | low | slap sounds did not follow the JS letter timing | Python port of `FK.hash`, matches Node |
 | 19 | Opus | low | cue `"Covid-19"` split as word plus offset | whole-string match first |
 | 20 | Opus | low | template camera zooms 1.3/1.2 overshot the map | zooms .9 |
+
+## v0.5: image tools, code painting, sand3d wrap
+Round 1 (Haiku, then Opus; rows were merged into one fix list, so the source is not split) on the paint module and CLI (10f4b52, 52746a6), fixed in 8c04820 (Python 101 OK, 1 skipped;
+node 24, 23 pass, 1 skipped).
+
+| # | from | severity | finding | resolution |
+|---|---|---|---|---|
+| 1 | Haiku/Opus | high | crop-review crashed (StopIteration) below about 1800x900 | half-overlapping grid, fewer crops on small frames; tests at 1280x720 and 160x90 |
+| 2 | Haiku/Opus | med | `finish` crashed on L, P, LA, I;16 | processed as RGB(A), mode restored |
+| 3 | Haiku/Opus | med | tanh shoulder ignored `strength` | blended by strength; .02 stays within 3 levels |
+| 4 | Haiku/Opus | low | `--n` and `--size` not validated | validated, exit 2 |
+| 5 | Haiku/Opus | low | raw tracebacks on a missing file or unknown scene | one-line error, exit 2 |
+| 6 | Haiku/Opus | low | CLI `finish` dropped alpha | kept, tested |
+| 7 | Haiku/Opus | low | make's crop hook ignored ffmpeg's return code; bare except | stale frame deleted, rc checked, error in checks.json |
+| 8 | Haiku/Opus | low | gen/edit wrote PNG bytes under a .jpg name | converted by extension |
+| 9 | Haiku/Opus | low | scene panels not scaled with output size (256x144: 5.8 s, 684 MB) | scaled; 0.42 s, 96 MB |
+| 10 | Haiku/Opus | low | wall light bars used a fixed tan(11°) | from the sun vector |
+| 11 | Haiku/Opus | low | dead code, unused imports, rails not clipped and tapered, scene.py over 120 lines | removed; rails via `clip_seg` and tapered ink; helpers to `paint/comp.py` (scene 114 lines) |
+| 12 | Haiku/Opus | low | `image gen --route chatgpt` only printed a message | wraps `filmkit.gen.chatgpt` |
+
+Round 2 on the fix diff 52746a6..8c04820 (Haiku: not ready; Opus: approve after one fix; Opus ran Python 101 OK,
+node 24, 23 pass, 1 skipped), fixed in b3f7e88 (Python 127 OK, 1 skipped, after merging v0.4; node 24, 23 pass, 1 skipped).
+
+| # | from | severity | finding | resolution |
+|---|---|---|---|---|
+| 13 | Haiku | med | the "dead" canopy line still applied a warm tint; removing it changed the scene | tint restored; colour-ratio test |
+| 14 | Opus | med | `gen x.jpg` left x.png and a rerun with a new prompt returned the cached old image; `edit a.png .. a.jpg` never edited | generate in a temp dir, save to OUT; same-stem edit refused |
+| 15 | Haiku | med | P-mode `finish` lost its palette colours | quantized back to the original palette; P with transparency returns RGBA |
+| 16 | Opus | low | tracebacks for a non-image input, unknown extension, missing output dir | one-line errors, exit 2; parent dir created |
+| 17 | Opus | low | `La` crashed, HxWx1 arrays crashed, `I` range assumed | converted, squeezed, 16-bit assumption documented |
+| 18 | both | low | a skipped crop-review showed PASS | shown as INFO; test with ffmpeg rc=1 |
+| 19 | Opus | low | `q` reused for the canopy array | renamed |
+| 20 | both | low | ref paths with spaces broke the ChatGPT request | rejected with a clear error |
+| 21 | Haiku | low | `__main__` guard above the Model3D tests | moved to the end |
+| 22 | Haiku | low | unguarded `clip_seg` None; turntable on an empty build | rail skipped; RuntimeError with a message |
+| 23 | Opus | info | model3d never runs in CI (no bpy) | kept: the spike ran it (docs/SAND3D_ASSESSMENT.md); the no-bpy error is tested |
+
+## Final read (Fable, once, before v0.5.0)
+| # | severity | finding | resolution |
+|---|---|---|---|
+| 1 | high | round 2 moved paid `image gen/edit` into a temp dir, so `cost.log` and the in-flight marker were deleted with it (unlogged spend, no resume) | cache, marker and `cost.log` persist beside OUT, keyed by the request; live check: one $0.0085 call logged once with its task id, no marker left, rerun 0 s and not charged |
+| 2 | med | IMAGE_TOOLS gave flare the bench price ($0.0265) | logged price: $0.09-0.11, median $0.101 over 28 calls; caps were safe (image estimate is $0.10) |
+| 3 | med | v0.3's submit/poll/download changes had only run against fakes | the same live call above went through them |
+| 4 | low | OSS scans skipped JSON and some host strings | rescanned with JSON, `~/workspace`, `~/.claude`, bench paths; wording made generic |
+| 5 | low | possible stray card in the vox film at 24 s | checked at full size: the ransom-note "eighteen" building letter by letter, as designed |
+| 6 | low | SAND3D_ASSESSMENT date and line count | fixed |

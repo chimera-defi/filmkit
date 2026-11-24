@@ -1,0 +1,46 @@
+"""Tapered cel ink (drawn at 2x, Lanczos-reduced) and disc bokeh."""
+import numpy as np
+from PIL import Image, ImageDraw
+
+def catmull_rom(pts, n=10):
+    p = np.asarray(pts, float)
+    if len(p) < 3: return np.linspace(p[0], p[-1], n)
+    q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); t = np.linspace(0, 1, n, endpoint=False)[:, None]; out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]
+        out.append(.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (-a + 3 * b - 3 * c + d) * t ** 3))
+    return np.vstack(out + [p[-1:]])
+
+class Ink:
+    """Opaque shapes on a 2x RGBA canvas (no blending, so colours stay clean); result() = float32 straight RGBA."""
+    def __init__(s, w, h, ss=2):
+        s.w, s.h, s.ss = w, h, ss; s.im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
+    def poly(s, pts, color):
+        s.d.polygon([tuple(p) for p in (np.asarray(pts, float) * s.ss)], fill=tuple(int(c * 255) for c in color) + (255,))
+    def result(s):
+        return np.asarray(s.im.resize((s.w, s.h), Image.LANCZOS), np.float32) / 255
+
+def stroke(ink, pts, w0, w1, color, seed=0, tremor=.5, taper=.2):
+    """Catmull-Rom stroke, width w0 -> w1 (or a per-point list as w0), tapered at both ends, with hand tremor."""
+    c = catmull_rom(pts); m = len(c); t = np.linspace(0, 1, m); rng = np.random.default_rng(seed)
+    wd = np.interp(t, np.linspace(0, 1, len(w0)), w0) if np.ndim(w0) else w0 + (w1 - w0) * t
+    if taper: wd = wd * np.clip(np.minimum(t, 1 - t) / taper, .12, 1)
+    d = np.gradient(c, axis=0); nr = np.stack([-d[:, 1], d[:, 0]], 1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-9
+    if tremor: c = c + nr * (np.convolve(rng.standard_normal(m), np.ones(9) / 3, "same") * tremor)[:, None]
+    ink.poly(np.vstack([c + nr * wd[:, None] / 2, (c - nr * wd[:, None] / 2)[::-1]]), color)
+
+def disc_kernel(r):
+    rad = max(1, int(round(r))); y, x = np.mgrid[-rad:rad + 1, -rad:rad + 1].astype(np.float32); kr = np.hypot(x, y) / max(r, 1)
+    k = np.clip((1.04 - kr) / .16, 0, 1) * (.86 + .24 * np.exp(-(kr - .84) ** 2 / .016)); return (k / k.sum()).astype(np.float32)
+
+def _shift(a, dx):
+    return np.asarray(Image.fromarray(np.ascontiguousarray(a), "F").transform(a.shape[::-1], Image.AFFINE, (1, 0, -dx, 0, 1, 0), Image.BILINEAR))
+
+def bokeh(rgba, r, fringe=1.0):
+    """Straight RGBA -> out-of-focus straight RGBA: premultiplied FFT convolution with a disc, then R/B pushed ~1 px apart."""
+    k = disc_kernel(r); rad = k.shape[0] // 2; a = np.asarray(rgba, np.float32).copy(); a[..., :3] *= a[..., 3:]
+    p = np.pad(a, ((rad, rad), (rad, rad), (0, 0))); K = np.zeros(p.shape[:2], np.float32); K[:k.shape[0], :k.shape[1]] = k
+    K = np.roll(K, (-rad, -rad), (0, 1)); F = np.fft.rfft2(K)
+    o = np.stack([np.fft.irfft2(np.fft.rfft2(p[..., c]) * F, s=p.shape[:2]) for c in range(4)], -1)[rad:-rad, rad:-rad]
+    o[..., 0] = _shift(o[..., 0], fringe / 2); o[..., 2] = _shift(o[..., 2], -fringe / 2); al = np.clip(o[..., 3:], 0, 1)
+    return np.concatenate([np.clip(o[..., :3] / np.maximum(al, 1e-4), 0, 1), al], -1).astype(np.float32)

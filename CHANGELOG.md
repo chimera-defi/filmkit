@@ -2,6 +2,17 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.5 image tools and code painting (2026-11-24)
+- `filmkit image gen|edit|key|finish|paint-scene|crop-review`; `make` review writes `review/crops.jpg` (1:1 crops).
+- `filmkit/paint/` (numpy and Pillow): pinhole camera and plane homographies, sun shadows and beams, Voronoi stones,
+  gouache, tapered ink, bokeh, and `finish()` (halation, chroma, grain, tape jitter) for any frame. One scene,
+  `platform`, written as parallax layers; `examples/paint-platform` uses it in a shot. Technique after fofr.ai,
+  "Painting 1990s anime scenes in Python" (2026-11-20). See docs/PAINT.md.
+- docs/IMAGE_TOOLS.md: which image route for which job, with measured cost and speed. ApiMart's edit endpoint takes only
+  Grok models, so `image edit` is gpt-image-2 with the input as a reference.
+- sand3d spike: optional `filmkit.model3d` renders rigid props through a paint camera or as a turntable; verdict wrap,
+  not a dependency (docs/SAND3D_ASSESSMENT.md).
+
 ## v0.4 vox-map style pack (2026-11-24)
 - `filmkit new NAME --style vox-map [--script s.txt]` scaffolds a map-and-collage explainer: `story.json`, word-timed
   cues (voice via silence detection, or a syllable model), engraved map with Natural Earth coasts, ink routes, collage

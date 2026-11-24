@@ -2,6 +2,7 @@
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]: brief to film.
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
+python -m filmkit image gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
 import argparse, json, pathlib, sys
@@ -45,6 +46,9 @@ def main(a=None):
     if a[:1] == ["import"]:
         from .importart import main as imp
         return imp(a[1:])
+    if a[:1] == ["image"]:
+        from .image_cli import main as img
+        return img(a[1:])
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])

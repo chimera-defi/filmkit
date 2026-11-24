@@ -9,7 +9,7 @@ COLLECT = os.environ.get("CHATGPT_COLLECT", "")   # script: --src FILE --name N 
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
 REDELIVER = os.environ.get("CHATGPT_REDELIVER", "Please deliver that PNG through the file connector now.")
-# selectors from research/image-model-bench/code/chatgpt_images.js (Playwright over CDP). The extension's javascript_tool returns about
+# selectors as used by our Playwright-over-CDP image bench. The extension's javascript_tool returns about
 # 1k chars, so the PNG cannot come back through the page as it does there; the page is used to detect the image, the inbox delivers it.
 SEL = dict(box='div.ProseMirror[contenteditable="true"]', send='form button[aria-label="Send"]', image='img[alt^="Generated image"]')
 
