@@ -58,3 +58,10 @@ says what we took, what we think is underspecified or wrong in it, and what the 
   - coastlines are approximate, and films should say so.
 - **Fonts:** the four families are vendored from google/fonts with their licences. Libre Caslon is a variable font, so Regular and Bold share one file.
 - **Cost caps:** not used, since the pack makes no paid calls.
+
+## Spec gaps kept as they are
+- Typewriter ticks: one tick per typed letter was asked for, but sound events closer than 3 frames merge, so a
+  one-letter-per-frame title ticks every third frame.
+- X marks: the brief said "two 20 px strokes"; ours span 40 px (20 px half-length), which reads at 1080p.
+- A cue in plain seconds is not offset by the voice start frame.
+- The ±180° seam: no fake coast is drawn, but a small V gap shows where the smoothed coast ends pull back from the cut.
