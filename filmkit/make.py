@@ -51,15 +51,21 @@ def setting_of(beat, char):
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
     who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
-    cl = [" ".join(w for w in c.split() if w.lower().strip(".,!?") not in who) for c in re.split(r",|;|\band\b", beat)]
+    def clause(c):   # the character's clause keeps only its place ("the boy runs up the path" -> "up the path"): no orphaned verb
+        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if w.lower().strip(".,!?") not in who)
+        m = re.search(PLACE, c, re.I)
+        return " ".join(w for w in c[m.start():].split() if w.lower().strip(".,!?") not in who) if m else ""
+    cl = [clause(c) for c in re.split(r",|;|\band\b", beat) if not re.match(r"\s*(?:holding|carrying|wearing)\b", c)]
     return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
 
-PLACE = r"\b(?:along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+PLACE = r"\b(?:up|down|along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
+ADV = {"alone", "together", "there", "here", "just", "still", "again"}
 def pose_of(beat, char):
     """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
     who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]))
     c = next((c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))), "")
     act = " ".join(w for w in re.split(PLACE, c, maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
+    act = " ".join(w for w in act.split() if w.lower().strip(".,!?") not in ADV)   # "the boy alone on the hill" -> no verb
     return act.strip() or "standing"
 
 def parse_brief(text):
@@ -236,6 +242,9 @@ def sheet_keys(f):
 
 def s_clips(f, p, o):
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
+    todo = [s for s in p["shots"] if s.get("clip") and not (f / "art" / f"{s['id']}_clip.mp4").exists()]
+    if todo: print(f"clips: {len(todo)} paid video clip(s), about {3 * len(todo)} min or more; run make in the background "
+                   "(nohup ... > make.log &) and tail the log: a killed run resumes from the task id in art/*.inflight", flush=True)
     for s in (s for s in p["shots"] if s.get("clip")):
         tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
         if not dest.exists():
@@ -307,7 +316,9 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    clip = {s["id"] for s in p["shots"] if s.get("clip")}; tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
+    clip = {s["id"] for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
+    lit = {s["id"]: s.get("light") for s in p["shots"]}; ids = [s["id"] for s in p["shots"]]
+    tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
     ok = [x for x in fl if x["shot"] not in clip and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
@@ -316,7 +327,8 @@ def s_review(f, p, o):
     st = [continuity.seg_stats(str(film), s["start"], s["end"]) for s in tl["shots"]]
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
-    hard = [s["id"] for s in jumps if s["in"]["type"] == "cut"]; soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
+    hard = [s["id"] for s in jumps if s["in"]["type"] == "cut" and lit.get(s["id"]) == lit.get(ids[ids.index(s["id"]) - 1])]   # a planned light change is the --allow case
+    soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
     chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
                 + (f"; {soft} change palette across a dissolve (planned scene change: check the strip)" if soft else "")))
     img, vid = spend(f); c = p["caps"]

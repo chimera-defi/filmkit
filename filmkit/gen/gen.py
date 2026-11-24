@@ -59,11 +59,14 @@ class Gen:
     def _record(self, tag, model, cost, note=""):
         with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
-        """`<dest>.inflight`, created O_EXCL before submit: a second run of one key never pays twice."""
+        """`<dest>.inflight`, created O_EXCL before submit and holding the provider task id once submit returns:
+        a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted."""
         mark = dest.with_name(dest.name + ".inflight")
         for _ in range(2):
-            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark
+            try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark, None
             except FileExistsError:
+                tid = mark.read_text().strip() if mark.exists() else ""
+                if tid: return mark, tid
                 if time.time() - mark.stat().st_mtime < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
         raise RuntimeError(f"{dest.name}: already in flight")
@@ -83,9 +86,10 @@ class Gen:
             raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged {spent:.3f} + est {est:.3f}); not submitted")
         if self.cap_video is not None and model in video_models() and video_cost(self.log) + est > self.cap_video:
             raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
-        mark = self._claim(dest, timeout)
+        mark, tid = self._claim(dest, timeout)
         try:                                   # marker stays until dest is written
-            st, url, cost = self._wait(submit(), timeout, every)
+            if tid is None: tid = submit(); mark.write_text(str(tid))   # from here a dead run can be resumed
+            st, url, cost = self._wait(tid, timeout, every)
             self._record(tag, model, cost, st)
             if st != "done": raise RuntimeError(f"{tag}: {model} {st}")
             dest.write_bytes(requests.get(url, timeout=180).content); return dest
