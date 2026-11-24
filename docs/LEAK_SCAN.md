@@ -5,7 +5,7 @@ Prepared for the operator's decision; the repo stays private. Scope: every ref i
 
 | check | command | result |
 |---|---|---|
-| secrets in history | `gitleaks git --log-opts=--all .` | no leaks in 43 non-merge commits (67 commits in all) |
+| secrets in history | `gitleaks git --log-opts=--all .` | no leaks in 48 non-merge commits (73 commits in all, before the v0.2.0 merge) |
 | secrets in the tree | `gitleaks dir .` | no leaks |
 | key or env files ever committed | file names matching `.env`, `.pem`, `.key`, `secret`, `token` in any commit | none |
 | host paths added in history | `git log --all -p`, added lines with `<host-path>` | 2 lines: an old cut 10 work path in `tests/test_import.py` and an Agent Host inbox path in `filmkit/gen/chatgpt.py`; both replaced by env vars (`CUT10_WORK`, `CHATGPT_INBOX`) in v0.2 |
