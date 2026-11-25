@@ -27,5 +27,23 @@ class Parse(unittest.TestCase):
         o = io.StringIO()
         with contextlib.redirect_stdout(o): C.main([f.name, "--out", "/tmp/none", "--dry"])
         os.unlink(f.name); self.assertIn("name=x", o.getvalue())
+    def test_outbox_export(self):
+        import tempfile, json, hashlib, os
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "ref.png"); Image.effect_noise((1672, 941), 80).convert("RGB").save(src)
+            box = os.path.join(d, "outbox"); os.mkdir(box)
+            name, n, size = C.export(src, box, "c1_plate_0")
+            self.assertEqual(name, "fk_c1_plate_0.jpg"); self.assertLessEqual(n, C.CHUNK * C.CHUNKS)
+            self.assertAlmostEqual(size[0] / size[1], 1672 / 941, places=2)
+            data = open(os.path.join(box, name), "rb").read()
+            side = json.load(open(os.path.join(box, ".sha-cache", name + ".json")))
+            self.assertEqual(side["sha256"], hashlib.sha256(data).hexdigest()); self.assertEqual(side["size"], len(data))
+            self.assertEqual(side["mtime_ns"], os.stat(os.path.join(box, name)).st_mtime_ns)
+            r = C.stage([dict(name="c1_plate", prompt="edit it", attach=[src]), dict(name="b", prompt="p", attach=[])], box)
+            self.assertEqual(r[0]["attach"], []); self.assertNotIn("fetch", r[1])
+            b = C.brief("H.", r)
+            self.assertIn("file_export_read", b); self.assertIn("fk_c1_plate_0.jpg", b); self.assertIn("attach=none", b)
+            self.assertIn("STOP composer", b); self.assertIn("are for ChatGPT", b)
 
 if __name__ == "__main__": unittest.main()

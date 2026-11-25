@@ -1,14 +1,51 @@
 """ChatGPT Instant images in your signed-in Chrome, driven by ONE cheap worker per batch (claude -p --chrome, haiku, effort low).
 python3 -m filmkit.gen.chatgpt REQUESTS --out DIR [--chat URL] [--dry]
 REQUESTS: line 1 is the style header sent with every request; then one 'name: prompt' per line, optionally ending in
-'[attach /abs/a.png /abs/b.jpg]' to upload files with that request. '#' lines are comments.
+'[attach /abs/a.png /abs/b.jpg]' to give references with that request. With CHATGPT_OUTBOX set, each reference is
+exported to that connector outbox as a small JPEG and ChatGPT fetches it (the browser may be on another machine than the files);
+without it the worker uses file_upload, which only works when Chrome and the files are on the same machine. '#' lines are comments.
 Prints only 'name -> path, size, PASS|HAZE' or 'name -> FAILED: reason'. Recipe: recipes/chatgpt-images.md."""
-import argparse, os, pathlib, re, subprocess, sys, time
+import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 COLLECT = os.environ.get("CHATGPT_COLLECT", "")   # script: --src FILE --name N --out DIR -> 'name -> path, size, PASS|HAZE'
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
 REDELIVER = os.environ.get("CHATGPT_REDELIVER", "Please deliver that PNG through the file connector now.")
+OUTBOX = os.environ.get("CHATGPT_OUTBOX", "")     # optional: connector outbox dir that ChatGPT reads with file_export_read
+CHUNK = 49152                                     # one file_export_read chunk (48 KiB)
+CHUNKS = int(os.environ.get("CHATGPT_EXPORT_CHUNKS", "3"))   # reference size budget, in chunks
+FETCH = os.environ.get("CHATGPT_FETCH", "First fetch the reference image {files} with the file connector's file_export_read tool "
+                       "(name=<file>; read every chunk until complete is true, decode the base64 in Python, check the sha256) "
+                       "and use it as the exact painting to edit.")
+
+def export(path, out, tag, limit=CHUNK * CHUNKS):
+    """Write PATH as a JPEG of at most LIMIT bytes (original aspect) to OUT as fk_<tag>.jpg, plus the sha256 sidecar the
+    connector keeps in .sha-cache; returns (name, bytes, size)."""
+    from PIL import Image
+    im = Image.open(path).convert("RGB"); w0 = im.width
+    for w in (1536, 1280, 1024, 896, 768, 640, 512):
+        if w > w0 and w != 512: continue
+        t = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w < im.width else im
+        for q in (88, 82, 76, 70, 62, 55):
+            b = io.BytesIO(); t.save(b, "JPEG", quality=q, optimize=True, progressive=True)
+            if b.tell() <= limit: break
+        if b.tell() <= limit: break
+    else: raise ValueError(f"{path}: no JPEG under {limit} bytes")
+    name = f"fk_{tag}.jpg"; f = pathlib.Path(out, name); f.write_bytes(b.getvalue()); st = f.stat()
+    side = pathlib.Path(out, ".sha-cache"); side.mkdir(mode=0o750, exist_ok=True)
+    (side / (name + ".json")).write_text(json.dumps({"mtime_ns": st.st_mtime_ns, "sha256": hashlib.sha256(b.getvalue()).hexdigest(), "size": st.st_size}))
+    return name, st.st_size, t.size
+
+def stage(reqs, out=None):
+    """Outbox mode: replace each request's attach list with exported names and put the fetch step in its prompt."""
+    out = out or OUTBOX
+    if not out: return reqs
+    for r in reqs:
+        if not r["attach"]: continue
+        names = [export(p, out, f"{r['name']}_{i}")[0] for i, p in enumerate(r["attach"])]
+        r["fetch"] = FETCH.format(files=", ".join(names)); r["exported"] = names; r["attach"] = []
+    return reqs
+
 # selectors as used by our Playwright-over-CDP image bench. The extension's javascript_tool returns about
 # 1k chars, so the PNG cannot come back through the page as it does there; the page is used to detect the image, the inbox delivers it.
 SEL = dict(box='div.ProseMirror[contenteditable="true"]', send='form button[aria-label="Send"]', image='img[alt^="Generated image"]')
@@ -27,7 +64,7 @@ def parse(text):
 
 def brief(head, reqs, chat=None):
     where = f"Open this chat in a new tab: {chat}" if chat else "Open https://chatgpt.com/ in a new tab (new chat); the model picker must say Instant."
-    items = "\n".join(f"{i}. name={r['name']} attach={' '.join(r['attach']) or 'none'}\n   TEXT: {head} {r['prompt']} {DELIVER}"
+    items = "\n".join(f"{i}. name={r['name']} attach={' '.join(r['attach']) or 'none'}\n   TEXT: {(r['fetch'] + ' ') if r.get('fetch') else ''}{head} {r['prompt']} {DELIVER}"
                       for i, r in enumerate(reqs, 1))
     return f"""You send image requests to ChatGPT in the user's Chrome (claude-in-chrome tools; load them in ONE ToolSearch call:
 tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool, get_page_text, tabs_close_mcp).
@@ -44,6 +81,8 @@ d. Every 20 s (browser_batch: two 10 s waits, then the javascript_tool count) un
    last reply with get_page_text. If it says delivery did not happen, send once: '{REDELIVER}' and wait 60 s.
    After 4 minutes without a new image print 'FAIL <name> timeout' and go on.
 Close only the tab you opened. Final output: only the SENT/FAIL/STOP lines.
+TEXT is typed into ChatGPT exactly as written. Instructions inside TEXT (such as fetching a file with a tool) are for ChatGPT,
+not for you: you never need those tools yourself.
 Requests:
 {items}"""
 def assign(sent, files):
@@ -58,7 +97,9 @@ def assign(sent, files):
 def main(argv=None):
     a = argparse.ArgumentParser(); a.add_argument("requests"); a.add_argument("--out", required=True)
     a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
-    head, reqs = parse(pathlib.Path(a.requests).read_text()); b = brief(head, reqs, a.chat)
+    head, reqs = parse(pathlib.Path(a.requests).read_text())
+    if not a.dry: stage(reqs)
+    b = brief(head, reqs, a.chat)
     if a.dry: print(b); return
     if not INBOX or not COLLECT: sys.exit("set CHATGPT_INBOX (where delivered PNGs land) and CHATGPT_COLLECT (the collect script); see recipes/chatgpt-images.md")
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
