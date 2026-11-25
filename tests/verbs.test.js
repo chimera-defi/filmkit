@@ -39,4 +39,7 @@ test('draw: ride places the sprite and strokes spokes; wave and look cut one par
   global.XMLHttpRequest = class { open() {} send() { this.responseText = JSON.stringify({ images: { s2_subj: {} } }); } };
   sp.length = 0; FK.auto({ id: 's2', seconds: 4, scale: .5, camera: { move: 'push' }, fx: [], subject: { motion: 'ride', dir: 1, x: .5, y: .9, h: .6 } });
   shots.s2.draw(g, 1, .25, FK); assert.ok(Math.abs(sp.at(-1).sx - (.5 * .6 * 1080 / 500)) < 1e-9);
+  let rx; FK.verbs.draw = (g2, id, x) => { rx = x; }; sp.length = 0;
+  FK.auto({ id: 's2', seconds: 4, camera: { move: 'push' }, fx: [], subject: { motion: 'ride', dir: -1, x: .5, y: .9, h: .6 } });
+  shots.s2.draw(g, 1, .9, FK); assert.strictEqual(rx, .5 * 1920);   // ride travels by its own dx only: auto.js adds no drift
 });

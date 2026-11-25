@@ -4,6 +4,12 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+Review fixes on v0.9: scale accepts only plain numbers; `must_show` questions are hard for the first two nouns only; a pronoun beat
+inherits the previous shot's first cast member (synonyms like "the child" stay uncast, lint warns); every video model has `durations`
+(unverified ones say so) and `video_plan` prices each model at its own fitted length; `char`/`char_<id>` tag tests are exact and shot ids
+starting with `char` are reserved; ride no longer doubles drift; a clip makes a cast clip only when the beat names her as actor and
+cast[1:] are not overlaid; null beat, string `must_show`, non-dict `characters` and non-numeric seconds report errors, not TypeError.
+
 Four causes the one-shot test (cut 12 as a brief, `kit-oneshot/RESULT.md`) lost on.
 - Per-shot characters: repeat `character: id = text` in the brief; a plan shot carries `cast: [ids]` (from `(who: ..)` or the
   characters its beat names; none named = no figure once several are declared). Sprites are per character (`art/char_<id>.png`),

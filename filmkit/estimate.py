@@ -6,9 +6,14 @@ from .gen import route
 
 def _make(): from . import make; return make        # make imports this module: resolve it late
 
+def is_char_tag(tag): return tag == "char" or tag.startswith("char_")
+
+def must_list(s):
+    ms = s.get("must_show") or []; return [ms] if isinstance(ms, str) else [str(x) for x in ms]
+
 def frame_prompt(s):
     """The plate or cast keyframe prompt: the shot's `plate` + its must_show scenery + its lighting (which beats any light the style names)."""
-    ms, lt = s.get("must_show") or [], s.get("lighting")
+    ms, lt = must_list(s), s.get("lighting")
     return s.get("plate", "") + (f". Must show: {', '.join(ms)}" if ms else "") + \
         (f". Lighting, overriding any other light named in this prompt: {lt}" if lt else "")
 
@@ -26,7 +31,7 @@ def key_jobs(p, shots=None):
 
 def chars(p):
     """[(id, description, art tag)]: plan `characters` {id: description} (first = default, art/char.png), else the one `character`."""
-    cs = p.get("characters") or ({"character": p["character"]} if p.get("character") else {})
+    cs = p.get("characters") if isinstance(p.get("characters"), dict) and p["characters"] else ({"character": p["character"]} if p.get("character") else {})
     return [(k, v, "char" if i == 0 else f"char_{k}") for i, (k, v) in enumerate(cs.items())]
 
 def char_tag(p, s, who=None):
@@ -77,8 +82,8 @@ def pending(f, p, shots=None, redo=False):
         png = art / f"{j[0]}.png"
         if not png.exists(): return True
         if not redo: return False
-        if not j[0].startswith("char") and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
-        k = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if j[0].startswith("char") else
+        if not is_char_tag(j[0]) and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
+        k = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if is_char_tag(j[0]) else
              stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else input_key(f, p, j))
         return stale.state(png, k, adopt=False) == "stale"
     return {"images": [j for j in jobs if need(j)],
@@ -91,7 +96,7 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
     pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
     if clips_only: pend["images"] = []
-    ip = route.pick("image", 4.5)["cost"]; judged = [j for j in pend["images"] if not j[0].startswith("char") and not j[0].startswith("gait_")]
+    ip = route.pick("image", 4.5)["cost"]; judged = [j for j in pend["images"] if not is_char_tag(j[0]) and not j[0].startswith("gait_")]
     clip_usd = lambda s: route.clip_plan(s)[2]          # the same call s_clips sends: model, length and price
     t = {"images": len(pend["images"]), "image_price": ip, "image_usd": len(pend["images"]) * ip,
          "keyed_retry_usd": sum(1 for j in pend["images"] if j[3]) * ip,

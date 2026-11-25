@@ -340,7 +340,11 @@
     "motion": 3.0,
     "clean": 2.0
    },
-   "note": "cheapest; background drifts, train changed shape and colour"
+   "note": "cheapest; background drifts, train changed shape and colour",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -357,7 +361,11 @@
     "motion": 2.5,
     "clean": 5.0
    },
-   "note": "most faithful, clean wolf push-in, little motion"
+   "note": "most faithful, clean wolf push-in, little motion",
+   "durations": [
+    6
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -377,7 +385,8 @@
    "note": "natural blink, crane moves; thin line across the wolf",
    "durations": [
     8
-   ]
+   ],
+   "durations_note": "veo3.1-fast refuses anything but 8 (HTTP 400, kit-oneshot make.log 2026-11-25)"
   },
   {
    "kind": "video",
@@ -397,7 +406,8 @@
    "note": "good but slight background change; 7x the price of fast",
    "durations": [
     8
-   ]
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -414,7 +424,11 @@
     "motion": 4.5,
     "clean": 4.0
    },
-   "note": "livelier, crane flies, wolf walks forward"
+   "note": "livelier, crane flies, wolf walks forward",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -431,7 +445,11 @@
     "motion": 4.5,
     "clean": 3.5
    },
-   "note": "similar to v3 with a slight face and scene shift"
+   "note": "similar to v3 with a slight face and scene shift",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -448,7 +466,11 @@
     "motion": 4.0,
     "clean": 3.5
    },
-   "note": "480p; background swaps, strong push-in"
+   "note": "480p; background swaps, strong push-in",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -465,7 +487,11 @@
     "motion": 4.5,
     "clean": 3.5
    },
-   "note": "480p; background drifts, strongest push-in"
+   "note": "480p; background drifts, strongest push-in",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   },
   {
    "kind": "video",
@@ -482,7 +508,11 @@
     "motion": 3.0,
     "clean": 3.5
    },
-   "note": "one clip: the boy changed expression, zoom"
+   "note": "one clip: the boy changed expression, zoom",
+   "durations": [
+    5
+   ],
+   "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
   }
  ]
 }

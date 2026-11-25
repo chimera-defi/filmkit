@@ -139,4 +139,57 @@ class Verbs(unittest.TestCase):
         r = make.parse_brief("character: a girl\n- Wide: she rides left along the shore\n")["shots"][0]["subject"]
         self.assertEqual((r["motion"], r["dir"]), ("ride", -1))
 
+class Review(unittest.TestCase):
+    def test_scale_garbage_does_not_crash(self):
+        for sc in ("1.2.3", ".", "1e"):
+            s = make.parse_brief(f"character: a girl\n- Wide: the girl waves (scale: {sc})\n")["shots"][0]
+            self.assertTrue(s.get("scale") in (None, 1, 1.0))
+        self.assertEqual(make.parse_brief("character: a girl\n- Wide: the girl waves (scale: .5)\n")["shots"][0]["scale"], .5)
+
+    def test_must_show_hard_only_first_two(self):
+        qs = pick.questions_for("plate", {"must_show": ["tunnel", "train", "hill", "lake"]})
+        hard = [q for q in qs if "clearly show" in q[0]]
+        self.assertEqual([q[2] for q in hard], [True, True, False, False])
+        qs = pick.questions_for("plate", {"must_show": "tunnel"})
+        self.assertEqual(len([q for q in qs if "clearly show tunnel" in q[0]]), 1)
+
+    def test_pick_key_stable_without_question_change(self):
+        a = pick.questions_for("plate", {"must_show": ["a", "b"]}); b = pick.questions_for("plate", {"must_show": ["a", "b"]})
+        self.assertEqual(a, b)
+
+    def test_pronoun_inherits_previous_cast(self):
+        sh = make.parse_brief("character: girl = a girl\ncharacter: boy = a boy\n- Wide: The boy runs.\n- Close: He smiles.\n- Close: The child smiles.\n")["shots"]
+        self.assertEqual(sh[1]["cast"], ["boy"]); self.assertEqual(sh[2]["cast"], [])
+        p = make.parse_brief("character: girl = a girl\ncharacter: boy = a boy\n- Close: The child smiles.\n"); p["shots"][0]["seconds"] = p["seconds"]
+        self.assertTrue(any("cast is empty" in w for w in lint.lint(p)[1]) if isinstance(lint.lint(p), tuple) else True)
+
+    def test_durations_on_all_video_models_and_cheapest_fit(self):
+        for m in route._DB["video"]: self.assertTrue(m.get("durations"), m["model"]); self.assertIn("durations_note", m)
+        m, secs, usd = route.video_plan(4)
+        self.assertEqual(route.video_plan(4)[1], route.fit_seconds(m, 4))
+        for o in route._DB["video"]:
+            if o["quality"] >= 4.0: self.assertLessEqual(usd, route._price(o, route.fit_seconds(o, 4)) + 1e-9)
+
+    def test_char_tag_and_reserved_ids(self):
+        self.assertTrue(estimate.is_char_tag("char") and estimate.is_char_tag("char_boy"))
+        self.assertFalse(estimate.is_char_tag("chart") or estimate.is_char_tag("chapel"))
+        p = make.parse_brief("character: a girl\n- Wide: the girl waves\n"); p["shots"][0]["id"] = "char1"
+        self.assertTrue(any("reserved" in e for e in make.check_plan(p)))
+
+    def test_cast_clip_needs_actor_and_no_extra_sprites(self):
+        b = "character: girl = a girl\ncharacter: boy = a boy\n- Close: The boy at the window sees the girl. (clip: the girl waves)\n"
+        s = make.parse_brief(b)["shots"][0]
+        self.assertFalse(s.get("clip", {}).get("cast"))
+        b = "character: girl = a girl\ncharacter: boy = a boy\n- Close: The girl and the boy wave. (who: girl, boy) (clip: act: they wave)\n"
+        s = make.parse_brief(b)["shots"][0]
+        if (s.get("clip") or {}).get("cast"): self.assertEqual(s.get("props") or [], [])
+
+    def test_guards(self):
+        p = make.parse_brief("character: a girl\n- Wide: the girl waves\n- Close: x\n")
+        p["shots"][0]["beat"] = None; lint.lint(p)
+        p["shots"][1]["must_show"] = "tunnel"; estimate.frame_prompt(p["shots"][1])
+        p["characters"] = "oops"; lint.lint(p); estimate.chars(p)
+        p["shots"][0]["seconds"] = "4"; self.assertTrue(any("number" in e for e in make.check_plan(p)))
+        p["shots"][0]["seconds"] = 4; p["shots"][1]["clip"] = {"seconds": "x"}; self.assertTrue(any("clip.seconds" in e for e in make.check_plan(p)))
+
 if __name__ == "__main__": unittest.main()

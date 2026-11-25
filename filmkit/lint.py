@@ -26,11 +26,13 @@ def lint(p):
                     err.append(f"{i}: keyed {tag} prompt names a setting ({k}); keyed art must be the subject alone, put the setting in plate"); break
         cs = s.get("cast")   # per-shot characters (plan `characters`): a beat that names one the shot does not cast is a missing figure
         if cs is not None:
-            for c in p.get("characters") or {}:
-                if re.search(rf"(?i)\b{c}\b", s.get("beat", "")) and c not in cs and c not in (subj.get("char"),): warn.append(f"{i}: the beat names {c} but cast is {cs}; add it to cast or it is not drawn")
-            warn += [f"{i}: cast names {c}, not in plan characters" for c in cs if c not in (p.get("characters") or {})]
-        if subj and not s.get("scale") and re.search(r"(?i)\b(desk|sill|table|counter|shelf)\b", s.get("beat", "")) and (subj.get("h") or 0) > .4:
-            warn.append(f"{i}: a figure at h {subj['h']} next to {re.search(r'(?i)desk|sill|table|counter|shelf', s['beat'])[0]}: set shot `scale` (a doll-sized figure on a desk needs it declared) or drop the subject")
+            for c in (p.get("characters") if isinstance(p.get("characters"), dict) else {}):
+                if re.search(rf"(?i)\b{c}\b", (s.get("beat") or "")) and c not in cs and c not in (subj.get("char"),): warn.append(f"{i}: the beat names {c} but cast is {cs}; add it to cast or it is not drawn")
+            warn += [f"{i}: cast names {c}, not in plan characters" for c in cs if c not in (p.get("characters") if isinstance(p.get("characters"), dict) else {})]
+        if cs == [] and isinstance(p.get("characters"), dict) and re.search(r"(?i)\b(?:girl|boy|man|woman|child|kid|person|lady)\b", s.get("beat") or "") and not re.search(r"(?i)\b(?:%s)\b" % "|".join(map(re.escape, p["characters"])), s.get("beat") or ""):
+            warn.append(f"{i}: the beat names a person but no declared character ({', '.join(p['characters'])}) and cast is empty; name one or set cast")
+        if subj and not s.get("scale") and re.search(r"(?i)\b(desk|sill|table|counter|shelf)\b", (s.get("beat") or "")) and (subj.get("h") or 0) > .4:
+            warn.append(f"{i}: a figure at h {subj['h']} next to {re.search(r'(?i)desk|sill|table|counter|shelf', (s.get('beat') or ''))[0]}: set shot `scale` (a doll-sized figure on a desk needs it declared) or drop the subject")
         if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it

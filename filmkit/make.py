@@ -154,7 +154,7 @@ def parse_brief(text):
     human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", "")))
     style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
     style += "".join(f"; {k}: {kv[k]}" for k in ("palette", "avoid") if kv.get(k))   # every image prompt carries the colour script and the don'ts
-    shots, base = [], ""
+    shots, base, prev = [], "", []
     for i, (beat, s) in enumerate(zip(beats, secs)):
         wm = {m[1].lower(): m[2].strip() for m in WHO.finditer(beat)}; beat = WHO.sub("", beat).strip()
         side, fm, cm = "left" if i == 0 else "right", FRAMING.match(beat), CLIP.search(beat)
@@ -163,12 +163,15 @@ def parse_brief(text):
             named = [c for c in chars if re.search(rf"(?i)\b{c}\b", b0)]; named.sort(key=lambda c: re.search(rf"(?i)\b{c}\b", b0).start())
             cast = [c.strip().lower() for c in wm["who"].split(",") if c.strip().lower() in chars] if "who" in wm else named
         else: cast = []
+        if len(chars) > 1 and not cast and "who" not in wm and prev and re.search(r"(?i)\b(?:he|she|they|his|her|him)\b", b0) and not re.search(rf"(?i)\b{PEOPLE}\b", b0):
+            cast = [prev[0]]      # "She smiles": the figure of the shot before (a synonym like "the child" stays uncast; lint warns)
+        prev = cast or prev
         cdesc = chars[cast[0]] if cast else char
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
         h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, cdesc); pose = pose_of(b0, cdesc)
         for c in cast[1:]: where = setting_of(where, chars[c]) or where   # every cast member leaves the empty plate
         cid = cast[0] if cast else hn
-        act = bool(cm and char and (cm[1].lower() == "act" or (cid and (re.search(rf"(?i)\b{cid}\b", cm[2]) or (re.search(rf"(?i)\b{cid}\b", b0) and re.search(r"(?i)\b(?:he|she|they|his|her)\b", cm[2]))))))   # a clip that shows the character is a cast clip: keyframe with her, no sprite
+        act = bool(cm and char and (cm[1].lower() == "act" or (cid and re.search(rf"(?i)\b{cid}\b", b0) and re.search(rf"(?i)\b{cid}\b|\b(?:he|she|they|his|her)\b", cm[2]))))   # she must be the beat's actor   # a clip that shows the character is a cast clip: keyframe with her, no sprite
         who = bool(char) and (not act) and ((len(chars) > 1 and bool(cast)) or (len(chars) <= 1 and (not named_somewhere or bool(re.search(rf"(?i)\b{hn}\b", b0)) or (bool(re.search(rf"(?i)\b(?:{'|'.join(PRON)})\b", b0)) and not re.search(rf"(?i)\b{PEOPLE}\b", b0)))))   # several characters: a shot naming none has no figure
         lead = not cast or cast[0] == next(iter(chars), None)   # gait cycle sheets exist for the default character only
         verb = next((v for v, rx in (("ride", RIDE), ("run", RUN), ("walk", WALK), ("wave", WAVE), ("hold", HOLD), ("look", LOOKV)) if rx.search(pose)), None)
@@ -176,7 +179,7 @@ def parse_brief(text):
         mot = gait or (verb if who and human and verb in VERBS else None)
         d = -1 if mot and (gait or verb == "ride") and LEFT.search(b0) else 1
         if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
-        sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"[\d.]+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
+        sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"\d*\.?\d+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
         lt, ms = lighting(b0), must_show(b0, " ".join(chars.values()) or char or "")
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
@@ -194,7 +197,7 @@ def parse_brief(text):
                 **({"char": cast[0]} if cast else {}),
                 **({"dir": d, "pace": PACE[gait]} if gait else {"dir": d, "wheels": WHEELS} if mot == "ride" else {})},
             "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c])}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
-                       "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1)],
+                       "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1) if not act],   # a cast clip animates the keyframe: no sprites on top
             "fg": {"prompt": f"{FG[i % 3]} framing the {side} edge, soft, no characters", "side": side}   # depth on every
             if fr != "close" and not act else None,   # non-close shot (run-3 gate: judges scored depth below cut 12's framed shots)
             "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
@@ -217,6 +220,15 @@ def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() i
 def check_plan(p):
     e, sh = [], p["shots"]
     if len({s["id"] for s in sh}) != len(sh): e.append("shot ids are not unique")
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
+        e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
+    for s in sh:
+        if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
+        if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
+        if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
+        if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s['id']}: must_show must be a list of words")
+    if e and any("must be a number" in x for x in e): return e
     if abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
     for s in sh:
         i = s["id"]
@@ -338,7 +350,7 @@ def s_keys(f, p, o):
             cands = [c for g in (f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json") for c in sorted(art.glob(g))]
             stale.archive(png, "inputs changed", extra=raws + cands)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not tag.startswith("char") and not tag.startswith("gait_")
+        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
             if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size)
             else: gen.image(tag, fp, refs=refs, size=size)
