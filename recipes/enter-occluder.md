@@ -52,9 +52,18 @@ at $0 and with no new art.
    - On the inside side of the plane, no prop pixel lies over stone. This holds by construction, because the
      inside layer is multiplied by the matte; check it with a frame diff against a prop-free frame.
    - Run `python3 -m filmkit.review.align` on the contact, with the wheel box against the coping box and
-     `normal` 90. Slip should be under 1.5 px.
+     `normal` 90. Slip should be under 1.5 px. Caveat: align.py loses a fast prop crossing a periodic texture.
+     Cut 15's moving train read 43-83 px. For a moving prop, accept on construction instead (clipped at the
+     measured line, on a kink-free chord) and use align.py only on held or slow contacts.
+   - Check the over-matte covers every occluder the prop passes, not only those near the opening. Cut 15
+     redrew the wisteria at the portal but left the far wisteria under the train's rear cars.
 6. **Strip review.** Render every frame for 2 s around the entry at full size, before and after, and keep both
    sheets.
+
+## Outcome
+Cut 15 did NOT ship. The full-size blind A/B found it better at the entry, but whole-film sheet judges could not
+tell it from the control. At sheet size, the train going into the mouth read as the train vanishing. Gate a local
+fix with sheets dense on its moment.
 
 ## What it replaced
 
