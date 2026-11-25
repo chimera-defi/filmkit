@@ -4,6 +4,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import env, estimate, stale, timeline
+from .lint import lint
 from .cut import loud
 from .cut.key import key, on_key
 from .gen.gen import Gen, total_cost, video_cost
@@ -38,7 +39,7 @@ GAIT = (LOOK + ". A character animation {g}-cycle sheet: the same {char}, side p
 WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the other legs)",
         "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
-FG = ("leafy foreground branches", "tall grass blades and wild flowers", "out-of-focus leaves and twigs")
+FG = ("leafy foreground branches", "tall reed blades and wild flowers", "out-of-focus leaves and twigs")
 TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
@@ -194,7 +195,10 @@ def build_timeline(p):
             "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
 
 def s_plan(f, p, o):
-    err = check_plan(p)
+    errs, warns = lint(p); err = check_plan(p) + errs
+    for x in warns: print(f"[plan] warn: {x}")
+    for s in p["shots"]:
+        if s.get("lint_ok"): print(f"[plan] lint override {s['id']}: {s['lint_ok']}")
     if err: return False, "plan.json: " + "; ".join(err) + ". Fix plan.json and re-run."
     tl = build_timeline(p); W(f / "timeline.json", tl)
     m = J(f / "manifest.json") if (f / "manifest.json").exists() else {}
