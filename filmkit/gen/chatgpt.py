@@ -18,32 +18,38 @@ FETCH = os.environ.get("CHATGPT_FETCH", "First fetch the reference image {files}
                        "(name=<file>; read every chunk until complete is true, decode the base64 in Python, check the sha256) "
                        "and use it as the exact painting to edit.")
 
-def export(path, out, tag, limit=CHUNK * CHUNKS):
-    """Write PATH as a JPEG of at most LIMIT bytes (original aspect) to OUT as fk_<tag>.jpg, plus the sha256 sidecar the
-    connector keeps in .sha-cache; returns (name, bytes, size)."""
-    from PIL import Image
-    im = Image.open(path).convert("RGB"); w0 = im.width
-    for w in (1536, 1280, 1024, 896, 768, 640, 512):
-        if w > w0 and w != 512: continue
+def export(path, out, tag, limit=CHUNK * CHUNKS, write=True):
+    """Make PATH a JPEG of at most LIMIT bytes (original aspect; alpha flattened on white) named fk_<tag>_<sha8>.jpg, so a
+    later batch never changes a file a chat may still be reading. With write, save it to OUT (atomically) with the sha256
+    sidecar the connector keeps in .sha-cache. Returns (name, bytes, size)."""
+    from PIL import Image, ImageOps
+    im = ImageOps.exif_transpose(Image.open(path))
+    if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
+        im = im.convert("RGBA"); bg = Image.new("RGB", im.size, "white"); bg.paste(im, mask=im.getchannel("A")); im = bg
+    im = im.convert("RGB")
+    for w in sorted({min(im.width, 1536), *(x for x in (1280, 1024, 896, 768, 640, 512) if x < im.width)}, reverse=True):
         t = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if w < im.width else im
         for q in (88, 82, 76, 70, 62, 55):
             b = io.BytesIO(); t.save(b, "JPEG", quality=q, optimize=True, progressive=True)
             if b.tell() <= limit: break
         if b.tell() <= limit: break
     else: raise ValueError(f"{path}: no JPEG under {limit} bytes")
-    name = f"fk_{tag}.jpg"; f = pathlib.Path(out, name); f.write_bytes(b.getvalue()); st = f.stat()
-    side = pathlib.Path(out, ".sha-cache"); side.mkdir(mode=0o750, exist_ok=True)
-    (side / (name + ".json")).write_text(json.dumps({"mtime_ns": st.st_mtime_ns, "sha256": hashlib.sha256(b.getvalue()).hexdigest(), "size": st.st_size}))
-    return name, st.st_size, t.size
+    data = b.getvalue(); sha = hashlib.sha256(data).hexdigest(); name = f"fk_{tag}_{sha[:8]}.jpg"
+    if write:
+        o = pathlib.Path(out); side = o / ".sha-cache"; side.mkdir(mode=0o750, parents=True, exist_ok=True)
+        f = o / name; tmp = o / f".{name}.tmp"; tmp.write_bytes(data); os.replace(tmp, f); st = f.stat()
+        tj = side / f".{name}.json.tmp"; tj.write_text(json.dumps({"mtime_ns": st.st_mtime_ns, "sha256": sha, "size": st.st_size}))
+        os.replace(tj, side / (name + ".json"))
+    return name, len(data), t.size
 
-def stage(reqs, out=None):
+def stage(reqs, out=None, write=True):
     """Outbox mode: replace each request's attach list with exported names and put the fetch step in its prompt."""
     out = out or OUTBOX
     if not out: return reqs
     for r in reqs:
         if not r["attach"]: continue
-        names = [export(p, out, f"{r['name']}_{i}")[0] for i, p in enumerate(r["attach"])]
-        r["fetch"] = FETCH.format(files=", ".join(names)); r["exported"] = names; r["attach"] = []
+        names = [export(p, out, f"{r['name']}_{i}", write=write)[0] for i, p in enumerate(r["attach"])]
+        r["fetch"] = FETCH.replace("{files}", ", ".join(names)); r["exported"] = names; r["attach"] = []
     return reqs
 
 # selectors as used by our Playwright-over-CDP image bench. The extension's javascript_tool returns about
@@ -98,10 +104,11 @@ def main(argv=None):
     a = argparse.ArgumentParser(); a.add_argument("requests"); a.add_argument("--out", required=True)
     a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
     head, reqs = parse(pathlib.Path(a.requests).read_text())
-    if not a.dry: stage(reqs)
+    if not a.dry and (not INBOX or not COLLECT): sys.exit("set CHATGPT_INBOX (where delivered PNGs land) and CHATGPT_COLLECT (the collect script); see recipes/chatgpt-images.md")
+    try: stage(reqs, write=not a.dry)
+    except (OSError, ValueError) as e: sys.exit(f"outbox export failed: {e}")
     b = brief(head, reqs, a.chat)
     if a.dry: print(b); return
-    if not INBOX or not COLLECT: sys.exit("set CHATGPT_INBOX (where delivered PNGs land) and CHATGPT_COLLECT (the collect script); see recipes/chatgpt-images.md")
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", *[x for d in dirs for x in ("--add-dir", d)],
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)
