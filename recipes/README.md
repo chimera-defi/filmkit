@@ -15,3 +15,4 @@ problem, see [../INDEX.md](../INDEX.md).
 - Tools these recipes use: `filmkit/gen` (keyframes, clips, routing), `filmkit/canvas` (compositor), `filmkit/review`
   (strips, reviewers); [../docs/CANVAS.md](../docs/CANVAS.md), [../docs/DESIGN.md](../docs/DESIGN.md).
 - Figures cite their source; anything uncited was not measured.
+- Staging check before paying for art: `python3 -m filmkit blocking FILM` lists occlusion errors and support, direction, focal and dead-shot warnings; rules and `lint_ok` override in [../docs/CINEMATIC_GRAMMAR.md](../docs/CINEMATIC_GRAMMAR.md#blocking-lint-staging-checks-before-any-paid-call).

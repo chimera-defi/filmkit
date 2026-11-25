@@ -1,0 +1,58 @@
+"""filmkit blocking lint: staging rules on hand-built plans. Offline."""
+import io, pathlib, sys, tempfile, unittest
+from contextlib import redirect_stdout
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from filmkit import make
+from filmkit.blocking import lint
+
+def shot(i, **kw):
+    s = {"id": i, "seconds": 3, "beat": "a quiet hill", "plate": "rolling green hill with a winding dirt road",
+         "camera": {"move": "drift", "amount": 1.0}, "fx": [], "props": [], "subject": None}
+    s.update(kw); return s
+def train(motion="still", y=.8): return {"name": "toy", "prompt": "a toy train enters the tunnel", "motion": motion, "y": y}
+
+class Blocking(unittest.TestCase):
+    def test_occlusion(self):
+        e, _ = lint({"shots": [shot("s9", props=[train()])]})
+        self.assertEqual(len(e), 1); self.assertIn("s9:", e[0]); self.assertIn("nothing is drawn in front", e[0])
+        self.assertEqual(lint({"shots": [shot("s9", props=[train()], fg={"prompt": "tunnel mouth", "side": "left"})]})[0], [])
+        self.assertEqual(lint({"shots": [shot("s9", props=[train()], lint_ok="clipped in code")]})[0], [])
+        for t in ("a toy train, no tunnel", "a toy train rolls, without a tunnel"):
+            self.assertEqual(lint({"shots": [shot("s9", props=[{**train(), "prompt": t}])]})[0], [], t)
+
+    def test_support(self):
+        cart = lambda y: {"name": "cart", "prompt": "a wooden cart", "motion": "still", "y": y}
+        self.assertEqual(len([w for w in lint({"shots": [shot("a", props=[cart(.2)])]})[1] if "floats" in w]), 1)
+        self.assertEqual([w for w in lint({"shots": [shot("a", props=[cart(.8)])]})[1] if "floats" in w], [])
+        self.assertEqual(len([w for w in lint({"shots": [shot("a", props=[{**cart(.8), "motion": "bob"}])]})[1] if "floats" in w]), 1)
+
+    def test_direction_and_focal(self):
+        pan = lambda i, m, plate="rolling green hill with a winding dirt road": shot(i, plate=plate, camera={"move": m, "amount": 1})
+        d = lambda sh: [w for w in lint({"shots": sh})[1] if "opposite" in w]
+        self.assertEqual(len(d([pan("a", "pan-left"), pan("b", "pan-right")])), 1)
+        self.assertEqual(d([pan("a", "pan-left"), pan("b", "pan-right", "stone harbour quay with moored fishing nets")]), [])
+        self.assertEqual(d([pan("a", "pan-left"), {**pan("b", "pan-right"), "cutaway": True}]), [])
+        sub = lambda i, dr: shot(i, subject={"prompt": "a fox", "motion": "walk", "dir": dr, "pace": .9})
+        self.assertEqual(len(d([sub("a", -1), sub("b", 1)])), 1)
+        f = lambda i, m, a: shot(i, subject={"prompt": "a fox", "motion": "still"}, camera={"move": m, "amount": a})
+        self.assertEqual(len([w for w in lint({"shots": [f("a", "push", 1), f("b", "pull", 3)]})[1] if "lens" in w]), 1)
+        self.assertEqual([w for w in lint({"shots": [f("a", "push", 1), f("b", "pull", 1.5)]})[1] if "lens" in w], [])
+
+    def test_dead_shot(self):
+        dead = shot("d", camera={"move": "drift", "amount": 0}, subject={"prompt": "a fox", "motion": "still"})
+        self.assertEqual(len([w for w in lint({"shots": [dead]})[1] if "dead shot" in w]), 1)
+        self.assertEqual([w for w in lint({"shots": [{**dead, "fx": ["mist"]}]})[1] if "dead shot" in w], [])
+
+    def test_shipped_brief_clean(self):
+        p = make.parse_brief((ROOT / "examples/brief.md").read_text())
+        self.assertEqual(lint(p)[0], [])
+
+    def test_s_plan_prints_error(self):
+        p = make.parse_brief((ROOT / "examples/brief.md").read_text())
+        p["shots"][0]["id"] = "s1"; p["shots"][0]["props"] = [train()]; p["shots"][0]["fg"] = None
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            ok, msg = make.s_plan(pathlib.Path(d), p, None)
+        self.assertFalse(ok); self.assertIn("s1:", msg); self.assertIn("nothing is drawn in front", msg)
+
+if __name__ == "__main__": unittest.main()

@@ -2,6 +2,10 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+- Blocking lint (`filmkit/blocking.py`, `filmkit blocking FILM`): occlusion error, support, direction, focal and muted-test warnings, run by the plan lint; `lint_ok` overrides. See docs/CINEMATIC_GRAMMAR.md.
+
 ## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
 
 - `CHATGPT_OUTBOX`: each `[attach]` reference goes to the connector outbox as a JPEG of at most 3 `file_export_read` chunks
