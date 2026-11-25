@@ -18,6 +18,13 @@ class Parse(unittest.TestCase):
         b = C.brief("H.", [dict(name="n1", prompt="p", attach=[])], chat="https://chatgpt.com/c/x")
         for s in ["STOP composer", "Never select, clear", "SENT <name>", "H. p " + C.DELIVER, "https://chatgpt.com/c/x", C.SEL["image"], C.REDELIVER]:
             self.assertIn(s, b)
+    def test_brief_picks_browser(self):
+        b = C.brief("H.", [dict(name="n1", prompt="p", attach=[])])
+        for s in ["list_connected_browsers", "STOP at the first", "select_browser it again", "print only 'STOP page: not signed in", "BROWSER <id>", "NEW tab"]: self.assertIn(s, b)
+        self.assertLess(b.index("list_connected_browsers"), b.index("Open https://chatgpt.com/ in a new tab (new chat)"))   # pick before the chat
+        old, C.BROWSER = C.BROWSER, "abc-123"
+        try: self.assertIn("select_browser abc-123, then", C.brief("H.", [dict(name="n1", prompt="p", attach=[])]))
+        finally: C.BROWSER = old
     def test_assign(self):
         got = C.assign([("a", 100), ("b", 200)], [("f1", 150), ("f2", 160), ("f3", 250), ("old", 50)])
         self.assertEqual(got, {"a": "f2", "b": "f3"})
