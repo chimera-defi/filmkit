@@ -2,6 +2,12 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.8.1 ChatGPT worker picks the signed-in browser (2026-11-25)
+
+- The worker brief calls `list_connected_browsers` and `select_browser` before opening ChatGPT. With two Chromes connected it
+  used the default one, which was not signed in to ChatGPT (2026-11-25 probe: one showed the logged-out landing page, the
+  other the composer). `CHATGPT_BROWSER` pins a browser id; without it the worker keeps the first browser that shows the composer.
+
 ## v0.8.0 Staging lint, best-of-k keys, shot tiers, cinematic-grammar skill (2026-11-25)
 
 - Blocking lint (`filmkit/blocking.py`, `filmkit blocking FILM`): occlusion error, support, direction, focal and muted-test warnings, run by the plan lint; `lint_ok` overrides. See docs/CINEMATIC_GRAMMAR.md.

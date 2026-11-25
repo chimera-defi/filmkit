@@ -7,6 +7,7 @@ without it the worker uses file_upload, which only works when Chrome and the fil
 Prints only 'name -> path, size, PASS|HAZE' or 'name -> FAILED: reason'. Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
+BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
 COLLECT = os.environ.get("CHATGPT_COLLECT", "")   # script: --src FILE --name N --out DIR -> 'name -> path, size, PASS|HAZE'
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
@@ -72,8 +73,16 @@ def brief(head, reqs, chat=None):
     where = f"Open this chat in a new tab: {chat}" if chat else "Open https://chatgpt.com/ in a new tab (new chat); the model picker must say Instant."
     items = "\n".join(f"{i}. name={r['name']} attach={' '.join(r['attach']) or 'none'}\n   TEXT: {(r['fetch'] + ' ') if r.get('fetch') else ''}{head} {r['prompt']} {DELIVER}"
                       for i, r in enumerate(reqs, 1))
+    if BROWSER: pick = f"select_browser {BROWSER}, then tabs_context_mcp createIfEmpty:true and print 'BROWSER {BROWSER}'."
+    else: pick = ("call list_connected_browsers. Check the browsers one at a time, in the listed order, and STOP at the first that is "
+                  "signed in: select_browser it, tabs_context_mcp createIfEmpty:true, open https://chatgpt.com/ in a NEW tab (never use an "
+                  f"existing tab), then check `!!document.querySelector('{SEL['box']}')` after 8 s and again after 20 s (read only: never type "
+                  "or click there), close that tab. When true, stay on that browser (select_browser it again if you moved), print "
+                  "'BROWSER <id>' and go on. If no browser shows it, print only 'STOP page: not signed in to ChatGPT on any browser' and end.")
     return f"""You send image requests to ChatGPT in the user's Chrome (claude-in-chrome tools; load them in ONE ToolSearch call:
-tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool, get_page_text, tabs_close_mcp).
+list_connected_browsers, select_browser, tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool,
+get_page_text, tabs_close_mcp).
+Pick the browser first (several can be connected, and only one may be signed in to ChatGPT): {pick}
 Be brief; prefer javascript_tool checks to screenshots (scale 0.3 if you must). Selectors (checked on chatgpt.com 2026-11-22):
 composer {SEL['box']}, send {SEL['send']}, generated image {SEL['image']} (src is a blob: URL; the Stop button lingers, ignore it).
 {where} Wait 10 s after load. For each request below, in order:
