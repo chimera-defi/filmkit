@@ -85,6 +85,12 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 -> a video-model clip only where code motion reads as fake: faces, hands, fabric, animals moving. A clip costs
 8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
 
+### How to choose a tier
+`make plan` sets `tier` per shot: `hero` (a clip, or an act/entrance beat on the first or last shot: real motion, best-of-2 keys),
+`simple` (a walking subject or moving props over a plate), `still` (a plate the camera must move: push, floor 0.04 of frame/s, motes).
+Set `tier` in plan.json to override; it only fills what you left out. If review fails a shot, `filmkit tier FILM --escalate s3`
+raises it one tier instead of hand-editing. Recipe: recipes/shot-tiers.md.
+
 ## Characters that walk
 `make` does this by itself:
 - A walk or run verb in a beat gives the subject a gait. One pose sheet per gait is checked by `cells.grid_ok` (with

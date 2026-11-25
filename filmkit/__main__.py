@@ -1,5 +1,6 @@
 """python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]: brief to film.
+python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
 python -m filmkit image gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
@@ -53,6 +54,14 @@ def main(a=None):
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])
+    if a[:1] == ["tier"]:
+        from . import make, tier
+        ap = argparse.ArgumentParser(prog="filmkit tier"); ap.add_argument("film"); ap.add_argument("--escalate", metavar="SHOT")
+        o = ap.parse_args(a[1:]); f = pathlib.Path(o.film).resolve(); p = make.load_plan(f); tier.assign(p)
+        if o.escalate: print(f"{o.escalate}: -> {tier.escalate(p, o.escalate, 'escalated by hand')}")
+        tier.persist(f, p); ct = tier.cost_table(p)
+        for i, t, u in ct["rows"]: print(f"{i}\t{t}\t${u:.3f}")
+        print(tier.summary(ct)); return 0
     if a[:1] == ["doctor"]:
         from . import env
         rows = env.doctor()

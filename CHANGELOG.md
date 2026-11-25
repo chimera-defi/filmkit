@@ -2,6 +2,12 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+- Shot tiers: `make plan` gives each shot `hero`, `simple` or `still` by rule (explicit `tier` wins), fills missing camera floor, fx
+  and key count `k`, prints `[plan] tiers: ...`, and `tier_curve.tsv` logs shot, tier, est spend, verdict. `filmkit tier FILM
+  [--escalate SHOT]` raises a shot a tier and records `tier_why`. Lint warns on a paid clip on a still shot. See recipes/shot-tiers.md.
+
 ## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
 
 - `CHATGPT_OUTBOX`: each `[attach]` reference goes to the connector outbox as a JPEG of at most 3 `file_export_read` chunks

@@ -23,6 +23,7 @@ def lint(p):
             for k in SETTING:
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):
                     err.append(f"{i}: keyed {tag} prompt names a setting ({k}); keyed art must be the subject alone, put the setting in plate"); break
+        if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
         a = c.get("amount", 1.0); v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
