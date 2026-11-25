@@ -69,8 +69,9 @@ Round 2, with native-size crop sheets in the gate, still FAILED (Haiku and Sonne
 - A darker remade mouth interior, pasted only through the segmented opening so nothing measured outside changes, was
   the one change a judge credited. Another judge read the same in-tunnel cars as "see-through shapes": cars inside a
   dark mouth must recede in perspective, not sit as a flat dark row.
-- At 1:1, judges catch matte gaps that sheets hide. Covering every occluder is not enough. Seams between per-column
-  car strips, where the occluder starts and stops, show as a dark gap or a pale line at a car joint.
+- At 1:1, judges catch matte gaps that sheets hide. A car joint against the wisteria showed a dark gap or a pale line.
+  The cause was not diagnosed: a seam between per-column car strips, or a hole-filled foliage matte pasting plate
+  pixels over the train. Check your own 1:1 crops for seams before judging.
 
 ## What it replaced
 
