@@ -129,6 +129,6 @@ Everything else in `docs/` is evidence behind those pages: cold-start runs, revi
 3. Land with `git merge --no-ff` and add a line to [CHANGELOG.md](CHANGELOG.md).
 
 Open and closed friction from every cold start: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
-An agent skill ships in `skills/code-animation`; link it into your agent's skills folder (for Claude Code, `~/.claude/skills/code-animation`) so agents find the kit.
+Two agent skills ship in `skills/`: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus, depth, colour); link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).
