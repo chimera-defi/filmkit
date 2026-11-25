@@ -7,7 +7,7 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 - When `select_browser` returns an error such as "Claude in Chrome requires permission", the worker prints
   `STOP browser: <exact text>` and ends instead of retrying; only the operator can approve it on that Mac.
 
-## Unreleased
+## v0.9.0 Per-shot cast, beat-aware plates, clip length fit, verb motion (2026-11-25)
 
 Review fixes on v0.9: scale accepts only plain numbers; `must_show` questions are hard for the first two nouns only; a pronoun beat
 inherits the previous shot's first cast member (synonyms like "the child" stay uncast, lint warns); every video model has `durations`
