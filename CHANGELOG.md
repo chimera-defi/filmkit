@@ -2,6 +2,11 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.8.2 ChatGPT worker stops on a browser permission error (2026-11-25)
+
+- When `select_browser` returns an error such as "Claude in Chrome requires permission", the worker prints
+  `STOP browser: <exact text>` and ends instead of retrying; only the operator can approve it on that Mac.
+
 ## v0.8.1 ChatGPT worker picks the signed-in browser (2026-11-25)
 
 - The worker brief calls `list_connected_browsers` and `select_browser` before opening ChatGPT. With two Chromes connected it

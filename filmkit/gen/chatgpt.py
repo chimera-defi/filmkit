@@ -79,6 +79,8 @@ def brief(head, reqs, chat=None):
                   f"existing tab), then check `!!document.querySelector('{SEL['box']}')` after 8 s and again after 20 s (read only: never type "
                   "or click there), close that tab. When true, stay on that browser (select_browser it again if you moved), print "
                   "'BROWSER <id>' and go on. If no browser shows it, print only 'STOP page: not signed in to ChatGPT on any browser' and end.")
+    pick += (" If select_browser returns an error (such as 'Claude in Chrome requires permission', which only the operator can approve "
+             "on that Mac), print 'STOP browser: <the exact error text>' and end; never retry or work around it.")
     return f"""You send image requests to ChatGPT in the user's Chrome (claude-in-chrome tools; load them in ONE ToolSearch call:
 list_connected_browsers, select_browser, tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool,
 get_page_text, tabs_close_mcp).
