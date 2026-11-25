@@ -89,3 +89,9 @@ print(json.dumps({"answers": ans}))
 ```
 
 FILMKIT_JUDGE is a program path plus arguments, never a `NAME=value` prefix; its errors report the exit code only, not its output.
+
+## must_show in the pick checklist (v0.9)
+
+Each plan shot may carry `must_show: [nouns]` (filled from its beat: tunnel, viaduct, red train ...). The words go into the plate and cast
+keyframe prompt, and each becomes a hard question "does the image clearly show X" for the judge, so a plate with no tunnel is rejected.
+A `lighting` clause (dusk, night, dawn ...) is added to the prompt and overrides any light the style line names.

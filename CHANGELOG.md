@@ -2,6 +2,21 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+Four causes the one-shot test (cut 12 as a brief, `kit-oneshot/RESULT.md`) lost on.
+- Per-shot characters: repeat `character: id = text` in the brief; a plan shot carries `cast: [ids]` (from `(who: ..)` or the
+  characters its beat names; none named = no figure once several are declared). Sprites are per character (`art/char_<id>.png`),
+  extra cast members are props, `scale` sizes the figure against the plate. Lint warns on a beat naming an uncast character and on a
+  full-size figure beside a desk or sill. A single `character:` brief plans exactly as before. Only the first character gets walk/run cycles.
+- Beat-aware plates: each shot gets `must_show` (scenery nouns of its beat) in the plate prompt and as hard yes/no questions in the
+  pick checklist, plus a lighting clause for dusk, night, dawn and the like (the first shot's light is no longer copied onto it). A palette line that
+  mentions dusk no longer makes every shot `light: dusk`.
+- Clip length: `s_clips` sends the shortest length the model accepts that covers the shot (`durations` in `gen/models.json`; veo3.1-fast: 8 s),
+  with the model named; `estimate`, `--dry`, the cap check and tier cost use the same `route.clip_plan`. Tests assert estimate == request.
+- Verb motion: `ride`, `hold`, `wave`, `look` (`helpers/verbs.js`, cell-free): pedal bob, wheel spokes and bell flick; lift and hold; arm wave; head turn.
+  The brief's verbs choose them; walk/run keep their cycles.
+
 ## v0.8.1 ChatGPT worker picks the signed-in browser (2026-11-25)
 
 - The worker brief calls `list_connected_browsers` and `select_browser` before opening ChatGPT. With two Chromes connected it

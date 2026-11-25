@@ -47,6 +47,7 @@
   }
 
   FK.auto = spec => {
+    if (spec.scale && spec.subject) spec = { ...spec, subject: { ...spec.subject, h: spec.subject.h * spec.scale } }; // shot scale: figure size relative to the plate
     const m = manifest(), has = k => !!(m.images || {})[spec.id + k], light = spec.light || 'day';
     const hasClip = !!(m.clips || {})[spec.id + '_clip'], fxs = spec.fx || [];
     const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
@@ -100,7 +101,10 @@
           if (has('_subj')) {
             const el = FK.img(spec.id + '_subj').el, k = (s.h * H) / el.naturalHeight;
             const br = s.motion === 'breathe' ? FK.rig.breath(t) : 0;
-            FK.sprite(g, spec.id + '_subj', x, y, { sx: k, sy: k * (1 + br), form: FK.LIGHT[light],
+            if (FK.verbs && FK.verbs.names.includes(s.motion)) { // ride | hold | wave | look: procedural, no cells
+              FK.verbs.draw(g, spec.id + '_subj', x, y, t, { motion: s.motion, k, dir: s.dir || 1, u, W, wheels: s.wheels, form: FK.LIGHT[light],
+                shadow: { w: el.naturalWidth * k * 0.9, h: 26, a: 0.4 } });
+            } else FK.sprite(g, spec.id + '_subj', x, y, { sx: k, sy: k * (1 + br), form: FK.LIGHT[light],
               shadow: { w: el.naturalWidth * k * 0.9, h: 26, a: 0.4 } });
           } else placeholderSubject(g, x, y, s.h * H);
         }

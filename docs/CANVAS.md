@@ -21,6 +21,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 
 | helper (opt-in) | job | lines |
 |---|---|---|
+| `filmkit/helpers/verbs.js` | `FK.verbs`: cell-free `ride` (bob, spokes and bell when `subject.wheels` is set), `hold`, `wave`, `look` for a human subject sprite | 60 |
 | `filmkit/helpers/particles.js` | `petals`, `motes` (`soft`), `splash` (one burst) | 69 |
 | `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 79 |
 | `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 31 |

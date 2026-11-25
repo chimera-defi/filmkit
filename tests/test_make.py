@@ -187,7 +187,7 @@ class Plan(unittest.TestCase):
             d = film(tmp); self.assertFalse((d / "shots/open.js").exists()); self.assertTrue((d / "brief.md").exists())
             for f in ("plan.json", "timeline.json", "manifest.json", "shots/s1.js", "shots/s4.js"):
                 self.assertTrue((d / f).is_file(), f)
-            self.assertEqual(json.loads((d / "manifest.json").read_text())["helpers"], ["particles", "look", "auto"])
+            self.assertEqual(json.loads((d / "manifest.json").read_text())["helpers"], ["particles", "look", "auto", "verbs"])
             self.assertIn("_doc", json.loads((d / "plan.json").read_text()))
             (d / "shots/s2.js").write_text("// hand code\n")
             plan = json.loads((d / "plan.json").read_text()); plan["shots"][0]["camera"]["move"] = "pull"

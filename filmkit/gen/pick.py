@@ -24,6 +24,8 @@ def questions_for(tag, shot=None):
     kind = base.rsplit("_", 1)[-1]
     q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else FG if kind == "fg" else PROP)
     chk = (shot or {}).get("check") or []
+    if kind in ("plate", "cast"):   # the beat's scenery is a hard yes/no: a plate with no tunnel is rejected when a judge exists (cut-12 one-shot)
+        q += [(f"does the image clearly show {m}", True, True) for m in (shot or {}).get("must_show") or []]
     return q + [(c, True, False) for c in ([chk] if isinstance(chk, str) else chk)]
 
 def command_judge(timeout=30):

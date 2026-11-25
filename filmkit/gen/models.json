@@ -374,7 +374,10 @@
     "motion": 4.0,
     "clean": 3.5
    },
-   "note": "natural blink, crane moves; thin line across the wolf"
+   "note": "natural blink, crane moves; thin line across the wolf",
+   "durations": [
+    8
+   ]
   },
   {
    "kind": "video",
@@ -391,7 +394,10 @@
     "motion": 4.0,
     "clean": 3.5
    },
-   "note": "good but slight background change; 7x the price of fast"
+   "note": "good but slight background change; 7x the price of fast",
+   "durations": [
+    8
+   ]
   },
   {
    "kind": "video",
