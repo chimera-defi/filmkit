@@ -1,0 +1,56 @@
+"""Synthetic tests for review/align: sub-pixel pans, slides and rolling on textured frames (numpy + PIL, temp dir)."""
+import tempfile, unittest, pathlib
+import numpy as np
+from PIL import Image
+from filmkit.review import align
+
+W, H, N = 300, 160, 10
+
+def texture(seed, h=400, w=500, sigma=1.5):
+    f = np.fft.fft2(np.random.RandomState(seed).randn(h, w))
+    ky, kx = np.meshgrid(np.fft.fftfreq(h), np.fft.fftfreq(w), indexing="ij")
+    t = np.fft.ifft2(f * np.exp(-2 * (np.pi * sigma) ** 2 * (kx ** 2 + ky ** 2))).real
+    return 128 + 60 * t / t.std()
+
+def sample(t, X, Y):
+    x0, y0 = np.floor(X).astype(int), np.floor(Y).astype(int); fx, fy = X - x0, Y - y0
+    a, b, c, d = t[y0, x0], t[y0, x0 + 1], t[y0 + 1, x0], t[y0 + 1, x0 + 1]
+    return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy
+
+def render(out, pan, slide, size=40, p0=(40, 60)):
+    """pan(i), slide(i) -> (x, y) world offsets; prop is a soft-edged textured square."""
+    bg, pt = texture(1), texture(2)
+    Y, X = np.mgrid[0:H, 0:W].astype(np.float64)
+    for i in range(N):
+        px, py = pan(i); sx, sy = slide(i)
+        f = sample(bg, X + 20 + px, Y + 20 + py)
+        cx, cy = p0[0] + sx - px + size / 2, p0[1] + sy - py + size / 2  # prop centre in the frame
+        a = np.clip(.5 + size / 2 - np.abs(X - cx), 0, 1) * np.clip(.5 + size / 2 - np.abs(Y - cy), 0, 1)
+        f = f * (1 - a) + sample(pt, X - cx + 100, Y - cy + 100) * a
+        Image.fromarray(np.clip(f, 0, 255).astype(np.uint8)).convert("RGB").save(out / f"frame_{i:05d}.png")
+
+class Align(unittest.TestCase):
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp())
+
+    def run_c(self, **kw):
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100], **kw)
+        return align.analyse(str(self.d), [c], strips=str(self.d / "s"))[0]
+
+    def test_pan_locked(self):
+        render(self.d, lambda i: (.37 * i, .21 * i), lambda i: (0, 0))
+        self.assertLess(self.run_c()["max"], .25)
+        self.assertTrue((self.d / "s" / "c.jpg").exists())
+
+    def test_slide(self):
+        render(self.d, lambda i: (0, 0), lambda i: (.5 * i / (N - 1), 0))
+        self.assertAlmostEqual(self.run_c()["max"], .5, delta=.2)
+
+    def test_roll_normal(self):
+        render(self.d, lambda i: (0, 0), lambda i: (30 * i / (N - 1), 2 * i / (N - 1)))
+        r = self.run_c(normal=90)
+        self.assertAlmostEqual(r["max"], 2.0, delta=.3)
+        self.assertTrue(r["over"])
+
+if __name__ == "__main__":
+    unittest.main()
