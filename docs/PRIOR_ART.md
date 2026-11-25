@@ -36,3 +36,75 @@ Neither project's code, text or frames are in this repo. `strokes.py` was writte
 technique-level spec and the Hertzmann paper, not The Last Page's source. A check of the new
 code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
 decimals (.1 to .8), none of its distinctive constants or function shapes.
+
+## Film-making practice from claude-make-an-anime (read 2026-11-25; ideas only, no code or text copied)
+
+| source | licence | what we took | where it lives |
+|---|---|---|---|
+| [claude-make-an-anime](https://github.com/makevoid/claude-make-an-anime) (makevoid) | MIT | stale-art key, pre-spend table, loudness, plugin manifests, plan lint; the rest is prose below | [ANIME_PLUGIN_ASSESSMENT.md](ANIME_PLUGIN_ASSESSMENT.md) |
+
+Planning and review templates only; there is no parser.
+
+### Camera brief (one block per shot)
+
+Fields: `move`, `from`, `to`, `timing` (hold / move / settle, in s), `anchors`, `focus`.
+
+| move | timeline camera keyframes |
+|---|---|
+| locked | one keyframe, no change |
+| push | zoom in on the subject |
+| pull | zoom out |
+| pan | x travels, same depth |
+| tilt | y travels |
+| truck with parallax | x travels, layers shift by depth |
+| crane | y and zoom together |
+| orbit | partial arc of x with a small zoom |
+| rack focus | focus depth changes, position holds |
+| handheld | small noise on x, y |
+| whip | fast pan with a blur, cut on the end |
+
+### Camera rules of thumb
+
+- One primary move per shot; alternate moving and static shots.
+- Match the direction of consecutive moves, or cut on a hold.
+- No camera move during a spoken line unless very slow.
+- Keep arcs partial; a full spin reads as a stunt.
+- The last shot before a smash cut holds still.
+- One runner per shot: the camera travels with that runner, the near foreground passes faster than the background, and cuts go between runners.
+
+### Held drawings are legitimate
+
+Anime holds a drawing for 2-3 frames. Inspect the first 12 consecutive frames before calling an opening pop a defect.
+Mark an intentional freeze as intended (`continuity --allow`), not as an error.
+
+### Effects and clip subjects
+
+- Effects must not sit on top of the painting. Draw them before the grade, in the scene's light, with a contact shadow (`fx.js`).
+- Sell a hit with the cut, a short jolt, a brief flash and sound, not glow rings or auras.
+- Keyed or video-model clip subjects stay put, or are painted into their plate with shared light and a contact shadow.
+- Action stays in code, with feet driven by distance.
+
+### Review record
+
+Default rows: contact shadow on the ground; light match of overlays; action and pace (seconds until the action begins);
+continuity from the last frame to the next first frame; the frames right after a flash; scale against a known object.
+Mark a check "unverified" when only stills were inspected; watch at normal speed with sound before accepting. This can be
+filled into `review_tmpl.txt` `{CHECKLIST}` later.
+
+### Process
+
+- Pilot 2 representative assets, the hook and the emotional peak, reviewed before fan-out (`--shot` makes it one command).
+- Builders own only `shots/<their id>.js` and `art/<their id>*`; `plan.json`, the character sheet and the palette belong to the orchestrator.
+- Accept a shot only with a named review file.
+
+### Provider lessons
+
+- Choose the cheap resolution tier explicitly, never the provider default; keep generation resolution separate from assembly resolution.
+- Record per-model allowed durations and sizes by hand; test dimensions with a few-pixel tolerance (a 480p tier returned 856x478).
+- Never retry a POST; a COMPLETED status carrying an error is a failure.
+
+### Audio ideas deferred until a voice source exists
+
+- Voice line timings set shot lengths; a line ends at least 0.5 s before a cut.
+- Duck the bed or music 6-8 dB under voice spans, padded by 0.15 s with 0.2 s ramps.
+- A supplied music wav is trimmed and faded to film length; check the RMS-per-second track for near-silent stretches.
