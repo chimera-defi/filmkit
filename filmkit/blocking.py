@@ -23,15 +23,36 @@ def _texts(s):
     return [("beat", s.get("beat"))] + ([("subject", subj.get("prompt"))] if subj else []) \
         + [(f"prop {x.get('name', '?')}", x.get("prompt")) for x in s.get("props") or []]
 
+GAP = 3                                   # words allowed between the verb and the occluder ("into the tunnel", "through a dark tunnel")
+
+def _near(t):
+    """(verb, occluder) when a verb is followed by an occluder within GAP words, else None."""
+    ws = re.findall(r"[a-z]+", t.lower())
+    for i, w in enumerate(ws):
+        if re.fullmatch(VERB, w):
+            for j in range(i + 1, min(i + GAP + 2, len(ws))):
+                m = re.fullmatch(rf"({OCCLUDER})s?", ws[j])
+                if m: return w, m[1]
+    return None
+
+def _moves(s):
+    return (s.get("subject") or {}).get("motion") not in (None, "", "still", "breathe") or any(
+        x.get("motion") not in (None, "", "still") for x in s.get("props") or [])
+
 def occlusion(s):
-    """docs/CANVAS.md:119 'at a tunnel mouth clip the train, never draw through the stone'; cut 14 drew the train over the tunnel."""
-    if s.get("fg") or s.get("clip"): return []
+    """[(level, msg)]. docs/CANVAS.md:119 'at a tunnel mouth clip the train, never draw through the stone'; cut 14 drew the train over
+    the tunnel. Error when something moves; a warning when nothing does (the text may just describe the scene). An fg must name the occluder."""
+    if s.get("clip"): return []
     for tag, t in _texts(s):
-        t = asserted(t)
-        o, v = re.search(rf"(?i)\b({OCCLUDER})s?\b", t), re.search(rf"(?i)\b({VERB})\b", t)
-        if o and v:
-            return [f"{s['id']}: {tag} {v[1].lower()} a {o[1].lower()} but nothing is drawn in front of it; add fg {{prompt, side}} "
-                    f"(the occluder) or a clip, or lint_ok with a reason (docs/CANVAS.md:119, cut 14)"]
+        hit = _near(asserted(t))
+        if not hit: continue
+        v, o = hit
+        if s.get("fg"):
+            if re.search(rf"(?i)\b{o}s?\b", asserted((s["fg"] or {}).get("prompt"))): return []
+            return [("error", f"{s['id']}: {tag} {v} a {o} but the fg prompt does not name it; make the fg the {o} (docs/CANVAS.md:119)")]
+        return [("error" if _moves(s) else "warn",
+                 f"{s['id']}: {tag} {v} a {o} but nothing is drawn in front of it; add fg {{prompt, side}} "
+                 f"(the occluder) or a clip, or lint_ok with a reason (docs/CANVAS.md:119, cut 14)")]
     return []
 
 def support(s):
@@ -39,7 +60,8 @@ def support(s):
     out = []
     for x in s.get("props") or []:
         if not ROLLING.search(asserted(f"{x.get('name', '')} {x.get('prompt', '')}")): continue
-        if x.get("motion", "still") not in SUPPORT_MOTION or ("y" in x and not GROUND[0] <= x["y"] <= GROUND[1]):
+        y = x.get("y")
+        if (x.get("motion") or "still") not in SUPPORT_MOTION or (y is not None and not GROUND[0] <= y <= GROUND[1]):
             out.append(f"{s['id']}: prop {x.get('name', '?')} floats off its track (needs motion in {list(SUPPORT_MOTION)} "
                        f"and y in {GROUND[0]}..{GROUND[1]})")
     return out
@@ -47,8 +69,9 @@ def support(s):
 def dead(s):
     """Muted test (studio-motion-director-skill): with sound off something must still change on screen."""
     c, subj = s.get("camera") or {}, s.get("subject") or {}
-    moving = (c.get("move") and c.get("amount", 1.0) > 0) or (subj and subj.get("motion", "still") != "still") \
-        or any(x.get("motion", "still") != "still" for x in s.get("props") or []) or s.get("fx") or s.get("clip")
+    amt = c.get("amount"); amt = 1.0 if amt is None else amt
+    moving = (c.get("move") and amt > 0) or (subj and (subj.get("motion") or "still") != "still") \
+        or any((x.get("motion") or "still") != "still" for x in s.get("props") or []) or s.get("fx") or s.get("clip")
     return [] if moving else [f"{s['id']}: dead shot, nothing changes with the sound off (add a camera move, motion, fx or clip)"]
 
 def _words(plate):
@@ -77,7 +100,7 @@ def continuity(shots):
         ca, cb = a.get("camera") or {}, b.get("camera") or {}
         sa, sb = (a.get("subject") or {}).get("prompt"), (b.get("subject") or {}).get("prompt")
         if sa and sa == sb and {ca.get("move"), cb.get("move")} == {"push", "pull"}:
-            x, y = ca.get("amount", 1.0), cb.get("amount", 1.0)
+            x, y = (ca.get("amount") if ca.get("amount") is not None else 1.0), (cb.get("amount") if cb.get("amount") is not None else 1.0)
             if min(x, y) > 0 and max(x, y) / min(x, y) > FOCAL_RATIO:
                 out.append(f"{b['id']}: {ca['move']} x{x:g} then {cb['move']} x{y:g} on the same subject (lens feel changes); "
                            f"match the amounts or lint_ok")
@@ -88,7 +111,7 @@ def lint(p):
     err, warn, shots = [], [], p.get("shots") or []
     for s in shots:
         if s.get("lint_ok"): continue
-        err += occlusion(s); warn += support(s) + dead(s)
+        occ = occlusion(s); err += [m for l, m in occ if l == "error"]; warn += [m for l, m in occ if l == "warn"] + support(s) + dead(s)
     return err, warn + continuity(shots)
 
 def main(film):

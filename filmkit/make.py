@@ -196,9 +196,11 @@ def build_timeline(p):
             "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
 
 def s_plan(f, p, o):
-    if tier.assign(p): tier.persist(f, p)                  # a tier is a rule, not a choice: filled once, then plan.json wins
-    ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
+    changed = tier.assign(p)                               # a tier is a rule, not a choice: filled once, then plan.json wins
     errs, warns = lint(p); err = check_plan(p) + errs
+    if changed and not err: tier.persist(f, p)             # a plan that fails its checks is never rewritten
+    if err: print("[plan] plan.json has errors: tiers not written")
+    ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
         if s.get("lint_ok"): print(f"[plan] lint override {s['id']}: {s['lint_ok']}")
@@ -239,8 +241,9 @@ def gait_cycle(gen, f, g, p):
     return {"frames": [str(P(x).relative_to(f)) for x in r["frames"]], "fx": r["fx"], "fy": r["fy"], "stride": r["stride"], "n": len(r["frames"])}
 
 def s_keys(f, p, o):
-    shots = getattr(o, "shots", None); K = pick.effective_k(getattr(o, "pick", None) or (p.get("keys") or {}).get("k"))   # 1 without FILMKIT_JUDGE
-    t = estimate.table(f, p, shots, getattr(o, "redo", False), k=K); print(estimate.render(t), flush=True)
+    shots = getattr(o, "shots", None); ov = getattr(o, "pick", None)
+    Kf = lambda sid: pick.shot_k(p, sid, ov)               # per-shot k: --pick, else the shot's k, else plan keys.k; 1 without FILMKIT_JUDGE
+    t = estimate.table(f, p, shots, getattr(o, "redo", False), k=Kf); print(estimate.render(t), flush=True)
     if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
@@ -271,9 +274,10 @@ def s_keys(f, p, o):
         raws = [art / f"{tag}_raw{x}.png" for x in ("", "2")]
         if st == "stale":
             if not redo: raise RuntimeError(STALE.format(tag))
-            stale.archive(png, "inputs changed", extra=raws)
+            cands = [c for g in (f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json") for c in sorted(art.glob(g))]
+            stale.archive(png, "inputs changed", extra=raws + cands)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); judged = K > 1 and tag != "char" and not tag.startswith("gait_")
+        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and tag != "char" and not tag.startswith("gait_")
         if not keyed:
             if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size)
             else: gen.image(tag, fp, refs=refs, size=size)
@@ -475,5 +479,5 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=pick.effective_k(o.pick or (p.get("keys") or {}).get("k")))))
+    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))

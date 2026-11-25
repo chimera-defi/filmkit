@@ -2,7 +2,7 @@
 hero = real motion worth a paid clip or a best-of-k key; simple = code-animated subject or props over a plate;
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
-import json, re
+import json, re, sys
 from .lint import ZOOM, TRAVEL
 
 TIERS = ["still", "simple", "hero"]
@@ -19,7 +19,7 @@ def _w(p):
 def speed(c, w, sec):
     """Camera travel as a fraction of the frame per second: lint.py's own formula."""
     if not isinstance(c, dict) or not sec: return 0.0
-    a = c.get("amount", 1.0); m = c.get("move")
+    a = c.get("amount"); a = 1.0 if a is None else a; m = c.get("move")
     v = ZOOM[m] * a if m in ZOOM else (TRAVEL.get(m, 0) * a / w if w else 0)
     return v / sec
 
@@ -30,7 +30,7 @@ def _moves(s):
 def pick(p, i):
     """The tier the rules give shot i, ignoring any stored tier."""
     s, last = p["shots"][i], len(p["shots"]) - 1
-    if s.get("clip") or (CUE.search(s.get("beat", "")) and i in (0, last)): return "hero"
+    if s.get("clip") or (CUE.search(s.get("beat") or "") and i in (0, last)): return "hero"
     return "simple" if _moves(s) else "still"
 
 def _fill(p, s):
@@ -38,13 +38,13 @@ def _fill(p, s):
     t, w, was = s["tier"], _w(p), json.dumps(s, sort_keys=True)
     s.setdefault("k", KEYS[t])
     if t == "still": s.setdefault("fx", ["motes"])
-    c = s.get("camera")
-    if c is None and t == "still": s["camera"] = c = {"move": "push", "amount": 1.0}
-    sec = s.get("seconds") or 0
-    if isinstance(c, dict) and c.get("move") in {**ZOOM, **TRAVEL} and sec and (w or c["move"] in ZOOM):
-        v = speed(c, w, sec)
-        if v < FLOOR[t] - 1e-12 and v > 0:                      # raise the amount just past the floor, same move
-            c["amount"] = round(c.get("amount", 1.0) * FLOOR[t] / v + 5e-4, 3)
+    c = s.get("camera"); sec = s.get("seconds") or 0
+    if c is None and t == "still": s["camera"] = c = {"move": "push"}
+    if isinstance(c, dict) and c.get("amount") is None:        # an explicit amount is never touched: the floor sizes only a missing one
+        c["amount"] = 1.0
+        if c.get("move") in {**ZOOM, **TRAVEL} and sec and (w or c["move"] in ZOOM):
+            v = speed(c, w, sec)
+            if 0 < v < FLOOR[t] - 1e-12: c["amount"] = round(FLOOR[t] / v + 5e-4, 3)   # just past the floor, same move
     return was != json.dumps(s, sort_keys=True)
 
 def assign(p):
@@ -58,7 +58,8 @@ def assign(p):
 
 def escalate(p, shot_id, why="review failed"):
     """Bump one shot a tier (still -> simple -> hero) and say why in tier_why. Returns the new tier; hero stays hero."""
-    s = next(x for x in p["shots"] if x["id"] == shot_id)
+    s = next((x for x in p["shots"] if x["id"] == shot_id), None)
+    if s is None: sys.exit(f"tier: unknown shot id {shot_id}; valid ids: {', '.join(x['id'] for x in p['shots'])}")
     if s.get("tier") not in TIERS: s["tier"] = pick(p, p["shots"].index(s))
     t = s["tier"]
     if t == "hero": return t

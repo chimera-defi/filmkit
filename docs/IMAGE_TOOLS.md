@@ -60,7 +60,7 @@ details in [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md#render-time-on-our-ho
 
 ## Best of k keyframes (the judge)
 
-`make --pick 3` (or `plan.keys.k`, 1 to 3) makes up to k candidates per plate and keyed sprite as `art/<tag>_c1.png`..,
+`make --pick 3` (or a shot's own `k`, which the tier rules fill, or `plan.keys.k`; 1 to 3, `--pick` wins) makes up to k candidates per plate and keyed sprite as `art/<tag>_c1.png`..,
 asks a judge a fixed yes/no checklist about each, and keeps the best as `<tag>.png` with `<tag>.pick.json` beside it.
 Look at `review/picks.jpg` (winner outlined green; red means a hard question still fails). Each extra candidate is
 priced in the `make --dry` table and counted against `caps.total` before any call. Without `FILMKIT_JUDGE` k stays 1.
@@ -87,3 +87,5 @@ for q in d["questions"]:
     ans.append(out.stdout.strip().lower().startswith("yes"))
 print(json.dumps({"answers": ans}))
 ```
+
+FILMKIT_JUDGE is a program path plus arguments, never a `NAME=value` prefix; its errors report the exit code only, not its output.

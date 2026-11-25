@@ -5,6 +5,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from filmkit.gen import pick
+from filmkit.gen.gen import CapRefused
 from tests.test_make import FakeGen, film
 from filmkit import make
 
@@ -14,7 +15,7 @@ class Gen(FakeGen):
     def image(self, tag, prompt, refs=(), size="16:9", **kw):
         dest = self.out / f"{tag}.png"
         if dest.exists(): return dest
-        if Gen.cap is not None and len(Gen.calls) >= Gen.cap: raise RuntimeError(f"{tag}: spend cap reached; not submitted")
+        if Gen.cap is not None and len(Gen.calls) >= Gen.cap: raise CapRefused(f"{tag}: spend cap reached; not submitted")
         Gen.calls.append(tag); im = Image.new("RGB", (200, 200), (255, 0, 255)) if "_raw" in tag else Image.new("RGB", (64, 36), (len(Gen.calls) * 20, 0, 0))
         if "_raw" in tag: im.paste((200, 60, 30), (60, 40, 140, 190))
         im.save(dest); return dest
@@ -79,6 +80,34 @@ class T(unittest.TestCase):
         sh = {"check": ["does the train sit in front of the tunnel mouth"]}
         self.assertEqual(len(pick.questions_for("s2_subj")), 3); self.assertEqual(len(pick.questions_for("s2_kite")), 2)
         self.assertEqual(pick.questions_for("s1_plate", sh)[-1][0], sh["check"][0])
+
+    def test_g_stale_candidates_archived(self):
+        self.go(scripted([OK, OK, OK])); n = len(Gen.calls)
+        self.assertEqual(pick.best_of(self.gen, "s1_plate", "other prompt", 3, Q, judge=scripted([OK, OK, OK])).name, "s1_plate.png")
+        self.assertEqual(len(Gen.calls), n + 3)                                        # not served from the old candidates
+        self.assertTrue(list((self.out / "rejected").glob("s1_plate_c1_*.png")))
+        (self.out / "s1_plate.png").unlink(); m = len(Gen.calls); pick.best_of(self.gen, "s1_plate", "other prompt", 3, Q, judge=scripted([OK, OK, OK]))
+        self.assertEqual(len(Gen.calls), m + 3)                                        # winner missing: judged again
+
+    def test_h_fg_checklist_and_check_string(self):
+        self.assertNotIn("one object only", [q[0] for q in pick.questions_for("s1_fg")])
+        self.assertEqual(pick.questions_for("s1_plate", {"check": "is it dusk"})[-1][0], "is it dusk")
+
+    def test_i_judge_errors_do_not_echo_output(self):
+        bin = self.out / "bin"; bin.mkdir(); s = bin / "leaky"; s.write_text(f"#!{sys.executable}\nimport sys; sys.stderr.write('SECRET-TOKEN'); sys.exit(2)\n"); s.chmod(0o755)
+        with mock.patch.dict(os.environ, {"FILMKIT_JUDGE": str(s)}):
+            with self.assertRaises(RuntimeError) as r: pick.command_judge()("x.png", ["a"])
+        self.assertNotIn("SECRET", str(r.exception)); self.assertIn("2", str(r.exception))
+        with mock.patch.dict(os.environ, {"FILMKIT_JUDGE": "KEY=abc judge"}): self.assertRaises(RuntimeError, pick.command_judge)
+
+    def test_j_contact_sheet_skips_missing(self):
+        self.go(scripted([OK, OK, OK])); (self.out / "s1_plate_c2.png").unlink()
+        self.assertTrue(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg").exists())
+
+    def test_k_non_cap_error_propagates(self):
+        class Boom(Gen):
+            def image(self, *a, **k): raise RuntimeError("provider error mentioning cap in passing")
+        with self.assertRaises(RuntimeError): pick.best_of(Boom(out=self.out), "s1_plate", "p", 3, Q, judge=scripted([OK]))
 
 class Make(unittest.TestCase):
     def test_keys_stage_judged(self):

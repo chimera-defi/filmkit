@@ -10,7 +10,7 @@ def shot(i, **kw):
     s = {"id": i, "seconds": 3, "beat": "a quiet hill", "plate": "rolling green hill with a winding dirt road",
          "camera": {"move": "drift", "amount": 1.0}, "fx": [], "props": [], "subject": None}
     s.update(kw); return s
-def train(motion="still", y=.8): return {"name": "toy", "prompt": "a toy train enters the tunnel", "motion": motion, "y": y}
+def train(motion="drift-right", y=.8): return {"name": "toy", "prompt": "a toy train enters the tunnel", "motion": motion, "y": y}
 
 class Blocking(unittest.TestCase):
     def test_occlusion(self):
@@ -20,6 +20,18 @@ class Blocking(unittest.TestCase):
         self.assertEqual(lint({"shots": [shot("s9", props=[train()], lint_ok="clipped in code")]})[0], [])
         for t in ("a toy train, no tunnel", "a toy train rolls, without a tunnel"):
             self.assertEqual(lint({"shots": [shot("s9", props=[{**train(), "prompt": t}])]})[0], [], t)
+
+    def test_occlusion_nuances(self):
+        still = lint({"shots": [shot("s9", props=[train("still")])]})
+        self.assertEqual(still[0], []); self.assertTrue(any("nothing is drawn in front" in w for w in still[1]))   # nothing moves: warn only
+        far = {**train(), "prompt": "a train drives slowly along the valley, a tunnel far behind the hills"}
+        self.assertEqual([e for e in lint({"shots": [shot("s9", props=[far])]})[0]], [])    # verb and occluder not adjacent
+        e, _ = lint({"shots": [shot("s9", props=[train()], fg={"prompt": "mossy stone hill edge", "side": "left"})]})
+        self.assertEqual(len(e), 1); self.assertIn("fg prompt does not name", e[0])
+
+    def test_nulls_do_not_crash(self):
+        s = shot("s9", beat=None, camera={"move": "push", "amount": None}, props=[{"name": "cart", "prompt": "a wooden cart", "motion": None, "y": None}])
+        lint({"shots": [s, {**s, "id": "s8"}]})
 
     def test_support(self):
         cart = lambda y: {"name": "cart", "prompt": "a wooden cart", "motion": "still", "y": y}

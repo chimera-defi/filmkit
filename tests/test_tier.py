@@ -18,12 +18,27 @@ class Tier(unittest.TestCase):
         tier.assign(p); self.assertEqual([s["tier"] for s in p["shots"]][:4], ["hero", "simple", "hero", "simple"])  # mid-film cue is not a payoff
 
     def test_b_still_floor(self):
-        p = kite(); w = int(p["size"].split("x")[0]); n = 0
-        for s in p["shots"]:
-            if s["tier"] != "still": continue
-            n += 1; self.assertGreaterEqual(tier.speed(s["camera"], w, s["seconds"]), .04 - 1e-9); self.assertTrue(s["fx"])
-        p = make.parse_brief(KITE); p["shots"][0]["camera"] = {"move": "pan-right", "amount": 0.1}; tier.assign(p)
-        self.assertGreaterEqual(tier.speed(p["shots"][0]["camera"], w, p["shots"][0]["seconds"]), .04 - 1e-9)
+        p = kite(); w = int(p["size"].split("x")[0])
+        p["shots"][0]["camera"] = None; p["shots"][0]["tier"] = "still"; tier.assign(p)       # a missing camera gets the floor
+        s = p["shots"][0]; self.assertGreaterEqual(tier.speed(s["camera"], w, s["seconds"]), .04 - 1e-9); self.assertTrue(s["fx"])
+        q = make.parse_brief(KITE); q["shots"][0]["camera"] = {"move": "pan-right"}; q["shots"][0]["tier"] = "still"; tier.assign(q)
+        self.assertGreaterEqual(tier.speed(q["shots"][0]["camera"], w, q["shots"][0]["seconds"]), .04 - 1e-9)   # a missing amount too
+        q = make.parse_brief(KITE); q["shots"][0]["camera"] = {"move": "pan-right", "amount": 0.1}; q["shots"][0]["tier"] = "still"; tier.assign(q)
+        self.assertEqual(q["shots"][0]["camera"], {"move": "pan-right", "amount": 0.1})        # an explicit amount is never raised
+
+    def test_i_nulls_and_unknown(self):
+        p = make.parse_brief(KITE); p["shots"][0]["beat"] = None; p["shots"][0]["camera"] = {"move": "push", "amount": None}
+        p["shots"][1]["props"] = [{"name": "a", "prompt": "x", "motion": None, "y": None}]; tier.assign(p); tier.cost_table(p)
+        with self.assertRaises(SystemExit) as r: tier.escalate(p, "nope")
+        self.assertIn("unknown shot id nope", str(r.exception))
+
+    def test_j_listing_writes_nothing_and_bad_plan_not_persisted(self):
+        from filmkit import __main__ as cli
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print"):
+            f = film(tmp, KITE); a = (f / "plan.json").read_bytes(); cli.main(["tier", str(f)]); self.assertEqual(a, (f / "plan.json").read_bytes())
+            cli.main(["tier", str(f), "--escalate", "s1"]); self.assertNotEqual(a, (f / "plan.json").read_bytes())
+            raw = json.loads(a); raw["shots"][0]["in"] = "bogus"; (f / "plan.json").write_text(json.dumps(raw)); b = (f / "plan.json").read_bytes()
+            ok, _ = make.s_plan(f, make.load_plan(f), argparse.Namespace(shots=None)); self.assertFalse(ok); self.assertEqual(b, (f / "plan.json").read_bytes())
 
     def test_c_explicit_wins(self):
         p = make.parse_brief(KITE); s = p["shots"][0]; s["camera"] = {"move": "pull", "amount": 2}; s["fx"] = []; s["tier"] = "still"

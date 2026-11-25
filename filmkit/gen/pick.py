@@ -1,8 +1,10 @@
 """Reject and regenerate: k candidates per keyframe, a pluggable judge answers a fixed yes/no checklist, best one wins.
-Idea (ours, written from scratch): ViMax (HKUDS, MIT) generates k candidates and lets a vision model pick one;
+Idea from ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one; code ours.
 PhyDetEx's finding that targeted defect questions beat a free-form "is this good". No dependency: the judge is any
 program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module is inert and k is 1."""
-import hashlib, json, os, pathlib, shlex, shutil, subprocess
+import hashlib, json, os, pathlib, re, shlex, shutil, subprocess
+from .gen import CapRefused
+from .. import stale
 
 HARD_W = 100   # a failed hard question outweighs any number of soft ones
 
@@ -13,28 +15,34 @@ PLATE = [("is the scene empty of characters and animals", True, True), ("is ther
 SUBJECT = [("is the background flat magenta", True, True), ("is the subject complete, nothing cropped", True, True),
            ("are hands and feet correct", True, False)]
 PROP = [("is there one object only", True, True), ("is it supported on a surface or track, not floating", True, False)]
+FG = [("is the background flat magenta", True, True), ("is it a foreground framing element along one edge, not a full scene", True, True),
+      ("are there people or animals in it", False, True), ("is the middle of the frame left clear", True, False)]
 
 def questions_for(tag, shot=None):
     """Checklist for one image tag, built from the kind of shot; plus the shot's optional plan `check: [..]` (soft)."""
     base = tag[:-4] if tag.endswith("_raw") else tag
     kind = base.rsplit("_", 1)[-1]
-    q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else PROP)
-    return q + [(c, True, False) for c in (shot or {}).get("check") or []]
+    q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else FG if kind == "fg" else PROP)
+    chk = (shot or {}).get("check") or []
+    return q + [(c, True, False) for c in ([chk] if isinstance(chk, str) else chk)]
 
 def command_judge(timeout=30):
     """Judge from env FILMKIT_JUDGE: stdin {image, questions}, stdout {answers:[bool..]}. None when unset. Errors raise."""
     cmd = os.environ.get("FILMKIT_JUDGE", "").strip()
     if not cmd: return None
+    argv = shlex.split(cmd)
+    if argv and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[0]):
+        raise RuntimeError("FILMKIT_JUDGE must start with a program, not NAME=value (no env prefix; wrap it in a script)")
     def judge(image, questions):
-        try: r = subprocess.run(shlex.split(cmd), input=json.dumps({"image": str(image), "questions": list(questions)}),
+        try: r = subprocess.run(argv, input=json.dumps({"image": str(image), "questions": list(questions)}),
                                 capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired: raise RuntimeError(f"judge timed out after {timeout} s")
-        except OSError as e: raise RuntimeError(f"judge could not start: {e}")
-        if r.returncode: raise RuntimeError(f"judge exit {r.returncode}: {(r.stderr or '').strip()[-200:]}")
+        except OSError as e: raise RuntimeError(f"judge could not start ({type(e).__name__})")
+        if r.returncode: raise RuntimeError(f"judge exited with code {r.returncode}")
         try: a = json.loads(r.stdout)["answers"]
         except (ValueError, KeyError, TypeError): raise RuntimeError("judge printed no {\"answers\": [...]} JSON")
         if not isinstance(a, list) or len(a) != len(questions) or not all(isinstance(x, bool) for x in a):
-            raise RuntimeError(f"judge returned {len(questions)} questions' worth of answers wrongly: {str(a)[:80]}")
+            raise RuntimeError(f"judge returned the wrong answers: want {len(questions)} booleans")
         return a
     return judge
 
@@ -42,6 +50,11 @@ def effective_k(k, judge=None):
     """1..3; forced to 1 when there is no judge (zero extra spend)."""
     judge = judge or command_judge()
     return max(1, min(3, int(k or 1))) if judge else 1
+
+def shot_k(p, shot_id, override=None):
+    """Candidates for one shot's keyframes: --pick wins, then the shot's own `k` (tier.py fills it), then plan keys.k; 1 with no judge."""
+    s = next((x for x in p.get("shots") or [] if x.get("id") == shot_id), None) or {}
+    return effective_k(override or s.get("k") or (p.get("keys") or {}).get("k"))
 
 def score(answers, questions):
     """(hard_failed, points): points counts passes, each hard pass weighted."""
@@ -57,13 +70,14 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size)
     key = hashlib.sha256(json.dumps([prompt, size, k, [list(q) for q in questions]]).encode()).hexdigest()
     if dest.exists() and pj.exists() and json.loads(pj.read_text()).get("key") == key: return dest   # judged already
+    old = sorted(out.glob(f"{tag}_c[0-9]*.png")) + ([pj] if pj.exists() else [])   # other inputs or a missing winner: old candidates are stale
+    if old and (not dest.exists() or (pj.exists() and json.loads(pj.read_text()).get("key") != key)): stale.archive(old[0], "pick inputs changed or winner missing", extra=old[1:])
     rows, capped = [], False
     def run(lo, hi):
         nonlocal capped
         for i in range(lo, hi + 1):
             try: path = gen.image(f"{tag}_c{i}", prompt, refs=refs, size=size)
-            except RuntimeError as e:
-                if "cap" not in str(e): raise
+            except CapRefused as e:
                 capped = True; log(f"  [pick] {tag}_c{i}: {e}"); return
             ans = judge(path, [q[0] for q in questions]); hard, pts = score(ans, questions)
             rows.append({"candidate": f"{tag}_c{i}", "answers": ans, "hard_fail": hard, "score": pts})
@@ -97,6 +111,7 @@ def contact_sheet(art, dest):
     for r, p in enumerate(picks):
         d = json.loads(p.read_text())
         for i, name in enumerate(d["candidates"]):
+            if not (art / f"{name}.png").exists(): continue
             im = Image.open(art / f"{name}.png").convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
             tile.paste(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2)); dr = ImageDraw.Draw(tile)
             dr.text((4, 4), name, fill=(255, 255, 0))

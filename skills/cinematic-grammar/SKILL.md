@@ -1,6 +1,8 @@
 ---
 name: cinematic-grammar
-description: Use when planning, building or reviewing the camera, cuts, focus, depth and colour of a short animated film made in code, especially when it should feel like the Ghibli Astra reference and our version reads flat, static or like a pan over one picture.
+description: Use when planning, building or reviewing the camera, cuts, focus, depth and colour of a short animated film made in code, especially when it should feel like a reference film and our version reads flat, static or like a pan over one picture.
+license: MIT
+compatibility: Planning and review guidance; the tools it names need Python 3.9+, ffmpeg and Node with Playwright (`python3 -m filmkit doctor`)
 ---
 
 # Cinematic grammar for code-made shorts
@@ -10,11 +12,11 @@ always travels, the picture has depth, focus is chosen per shot, and one object 
 cuts. A flat plate with a slow pan and a vignette misses all four. This skill says what each quality is and
 how to encode it. The code to encode it with is the `film-kit` repo: its
 `INDEX.md` maps each problem to a tool, recipe or skill; camera layers by depth, plates, rigs and the renderer are in
-`docs/CANVAS.md`, the film method in `recipes/cut9-method.md`; the `code-animation` skill says what to open when. The full shot-by-shot table is in `ghibli-fable2/CINEMATIC_GRAMMAR.md`.
+`docs/CANVAS.md`, the film method in `recipes/cut9-method.md`; the `code-animation` skill says what to open when. The rules as a table are in `docs/CINEMATIC_GRAMMAR.md`.
 
 ## Evidence
 
-`ghibli-ref/dl/ref.mp4` (read-only): 38.5 s, 1920x1080 at 60 fps, 13 shots. Cuts, found with
+The reference film: 38.5 s, 1920x1080 at 60 fps, 13 shots. Cuts, found with
 `ffmpeg -vf "scale=480:-1,select='gt(scene,0.2)',showinfo"`: 3, 6.75, 8.4, 10.25, 13.5, 17.33, 19.3, 20.5,
 24.75, 27.75, 31.5, 34.5 s. Only the reference stills and the cut times were checked directly; motion
 speeds below are estimates from 0.25 s samples, and character frame rates (ones or twos) are not verified.
@@ -91,4 +93,4 @@ Birds fly arcs with flap, scaled by depth, and lead the camera.
 3. Does each insert have a 20-30 px background blur and the next wide none?
 4. Does one object cross every cut, and is every moved prop paid off?
 5. Is the grade saturated and luminous in every shot, including dusk and sunset?
-6. Is there anything the reference lacks (our wolf)? Remove it or give it a story reason.
+6. Is there anything the reference lacks? Remove it or give it a story reason.

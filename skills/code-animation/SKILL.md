@@ -85,19 +85,11 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 -> a video-model clip only where code motion reads as fake: faces, hands, fabric, animals moving. A clip costs
 8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
 
-## Blocking lint (runs with the plan lint; `filmkit blocking FILM`)
+## Blocking lint
 
-`filmkit/blocking.py` runs inside the plan lint (`make --only plan`, `estimate`) and as `python -m filmkit blocking FILM` (exit 1 on errors). Each is deterministic and free.
+Five staging checks run with the plan lint and as `python -m filmkit blocking FILM` (exit 1 on errors); `lint_ok: "reason"` on a shot clears them. The rules, cut-14 evidence and credits: `docs/CINEMATIC_GRAMMAR.md`.
 
-1. **Occlusion (error):** a beat, subject or prop prompt that has an enterable occluder (tunnel, cave, door, gate, arch, fence, tree, wall, bridge) with an entering verb (enters, into, through, behind, under, past, emerges) needs an `fg` layer or a `clip`. Cut 14 drew the train over the tunnel; docs/CANVAS.md:119.
-2. **Support (warn):** a train, cart, car, boat, wagon or sled prop needs `motion` still or drift-left/right and `y` 0.55 to 0.95; cut 14's train floated.
-3. **Direction (warn):** neighbouring shots on the same plate must not reverse a pan or a walk `dir` (180-degree rule) unless the later shot has `cutaway`.
-4. **Focal (warn):** push then pull on the same subject with amounts over 2x apart changes the lens feel.
-5. **Muted test (warn):** every shot needs a camera move, a moving subject or prop, an fx or a clip, or it is a dead shot.
-
-Override: `lint_ok: "reason"` on the shot clears all five, and the reason is printed. Negation ("no tunnel", "without a gate") is ignored. Ideas from JBORRAi and studio-motion-director-skill, credited in PRIOR_ART.md.
-
-### How to choose a tier
+## How to choose a tier
 `make plan` sets `tier` per shot: `hero` (a clip, or an act/entrance beat on the first or last shot: real motion, best-of-2 keys),
 `simple` (a walking subject or moving props over a plate), `still` (a plate the camera must move: push, floor 0.04 of frame/s, motes).
 Set `tier` in plan.json to override; it only fills what you left out. If review fails a shot, `filmkit tier FILM --escalate s3`

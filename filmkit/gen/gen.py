@@ -24,6 +24,9 @@ def load_key(name):
 class Refused(RuntimeError):
     """Raised by a provider when the submit was provably not accepted (HTTP 4xx, no task in the reply)."""
 
+class CapRefused(RuntimeError):
+    """A spend cap (total or video) refused the call before it was submitted."""
+
 def never_sent(e):
     """True only for errors that prove the POST never reached the provider (connect failed); a ReadTimeout or reset may have."""
     return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
@@ -127,10 +130,10 @@ class Gen:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
                     spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0]
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
-                        raise RuntimeError(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
+                        raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
                     isv = model in video_models()
                     if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
-                        raise RuntimeError(f"{tag}: video cap {self.cap_video} reached; not submitted")
+                        raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
                     if isv: self._res[1] += est; res[1] = est
             except BaseException: pl.unlink(missing_ok=True); mark.unlink(missing_ok=True); raise
