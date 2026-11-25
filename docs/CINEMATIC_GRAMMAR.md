@@ -27,6 +27,18 @@ Measured: the cut times. Estimated from 0.25 s samples: the speeds. Extract fram
 6. **A window frame is a sliding prop** that re-frames the shot (about 15 % shift in 1.5 s), not a fixed dark border.
 7. **One flat image only?** Hand-cut layers or a depth map. A single-plate pan does not get there.
 
+## Blocking lint (staging checks before any paid call)
+
+`filmkit/blocking.py` runs inside the plan lint (`make --only plan`, `estimate`) and as `python -m filmkit blocking FILM` (exit 1 on errors). Each is deterministic and free.
+
+1. **Occlusion (error, warn when nothing moves):** a beat, subject or prop prompt with an entering verb (enters, into, through, behind, under, past, emerges) within three words of an enterable occluder (tunnel, cave, door, gate, arch, fence, tree, wall, bridge) needs an `fg` layer that names the occluder, or a `clip`. Cut 14 drew the train over the tunnel; docs/CANVAS.md:119.
+2. **Support (warn):** a train, cart, car, boat, wagon or sled prop needs `motion` still or drift-left/right and `y` 0.55 to 0.95; cut 14's train floated.
+3. **Direction (warn):** neighbouring shots on the same plate must not reverse a pan or a walk `dir` (180-degree rule) unless the later shot has `cutaway`.
+4. **Focal (warn):** push then pull on the same subject with amounts over 2x apart changes the lens feel.
+5. **Muted test (warn):** every shot needs a camera move, a moving subject or prop, an fx or a clip, or it is a dead shot.
+
+Override: `lint_ok: "reason"` on the shot clears all five, and the reason is printed. Negation ("no tunnel", "without a gate") is ignored. Ideas from JBORRAi and studio-motion-director-skill, credited in PRIOR_ART.md.
+
 ## Review checklist
 
 Run it on stills and a 4 fps sheet (`filmkit/review/strip.sh`).

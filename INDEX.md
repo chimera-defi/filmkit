@@ -20,7 +20,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |
 | the order of work for a whole film | [recipes/cut9-method.md](recipes/cut9-method.md); the agent skill `skills/code-animation` |
-| camera, cuts, focus, depth and colour rules | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
+| camera, cuts, focus, depth and colour rules | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md); the agent skill `skills/cinematic-grammar` |
 | an older film (own engine) moved onto the kit, proven unchanged | [recipes/port-old-film.md](recipes/port-old-film.md) (`filmkit.port`, `filmkit import --shots`, `review.same`); name map [docs/PORTING.md](docs/PORTING.md) |
 | one timeline for picture, sound and validation | `filmkit/timeline.py` (`validate`, `cue`; `python3 -m filmkit.timeline T.json`) |
 

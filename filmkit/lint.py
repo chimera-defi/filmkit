@@ -1,6 +1,7 @@
 """filmkit plan lint: cheap checks on plan.json before any paid call. Idea from makevoid/claude-make-an-anime (MIT); code is ours.
 A rule exists only where a paid failure in this repo justifies it (cite the doc line)."""
 import re
+from . import blocking
 
 SETTING = "scene landscape background ground floor grass river bridge sky room shadow".split()
 NEG = re.compile(r"(?i)\b(?:no|without|not)\b[^,.]*")
@@ -23,9 +24,11 @@ def lint(p):
             for k in SETTING:
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):
                     err.append(f"{i}: keyed {tag} prompt names a setting ({k}); keyed art must be the subject alone, put the setting in plate"); break
+        if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
-        a = c.get("amount", 1.0); v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
+        a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
-    return err, warn
+    be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
+    return err + be, warn + bw

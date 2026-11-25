@@ -9,9 +9,11 @@ problem, see [../INDEX.md](../INDEX.md).
 | [rigid-vehicle.md](rigid-vehicle.md) | a train or car must not morph: code it in true perspective over an empty generated plate (cut 10) | $0.03 for the winner |
 | [chatgpt-images.md](chatgpt-images.md) | many keyframes or redraws in one batch from ChatGPT Instant, when a signed-in browser is available | $0 on a ChatGPT plan |
 | [port-old-film.md](port-old-film.md) | a film on its own engine moves onto the kit, proven unchanged first | $0 |
+| [shot-tiers.md](shot-tiers.md) | a short brief must become a cheap film that does not read as a slideshow | $0 (rules only) |
 | [cut9-method.md](cut9-method.md) | the whole hand-built method: reference strip, defects table, keyframes first, per-shot motion, three-reviewer loop | cut 9: $1.09 |
 
 - Camera and shot grammar (depth layers, focus, continuity): [../docs/CINEMATIC_GRAMMAR.md](../docs/CINEMATIC_GRAMMAR.md).
 - Tools these recipes use: `filmkit/gen` (keyframes, clips, routing), `filmkit/canvas` (compositor), `filmkit/review`
   (strips, reviewers); [../docs/CANVAS.md](../docs/CANVAS.md), [../docs/DESIGN.md](../docs/DESIGN.md).
 - Figures cite their source; anything uncited was not measured.
+- Staging check before paying for art: `python3 -m filmkit blocking FILM` lists occlusion errors and support, direction, focal and dead-shot warnings; rules and `lint_ok` override in [../docs/CINEMATIC_GRAMMAR.md](../docs/CINEMATIC_GRAMMAR.md#blocking-lint-staging-checks-before-any-paid-call).

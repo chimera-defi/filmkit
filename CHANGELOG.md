@@ -2,6 +2,16 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.8.0 Staging lint, best-of-k keys, shot tiers, cinematic-grammar skill (2026-11-25)
+
+- Blocking lint (`filmkit/blocking.py`, `filmkit blocking FILM`): occlusion error, support, direction, focal and muted-test warnings, run by the plan lint; `lint_ok` overrides. See docs/CINEMATIC_GRAMMAR.md.
+- Best-of-k keyframes: `make --pick K` / `plan.keys.k` makes up to 3 candidates per plate or keyed sprite, a pluggable
+  judge (`FILMKIT_JUDGE`, no dependency) answers a yes/no checklist, the winner is kept, `review/picks.jpg` shows it and
+  REPORT.md lists unresolved shots. Priced in `--dry`, capped by `caps.total`, off (k=1) without a judge. See docs/IMAGE_TOOLS.md.
+- Shot tiers: `make plan` gives each shot `hero`, `simple` or `still` by rule (explicit `tier` wins), fills missing camera floor, fx
+  and key count `k`, prints `[plan] tiers: ...`, and `tier_curve.tsv` logs shot, tier, est spend, verdict. `filmkit tier FILM
+  [--escalate SHOT]` raises a shot a tier and records `tier_why`. Lint warns on a paid clip on a still shot. See recipes/shot-tiers.md.
+
 ## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
 
 - `CHATGPT_OUTBOX`: each `[attach]` reference goes to the connector outbox as a JPEG of at most 3 `file_export_read` chunks

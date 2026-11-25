@@ -40,6 +40,16 @@ technique-level spec and the Hertzmann paper, not The Last Page's source. A chec
 code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
 decimals (.1 to .8), none of its distinctive constants or function shapes.
 
+## Staging, tiers and best-of-k sources (v0.8; ideas only, no code or text copied)
+
+| source | licence | what we took | where it lives |
+|---|---|---|---|
+| [ai-filmmaking-pipeline](https://github.com/JBORRAi/ai-filmmaking-pipeline) (JBORRAi) | none stated | blocking first (z-order, path, continuity), one-camera rule | `filmkit/blocking.py`, [CINEMATIC_GRAMMAR.md](CINEMATIC_GRAMMAR.md) |
+| studio-motion-director-skill | MIT | staging check, muted test | `filmkit/blocking.py` |
+| Mochizuki (Priyash), CATImage, short-video-production | none stated | hero/simple/still tiers with a camera or particle move on every still, simple prompts on the cheap path with escalation on failure and a cost/quality log, an escalating spend ladder | `filmkit/tier.py`, [../recipes/shot-tiers.md](../recipes/shot-tiers.md) |
+| [ViMax](https://github.com/HKUDS/ViMax) (HKUDS) | MIT | k candidates, a vision model picks one | `filmkit/gen/pick.py` |
+| PhyDetEx | none stated | a targeted yes/no defect checklist beats a free-form "is this good" | `filmkit/gen/pick.py` |
+
 ## Film-making practice from claude-make-an-anime (read 2026-11-25; ideas reimplemented in our own words and code; upstream is MIT, credited)
 
 | source | licence | what we took | where it lives |
@@ -93,6 +103,11 @@ Starting rows: ground contact shadow; whether overlays match the light; action a
 whether the last frame of one shot continues into the first of the next; the frames just after a flash; size against a known object.
 Write "unverified" when only stills were looked at, and watch the film at speed with sound before accepting. A later step could
 fill these rows into the `{CHECKLIST}` slot of `review_tmpl.txt`.
+
+### Best-of-k keyframes (v0.8)
+
+- ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one. Idea only; the code in `gen/pick.py` is ours.
+- PhyDetEx (no licence, ideas only): a targeted yes/no defect checklist beats a free-form "is this good".
 
 ### Process
 

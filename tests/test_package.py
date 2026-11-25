@@ -1,5 +1,5 @@
 """Plugin manifests, SKILL frontmatter and the Lantern example (offline). Manifest idea from makevoid/claude-make-an-anime, MIT."""
-import json, pathlib, re, sys, unittest
+import json, pathlib, re, shutil, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from filmkit import make
@@ -20,6 +20,28 @@ class Package(unittest.TestCase):
     def test_frontmatter(self):
         fm = (ROOT / "skills/code-animation/SKILL.md").read_text().split("---")[1]
         for k in ("license:", "compatibility:"): self.assertRegex(fm, r"(?m)^" + k)
+
+    def test_clean_install_copy(self):
+        with tempfile.TemporaryDirectory() as t:
+            dst = pathlib.Path(t) / "kit"
+            shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", "out"))
+            plugin = json.loads((dst / ".claude-plugin/plugin.json").read_text())
+            json.loads((dst / ".claude-plugin/marketplace.json").read_text())
+            names = set()
+            for p in plugin["skills"]:
+                d = dst / p
+                dirs = [d] if (d / "SKILL.md").is_file() else sorted(x.parent for x in d.glob("*/SKILL.md"))
+                self.assertTrue(dirs, p)
+                for sd in dirs:
+                    m = re.match(r"---\n(.*?)\n---", (sd / "SKILL.md").read_text(), re.S)
+                    self.assertTrue(m, sd)
+                    self.assertRegex(m[1], r"(?m)^name:\s*\S")
+                    self.assertRegex(m[1], r"(?m)^description:\s*\S")
+                    names.add(sd.name)
+            self.assertEqual(names, {"code-animation", "cinematic-grammar"})
+            r = subprocess.run([sys.executable, "-m", "filmkit", "doctor"], cwd=dst, capture_output=True, text=True)
+            self.assertIn(r.returncode, (0, 1), r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
 
     def test_lantern_example(self):
         plan = load("examples/lantern/plan.json"); plan.pop("_doc")
