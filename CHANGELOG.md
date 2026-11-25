@@ -2,6 +2,12 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+- Best-of-k keyframes: `make --pick K` / `plan.keys.k` makes up to 3 candidates per plate or keyed sprite, a pluggable
+  judge (`FILMKIT_JUDGE`, no dependency) answers a yes/no checklist, the winner is kept, `review/picks.jpg` shows it and
+  REPORT.md lists unresolved shots. Priced in `--dry`, capped by `caps.total`, off (k=1) without a judge. See docs/IMAGE_TOOLS.md.
+
 ## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
 
 - `CHATGPT_OUTBOX`: each `[attach]` reference goes to the connector outbox as a JPEG of at most 3 `file_export_read` chunks
