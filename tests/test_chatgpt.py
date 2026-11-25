@@ -23,7 +23,9 @@ class Parse(unittest.TestCase):
         for s in ["list_connected_browsers", "STOP at the first", "select_browser it again", "print only 'STOP page: not signed in", "BROWSER <id>", "NEW tab"]: self.assertIn(s, b)
         self.assertLess(b.index("list_connected_browsers"), b.index("Open https://chatgpt.com/ in a new tab (new chat)"))   # pick before the chat
         old, C.BROWSER = C.BROWSER, "abc-123"
-        try: self.assertIn("select_browser abc-123, then", C.brief("H.", [dict(name="n1", prompt="p", attach=[])]))
+        try:
+            b2 = C.brief("H.", [dict(name="n1", prompt="p", attach=[])])
+            self.assertIn("select_browser abc-123, then", b2); self.assertIn("STOP browser: <the exact error text>", b2)
         finally: C.BROWSER = old
     def test_assign(self):
         got = C.assign([("a", 100), ("b", 200)], [("f1", 150), ("f2", 160), ("f3", 250), ("old", 50)])
