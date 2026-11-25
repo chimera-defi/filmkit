@@ -95,6 +95,10 @@ pass rules: [docs/coldstart](docs/coldstart/README.md).
 | a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [SAND3D_ASSESSMENT](docs/SAND3D_ASSESSMENT.md) |
 | a map-and-collage explainer timed to narration | `filmkit new NAME --style vox-map --script script.txt` | [vox-map notes](docs/styles/vox-map/NOTES.md) |
 | a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
+| the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
+| art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
+| props that sit on their surface to the pixel (wheel on rail, foot on ground) | `filmkit.review.align` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
+| a mix at -16 LUFS with a measured review row | built into `make` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
 
 ![finish before/after](docs/img/finish_before_after.jpg)
 
