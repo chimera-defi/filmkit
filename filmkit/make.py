@@ -3,7 +3,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from . import env, estimate, stale, timeline
+from . import env, estimate, stale, timeline, tier
 from .lint import lint
 from .cut import loud
 from .cut.key import key, on_key
@@ -196,6 +196,8 @@ def build_timeline(p):
             "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
 
 def s_plan(f, p, o):
+    if tier.assign(p): tier.persist(f, p)                  # a tier is a rule, not a choice: filled once, then plan.json wins
+    ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     errs, warns = lint(p); err = check_plan(p) + errs
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
@@ -441,6 +443,8 @@ def s_report(f, p, o):
           "- review/strip.jpg, review/sheet.jpg, review/keys.jpg", "", "## Open questions"]
     L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if ok is False]
     if all(ok is not False for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
+    tier.log_curve(f, p, "fail" if any(c[1] is False for c in chk) else "pass" if chk else "-")
+    L += ["", "## Tiers"] + [f"- {i}: {t}" + (f" ({w})" if w else "") for (i, t, _), w in zip(tier.cost_table(p)["rows"], (s.get("tier_why") for s in p["shots"]))]
     (f / "REPORT.md").write_text("\n".join(L) + "\n"); return True, "REPORT.md written"
 
 

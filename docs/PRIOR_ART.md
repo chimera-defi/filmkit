@@ -46,6 +46,7 @@ decimals (.1 to .8), none of its distinctive constants or function shapes.
 |---|---|---|---|
 | [claude-make-an-anime](https://github.com/makevoid/claude-make-an-anime) (makevoid) | MIT | stale-art key, pre-spend table, loudness, plugin manifests, plan lint; the rest is prose below | [ANIME_PLUGIN_ASSESSMENT.md](ANIME_PLUGIN_ASSESSMENT.md) |
 | [ai-filmmaking-pipeline](https://github.com/JBORRAi/ai-filmmaking-pipeline) (JBORRAi), studio-motion-director-skill | none stated (ideas only) / MIT | blocking first (z-order, path, continuity), staging check, muted test, one-camera rule | `filmkit/blocking.py`, [CINEMATIC_GRAMMAR.md](CINEMATIC_GRAMMAR.md) |
+| Mochizuki (Priyash), CATImage, short-video-production | none stated | ideas only, no code or text: hero/simple/still tiers with a camera or particle move on every still, simple prompts on the cheap path with escalation on failure and a cost/quality log, an escalating spend ladder (`filmkit/tier.py`; Q-Profile's learned router rejected as unverified) | [../recipes/shot-tiers.md](../recipes/shot-tiers.md) |
 
 Planning and review templates only; there is no parser.
 
