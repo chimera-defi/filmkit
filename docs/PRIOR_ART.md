@@ -45,6 +45,7 @@ decimals (.1 to .8), none of its distinctive constants or function shapes.
 | source | licence | what we took | where it lives |
 |---|---|---|---|
 | [claude-make-an-anime](https://github.com/makevoid/claude-make-an-anime) (makevoid) | MIT | stale-art key, pre-spend table, loudness, plugin manifests, plan lint; the rest is prose below | [ANIME_PLUGIN_ASSESSMENT.md](ANIME_PLUGIN_ASSESSMENT.md) |
+| [ai-filmmaking-pipeline](https://github.com/JBORRAi/ai-filmmaking-pipeline) (JBORRAi), studio-motion-director-skill | none stated (ideas only) / MIT | blocking first (z-order, path, continuity), staging check, muted test, one-camera rule | `filmkit/blocking.py`, [CINEMATIC_GRAMMAR.md](CINEMATIC_GRAMMAR.md) |
 
 Planning and review templates only; there is no parser.
 

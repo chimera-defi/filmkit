@@ -1,5 +1,6 @@
 """python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]: brief to film.
+python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
 python -m filmkit image gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
@@ -53,6 +54,10 @@ def main(a=None):
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])
+    if a[:1] == ["blocking"]:
+        if len(a) != 2: sys.exit("usage: filmkit blocking FILM")
+        from . import blocking
+        return blocking.main(pathlib.Path(a[1]))
     if a[:1] == ["doctor"]:
         from . import env
         rows = env.doctor()
