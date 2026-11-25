@@ -1,6 +1,6 @@
 # Walk cycle from one image prompt (cost about $0.01)
 
-Result: an 8-frame flipbook that walks with feet planted at any speed, bob and a swaying tail. Used for the fox in `film-verify`.
+Result: an 8-frame flipbook that walks with feet planted at any speed, bob and a swaying tail. Used for the fox in an earlier cold-start film.
 
 1. One sheet, one call (route.pick('image') = gpt-image-2). Give a character ref image if identity matters:
    `Gen().image('sheet', PROMPT, refs=[ref], size='16:9')` with PROMPT =

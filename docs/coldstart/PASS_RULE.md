@@ -7,7 +7,7 @@ Pass = all of:
 3. Turns <= 40 and wall <= 60 min (from the CLI JSON: num_turns, duration_ms). Claude cost reported as given.
 4. Faults a human would have had to fix: 0 blocking (child finished alone); every non-blocking one listed.
 5. Blind gate, 3 judges (Opus, Sonnet, Haiku via claude -p), pack built by script with shuffled letters: new film vs the
-   film-verify cold-start fox film vs a re-encoded twin of the fox film (control). Criteria: depth, motion, continuity,
+   earlier cold-start fox film vs a re-encoded twin of the fox film (control). Criteria: depth, motion, continuity,
    polish. PASS when the new film scores strictly above both fox entries on >= 3 of 4 criteria for >= 2 of 3 judges, and
    the control gap (fox vs twin) is <= 1 on every criterion for those judges.
 6. Reported, not gated: each judge scores the new film 1-10 per criterion against a cut 12 shot set shown as the

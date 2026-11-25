@@ -47,26 +47,30 @@ Current size: Python 473 lines (`wc -l filmkit/*.py filmkit/*/*.py`).
    rhythm, palette order, one warm accent per shot, camera present in every wide). Fix, re-render.
    Only the cut's own shots are re-generated; `Gen` skips any tag whose file exists, so reruns cost 0.
 
-## Model routing (from our bench, `filmkit/gen/models.json`; quality is 0-5 rubric score, cost USD)
+## Model routing
+From our bench, `filmkit/gen/models.json`; quality is a 0-5 rubric score, cost in USD. `route.pick(kind, min_quality)` picks the cheapest that passes.
+
 Images (rubric: style, faces/emotion, text-free, clean edges):
 | model | q | $/img | note |
 |---|---|---|---|
-| gpt-image-2 | 4.5 | 0.0085 | default: cheapest at q >= 4.5 |
-| gpt-image-2.5-flare | 4.5 | 0.026 | |
+| gpt-image-2 | 4.5 | 0.0085 | default: cheapest at q >= 4.5; verified live |
+| gpt-image-2.5-flare | 4.5 | 0.0261 | |
 | gpt-image-2.6-flare | 5.0 | 0.0265 (bench; logged ~0.10) | best; fast (13 s); use for hero keyframes and character sheets |
-| gpt-image-2.6-sunburst | 5.0 | 0.0265 | same quality, slower |
+| gpt-image-2.6-sunburst | 5.0 | 0.0265 | same quality, slower (30 s) |
 | qwen-image-3.0-pro, flux-3-image, seedream-5-0-pro | 3.25-3.5 | 0.029-0.038 | fail the style bar; do not use |
 Video (8 s clip cost; rubric: fidelity to keyframe, motion, no morphing):
 | model | q | $/s | $ per 8 s | note |
 |---|---|---|---|---|
-| wan2.6-i2v-flash | 2.8 | 0.017 | 0.13 | cheapest, fails: background drifts, shapes change |
-| veo3.1-fast | 4.0 | 0.018 | 0.14 | default: cheapest that passes |
-| MiniMax-Hailuo-2.3-Fast | 4.2 | 0.025 | 0.20 | most faithful, little motion; was down once (service_unavailable) |
-| kling-v3 | 4.3 | 0.067 | 0.54 | liveliest; use when motion matters more than price |
-| veo3.1-quality | 4.0 | 0.125 | 1.00 | same score as fast at 7x price: never |
+| wan2.6-i2v-flash | 2.83 | 0.017 | 0.13 | cheapest, fails: background drifts, shapes change |
+| veo3.1-fast | 4.00 | 0.018 | 0.14 | default: cheapest that passes; natural blink; verified live |
+| MiniMax-Hailuo-2.3-Fast | 4.17 | 0.025 | 0.20 | most faithful, little motion; was down once (service_unavailable) |
+| kling-v3 (std) | 4.33 | 0.067 | 0.54 | liveliest; use when motion matters more than price |
+| kling-v4-flash | 4.00 | 0.086 | 0.69 | slight face and scene shift |
+| veo3.1-quality | 4.00 | 0.125 | 1.00 | same score as fast at 7x price: never |
+Every row, including models not listed here: `python3 -c "from filmkit.gen import route; print(route.table('video'))"` (or `'image'`).
 Rule: `route.pick(kind, min_quality)` returns the cheapest model at or above the floor; the table is
 data, re-run the bench and replace `models.json` when models change. Bench sample sizes are small
-(4-13 runs per model); treat scores as ordering, not precision. Measured cost (../cost.log, 27 rows, whole Ghibli project incl. retries) = $3.33. Logged
+(4-13 runs per model); treat scores as ordering, not precision, and judge your own takes. Measured cost (the first film project's `cost.log`, 27 rows, retries included) = $3.33. Logged
 2.6-flare keyframes cost about $0.09-0.11 each, ~4x the bench figure in models.json ($0.0265), so
 plan with the logged number: 13 keyframes ~ $1.3, each veo3.1-fast clip +$0.14. A 40 s film is
 not proven under $2 once any clips are added.

@@ -2,6 +2,16 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.6.0 docs rewrite, public-readiness fixes (2026-11-24)
+- README rewritten: point first, a free no-key first film (`new` + `make --only sheet` + render), the stages, honest
+  scores against cut 12. QUICKSTART, INDEX and recipes/README rewritten as numbered steps and tables.
+- New docs/LESSONS.md (six rules, cuts 9 to 14, cold starts, the cut 11 A/B, outside sources, still open) and
+  docs/CINEMATIC_GRAMMAR.md (camera, depth, focus and colour rules mapped to kit tools).
+- Merged: LESSONS-cut11-ab into LESSONS, PAINT into IMAGE_TOOLS (`#code-painting`), the QUICKSTART cost table into
+  DESIGN (`#model-routing`), LEAK_SCAN into PUBLIC_READINESS.
+- Public readiness #8 (partial): the verbatim vox-map post is out of the tree; `docs/styles/vox-map/SOURCE.md`
+  summarises it in our words (no source link on record). #15: no doc points at the unshipped skill or film repo.
+
 ## v0.5.1 Last Page learnings, public readiness (2026-11-24)
 - `paint.strokes.repaint` and `filmkit image repaint IN OUT [--labels L.png]`: coarse-to-fine curved strokes along the
   forms, clipped by labels (Hertzmann 1998; ideas from The Last Page, no code copied). 31 s per 2048x1152 plate.
@@ -15,7 +25,7 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 - `filmkit/paint/` (numpy and Pillow): pinhole camera and plane homographies, sun shadows and beams, Voronoi stones,
   gouache, tapered ink, bokeh, and `finish()` (halation, chroma, grain, tape jitter) for any frame. One scene,
   `platform`, written as parallax layers; `examples/paint-platform` uses it in a shot. Technique after fofr.ai,
-  "Painting 1990s anime scenes in Python" (2026-11-20). See docs/PAINT.md.
+  "Painting 1990s anime scenes in Python" (2026-11-20). See docs/PAINT.md (merged into docs/IMAGE_TOOLS.md in v0.6).
 - docs/IMAGE_TOOLS.md: which image route for which job, with measured cost and speed. ApiMart's edit endpoint takes only
   Grok models, so `image edit` is gpt-image-2 with the input as a reference.
 - sand3d spike: optional `filmkit.model3d` renders rigid props through a paint camera or as a turntable; verdict wrap,

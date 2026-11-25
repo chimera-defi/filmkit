@@ -1,95 +1,124 @@
-# Quickstart: idea to published short
+# Quickstart: brief to finished film
 
-One page. Problem -> tool: `INDEX.md`. The details live in `recipes/cut9-method.md` (whole method), `docs/CANVAS.md` (compositor API) and
-`docs/DESIGN.md` (routing, pipeline). Cut 9 (43.8 s) cost $1.09 in generation.
+**Two commands make a film: `filmkit new` and `filmkit make`.** This page adds the two places to look before you pay,
+and what to do when a shot is wrong. For a tool by problem, see [INDEX.md](INDEX.md).
 
-## 1. Idea -> film dir
+**Contents:** [Set up](#1-set-up) · [Write a brief](#2-write-a-brief) · [Make it](#3-make-it) · [Fix a shot](#4-fix-a-shot) ·
+[Review and publish](#5-review-and-publish) · [By hand](#6-by-hand-without-make)
+
+## 1. Set up
+
 ```bash
-FK=path/to/film-kit/bin/filmkit                  # runs from any directory, no install (or: pip install -e path/to/film-kit)
-$FK doctor                                       # what this machine has (key shown as present/missing only)
-$FK new myfilm --brief brief.md                  # brief.md, plan.json, timeline, manifest, one shot file per beat
-$EDITOR myfilm/plan.json                         # shots, prompts, camera, props, caps (fields: the "_doc" key)
-$FK make myfilm --until keys                     # art (paid, capped, ~3 min: run it in the background) -> myfilm/review/keys.jpg
-$FK make myfilm --until sheet                    # free contact sheet -> look at myfilm/review/sheet.jpg
-$FK make myfilm                                  # clips are paid and take minutes: run it as `nohup ... > make.log 2>&1 &` and `tail -f make.log`; render (capped), sound, review, REPORT.md
+FK=path/to/film-kit/bin/filmkit      # runs from any folder, no install (or: pip install -e path/to/film-kit)
+$FK doctor                           # Python modules, node, ffmpeg, Playwright, Chrome, key present or missing
 ```
-A brief is `key: value` lines (`title`, `seconds`, `style`, `character`, `size`, `fps`, `sound`) and one `-` line per shot;
-a shot line may start with `Wide:`, `Medium:` or `Close:` (framing, subject size) and end with `(clip: what moves)` (one veo clip).
-A walk or run verb in the character's clause (`The girl walks left along the bridge`) makes a gait: one pose sheet per gait becomes a cycle, a wide shot lets her cross a near-still frame, medium and close shots walk her in place waist-up while the camera pans (`left` turns her round). Check `review/keys.jpg`: the gait sheet must show 8 whole poses, one per cell.
-`(act: lifts the lantern, hair moves)` makes a clip of the character herself (veo from a keyframe that shows her; she has no sprite in that shot).
-The film renders before any art exists (placeholder plates), so `--until sheet` works at once. Shot files are `FK.auto({...})`
-(helper `auto`) and follow plan.json while their first line is the `made from plan.json` marker; delete that line before
-hand-editing a file and `make` leaves it alone. Extra sprites (a lantern, a bird) go in a shot's `props`. Finished art is kept: delete a
-bad png and re-run `make --only keys`. Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit` (no baked path).
-`python3 -m filmkit new myfilm --seconds 8` (no brief) still makes the one-shot procedural example: `bash myfilm/render.sh`.
-Art from an earlier film: `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors).
-What a shot can draw from code alone, layer by layer: `examples/code_only`.
-Write the finish line first (duration, look, "three reviewers PASS on the same render"), then the shots and cues in
-`timeline.json` (`python3 -m filmkit.timeline myfilm/timeline.json` validates gaps, overlaps, files, cues).
 
-## 2. Keyframes (one per shot, refs for identity)
-```python
-from filmkit.gen import Gen        # key: GEN_API_KEY or ~/secrets/apimart_api_key; never printed
-Gen(out='myfilm/art').image('lake', 'hand-painted lake at dawn, no text')  # route.pick -> gpt-image-2, ~$0.01
-# same character in every shot: pass its sheet, e.g. refs=['myfilm/art/char.png']
+- **Key:** `GEN_API_KEY`, else `~/secrets/apimart_api_key` (mode 600). It is never printed or logged.
+- **Playwright or Chrome not found:** set `PW` to a Playwright install and `CHROME` to a browser binary.
+  On a machine without Playwright, run `npm i playwright`.
+
+## 2. Write a brief
+
+A brief is `key: value` lines, then one `-` line per beat (shot). Example: [examples/brief.md](examples/brief.md).
+
+```text
+title: The fox at the river
+seconds: 22 s
+style: hand-painted watercolour anime background art, soft morning light, no text
+character: a small red fox, side view, white chest, bushy tail
+sound: river
+palette: cool teal mist, one warm orange accent per shot
+avoid: 3D render, photo, text
+- Wide: (0:00-0:07) A fox wakes in a meadow of tall grass as the mist lifts.
+- It trots along the river bank, past drifting petals.
+- Close: It stops at the water and looks at its reflection. (clip: ripples spread, ears twitch)
+- The fox looks up at the hills where the sun is rising. (act: lifts its head, tail sways)
 ```
-Look at every keyframe at full size before spending on video. Outputs are cached by name, costs go to `cost.log`.
 
-## 3. Shots: cheapest motion that passes
-Camera move over the still (free) -> code motion in the compositor (free) -> a video clip only where code reads fake.
-`Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast, $0.14 per 8 s), then play it as a clip layer
-(`manifest.json` "clips", `FK.clip`) so code keeps timing, camera and overlays. Register art in `manifest.json` "images".
-A take with a one-frame pose swap or a move held on threes: `python3 -m filmkit.cut.seam take.mp4 fixed.mp4 --between 59 60`
-(chain pairs for threes; `--hard x,y,w,h` on eyes). Check with `filmkit.review.pops`.
+| you write | what it does |
+|---|---|
+| `title`, `seconds`, `style`, `character`, `size`, `fps`, `sound` | film settings |
+| `palette:` | a colour script, added to every image prompt |
+| `avoid:` | a "must not look like" list, added to every image prompt |
+| `Wide:`, `Medium:` or `Close:` at the start of a beat | framing and subject size |
+| `(0:00-0:07)` right after the framing | the beat keeps this length; untimed beats share what is left of `seconds` |
+| `(clip: what moves)` at the end | one paid video clip for this shot |
+| `(act: lifts the lantern, hair moves)` | a clip of the character herself (from a keyframe that shows her; no sprite in that shot) |
+| a walk or run verb (`The girl walks left along the bridge`) | a gait: one pose sheet becomes a cycle |
 
-## 4. Render
-`bash myfilm/render.sh` (3 parallel chunks, frame-count checked) -> `myfilm/out/film.mp4`; `bash myfilm/audio/make.sh`
--> `out/track.wav` from cue events. Stills while working:
-`node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (or `--sheet` for a contact sheet; `--shot ID`
-for one shot alone, `--lock` to hold the camera still when judging small motion).
+How gaits play: a wide shot lets her cross a near-still frame. Medium and close shots walk her in place, waist-up,
+while the camera pans. `left` right after the verb turns her round.
 
-## 5. Strip review
-`bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` -> `review/strip.jpg` (4 fps, timestamps) and, with a
-reference, `review/compare.jpg`. Read them yourself first, then the three-reviewer loop: `filmkit/review/README.md`.
-Automated checks on the render: `filmkit.review.pops` (pose pops), `filmkit.review.continuity` (palette jumps at cuts),
-`filmkit.review.cues` on the effects stem (sound on cue).
+## 3. Make it
 
-## 6. Publish
-`bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4`
-(grade, grain, audio mux), plus a 720p copy and a poster frame. Posting anywhere public is your call.
+1. **Plan.** `$FK new myfilm --brief brief.md` writes `plan.json`, the timeline, the manifest and one shot file per beat.
+   Edit `myfilm/plan.json` if you like (its `"_doc"` key lists the fields: shots, prompts, camera, props, caps).
+2. **Keys (paid, about 3 min).** `$FK make myfilm --until keys`, then open `myfilm/review/keys.jpg`.
+   - Every keyframe should look right at full size before you pay for video.
+   - A gait sheet must show 8 whole poses, one per cell.
+3. **Sheet (free).** `$FK make myfilm --until sheet` (it skips the paid clips), then open `myfilm/review/sheet.jpg`.
+   The film renders before any art exists, with placeholder plates, so this works at once.
+4. **Everything else.** `$FK make myfilm` runs clips (paid, minutes), render (capped), sound, review and `REPORT.md`.
+   Run it in the background so a tool timeout does not kill it:
+   ```bash
+   nohup $FK make myfilm > make.log 2>&1 &
+   tail -f make.log
+   ```
+   A killed run resumes a paid clip from the task id saved in `art/*.inflight`.
 
-## Which technique for which problem (every tool: [INDEX.md](INDEX.md))
-| problem | technique | where |
-|---|---|---|
-| a wide feels like a pan over one picture | 3+ layers by depth (1 : 2 : 4), camera travels | `FK.camera`, skill `cinematic-grammar` |
-| face, hands, fabric, animal motion | video clip as a layer, code does the rest | `Gen.video`, `FK.clip`, `cut9-method.md` step 5 |
-| a train, car or boat morphs in a video model | code the rigid object in fitted perspective over an empty generated plate | `recipes/rigid-vehicle.md` |
-| a character must walk with planted feet | one 8-pose sheet ($0.01) -> cells -> `FK.rig.walk` by distance | `recipes/walk-cycle.md` |
-| vehicle on a track, through a tunnel | ride a rail by arc length, clip at the mouth | `FK.rail` (helper `rail`) |
-| breathing, blinks, sway, limbs | rig helpers, small angles | `FK.rig.*` |
-| card or paper becomes a bird | fold + decal-baked cycle | `FK.fold`, `FK.bakeCycle` (helper `fold`) |
-| expression change on painted art | strokes coloured from the art | `FK.face.*` (helper `face`) |
-| flat-lit sprites, no air | form shadow, haze, shafts, dappled shade | helper `look` |
-| rack focus | pre-blurred plate copies (manifest `"blur"`) | `FK.plate({blur})`, `FK.blurred` |
-| water, petals, splash, dust | shimmer strips, particles pure in t | `FK.water`, helper `particles` |
-| does it match the reference? | strips side by side, 3 blind reviewers | `filmkit/review` |
-| a generated take reads as pose swaps (moves "on threes") | in-betweens for the stepped stretch, code picks the frame | `filmkit.cut.seam`, `FK.clip(.., {rate: 0, map})` |
-| is the new cut really better? | pop scan with a control, blind ranking with a twin | `filmkit.review.pops`, `filmkit.review.blind` |
-| an older film on its own engine | port with no visual change, prove it, then improve | `recipes/port-old-film.md` |
-Helpers are opt-in: list them in `manifest.json` `"helpers": ["look", "rail", ...]`; film-only code in `"libs"`.
-A small complete film that is 100 % code and switches its layers on one by one: `examples/code_only`.
+Write the finish line before step 1: duration, look, and for example "three reviewers PASS on the same render".
 
-## Costs (bench, `filmkit/gen/models.json`; `route.pick(kind, min_quality)` picks the cheapest that passes)
-| kind | model | quality /5 | cost | note |
-|---|---|---|---|---|
-| image | gpt-image-2 | 4.5 | $0.0085 / image | default pick; verified live |
-| image | gpt-image-2.5-flare | 4.5 | $0.0261 / image | |
-| image | gpt-image-2.6-flare | 5 | $0.0265 / image | best; 13 s |
-| image | gpt-image-2.6-sunburst | 5 | $0.0265 / image | 30 s |
-| video | veo3.1-fast | 4.00 | $0.14 per 8 s | default pick; natural blink; verified live |
-| video | MiniMax-Hailuo-2.3-Fast | 4.17 | $0.20 per 8 s | most faithful, little motion |
-| video | kling-v3 (std) | 4.33 | $0.54 per 8 s | liveliest |
-| video | kling-v4-flash | 4.00 | $0.69 per 8 s | slight face and scene shift |
-| video | veo3.1-quality | 4.00 | $1.00 per 8 s | 7x fast, no better here |
-| video | wan2.6-i2v-flash | 2.83 | $0.13 per 8 s | cheapest; shapes drift |
-All rows: `python3 -c "from filmkit.gen import route; print(route.table('video'))"`. Small samples: judge your own takes.
+## 4. Fix a shot
+
+| problem | do this |
+|---|---|
+| a bad keyframe | delete its png in `art/`, run `$FK make myfilm --only keys` (finished art is kept) |
+| a shot you want to write by hand | delete the first line of its shot file (the `made from plan.json` marker); `make` then leaves it alone |
+| an extra sprite (a lantern, a bird) | add it to the shot's `props` in `plan.json` |
+| shot files did not follow a plan edit | only files that still carry the marker follow the plan; `FK.auto({...})` is the helper that draws them |
+| a generated take has a one-frame pose swap, or moves on threes | `python3 -m filmkit.cut.seam take.mp4 fixed.mp4 --between 59 60` (chain pairs for threes; `--hard x,y,w,h` on eyes), then check with `filmkit.review.pops` |
+| art from an earlier film | `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors) |
+| a scene needs a stronger camera, depth or focus | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
+
+Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit`; no path is baked in.
+
+## 5. Review and publish
+
+1. **Strips.** `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` writes `review/strip.jpg` (4 fps, timestamps)
+   and, with a reference, `review/compare.jpg`. Read them yourself first.
+2. **Automatic checks** on the render:
+   - `filmkit.review.pops`: pose pops;
+   - `filmkit.review.continuity`: palette jumps at cuts;
+   - `filmkit.review.cues` on the effects stem: sound on cue.
+3. **Reviewers.** The three-reviewer loop and its stop rule: [filmkit/review/README.md](filmkit/review/README.md).
+4. **Finish.** `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4` (grade, grain,
+   audio mux), plus a 720p copy and a poster frame. `make` does this for you.
+
+Posting anywhere public is your call.
+
+## 6. By hand, without `make`
+
+For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9-method.md](recipes/cut9-method.md)).
+
+1. **Timeline.** Shots and cues in `timeline.json`; validate gaps, overlaps, files and cues with
+   `python3 -m filmkit.timeline myfilm/timeline.json`.
+2. **Keyframes**, one per shot, with references for identity:
+   ```python
+   from filmkit.gen import Gen          # key from GEN_API_KEY or ~/secrets/apimart_api_key; never printed
+   Gen(out='myfilm/art').image('lake', 'hand-painted lake at dawn, no text')   # route.pick -> gpt-image-2, about $0.01
+   # same character in every shot: refs=['myfilm/art/char.png']
+   ```
+   Outputs are cached by name and costs go to `cost.log`.
+3. **Motion, cheapest first:** a camera move over the still (free), then code motion in the compositor (free), then a
+   video clip only where code reads fake: `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast,
+   $0.14 per 8 s). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
+   overlays. Register art in `manifest.json` `"images"`.
+4. **Render.** `bash myfilm/render.sh` (3 parallel chunks, frame count checked) writes `myfilm/out/film.mp4`;
+   `bash myfilm/audio/make.sh` writes `out/track.wav` from the cue events.
+5. **Stills while working:** `node filmkit/canvas/render.js --project myfilm --still s.jpg --t 2`. Add `--sheet` for a
+   contact sheet, `--shot ID` for one shot alone, `--lock` to hold the camera still when judging small motion.
+
+Starting points:
+- `python3 -m filmkit new myfilm --seconds 8` (no brief) makes a one-shot procedural example: `bash myfilm/render.sh`.
+- `examples/code_only` shows what a shot can draw from code alone, layer by layer.
+- Cut 9 (43.8 s) cost $1.09 in generation. Model prices and quality: [docs/DESIGN.md](docs/DESIGN.md#model-routing).

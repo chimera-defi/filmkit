@@ -1,5 +1,8 @@
 # Image tools: which route for which job
 
+**Draft free or with gpt-image-2, pay for flare only where faces or style must be best, paint rigid geometry in code,
+and run `finish` on every frame.** The table gives each route's cost, speed and use.
+
 Every number below came from a command on our host (12-core Linux, no GPU), from film `cost.log` files, or from the bench in
 `filmkit/gen/models.json`. Where the logged price differs from the bench, the table gives the logged one: the router's
 `models.json` prices are list prices at the bench's size. Costs are per image, in USD, at the provider's price when measured. Quality is the bench's
@@ -15,7 +18,7 @@ Every number below came from a command on our host (12-core Linux, no GPU), from
 | keying | `filmkit image key IN OUT [--key ff00ff]` | $0 | 0.69 s at 1536x1024 | clean on a flat key colour | cut-outs from images generated on magenta |
 | local upscale | Pillow `resize(..., Image.LANCZOS)` or ffmpeg `scale=...:flags=lanczos` | $0 | 1.9 s for 2x of 1536x1024 | soft, no new detail | final size only; `finish()` after it hides the softness |
 | finish | `filmkit image finish IN OUT [--seed N]` | $0 | 1.6-1.7 s per 1536x1024 frame | film halation, grain, chroma | any frame, generated or coded; seed per frame for video |
-| code painting | `filmkit image paint-scene NAME OUT [--layers DIR]` ([PAINT.md](PAINT.md)) | $0 | 17-21 s and 1.7 GB peak per 2048x1152 plate | exact geometry, deterministic | plates whose perspective must be right and which you want as parallax layers |
+| code painting | `filmkit image paint-scene NAME OUT [--layers DIR]` ([below](#code-painting)) | $0 | 17-21 s and 1.7 GB peak per 2048x1152 plate | exact geometry, deterministic | plates whose perspective must be right and which you want as parallax layers |
 | 3D prop (optional) | `filmkit.model3d` over sand3d ([assessment](SAND3D_ASSESSMENT.md)) | $0, 1 GB install | 1.3-1.6 s per 2048x1152 view | cel-flat, needs the paint pass | rigid props that turn or must sit on a plate's perspective |
 | crop review | `filmkit image crop-review IN OUT` | $0 | 0.35 s for a 2048x1152 frame | — | checking texture and edges at 1:1 before you accept a frame; `make` writes `review/crops.jpg` |
 
@@ -31,5 +34,26 @@ Every number below came from a command on our host (12-core Linux, no GPU), from
   Code painting and 3D are for rigid geometry: rails, walls, vehicles, lanterns. See `recipes/rigid-vehicle.md`.
 - **Finish everything.** Run `finish()` over coded and generated frames alike so they share one film surface.
 
-Code painting follows the technique in fofr.ai's "Painting 1990s anime scenes in Python" (2026-11-20). Our code is
-written from scratch; see [PAINT.md](PAINT.md).
+## Code painting
+
+`filmkit/paint` and `filmkit image`, since v0.5. Technique credit: fofr.ai, "Painting 1990s anime scenes in Python"
+(2026-11-20). We use the technique only: paint each plane flat, warp it through one metric camera; one sun vector; depth
+bands with tapered ink; gouache dabs; a 35mm finish; a crop-audit loop. The code is our own, numpy and Pillow.
+
+| command | what it does | time |
+|---|---|---|
+| `python3 -m filmkit image paint-scene platform out.png [--seed N] [--layers DIR]` | renders the one scene, as far, mid and fg RGBA layers | 16-25 s at 2048x1152 (measured 16.2 s, 17-21 s and about 25 s in separate runs) |
+| `image finish IN OUT [--seed N] [--strength S]` | the film finish on any image: halation, corner fringing, tone shoulder, clumped grain, YIQ, tape jitter | 1.6-1.7 s at 1536x1024 |
+| `image crop-review IN OUT` | the full frame plus 1:1 crops at the busiest, brightest and darkest regions; look at it before shipping (`make` writes `review/crops.jpg` from a mid-film frame) | 0.35 s |
+| `paint.strokes.repaint(guide, labels, mask, radii, seed, angle)` / `image repaint IN OUT [--labels L.png] [--seed N]` | coarse-to-fine curved brush strokes along the forms (bristle streaks, dry tails, confined by labels); method: Hertzmann 1998 | about 31 s at 2048x1152, one core |
+| `image key`, `image gen`, `image edit` | wrappers for `cut.key` and `Gen.image` (`edit` is `image` with the input as the reference; `gen.py` has no separate edit endpoint) | see the table above |
+
+The audit loop caught these flaws, each with its fix:
+- a symmetric tunnel: an off-axis camera;
+- grid paving: Voronoi stones;
+- striped noise: square-celled noise only;
+- washed corners: vignette and fog;
+- misaligned shadows: one sun vector.
+
+`examples/paint-platform` uses the scene in a shot. A rendered 2048x1152 parallax frame costs about 1.9 s of CPU;
+details in [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md#render-time-on-our-host).

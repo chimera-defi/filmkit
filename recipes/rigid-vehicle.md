@@ -2,9 +2,9 @@
 
 Problem: a video model asked to bring a train (car, boat) toward the camera morphs it. Nose, lamps and car count change, and the perspective
 swims (cut 9 `tunnel`, one veo3.1-fast take from one keyframe). Fix it by coding the rigid object and keeping generation for what deforms.
-Code: the film repo's `work/engine/lib/train3d.js` + `shots/tunnel.js`; plate and mask tools in `work/c10/`.
+Code: the kit ports the train as helper `rigid` (`FK.rigid`, see [docs/PORTING.md](../docs/PORTING.md)). The cut 10 shot and its plate and mask tools (`mkmask.py`, `align.py`, `stab.py` below) stay with that film and are not in this repo.
 
-What we tried, cheapest first (strips judged blind by Fable, Opus and Haiku; the film repo's `NOTES10.md`):
+What we tried, cheapest first (strips judged blind by Fable, Opus and Haiku; cut 10's notes):
 - A, more keyframes + short veo spans: 4 keyframes of the same train by image edit with refs ($0.35), mostly consistent, though two of
   them landed at nearly the same place on the track. veo3.1-fast first+last-frame mode always renders 8 s, so a 2 s span is not
   possible. Three probes ($0.42), all morphs. Far key to mid key: a different locomotive, a second train in the tunnel and a pass-by,

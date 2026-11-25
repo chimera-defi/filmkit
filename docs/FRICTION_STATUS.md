@@ -1,10 +1,10 @@
 # Friction status: every earlier cold-start and cut 11/12 row
 
-Sources: the film-verify cold-start log (30 rows in five rounds) and the cut 11 log. The cut 12 repo's `docs/FRICTION.md`
-is byte-identical to the cut 11 one, so its 24 rows are listed once. "Proof" names the test or check that holds the fix.
+Sources: the friction log of an earlier cold-start film (a fox on a misty bridge; 30 rows in five rounds) and the cut 11 log.
+The cut 12 log is byte-identical to the cut 11 one, so its 24 rows are listed once. Those logs stay with their films. "Proof" names the test or check that holds the fix.
 Rows that were process, not kit, say so. Status as of v0.2.0.
 
-## film-verify cold start (fox on a misty bridge)
+## Earlier cold start (fox on a misty bridge)
 | # | friction | status | proof |
 |---|---|---|---|
 | 1 | brief said `lib9`; the kit is its own repo | closed (process) | the kit is `film-kit`; nothing says lib9 |
