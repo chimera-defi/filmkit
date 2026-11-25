@@ -2,7 +2,7 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
-## Unreleased
+## v0.8.0 Staging lint, best-of-k keys, shot tiers, cinematic-grammar skill (2026-11-25)
 
 - Blocking lint (`filmkit/blocking.py`, `filmkit blocking FILM`): occlusion error, support, direction, focal and muted-test warnings, run by the plan lint; `lint_ok` overrides. See docs/CINEMATIC_GRAMMAR.md.
 - Best-of-k keyframes: `make --pick K` / `plan.keys.k` makes up to 3 candidates per plate or keyed sprite, a pluggable
