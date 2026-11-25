@@ -2,6 +2,14 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.7.0 lessons from the anime plugin (2026-11-25)
+
+- Stale-art keys: art whose prompt or references changed is kept and reported; `--redo` archives it to `art/rejected/`.
+- `make --dry` prints a cost table before any paid call; `--shot ID` runs a pilot; clips refuse when over caps.
+- Plan lint, loudness to -16 LUFS with a measured review row, `review/align.py` contact-slip checker.
+- API keys are redacted from error text; blank keys count as missing.
+- Plugin manifests and the Lantern example. See docs/ANIME_PLUGIN_ASSESSMENT.md.
+
 ## v0.6.0 docs rewrite, public-readiness fixes (2026-11-24)
 - README rewritten: point first, a free no-key first film (`new` + `make --only sheet` + render), the stages, honest
   scores against cut 12. QUICKSTART, INDEX and recipes/README rewritten as numbered steps and tables.
