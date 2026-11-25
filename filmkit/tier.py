@@ -73,7 +73,7 @@ def _usd(p, shot):
     from .gen import route
     ip = route.pick("image", 4.5)["cost"]; usd = len([j for j in estimate.key_jobs(p, {shot["id"]})]) * ip
     if shot.get("clip"):
-        v = route.pick("video", 4.0, shot["clip"].get("seconds", 4)); usd += v.get("cost_per_clip") or v["cost"] * shot["clip"].get("seconds", 4)
+        usd += route.clip_plan(shot)[2]
     return usd
 
 def cost_table(p):

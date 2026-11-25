@@ -21,6 +21,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 
 | helper (opt-in) | job | lines |
 |---|---|---|
+| `filmkit/helpers/verbs.js` | `FK.verbs`: cell-free `ride` (bob, spokes and bell when `subject.wheels` is set), `hold`, `wave`, `look` for a human subject sprite | 60 |
 | `filmkit/helpers/particles.js` | `petals`, `motes` (`soft`), `splash` (one burst) | 69 |
 | `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 79 |
 | `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 31 |
@@ -201,3 +202,5 @@ or a frame-count mismatch.
 dissolve, cue lookup, fadeAlpha) and `python3 -m unittest discover tests` (also renders the 3 s examples in
 `examples/canvas_demo` and `examples/film_helpers` (every helper once, plate blur 0 -> 24) when Playwright resolves: frame count, two separate processes give identical bytes for one
 frame, not-black / not-uniform frames, and a 6-frame contact sheet).
+
+Limitations (v0.9): `rig.cut` ignores `form` and `shadow` (verbs.js draws `FK.shadow` itself); extra cast members of a shot are static props and only the first character walks or runs.

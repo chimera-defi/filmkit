@@ -42,6 +42,7 @@ avoid: 3D render, photo, text
 | `avoid:` | a "must not look like" list, added to every image prompt |
 | `Wide:`, `Medium:` or `Close:` at the start of a beat | framing and subject size |
 | `(0:00-0:07)` right after the framing | the beat keeps this length; untimed beats share what is left of `seconds` |
+| `character: id = a boy in a red cap` (repeat the line) | several characters, each with its own sprite sheet; a beat that names one casts it, `(who: boy, girl)` sets the cast, a beat naming none has no figure; `(scale: .5)` or `small`/`tiny` sizes the figure against the plate |
 | `(clip: what moves)` at the end | one paid video clip for this shot |
 | `(act: lifts the lantern, hair moves)` | a clip of the character herself (from a keyframe that shows her; no sprite in that shot) |
 | a walk or run verb (`The girl walks left along the bridge`) | a gait: one pose sheet becomes a cycle |
@@ -111,7 +112,7 @@ For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9
    Outputs are cached by name and costs go to `cost.log`.
 3. **Motion, cheapest first:** a camera move over the still (free), then code motion in the compositor (free), then a
    video clip only where code reads fake: `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast,
-   $0.14 per 8 s). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
+   $0.14 per 8 s; it takes 8 s only, so `make` asks for the shortest length the model accepts that covers the shot, and `--dry` prices that length). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
    overlays. Register art in `manifest.json` `"images"`.
 4. **Render.** `bash myfilm/render.sh` (3 parallel chunks, frame count checked) writes `myfilm/out/film.mp4`;
    `bash myfilm/audio/make.sh` writes `out/track.wav` from the cue events.

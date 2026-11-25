@@ -7,6 +7,27 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 - When `select_browser` returns an error such as "Claude in Chrome requires permission", the worker prints
   `STOP browser: <exact text>` and ends instead of retrying; only the operator can approve it on that Mac.
 
+## Unreleased
+
+Review fixes on v0.9: scale accepts only plain numbers; `must_show` questions are hard for the first two nouns only; a pronoun beat
+inherits the previous shot's first cast member (synonyms like "the child" stay uncast, lint warns); every video model has `durations`
+(unverified ones say so) and `video_plan` prices each model at its own fitted length; `char`/`char_<id>` tag tests are exact and shot ids
+starting with `char` are reserved; ride no longer doubles drift; a clip makes a cast clip only when the beat names her as actor and
+cast[1:] are not overlaid; null beat, string `must_show`, non-dict `characters` and non-numeric seconds report errors, not TypeError.
+
+Four causes the one-shot test (cut 12 as a brief, `kit-oneshot/RESULT.md`) lost on.
+- Per-shot characters: repeat `character: id = text` in the brief; a plan shot carries `cast: [ids]` (from `(who: ..)` or the
+  characters its beat names; none named = no figure once several are declared). Sprites are per character (`art/char_<id>.png`),
+  extra cast members are props, `scale` sizes the figure against the plate. Lint warns on a beat naming an uncast character and on a
+  full-size figure beside a desk or sill. A single `character:` brief plans exactly as before. Only the first character gets walk/run cycles.
+- Beat-aware plates: each shot gets `must_show` (scenery nouns of its beat) in the plate prompt and as hard yes/no questions in the
+  pick checklist, plus a lighting clause for dusk, night, dawn and the like (the first shot's light is no longer copied onto it). A palette line that
+  mentions dusk no longer makes every shot `light: dusk`.
+- Clip length: `s_clips` sends the shortest length the model accepts that covers the shot (`durations` in `gen/models.json`; veo3.1-fast: 8 s),
+  with the model named; `estimate`, `--dry`, the cap check and tier cost use the same `route.clip_plan`. Tests assert estimate == request.
+- Verb motion: `ride`, `hold`, `wave`, `look` (`helpers/verbs.js`, cell-free): pedal bob, wheel spokes and bell flick; lift and hold; arm wave; head turn.
+  The brief's verbs choose them; walk/run keep their cycles.
+
 ## v0.8.1 ChatGPT worker picks the signed-in browser (2026-11-25)
 
 - The worker brief calls `list_connected_browsers` and `select_browser` before opening ChatGPT. With two Chromes connected it
