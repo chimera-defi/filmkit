@@ -37,7 +37,7 @@ technique-level spec and the Hertzmann paper, not The Last Page's source. A chec
 code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
 decimals (.1 to .8), none of its distinctive constants or function shapes.
 
-## Film-making practice from claude-make-an-anime (read 2026-11-25; ideas only, no code or text copied)
+## Film-making practice from claude-make-an-anime (read 2026-11-25; ideas reimplemented in our own words and code; upstream is MIT, credited)
 
 | source | licence | what we took | where it lives |
 |---|---|---|---|
@@ -65,46 +65,46 @@ Fields: `move`, `from`, `to`, `timing` (hold / move / settle, in s), `anchors`, 
 
 ### Camera rules of thumb
 
-- One primary move per shot; alternate moving and static shots.
-- Match the direction of consecutive moves, or cut on a hold.
-- No camera move during a spoken line unless very slow.
-- Keep arcs partial; a full spin reads as a stunt.
-- The last shot before a smash cut holds still.
-- One runner per shot: the camera travels with that runner, the near foreground passes faster than the background, and cuts go between runners.
+- Give each shot a single main move, and mix moving shots with still ones.
+- When moves follow each other, keep their direction, or hold before changing it.
+- Keep the camera quiet while someone speaks, unless the drift is very slow.
+- Move along part of an arc; a complete rotation draws attention to itself.
+- The shot ahead of a hard cut should be still.
+- With a runner in frame, the camera follows that runner, nearer layers slide faster than far ones, and the cut jumps to a different runner.
 
 ### Held drawings are legitimate
 
-Anime holds a drawing for 2-3 frames. Inspect the first 12 consecutive frames before calling an opening pop a defect.
-Mark an intentional freeze as intended (`continuity --allow`), not as an error.
+Anime often keeps one drawing on screen for two or three frames. Look at the first twelve frames in a row before deciding an opening jump is a fault.
+If a freeze is deliberate, record it as such (`continuity --allow`) so it is not reported as a defect.
 
 ### Effects and clip subjects
 
-- Effects must not sit on top of the painting. Draw them before the grade, in the scene's light, with a contact shadow (`fx.js`).
-- Sell a hit with the cut, a short jolt, a brief flash and sound, not glow rings or auras.
-- Keyed or video-model clip subjects stay put, or are painted into their plate with shared light and a contact shadow.
-- Action stays in code, with feet driven by distance.
+- Keep effects inside the painting's world: draw them ahead of the grade, lit like the scene, grounded by a contact shadow (`fx.js`).
+- A hit lands through editing: a quick shake, a short flash and a sound, rather than glowing rings or auras.
+- Subjects keyed from images or video clips either hold still, or are painted into their plate with the same light and a contact shadow.
+- Keep action in code and derive foot motion from distance travelled.
 
 ### Review record
 
-Default rows: contact shadow on the ground; light match of overlays; action and pace (seconds until the action begins);
-continuity from the last frame to the next first frame; the frames right after a flash; scale against a known object.
-Mark a check "unverified" when only stills were inspected; watch at normal speed with sound before accepting. This can be
-filled into `review_tmpl.txt` `{CHECKLIST}` later.
+Starting rows: ground contact shadow; whether overlays match the light; action and pace (seconds before the action starts);
+whether the last frame of one shot continues into the first of the next; the frames just after a flash; size against a known object.
+Write "unverified" when only stills were looked at, and watch the film at speed with sound before accepting. A later step could
+fill these rows into the `{CHECKLIST}` slot of `review_tmpl.txt`.
 
 ### Process
 
-- Pilot 2 representative assets, the hook and the emotional peak, reviewed before fan-out (`--shot` makes it one command).
-- Builders own only `shots/<their id>.js` and `art/<their id>*`; `plan.json`, the character sheet and the palette belong to the orchestrator.
-- Accept a shot only with a named review file.
+- Try two representative assets first, the opening hook and the emotional peak, and review them before producing the rest (`--shot` runs just those).
+- A builder edits only `shots/<its id>.js` and `art/<its id>*`; the orchestrator keeps `plan.json`, the character sheet and the palette.
+- Sign off a shot only when a named review file exists for it.
 
 ### Provider lessons
 
-- Choose the cheap resolution tier explicitly, never the provider default; keep generation resolution separate from assembly resolution.
-- Record per-model allowed durations and sizes by hand; test dimensions with a few-pixel tolerance (a 480p tier returned 856x478).
-- Never retry a POST; a COMPLETED status carrying an error is a failure.
+- Pick the low-cost resolution tier by name instead of trusting the provider default, and keep the resolution used for generation apart from the one used for assembly.
+- Write down each model's allowed durations and sizes by hand, and compare dimensions with a few pixels of slack (a 480p tier once returned 856x478).
+- Do not repeat a POST; treat a COMPLETED status that carries an error as failed.
 
 ### Audio ideas deferred until a voice source exists
 
-- Voice line timings set shot lengths; a line ends at least 0.5 s before a cut.
-- Duck the bed or music 6-8 dB under voice spans, padded by 0.15 s with 0.2 s ramps.
-- A supplied music wav is trimmed and faded to film length; check the RMS-per-second track for near-silent stretches.
+- Let voice line timing decide shot length, and end each line at least half a second before a cut.
+- Lower the bed or music by 6-8 dB while a voice speaks, with 0.15 s of padding either side and 0.2 s ramps.
+- Trim and fade a supplied music wav to the film's length, and scan its per-second RMS for nearly silent stretches.

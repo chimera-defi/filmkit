@@ -300,6 +300,8 @@ def sheet_keys(f):
     out.save(f / "review" / "keys.jpg", quality=88)
 
 def s_clips(f, p, o):
+    t = estimate.table(f, p, getattr(o, "shots", None), clips_only=True)
+    if t["clips"] and t["over"]: return False, "clip spend refused: " + estimate.render(t) + "; raise caps in plan.json"
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
     shots = getattr(o, "shots", None)
     todo = [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (f / "art" / f"{s['id']}_clip.mp4").exists()]
@@ -403,8 +405,11 @@ def s_review(f, p, o):
     img, vid = spend(f); c = p["caps"]
     chk.append(("spend", img + vid <= c["total"] and vid <= c["video"],
                 f"${img + vid:.3f} of ${c['total']}, video ${vid:.3f} of ${c['video']}"))
-    m = loud.measure(v)                        # after the AAC mux
-    chk.append(("loudness", None, "silent track") if m is None else
+    try: m = loud.measure(v)                   # after the AAC mux
+    except RuntimeError as e: m = False; chk.append(("loudness", False, str(e)))
+    if m is False: pass
+    elif m is None: chk.append(("loudness", None, "silent track"))
+    else: chk.append(
                ("loudness", abs(m[0] + 16) <= 2 and m[1] <= -1.0, f"{m[0]:.1f} LUFS, true peak {m[1]:.1f} dBFS"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
         fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
@@ -448,6 +453,8 @@ def main(argv=None):
     miss = [n for n, ok, d in env.doctor() if n in need and not ok]
     if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     p = load_plan(f)
+    bad = sorted(o.shots - {s["id"] for s in p["shots"]}) if o.shots else []
+    if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(s['id'] for s in p['shots'])}")
     if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue

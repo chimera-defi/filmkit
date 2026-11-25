@@ -2,12 +2,14 @@
 import os, re, subprocess, sys
 
 def measure(path):
-    """(I LUFS, true peak dBFS) of an audio or video file, or None for a silent track"""
+    """(I LUFS, true peak dBFS) of an audio or video file, or None for a genuinely silent track; RuntimeError when ffmpeg fails or the file is unreadable"""
     r = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True)
+    if r.returncode or "Summary:" not in r.stderr: raise RuntimeError(f"loudness unreadable: ffmpeg exit {r.returncode}: {r.stderr.strip()[-200:]}")
     s = r.stderr[r.stderr.rfind("Summary:"):]
     i, tp = re.search(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", s), re.search(r"Peak:\s+(-?[\d.]+|-inf)\s+dBFS", s)
-    if not i or not tp or i.group(1) == "-inf" or float(i.group(1)) <= -70: return None
+    if not i or not tp: raise RuntimeError("loudness unreadable: no I/Peak in ffmpeg summary")
+    if i.group(1) == "-inf" or float(i.group(1)) <= -70: return None
     return float(i.group(1)), float(tp.group(1))
 
 def normalise(src, dst=None, I=-16, TP=-1.5):

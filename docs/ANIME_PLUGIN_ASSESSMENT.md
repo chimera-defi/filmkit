@@ -1,6 +1,6 @@
 # Assessment: makevoid/claude-make-an-anime
 
-Read 2026-11-25. Ideas only; no code or text copied. Licence: MIT.
+Read 2026-11-25. Ideas reimplemented in our own words and code; upstream is MIT, credited.
 
 ## What it is
 
@@ -16,7 +16,7 @@ CDN URLs those return. It loads the project's own Rakefile and config Ruby, so r
 | language | Ruby, rake | Python, stdlib plus Pillow |
 | provider | fal.ai | APIMart (gpt-image keys, veo/kling clips) |
 | safety model | plan-hash approval, receipts | pre-spend table, spend cap, cost.log, inflight markers |
-| scale | job graph, waves, workers, MCP | one agent per cut, read with `crss peek` |
+| scale | job graph, waves, workers, MCP | one agent per cut, its output read directly |
 | size budget | large | a few hundred lines per tool |
 
 ## Ideas: adopted, adapted, skipped
@@ -34,7 +34,7 @@ CDN URLs those return. It loads the project's own Rakefile and config Ruby, so r
 | Review record and process lessons | adopted as prose | [PRIOR_ART.md](PRIOR_ART.md). |
 | Resume receipt for paid jobs | skipped | Already done. The finding that a veo job submitted then killed has no saved request id is contradicted by `filmkit/gen/gen.py:74-89` and `:144`: `_claim` creates `<dest>.inflight` with O_EXCL, `_mark` writes the task id right after submit, so a killed run resumes by polling. A POST that may have been accepted is never retried (`never_sent`). |
 | Duplicate shot id check | skipped | First line of `make.py` `check_plan` ("shot ids are not unique"); `timeline.validate` also rejects them. |
-| Plan-hash approval gate, `approval.json` | skipped | The agent that writes the plan can write the approval file: ceremony, no security. Standing orders say decide, don't ask. B2's table and refusal is the useful part. |
+| Plan-hash approval gate, `approval.json` | skipped | The agent that writes the plan can write the approval file: ceremony, no security. We decide rather than ask. B2's table and refusal is the useful part. |
 | Per-class and per-shot retry budgets | skipped | B2's table shows one keyed retry per sprite as headroom. Revisit if cost.log shows retries blowing caps. |
 | Voice lines, ducking, music field | deferred | `plan.sound` has no voice or music path and there is no TTS lane. Notes in PRIOR_ART.md. |
 | Audio seam checks, episode assembly | skipped | One continuous `track.wav`, no scene joins. B3's 10 ms fades cover it. |
@@ -47,8 +47,8 @@ CDN URLs those return. It loads the project's own Rakefile and config Ruby, so r
 | Provider OpenAPI schema fetch, Seedance draft/complete flow | skipped | fal-specific; ApiMart has neither. |
 | Model capability check, `resolution` on `Gen.video` | skipped | ApiMart's resolution parameter and per-model durations are unverified; wiring would be guesswork. Provider lesson in docs only. |
 | Upload cache by content hash | skipped | Saves bandwidth only; uploaded URLs may expire; video re-runs are rare. |
-| Plugin `userConfig` for the key | skipped | Documented to reach MCP server env, not Bash, and we have no MCP server. Key stays `GEN_API_KEY` or `~/secrets/apimart_api_key`, mode 600. See open questions. |
-| README, QUICKSTART, INDEX edits | handed off | The Wren rewrite owns those files; see recommendations below. |
+| Plugin `userConfig` for the key | skipped | Documented to reach MCP server env, not Bash, and we have no MCP server. Key stays `GEN_API_KEY` or a key file (mode 600). See open questions. |
+| README, QUICKSTART, INDEX edits | handed off | A separate README rewrite owns those files; see recommendations below. |
 
 ## What we built from it (B1-B5)
 
@@ -60,7 +60,7 @@ CDN URLs those return. It loads the project's own Rakefile and config Ruby, so r
 | B4 | Plugin manifests, SKILL frontmatter and a worked Lantern example |
 | B5 | Plan lint before paid calls: keyed-prompt scene rule and a camera-speed warning |
 
-## Recommendations for the separate Wren README rewrite (not edits here)
+## Recommendations for the separate README rewrite (not edits here)
 
 1. Examples first: title, kind, seconds and generation cost for 2-3 films (Lantern Keeper, cut 9, the cold-start film).
 2. A "How a shot is edited" table of fault, edit and cost. Code edits re-render free. A key re-buy costs one image call
@@ -76,4 +76,4 @@ CDN URLs those return. It loads the project's own Rakefile and config Ruby, so r
 |---|---|
 | Does plugin `userConfig` reach Bash, or only MCP server env? | Decides whether the key can move into plugin config. |
 | Does `${CLAUDE_PLUGIN_ROOT}` expand inside skill text? | Decides how skills reference bundled scripts. |
-| Post-publish install lines | `/plugin marketplace add chimera-defi/film-kit` and `/plugin install film-kit@film-kit`. Use only after the operator flips the repo public. |
+| Install lines | Install instructions once published. |

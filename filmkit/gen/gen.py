@@ -16,9 +16,9 @@ class Provider:
 
 def load_key(name):
     k = os.environ.get("GEN_API_KEY")
-    if k: return k.strip()
+    if k and k.strip(): return k.strip()
     f = pathlib.Path.home() / "secrets" / f"{name}_api_key"
-    if f.exists(): return f.read_text().strip()
+    if f.exists() and f.read_text().strip(): return f.read_text().strip()
     raise RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
 
 class Refused(RuntimeError):
@@ -35,12 +35,13 @@ class ApiMart(Provider):
     def __init__(self):
         self._k = load_key(self.name)
         self.h = {"Authorization": "Bearer " + self._k, "Content-Type": "application/json"}
+    def _red(self, t): return t.replace(self._k, "[REDACTED]") if self._k else t
     def _post(self, path, body):
         resp = requests.post(self.base + path, headers=self.h, json=body, timeout=120)
-        if 400 <= resp.status_code < 500: raise Refused(f"submit refused: HTTP {resp.status_code} " + resp.text[:200].replace(self._k, "[REDACTED]"))
+        if 400 <= resp.status_code < 500: raise Refused(f"submit refused: HTTP {resp.status_code} " + self._red(resp.text[:200]))
         r = resp.json()
         try: return r["data"][0]["task_id"]
-        except Exception: raise Refused("submit failed: " + str(r)[:300].replace(self._k, "[REDACTED]"))
+        except Exception: raise Refused("submit failed: " + self._red(str(r)[:300]))
     def submit_image(self, model, prompt, refs, size):
         body = {"model": model, "prompt": prompt, "size": size, "n": 1}
         if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]

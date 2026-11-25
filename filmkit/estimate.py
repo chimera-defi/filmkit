@@ -45,15 +45,18 @@ def pending(f, p, shots=None, redo=False):
         png = art / f"{j[0]}.png"
         if not png.exists(): return True
         if not redo: return False
+        if j[0] != "char" and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
         k = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if j[0] == "char" else
              stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else input_key(f, p, j))
         return stale.state(png, k, adopt=False) == "stale"
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
 
-def table(f, p, shots=None, redo=False):
+def table(f, p, shots=None, redo=False, clips_only=False):
     from .gen.gen import total_cost, video_cost
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
+    pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
+    if clips_only: pend["images"] = []
     ip = route.pick("image", 4.5)["cost"]
     def clip_usd(s):
         v = route.pick("video", 4.0, s["clip"].get("seconds", 4)); return v.get("cost_per_clip") or v["cost"] * s["clip"].get("seconds", 4)

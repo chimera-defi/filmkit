@@ -11,7 +11,9 @@ def asserted(text): return NEG.sub("", text or "")
 
 def lint(p):
     """(errors, warnings). A `lint_ok: '<reason>'` on a shot clears both rules for it."""
-    err, warn, w = [], [], int(p["size"].lower().split("x")[0])
+    err, warn = [], []
+    try: w = int(str(p["size"]).lower().split("x")[0])
+    except (KeyError, ValueError, TypeError): w = 0      # no usable size: skip the camera check, check_plan reports it
     for s in p["shots"]:
         if s.get("lint_ok"): continue
         i, subj = s["id"], s.get("subject") or {}
@@ -21,7 +23,9 @@ def lint(p):
             for k in SETTING:
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):
                     err.append(f"{i}: keyed {tag} prompt names a setting ({k}); keyed art must be the subject alone, put the setting in plate"); break
-        c = s["camera"]; a = c.get("amount", 1.0); v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
-        if v / s["seconds"] > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
-            warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / s['seconds']:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
+        c = s.get("camera"); sec = s.get("seconds")
+        if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
+        a = c.get("amount", 1.0); v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
+        if v / sec > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
+            warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
     return err, warn
