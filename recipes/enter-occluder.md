@@ -65,6 +65,13 @@ Cut 15 did NOT ship. The full-size blind A/B found it better at the entry, but w
 tell it from the control. At sheet size, the train going into the mouth read as the train vanishing. Gate a local
 fix with sheets dense on its moment.
 
+Round 2, with native-size crop sheets in the gate, still FAILED (Haiku and Sonnet scored it below the hidden twin):
+- A darker remade mouth interior, pasted only through the segmented opening so nothing measured outside changes, was
+  the one change a judge credited. Another judge read the same in-tunnel cars as "see-through shapes": cars inside a
+  dark mouth must recede in perspective, not sit as a flat dark row.
+- At 1:1, judges catch matte gaps that sheets hide. Covering every occluder is not enough. Seams between per-column
+  car strips, where the occluder starts and stops, show as a dark gap or a pale line at a car joint.
+
 ## What it replaced
 
 | cut 14 | cut 15 |
