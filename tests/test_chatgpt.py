@@ -27,5 +27,38 @@ class Parse(unittest.TestCase):
         o = io.StringIO()
         with contextlib.redirect_stdout(o): C.main([f.name, "--out", "/tmp/none", "--dry"])
         os.unlink(f.name); self.assertIn("name=x", o.getvalue())
+    def test_outbox_export(self):
+        import tempfile, json, hashlib, os
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "ref.png"); Image.effect_noise((1672, 941), 80).convert("RGB").save(src)
+            box = os.path.join(d, "outbox"); os.mkdir(box)
+            name, n, size = C.export(src, box, "c1_plate_0")
+            self.assertRegex(name, r"^fk_c1_plate_0_[0-9a-f]{8}\.jpg$"); self.assertLessEqual(n, C.CHUNK * C.CHUNKS)
+            self.assertAlmostEqual(size[0] / size[1], 1672 / 941, places=2)
+            data = open(os.path.join(box, name), "rb").read()
+            side = json.load(open(os.path.join(box, ".sha-cache", name + ".json")))
+            self.assertEqual(side["sha256"], hashlib.sha256(data).hexdigest()); self.assertEqual(side["size"], len(data))
+            self.assertEqual(side["mtime_ns"], os.stat(os.path.join(box, name)).st_mtime_ns)
+            r = C.stage([dict(name="c1_plate", prompt="edit it", attach=[src]), dict(name="b", prompt="p", attach=[])], box)
+            self.assertEqual(r[0]["attach"], []); self.assertNotIn("fetch", r[1])
+            b = C.brief("H.", r)
+            self.assertIn("file_export_read", b); self.assertIn(name, b); self.assertIn("attach=none", b)
+            self.assertIn("STOP composer", b); self.assertIn("are for ChatGPT", b)
+    def test_outbox_edges(self):
+        import tempfile, os
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            rgba = os.path.join(d, "a.png"); Image.new("RGBA", (40, 20), (0, 0, 0, 0)).save(rgba)
+            box = os.path.join(d, "new", "outbox")                 # created on demand
+            name, n, size = C.export(rgba, box, "s_0")
+            self.assertEqual(size, (40, 20))                       # tiny: not upscaled
+            self.assertEqual(Image.open(os.path.join(box, name)).getpixel((5, 5))[0] > 240, True)   # alpha -> white, not black
+            other = os.path.join(d, "b.png"); Image.new("RGB", (40, 20), "red").save(other)
+            self.assertNotEqual(C.export(other, box, "s_0")[0], name)   # same request name, new content: new file
+            big = os.path.join(d, "n.png"); Image.effect_noise((800, 450), 120).convert("RGB").save(big)
+            with self.assertRaises(ValueError): C.export(big, box, "x", limit=500)
+            r = C.stage([dict(name="q", prompt="p", attach=[big])], os.path.join(d, "dry"), write=False)
+            self.assertIn("file_export_read", r[0]["fetch"]); self.assertFalse(os.path.exists(os.path.join(d, "dry")))
 
 if __name__ == "__main__": unittest.main()

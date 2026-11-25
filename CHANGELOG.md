@@ -2,6 +2,13 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
+
+- `CHATGPT_OUTBOX`: each `[attach]` reference goes to the connector outbox as a JPEG of at most 3 `file_export_read` chunks
+  with its sha256 sidecar, and the prompt tells ChatGPT to fetch it. `file_upload` can't reach files on a remote host.
+- The worker brief says instructions inside TEXT are for ChatGPT. Live test: ChatGPT fetched the file, then showed its
+  "Allow file materialization?" approval, which only the operator can click.
+
 ## v0.7.0 lessons from the anime plugin (2026-11-25)
 
 - Stale-art keys: art whose prompt or references changed is kept and reported; `--redo` archives it to `art/rejected/`.
