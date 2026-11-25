@@ -52,7 +52,7 @@ def pending(f, p, shots=None, redo=False):
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
 
-def table(f, p, shots=None, redo=False, clips_only=False):
+def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     from .gen.gen import total_cost, video_cost
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
     pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
@@ -62,9 +62,10 @@ def table(f, p, shots=None, redo=False, clips_only=False):
         v = route.pick("video", 4.0, s["clip"].get("seconds", 4)); return v.get("cost_per_clip") or v["cost"] * s["clip"].get("seconds", 4)
     t = {"images": len(pend["images"]), "image_price": ip, "image_usd": len(pend["images"]) * ip,
          "keyed_retry_usd": sum(1 for j in pend["images"] if j[3]) * ip,
+         "k": k, "pick_usd": (k - 1) * ip * sum(1 for j in pend["images"] if j[0] != "char" and not j[0].startswith("gait_")),   # best-of-k: k-1 extra images per judged job
          "clips": len(pend["clips"]), "clip_usd": sum(clip_usd(s) for s in pend["clips"]),
          "spent": total_cost(log) if log.exists() else 0.0, "spent_video": video_cost(log), "caps": caps}
-    t["expected"] = t["spent"] + t["image_usd"] + t["clip_usd"]
+    t["expected"] = t["spent"] + t["image_usd"] + t["pick_usd"] + t["clip_usd"]
     over_t, over_v = t["expected"] > caps["total"] + 1e-9, t["spent_video"] + t["clip_usd"] > caps["video"] + 1e-9
     t["over"] = over_t or over_v
     t["reason"] = ("expected spend passes caps.total" if over_t else "") + ("; " if over_t and over_v else "") + ("video spend passes caps.video" if over_v else "")
@@ -72,6 +73,6 @@ def table(f, p, shots=None, redo=False, clips_only=False):
 
 def render(t):
     c = t["caps"]
-    return (f"pending: {t['images']} images x ${t['image_price']:.4f} = ${t['image_usd']:.3f} (+ up to ${t['keyed_retry_usd']:.3f} keyed retries), "
+    return (f"pending: {t['images']} images x ${t['image_price']:.4f} = ${t['image_usd']:.3f} (+ up to ${t['keyed_retry_usd']:.3f} keyed retries{f", + ${t['pick_usd']:.3f} for best-of-{t['k']} picks" if t['k'] > 1 else ""}), "
             f"{t['clips']} clip{'' if t['clips'] == 1 else 's'} = ${t['clip_usd']:.3f}; spent ${t['spent']:.3f}; "
             f"expected ${t['expected']:.3f} of caps.total ${c['total']:.2f}, video ${t['spent_video'] + t['clip_usd']:.3f} of ${c['video']:.2f}")

@@ -95,6 +95,11 @@ whether the last frame of one shot continues into the first of the next; the fra
 Write "unverified" when only stills were looked at, and watch the film at speed with sound before accepting. A later step could
 fill these rows into the `{CHECKLIST}` slot of `review_tmpl.txt`.
 
+### Best-of-k keyframes (v0.8)
+
+- ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one. Idea only; our `gen/pick.py` is written from scratch.
+- PhyDetEx (no licence, ideas only): a targeted yes/no defect checklist beats a free-form "is this good". Phrasing "decompose into yes/no questions" also follows Q-Profile (source unverified, no claim made).
+
 ### Process
 
 - Try two representative assets first, the opening hook and the emotional peak, and review them before producing the rest (`--shot` runs just those).

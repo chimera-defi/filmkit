@@ -5,6 +5,9 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 ## Unreleased
 
 - Blocking lint (`filmkit/blocking.py`, `filmkit blocking FILM`): occlusion error, support, direction, focal and muted-test warnings, run by the plan lint; `lint_ok` overrides. See docs/CINEMATIC_GRAMMAR.md.
+- Best-of-k keyframes: `make --pick K` / `plan.keys.k` makes up to 3 candidates per plate or keyed sprite, a pluggable
+  judge (`FILMKIT_JUDGE`, no dependency) answers a yes/no checklist, the winner is kept, `review/picks.jpg` shows it and
+  REPORT.md lists unresolved shots. Priced in `--dry`, capped by `caps.total`, off (k=1) without a judge. See docs/IMAGE_TOOLS.md.
 
 ## v0.7.1 ChatGPT references through the connector outbox (2026-11-25)
 

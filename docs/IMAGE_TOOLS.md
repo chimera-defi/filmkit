@@ -57,3 +57,33 @@ The audit loop caught these flaws, each with its fix:
 
 `examples/paint-platform` uses the scene in a shot. A rendered 2048x1152 parallax frame costs about 1.9 s of CPU;
 details in [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md#render-time-on-our-host).
+
+## Best of k keyframes (the judge)
+
+`make --pick 3` (or `plan.keys.k`, 1 to 3) makes up to k candidates per plate and keyed sprite as `art/<tag>_c1.png`..,
+asks a judge a fixed yes/no checklist about each, and keeps the best as `<tag>.png` with `<tag>.pick.json` beside it.
+Look at `review/picks.jpg` (winner outlined green; red means a hard question still fails). Each extra candidate is
+priced in the `make --dry` table and counted against `caps.total` before any call. Without `FILMKIT_JUDGE` k stays 1.
+
+The checklist is built from the kind of shot, never free-form: plates ask for an empty scene, no text or watermark (both
+hard), a clear foreground/midground/background, a level camera; sprites ask for a flat magenta background and a complete
+subject (hard), correct hands and feet; props ask for one object (hard) resting on a surface. Add shot-specific questions
+with `"check": ["does the train sit in front of the tunnel mouth"]` on a shot (soft). A candidate failing a hard question
+loses to any that does not; if all fail, one more round of k is made, the least-bad is kept and the shot is listed under
+REPORT.md "Needs your eyes".
+
+Judge contract: env `FILMKIT_JUDGE` names a program. It gets JSON on stdin `{"image": "/path.png", "questions": ["..."]}`
+and prints `{"answers": [true, false, ...]}`, one boolean per question (yes = true), within 30 s. A nonzero exit,
+timeout or malformed reply stops the pick with an error; it never counts as a pass. Keep keys out of stdout and stderr.
+
+Example judge (any vision CLI that takes an image path and prints text; here `my-vision` is a placeholder):
+
+```python
+#!/usr/bin/env python3
+import json, subprocess, sys
+d = json.load(sys.stdin); ans = []
+for q in d["questions"]:
+    out = subprocess.run(["my-vision", d["image"], f"Answer only yes or no. {q}?"], capture_output=True, text=True, timeout=25)
+    ans.append(out.stdout.strip().lower().startswith("yes"))
+print(json.dumps({"answers": ans}))
+```

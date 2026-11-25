@@ -7,6 +7,7 @@ from . import env, estimate, stale, timeline
 from .lint import lint
 from .cut import loud
 from .cut.key import key, on_key
+from .gen import pick
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
 
@@ -236,7 +237,8 @@ def gait_cycle(gen, f, g, p):
     return {"frames": [str(P(x).relative_to(f)) for x in r["frames"]], "fx": r["fx"], "fy": r["fy"], "stride": r["stride"], "n": len(r["frames"])}
 
 def s_keys(f, p, o):
-    shots = getattr(o, "shots", None); t = estimate.table(f, p, shots, getattr(o, "redo", False)); print(estimate.render(t), flush=True)
+    shots = getattr(o, "shots", None); K = pick.effective_k(getattr(o, "pick", None) or (p.get("keys") or {}).get("k"))   # 1 without FILMKIT_JUDGE
+    t = estimate.table(f, p, shots, getattr(o, "redo", False), k=K); print(estimate.render(t), flush=True)
     if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
     art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
@@ -269,8 +271,12 @@ def s_keys(f, p, o):
             if not redo: raise RuntimeError(STALE.format(tag))
             stale.archive(png, "inputs changed", extra=raws)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        if not keyed: gen.image(tag, fp, refs=refs, size=size); stale.stamp(png, k); return print(f"  [keys] {tag} done", flush=True)
-        raw = gen.image(tag + "_raw", fp, refs=refs, size=size)
+        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); judged = K > 1 and tag != "char" and not tag.startswith("gait_")
+        if not keyed:
+            if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size)
+            else: gen.image(tag, fp, refs=refs, size=size)
+            stale.stamp(png, k); return print(f"  [keys] {tag} done", flush=True)
+        raw = pick.best_of(gen, tag + "_raw", fp, K, pick.questions_for(tag, shot), refs=refs, size=size) if judged else gen.image(tag + "_raw", fp, refs=refs, size=size)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
@@ -284,13 +290,13 @@ def s_keys(f, p, o):
         if (art / f"{tag}.png").exists():
             sub = tag.endswith("_subj"); prop = not sub and not re.search(r"_(plate|cast|fg)$", tag)
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
-    W(f / "manifest.json", m); sheet_keys(f)
+    W(f / "manifest.json", m); sheet_keys(f); pick.contact_sheet(art, f / "review/picks.jpg")
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
     return True, f"{len(m['images'])} images; look at review/keys.jpg; delete a bad png and re-run `make --only keys`"
 
 def sheet_keys(f):
     from PIL import Image, ImageDraw
-    fs = sorted(x for x in (f / "art").glob("*.png") if not re.search(r"_raw2?$", x.stem)); c = (320, 180)
+    fs = sorted(x for x in (f / "art").glob("*.png") if not re.search(r"_raw2?$|_c\d$", x.stem)); c = (320, 180)
     out = Image.new("RGB", (4 * c[0], (-(-len(fs) // 4) or 1) * c[1]), (110,) * 3); (f / "review").mkdir(exist_ok=True)
     for i, x in enumerate(fs):
         im = Image.open(x).convert("RGBA"); im.thumbnail(c); tile = Image.new("RGBA", c, (110, 110, 110, 255))
@@ -429,6 +435,8 @@ def s_report(f, p, o):
          f"- renders: {used} of {p['caps']['renders']}",
          f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}", "", "## Checks"]
     L += [f"- {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} {n}: {x}" for n, ok, x in chk]
+    un = pick.unresolved(f / "art")
+    if un: L += ["", "## Needs your eyes", *[f"- {t}: {r} (review/picks.jpg)" for t, r in un]]
     L += ["", "## Files", "- out/final.mp4, out/final_720p.mp4, out/poster.jpg",
           "- review/strip.jpg, review/sheet.jpg, review/keys.jpg", "", "## Open questions"]
     L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if ok is False]
@@ -442,6 +450,7 @@ def main(argv=None):
     ap.add_argument("--until", choices=STAGES, default="report"); ap.add_argument("--only", choices=STAGES)
     ap.add_argument("--ref"); ap.add_argument("--force-render", action="store_true")
     ap.add_argument("--redo", action="store_true"); ap.add_argument("--shot", action="append", help="shot id(s), comma list or repeated: pilot a few shots")
+    ap.add_argument("--pick", type=int, metavar="K", help="candidates per keyframe, 1-3; needs env FILMKIT_JUDGE")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     o.shots = {x for a in o.shot or [] for x in a.split(",") if x} or None
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
@@ -462,5 +471,5 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo)))
+    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=pick.effective_k(o.pick or (p.get("keys") or {}).get("k")))))
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))
