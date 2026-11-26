@@ -1,5 +1,6 @@
 """Synthetic tests for review/pops, continuity, cues (ffmpeg + numpy, temp dir)."""
 import json, os, subprocess, tempfile, unittest, pathlib, warnings, wave
+from unittest import mock
 import numpy as np
 from filmkit.gen import gen
 from filmkit.review import blind, continuity, cues, pops
@@ -133,6 +134,44 @@ class Tools(unittest.TestCase):
         rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
         self.assertEqual(rw, [], [f"{w.filename}:{w.lineno}: {w.message}" for w in rw])
         self.assertTrue(os.path.exists(self.d / "blind" / "KEY.json"))
+
+    def test_apimart_submit_video_seedance_payload(self):
+        # seedance-2.5 and seedance-2.5@720p must send image_with_roles (first_frame) + resolution: '720p' (never image_urls);
+        # non-seedance models (e.g. veo3.1-fast) keep image_urls unchanged.
+        img = self.d / "frame.jpg"; img.write_bytes(b"\xff\xd8\xff")
+        calls = []
+
+        def fake_post(url, **kw):
+            calls.append((url, kw))
+            resp = mock.Mock(status_code=200)
+            if url.endswith("/v1/uploads/images"):
+                resp.json.return_value = {"url": "https://cdn.example/frame.jpg"}
+            else:
+                resp.json.return_value = {"data": [{"task_id": "task_123"}]}
+            return resp
+
+        with mock.patch.dict(os.environ, {"GEN_API_KEY": "test-key"}), mock.patch.object(gen.requests, "post", side_effect=fake_post), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            api = gen.ApiMart()
+            self.assertEqual(api.submit_video("seedance-2.5", "boy blinks", str(img), 8), "task_123")
+            self.assertEqual(api.submit_video("seedance-2.5@720p", "boy blinks", str(img), 8), "task_123")
+            self.assertEqual(api.submit_video("seedance-2.5@480p", "boy blinks", str(img), 5), "task_123")
+            self.assertEqual(api.submit_video("veo3.1-fast", "boy blinks", str(img), 8), "task_123")
+        rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(rw, [], rw)
+        bodies = [kw["json"] for url, kw in calls if url.endswith("/v1/videos/generations")]
+        self.assertEqual(bodies[0], {
+            "model": "seedance-2.5", "prompt": "boy blinks", "duration": 8,
+            "image_with_roles": [{"url": "https://cdn.example/frame.jpg", "role": "first_frame"}],
+            "resolution": "720p",
+        })
+        self.assertEqual(bodies[1], bodies[0])
+        self.assertEqual(bodies[2]["resolution"], "480p")
+        self.assertNotIn("image_urls", bodies[0])
+        self.assertEqual(bodies[3], {
+            "model": "veo3.1-fast", "prompt": "boy blinks", "duration": 8,
+            "image_urls": ["https://cdn.example/frame.jpg"],
+        })
 
     def test_cues_offsets(self):
         sr = 16000; x = np.zeros(sr * 3, np.float32); x += np.random.default_rng(0).normal(0, 1e-4,
