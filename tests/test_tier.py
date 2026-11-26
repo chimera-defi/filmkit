@@ -43,7 +43,7 @@ class Tier(unittest.TestCase):
 
     def test_c_explicit_wins(self):
         p = make.parse_brief(KITE); s = p["shots"][0]; s["camera"] = {"move": "pull", "amount": 2}; s["fx"] = []; s["tier"] = "still"
-        tier.assign(p); self.assertEqual((s["camera"], s["fx"], s["k"]), ({"move": "pull", "amount": 2}, [], 1))
+        tier.assign(p); self.assertEqual((s["camera"], s["fx"], "k" in s), ({"move": "pull", "amount": 2}, [], False))
         p = make.parse_brief(KITE); p["shots"][0]["tier"] = "hero"; tier.assign(p); self.assertEqual((p["shots"][0]["tier"], p["shots"][0]["k"]), ("hero", 2))
 
     def test_d_idempotent(self):
@@ -89,7 +89,8 @@ class Tier(unittest.TestCase):
             self.assertFalse(ok); self.assertIn("names a setting", msg)
             self.assertNotIn("tiers not written", buf.getvalue())
             saved = json.loads((f / "plan.json").read_text())
-            self.assertTrue(all("tier" in s and "k" in s for s in saved["shots"]))
+            self.assertTrue(all("tier" in s for s in saved["shots"]))
+            self.assertTrue(all((s.get("k") == 2) if s["tier"] == "hero" else ("k" not in s) for s in saved["shots"]))
             self.assertEqual([s["tier"] for s in saved["shots"]], GOLDEN)
 
             raw2 = make.parse_brief("seconds: 8\n- Wide: a red train runs into a dark tunnel\n- Wide: a hill\n")
