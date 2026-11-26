@@ -9,13 +9,13 @@ from .review import blind, same
 STAGES = ("plan", "keys", "clips", "render", "gate")
 DEFAULT_JUDGE = f"{sys.executable} -m filmkit.judges.cli_judge"
 DEFAULT_READER = "claude -p --model haiku --allowed-tools=Read"
-GATE_CRIT = ("depth", "motion", "continuity", "polish")
+GATE_CRIT = ("continuity", "motion", "fidelity", "polish")
 TWIN_VF = "crop=iw*0.95:ih*0.95,scale={w}:{h}:flags=lanczos,eq=saturation=1.05:gamma_r=1.02:gamma_b=0.98"
 GATE_RULE = (
     "# Blind Gate Pass Rule (fixed before judging)\n"
-    "3 shuffled entries (candidate, ref, disguised twin); evidence: strips, cut pairs, playback-speed clip.\n"
-    "Criteria (1-10): depth, motion, continuity, polish. Judge PASS: candidate > max(ref, twin) on >= 3/4 and |ref - twin| <= 1.\n"
-    "Abstaining judges fail. Panel PASS: strict majority of reviewers pass. One round only.\n"
+    "3 shuffled entries (candidate, ref, disguised twin); evidence: images only (strips, cut pairs, 30 fps motion sheets).\n"
+    "Criteria (1-10): continuity, motion, fidelity, polish. Judge PASS: candidate strictly above ref and twin on >= 3/4.\n"
+    "Noise (reported, not gating): sum |ref - twin| > 4. Abstaining judges fail. Panel PASS: every judge passes. One round only.\n"
 )
 
 @contextlib.contextmanager
@@ -27,7 +27,9 @@ def _with_judge():
         if had: os.environ["FILMKIT_JUDGE"] = prev
         else: os.environ.pop("FILMKIT_JUDGE", None)
 
-def _pick_k(plan): return int((plan.get("keys") or {}).get("k") or 2)
+def _default_k(plan):
+    """k=2 in memory only when the plan sets no keys.k (tier k per shot still wins); never written to plan.json."""
+    plan.setdefault("keys", {}).setdefault("k", 2); return plan
 
 def shot_checklist(plan, shot_ids=None):
     """Per-shot checklist from plan.json: beat, must_show, subject, scale, time of day, occluder, clip."""
@@ -142,6 +144,7 @@ def _review_and_redo(film, plan, stage, shot_ids, get_images, redo_fn, reader, e
     cl = shot_checklist(plan, shot_ids); f1 = read_review(stage, get_images(), cl, reader, extra)
     unfix = [(sid, v["issues"], "unfixable by kit") for sid, v in f1.items() if not v["pass"] and not v["fixable"]]
     redo_ids = [sid for sid, v in f1.items() if not v["pass"] and v["fixable"]]
+    if redo_fn is None: unfix += [(sid, f1[sid]["issues"], "render finding") for sid in redo_ids]; redo_ids = []
     if unfix: append_faults(film, stage, unfix)
     if not redo_ids: bad = [x[0] for x in unfix]; return not bad, 1, "pass" if not bad else f"fail: {','.join(bad)}"
     ok2, msg2 = redo_fn(redo_ids)
@@ -155,21 +158,21 @@ def _review_and_redo(film, plan, stage, shot_ids, get_images, redo_fn, reader, e
 def _stage_plan(film, plan):
     with _with_judge():
         ok, msg = make.s_plan(film, plan, None)
-        if ok: plan = make.load_plan(film)
-        t = estimate.table(film, plan, k=lambda sid: pick.shot_k(plan, sid, _pick_k(plan))) if ok else None
+        if ok: plan = _default_k(make.load_plan(film))
+        t = estimate.table(film, plan, k=lambda sid: pick.shot_k(plan, sid)) if ok else None
         if t: print(f"[plan] {estimate.render(t)}", flush=True)
     if not ok or t["over"]: log_ledger(film, "plan", 0.0, 1, f"fail: {msg if not ok else t['reason']}"); return False, plan
     log_ledger(film, "plan", 0.0, 1, "pass"); return True, plan
 
 def _stage_keys(film, plan, reader):
-    s0, pk, ids = sum(make.spend(film)), _pick_k(plan), [s["id"] for s in plan["shots"]]
+    s0, ids = sum(make.spend(film)), [s["id"] for s in plan["shots"]]
     with _with_judge():
-        ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=pk))
+        ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
-        imgs = lambda: [p for p in (film / "review/keys.jpg", film / "review/picks.jpg") if p.exists()]
+        imgs = lambda: [p for sid in ids for sfx in ("cast", "plate", "subj", "fg") for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]
         def redo(rids):
             for sid in rids: _clear_shot_art(film, plan, sid, "keys")
-            return make.s_keys(film, plan, argparse.Namespace(shots=set(rids), redo=False, pick=pk))
+            return make.s_keys(film, plan, argparse.Namespace(shots=set(rids), redo=False, pick=None))
         ok, passes, verdict = _review_and_redo(film, plan, "keys", ids, imgs, redo, reader)
     log_ledger(film, "keys", _delta_spend(film, s0), passes, verdict); return ok
 
@@ -199,19 +202,12 @@ def _stage_render(film, plan, ref, reader):
         cp = film / "review/checks.json"; rows = json.loads(cp.read_text()) if cp.exists() else []
         return rows, "\n".join(f"{n}: {'PASS' if v else 'INFO' if v is None else 'FAIL'} ({x})" for n, v, x in rows)
     imgs = lambda: [p for p in (film / "review/strip.jpg", film / "review/sheet.jpg", film / "review/crops.jpg") if p.exists()]
-    def redo(rids):
-        with _with_judge():
-            for sid in rids: _clear_shot_art(film, plan, sid, "keys")
-            ok_k, msg_k = make.s_keys(film, plan, argparse.Namespace(shots=set(rids), redo=False, pick=_pick_k(plan)))
-            if not ok_k: return False, msg_k
-        return run_pipe()
-    ok, passes, verdict = _review_and_redo(film, plan, "render", [s["id"] for s in plan["shots"]], imgs, redo, reader, checks()[1])
+    ok, passes, verdict = _review_and_redo(film, plan, "render", [s["id"] for s in plan["shots"]], imgs, None, reader, checks()[1])
     if ok and any(v is False for _, v, _ in checks()[0]): ok, verdict = False, "fail: checks"
     log_ledger(film, "render", _delta_spend(film, s0), passes, verdict); return ok
 
 def _ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True)
 def _make_twin(ref, twin): w, h, _ = same.probe(str(ref)); _ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", twin)
-def _extract_clip(video, t0, dur, out_mp4): _ff("-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", video, "-c:v", "libx264", "-crf", 18, "-pix_fmt", "yuv420p", "-an", "-map_metadata", -1, out_mp4)
 
 def parse_gate_scores(text):
     sec, out = text.split("SCORES", 1)[1] if "SCORES" in text else "", {}
@@ -230,18 +226,36 @@ def score_gate(gate_dir, key_path):
         if sc is None: judges[rv] = {"judge_pass": False, "note": "no score sheet (abstained)"}; continue
         g = lambda n: {c: sc[c][pos[n]] for c in GATE_CRIT}
         cand, rf, tw = g("candidate"), g("ref"), g("twin")
-        above, ctrl = sum(cand[c] > max(rf[c], tw[c]) for c in GATE_CRIT), max(abs(rf[c] - tw[c]) for c in GATE_CRIT)
-        ok = above >= 3 and ctrl <= 1
+        above, noise = sum(cand[c] > max(rf[c], tw[c]) for c in GATE_CRIT), sum(abs(rf[c] - tw[c]) for c in GATE_CRIT)
+        ok = above >= 3
         spotted = bool(re.search(r"(?i)\b(same film|identical|duplicate|same footage|re-?encode|same as [ABC])\b", txt))
         vm = re.search(r"VERDICT:\s*([ABC])", txt)
-        judges[rv] = {"candidate": cand, "ref": rf, "twin": tw, "above": above, "control_gap": ctrl, "judge_pass": ok, "twin_spotted": spotted, "verdict": labels.get(vm[1], vm[1]) if vm else None}
+        judges[rv] = {"candidate": cand, "ref": rf, "twin": tw, "above": above, "noise": noise, "noisy": noise > 4, "judge_pass": ok, "twin_spotted": spotted, "verdict": labels.get(vm[1], vm[1]) if vm else None}
         passed += int(ok)
     total = len(key)
-    res = {"PANEL": "PASS" if total and passed >= (total // 2) + 1 else "FAIL", "passed": passed, "total": total, "judges": judges}
+    res = {"PANEL": "PASS" if total and passed == total else "FAIL", "passed": passed, "total": total, "judges": judges}
     (pathlib.Path(gate_dir) / "result.json").write_text(json.dumps(res, indent=1) + "\n"); return res
 
 def _default_gate_judge(rv, rvd, prompt):
-    return subprocess.run(["claude", "-p", "--model", rv, "--allowed-tools=Read", "--add-dir", str(rvd)], input=prompt, capture_output=True, text=True, timeout=600).stdout
+    try: r = subprocess.run(["claude", "-p", "--model", rv, "--allowed-tools=Read", "--add-dir", str(rvd)], input=prompt, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired: raise RuntimeError(f"gate judge {rv} timed out after 600 s")
+    if r.returncode: raise RuntimeError(f"gate judge {rv} exited with code {r.returncode}")
+    return r.stdout
+
+def _gate_spec(film, cmap, durs):
+    """Same beats, cuts and motion window for all three cuts (candidate timeline times), so the README leaks nothing."""
+    tl_p, shots = film / "timeline.json", []
+    if tl_p.exists(): shots = timeline.load(tl_p)["shots"]
+    tiles, cuts = {"_film": {"fps": 2, "cols": 8, "w": 240}, "m_mid": {"fps": 30, "cols": 10, "w": 192}}, {}
+    for s in shots: tiles[s["id"]] = {"fps": 3, "cols": 6, "w": 320}
+    for k, v in cmap.items():
+        d, c = durs[k], {"video": str(v)}
+        beats = {s["id"]: [s["start"], min(s["end"], d)] for s in shots if s["start"] < d - 0.1}
+        if beats: c["beats"] = beats
+        if shots: c["cuts"] = [s["start"] for s in shots[1:] if 0.1 < s["start"] < d - 0.1]
+        m0 = max(0.0, d / 2 - 0.5 + (0.25 if k == "twin" else 0.0)); c["beats"] = {**c.get("beats", {}), "m_mid": [m0, min(d, m0 + 1.0)]}
+        cuts[k] = c
+    return {"cuts": cuts, "tiles": tiles}
 
 def _stage_gate(film, plan, ref, gate_judge=None):
     cand = film / "out/final.mp4" if (film / "out/final.mp4").exists() else film / "out/film.mp4"
@@ -250,22 +264,15 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     gdir = film / "review/gate"; gdir.mkdir(parents=True, exist_ok=True); (gdir / "rule.txt").write_text(GATE_RULE)
     twin = gdir / "ref_twin.mp4"
     if not twin.exists(): _make_twin(ref, twin)
-    tl_p = film / "timeline.json"; cuts = [s["start"] for s in timeline.load(tl_p)["shots"][1:]] if tl_p.exists() else []
     cmap = {"candidate": cand, "ref": pathlib.Path(ref), "twin": twin}; durs = {k: same.probe(str(v))[2] for k, v in cmap.items()}
-    spec = {"cuts": {k: {"video": str(v), **({"cuts": [t for t in cuts if 0.1 < t < durs[k] - 0.1]} if k == "candidate" else {})} for k, v in cmap.items()}, "tiles": {"_film": {"fps": 2, "cols": 8, "w": 240}}}
-    (gdir / "spec.json").write_text(json.dumps(spec, indent=1) + "\n")
+    (gdir / "spec.json").write_text(json.dumps(_gate_spec(film, cmap, durs), indent=1) + "\n")
     revs = [x.strip() for x in os.environ.get("FILMKIT_GATE_REVIEWERS", "opus,sonnet,haiku").split(",") if x.strip()]
     blind.main([str(gdir / "spec.json"), "--out", str(gdir), "--reviewers", ",".join(revs), "--seed", "11"])
     key, jfn = json.loads((gdir / "KEY.json").read_text()), gate_judge or _default_gate_judge
-    for rv, labels in key.items():
-        rvd, lines = gdir / rv, []
-        for lb, name in labels.items():
-            d = durs[name]; cdur = min(3.0, max(0.5, d * 0.6)); t0 = max(0.0, d / 2 - cdur / 2 + (0.25 if name == "twin" and d > 1.0 else 0.0))
-            _extract_clip(cmap[name], t0, min(cdur, max(0.2, d - t0)), rvd / f"{lb}_clip.mp4"); lines.append(f"{lb}_clip.mp4: {lb}, playback-speed clip")
-        with open(rvd / "README.txt", "a") as fh: fh.write("\n".join(lines) + "\n")
-        ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
-        prompt = ("Independent film reviewer (Read-only on files listed below). Score A, B, C (1-10) on depth, motion, continuity, polish.\n"
-                  f"Files:\n{ev}\n\nReply:\nSCORES (criterion: A B C):\ndepth: n n n\nmotion: n n n\ncontinuity: n n n\npolish: n n n\nREASONS: up to 6 short lines.\nVERDICT: <A|B|C>")
+    for rv in key:
+        rvd = gdir / rv; ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
+        prompt = ("Independent film reviewer (Read-only; images only, motion sheets are 30 fps image tiles). Score A, B, C (1-10) on continuity, motion, fidelity, polish.\n"
+                  f"Files:\n{ev}\n\nReply:\nSCORES (criterion: A B C):\ncontinuity: n n n\nmotion: n n n\nfidelity: n n n\npolish: n n n\nREASONS: up to 6 short lines.\nVERDICT: <A|B|C>")
         (rvd / "ans.txt").write_text(str(jfn(rv, rvd, prompt)))
     res = score_gate(gdir, gdir / "KEY.json"); summary = f"{res['PANEL']} ({res['passed']}/{res['total']})"
     print(f"[gate] {summary}", flush=True); log_ledger(film, "gate", 0.0, 1, summary); return res["PANEL"] == "PASS"
@@ -273,22 +280,25 @@ def _stage_gate(film, plan, ref, gate_judge=None):
 def run_loop(film, stage=None, ref=None, dry=False, reader=None, gate_judge=None):
     film = pathlib.Path(film).resolve()
     if not (film / "plan.json").exists(): sys.exit(f"{film}/plan.json missing")
-    plan, stages = make.load_plan(film), ([stage] if stage else list(STAGES))
+    plan, stages = _default_k(make.load_plan(film)), ([stage] if stage else list(STAGES))
     if dry:
         pc = copy.deepcopy(plan); tier.assign(pc); le, warns = lint(pc); errs = make.check_plan(pc) + le; over = False
         for x in warns: print(f"[plan] warn: {x}")
         for x in errs: print(f"[plan] error: {x}")
         if not errs:
-            with _with_judge(): t = estimate.table(film, pc, k=lambda sid: pick.shot_k(pc, sid, _pick_k(pc))); over = t["over"]; print(f"[dry] {estimate.render(t)}")
+            with _with_judge(): t = estimate.table(film, pc, k=lambda sid: pick.shot_k(pc, sid)); over = t["over"]; print(f"[dry] {estimate.render(t)}")
         for st in stages: print(f"[{st}] would run")
         return 1 if errs or over else 0
     for st in stages:
-        if st == "plan": ok, plan = _stage_plan(film, plan)
-        elif st == "keys": ok = _stage_keys(film, plan, reader)
-        elif st == "clips": ok = _stage_clips(film, plan, reader)
-        elif st == "render": ok = _stage_render(film, plan, ref, reader)
-        elif not ref and stage is None: log_ledger(film, "gate", 0.0, 0, "skip"); ok = True
-        else: ok = _stage_gate(film, plan, ref, gate_judge)
+        try:
+            if st == "plan": ok, plan = _stage_plan(film, plan)
+            elif st == "keys": ok = _stage_keys(film, plan, reader)
+            elif st == "clips": ok = _stage_clips(film, plan, reader)
+            elif st == "render": ok = _stage_render(film, plan, ref, reader)
+            elif not ref and stage is None: log_ledger(film, "gate", 0.0, 0, "skip"); ok = True
+            else: ok = _stage_gate(film, plan, ref, gate_judge)
+        except Exception as e:
+            log_ledger(film, st, 0.0, 1, f"fail: {type(e).__name__}: {' '.join(str(e).split())[:200]}"); ok = False
         print(f"[{st}] {'ok' if ok else 'FAIL'}", flush=True)
         if not ok: return 1
     return 0
