@@ -4,6 +4,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- Docs: `docs/DIRECTOR_BRIEF.md` (merged director brief, brief syntax checked against `parse_brief`) and `docs/NEON_VS_SONNET.md` (lane comparison, n=1 per task).
+
 - `filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]` (`filmkit/loop.py`, `docs/LOOP.md`): gated review loop with best-of-k keyframes (`cli_judge` default), one cheap per-stage review read (`FILMKIT_READER`) against `plan.json` checklists, at most one targeted redo round per stage (`KIT_FAULTS.md` for unfixable/persisting faults), optional playback-speed blind gate against `--ref`, and `loop.log` spend/verdict ledger.
 
 ## v0.9.1 Neon-built clip fit, ready judge, tools guide (2026-11-26)
