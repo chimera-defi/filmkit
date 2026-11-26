@@ -117,7 +117,7 @@ def render(t):
     cp = t.get("clip_plans") or []
     if not cp: cd = ""
     elif len({(m, s) for _, m, s, _ in cp}) == 1: cd = f" ({cp[0][2]} s {cp[0][1]})"
-    else: cd = f" ({', '.join(f'{i} {s}s' for i, _, s, _ in cp)})"
+    else: cd = f" ({', '.join(f'{i} {s}s {m}' for i, m, s, _ in cp)})"
     return (f"pending: {t['images']} images x ${t['image_price']:.4f} = ${t['image_usd']:.3f} (+ up to ${t['keyed_retry_usd']:.3f} keyed retries{pk}), "
             f"{t['clips']} clip{'' if t['clips'] == 1 else 's'}{cd} = ${t['clip_usd']:.3f}; spent ${t['spent']:.3f}; "
             f"expected ${t['expected']:.3f} of caps.total ${c['total']:.2f}, video ${t['spent_video'] + t['clip_usd']:.3f} of ${c['video']:.2f}")

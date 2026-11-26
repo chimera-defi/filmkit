@@ -36,10 +36,30 @@ def sample(video, t, w=320):
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
 
-def seg_stats(video, a, b, n=6, margin=0.25):
-    lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
+def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
+    ml = max(margin, lo_margin or 0.0)
+    mh = max(margin, hi_margin or 0.0)
+    if a + ml < b - mh - 1e-6:
+        lo, hi = a + ml, b - mh
+    else:
+        lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
     fr = [f for f in (sample(video, t) for t in np.linspace(lo, hi, n)) if f is not None]
     return stats(np.stack(fr))
+
+def shot_margins(tl, shot):
+    """Extra (lo_margin, hi_margin) to skip incoming fade/dissolve and outgoing end_fade (+0.05 s seek pad)."""
+    tr = shot.get("in") or {}
+    dur = tr.get("dur", 0.0) if tr.get("type") in ("fade", "dissolve") else 0.0
+    lo = dur + 0.05 if isinstance(dur, (int, float)) and dur > 0 else 0.0
+    hi = 0.0
+    ef = (tl or {}).get("end_fade") or {}
+    if ef and isinstance(ef.get("dur"), (int, float)) and ef["dur"] > 0:
+        ef_start = ef.get("start")
+        if ef_start is None:
+            ef_start = tl.get("duration", shot["end"]) - ef["dur"]
+        if ef_start < shot["end"]:
+            hi = max(0.0, shot["end"] - ef_start) + 0.05
+    return lo, hi
 
 def sheet(video, crops, out, hgt=240, de=15.0):
     from PIL import Image, ImageDraw
@@ -74,13 +94,17 @@ def main(argv=None):
         default=""); p.add_argument("--crops"); p.add_argument("--sheet"); p.add_argument("--json")
     p.add_argument("--de", type=float, default=15.0)
     a = p.parse_args(argv); allow = set(a.allow.split(","))
-    if a.timeline: segs = [(s["id"], s["start"], s["end"]) for s in json.load(open(a.timeline))["shots"]]
+    tl = None
+    if a.timeline:
+        with open(a.timeline) as fh: tl = json.load(fh)
+        segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
     elif a.every:
         dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
             "csv=p=0", a.video]))
-        segs = [(f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
+        segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
     else: p.error("need --timeline or --every")
-    st = [(i, seg_stats(a.video, s, e)) for i, s, e in segs]
+    st = [(i, seg_stats(a.video, s, e, **dict(zip(("lo_margin", "hi_margin"), shot_margins(tl, sh)))) if sh is not None else seg_stats(a.video, s, e))
+          for sh, i, s, e in segs]
     print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
     res, nflag = [], 0
     for j, (i, s) in enumerate(st):

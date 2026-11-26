@@ -43,6 +43,46 @@ class Tools(unittest.TestCase):
         continuity.main([str(self.d / "c.mp4"), "--timeline", t, "--allow", "two", "--json", str(j)])
         self.assertEqual(json.load(open(j))[1]["flags"], [])
 
+    def test_continuity_skips_fade_dissolve_and_end_fade_tails(self):
+        # Painted watercolour-like bright palette: 0.6s fade-in, 0.6s dissolve-in from dark, 0.8s end_fade
+        h, w, fps = 108, 192, 30
+        base = np.zeros((h, w, 3), np.float32)
+        base[:h // 2] = [175, 212, 232]
+        base[h // 2:] = [140, 178, 128]
+        dark = np.clip(base * 0.25, 0, 255)
+        frames = []
+        for i in range(120):   # s1 (0-4s): 0.6s fade-in from black
+            a = min(1.0, (i / fps) / 0.6)
+            frames.append(np.clip(base * a, 0, 255).astype(np.uint8))
+        for i in range(120):   # s2 (4-8s): steady bright frame after hard cut
+            frames.append(base.astype(np.uint8))
+        for i in range(120):   # s3 (8-12s): 0.6s dissolve-in from dark into bright, then 0.8s end_fade
+            t = i / fps
+            m = min(1.0, t / 0.6)
+            fr = dark * (1.0 - m) + base * m
+            ef = max(0.0, (t - 3.2) / 0.8)
+            frames.append(np.clip(fr * (1.0 - ef), 0, 255).astype(np.uint8))
+        v = self.d / "fade_dissolve.mp4"
+        write_video(v, frames, fps=fps)
+        # Fixed 0.25s margin falsely flags black-point jump on s1 -> s2
+        s1_raw = continuity.seg_stats(str(v), 0.0, 4.0)
+        s2_raw = continuity.seg_stats(str(v), 4.0, 8.0)
+        self.assertGreater(abs(s2_raw["black"] - s1_raw["black"]), continuity.LIM["black"])
+        # With timeline transition/end_fade margins, no false flags are raised
+        t = self.tl(
+            [
+                {"id": "s1", "start": 0.0, "end": 4.0, "in": {"type": "fade", "dur": 0.6}},
+                {"id": "s2", "start": 4.0, "end": 8.0, "in": {"type": "cut"}},
+                {"id": "s3", "start": 8.0, "end": 12.0, "in": {"type": "dissolve", "dur": 0.6}},
+            ],
+            duration=12.0,
+            end_fade={"start": 11.2, "dur": 0.8},
+        )
+        j = self.d / "fade_out.json"
+        continuity.main([str(v), "--timeline", t, "--json", str(j)])
+        rows = json.load(open(j))
+        self.assertEqual([r["flags"] for r in rows], [[], [], []])
+
     def test_cues_offsets(self):
         sr = 16000; x = np.zeros(sr * 3, np.float32); x += np.random.default_rng(0).normal(0, 1e-4,
             x.size).astype(np.float32)

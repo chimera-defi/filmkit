@@ -198,6 +198,73 @@ class Clips(unittest.TestCase):
             gn.video("v2", "p", "img.png", seconds=4)
         self.assertEqual(submitted, [("veo3.1-fast", 8), ("veo3.1-fast", 8)])
 
+    def test_stale_trim_recomputed_or_dropped_on_resnap(self):
+        p = {
+            "seconds": 12.0,
+            "shots": [
+                {"id": "s1", "seconds": 4.0, "in": "fade", "clip": {"prompt": "a", "seconds": None, "trim": {"from": 0, "to": 10.0}}},
+                {"id": "s2", "seconds": 8.0, "in": "cut", "clip": {"prompt": "b", "seconds": None, "trim": {"from": 0, "to": 10.0}}},
+                {"id": "s3", "seconds": 4.0, "in": "cut", "clip": {"prompt": "c", "seconds": None, "trim": 9.5}},
+                {"id": "s4", "seconds": 4.0, "in": "cut", "clip": {"prompt": "d", "seconds": None, "trim": {"from": 0, "to": 3.0}}},
+            ],
+        }
+        self.assertTrue(make.snap_clips(p))
+        self.assertEqual(p["shots"][0]["clip"]["seconds"], 8)
+        self.assertEqual(p["shots"][0]["clip"]["trim"], {"from": 0, "to": 4.0})
+        self.assertEqual(p["shots"][1]["clip"]["seconds"], 8)
+        self.assertNotIn("trim", p["shots"][1]["clip"])
+        self.assertEqual(p["shots"][2]["clip"]["trim"], 4.0)
+        self.assertEqual(p["shots"][3]["clip"]["trim"], {"from": 0, "to": 3.0})
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
+            B = ("seconds: 12\n"
+                 "- Wide: (0:00-0:04) a valley (clip: a bird flies)\n"
+                 "- Wide: (0:04-0:12) a lake (clip: ripples spread)\n")
+            d = film(tmp, B)
+            m = json.loads((d / "manifest.json").read_text())
+            m["clips"] = {
+                "s1_clip": {"file": "art/s1_clip.mp4", "fps": 24, "from": 0, "to": 10.0},
+                "s2_clip": {"file": "art/s2_clip.mp4", "fps": 24, "from": 0, "to": 9.0},
+            }
+            (d / "manifest.json").write_text(json.dumps(m))
+            with redirect_stdout(io.StringIO()):
+                ok, msg = make.s_plan(d, make.load_plan(d), None)
+            self.assertTrue(ok, msg)
+            clips = json.loads((d / "manifest.json").read_text())["clips"]
+            self.assertEqual((clips["s1_clip"]["from"], clips["s1_clip"]["to"]), (0, 4.0))
+            self.assertNotIn("to", clips["s2_clip"])
+            self.assertNotIn("from", clips["s2_clip"])
+
+    def test_route_fallback_pool_respects_durations_and_pricing(self):
+        # Preferred 8 s model (veo3.1-fast) excluded -> must pick veo3.1-quality (accepts 8 s), not cheaper 6 s / 5 s models
+        m, secs, _ = route.video_plan(7, allow={"MiniMax-Hailuo-2.3-Fast", "kling-v3 (std)", "veo3.1-quality"})
+        self.assertEqual((m["model"], secs), ("veo3.1-quality", 8))
+        # When veo3.1-fast is unpriced, fallback still narrows to models that accept 8 s
+        db = json.loads(json.dumps(route._DB))
+        for x in db["video"]:
+            if x["model"] == "veo3.1-fast":
+                x["cost"] = None; x["cost_per_clip"] = None
+        with mock.patch.object(route, "_DB", db):
+            m, secs, _ = route.video_plan(7)
+            self.assertEqual((m["model"], secs), ("veo3.1-quality", 8))
+            m2, secs2, _ = route.video_plan(12)
+            self.assertEqual((m2["model"], secs2), ("veo3.1-quality", 8))
+        # Beyond max duration (12 s): fallback picks longest duration (8 s), not cheaper 5 s
+        m3, secs3, _ = route.video_plan(12, min_quality=2.0)
+        self.assertEqual((m3["model"], secs3), ("veo3.1-fast", 8))
+        # route.pick("video") also prefers models accepting requested duration
+        p = route.pick("video", 4.0, seconds=8, allow={"MiniMax-Hailuo-2.3-Fast", "veo3.1-quality"})
+        self.assertEqual(p["model"], "veo3.1-quality")
+
+    def test_canvas_doc_matches_dissolve_durations(self):
+        tl = make.build_timeline({"seconds": 8.0, "size": "640x360", "fps": 30, "sound": {"cues": []},
+                                  "shots": [{"id": "s1", "seconds": 4.0, "in": "fade"}, {"id": "s2", "seconds": 4.0, "in": "dissolve"}]})
+        self.assertEqual(tl["shots"][1]["in"], {"type": "dissolve", "dur": 0.6})
+        self.assertEqual(make.clip_trim([{"seconds": 4.0, "in": "cut"}, {"seconds": 4.0, "in": "dissolve"}], 0, 8), {"from": 0, "to": 4.6})
+        doc = (ROOT / "docs/CANVAS.md").read_text()
+        self.assertIn("0.6 s", doc)
+        self.assertIn("end + 0.7 s", doc)
+
 class Verbs(unittest.TestCase):
     def test_verbs_in_the_brief_become_motions(self):
         m = {s["id"]: (s["subject"] or {}).get("motion") for s in make.parse_brief(BRIEF)["shots"]}

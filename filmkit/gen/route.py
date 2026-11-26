@@ -2,32 +2,59 @@
 import json, pathlib
 _DB = json.load(open(pathlib.Path(__file__).with_name("models.json")))
 
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+def _durations(m):
+    return sorted(m.get("durations") or range(1, 11))
+
+def _priced(m, secs):
+    if _num(m.get("cost_per_clip")) and _num(m.get("seconds")) and abs(secs - m["seconds"]) < .5:
+        return True
+    return _num(m.get("cost"))
+
 def _cost(m, seconds):
     return m["cost"] * (seconds if m.get("unit") == "per second" else 1)
 
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
-    ok = [m for m in _DB[kind] if m["quality"] >= min_quality and (not allow or m["model"] in allow)]
+    ok = [m for m in _DB[kind] if m["quality"] >= min_quality and (not allow or m["model"] in allow)
+          and _priced(m, seconds if kind == "video" else 1)]
     if not ok:
         raise LookupError(f"no {kind} model with quality >= {min_quality}")
-    return min(ok, key=lambda m: (_cost(m, seconds), m["secs"]))
+    if kind == "video":
+        exact = [m for m in ok if any(abs(d - seconds) < 1e-9 for d in _durations(m))]
+        if exact:
+            ok = exact
+        else:
+            cover = [m for m in ok if fit_seconds(m, seconds) >= seconds - 1e-9]
+            if cover:
+                ok = cover
+            else:
+                best = max(fit_seconds(m, seconds) for m in ok)
+                ok = [m for m in ok if fit_seconds(m, seconds) == best]
+    return min(ok, key=lambda m: (_price(m, seconds) if kind == "video" else _cost(m, seconds), m["secs"]))
 
 def fit_seconds(m, want):
     """The clip length to request from model m for a shot of `want` s: the shortest allowed length that covers it, else the longest.
     models.json `durations` lists the lengths a model accepts (veo3.1-fast: 8 only); without it any whole second 1..10 is taken."""
-    ok = sorted(m.get("durations") or range(1, 11))
+    ok = _durations(m)
     return next((d for d in ok if d >= want - 1e-9), ok[-1])
 
 def _price(m, secs):
-    return m["cost_per_clip"] if m.get("cost_per_clip") and abs(secs - m["seconds"]) < .5 else _cost(m, secs)
+    return m["cost_per_clip"] if m.get("cost_per_clip") is not None and m.get("seconds") is not None and abs(secs - m["seconds"]) < .5 else _cost(m, secs)
 
-def video_plan(want, min_quality=4.0):
+def video_plan(want, min_quality=4.0, allow=None):
     """(model dict, seconds, usd) for one clip covering `want` s: each model priced at the length it would actually be asked for
     (fit_seconds), cheapest wins (ties: faster). What s_clips sends and what estimate prices (one function, no drift)."""
     want = want if isinstance(want, (int, float)) and not isinstance(want, bool) and want > 0 else 4
-    ok = [m for m in _DB["video"] if m["quality"] >= min_quality]
+    ok = [m for m in _DB["video"] if m["quality"] >= min_quality and (not allow or m["model"] in allow)
+          and _priced(m, fit_seconds(m, want))]
     if not ok: raise LookupError(f"no video model with quality >= {min_quality}")
-    pool = [m for m in ok if fit_seconds(m, want) >= want - 1e-9] or ok
+    pool = [m for m in ok if fit_seconds(m, want) >= want - 1e-9]
+    if not pool:
+        best = max(fit_seconds(m, want) for m in ok)
+        pool = [m for m in ok if fit_seconds(m, want) == best]
     m = min(pool, key=lambda m: (_price(m, fit_seconds(m, want)), m["secs"])); secs = fit_seconds(m, want)
     return m, secs, round(_price(m, secs), 4)
 
