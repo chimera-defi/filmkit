@@ -18,15 +18,35 @@ PROP = [("is there one object only", True, True), ("is it supported on a surface
 FG = [("is the background flat magenta", True, True), ("is it a foreground framing element along one edge, not a full scene", True, True),
       ("are there people or animals in it", False, True), ("is the middle of the frame left clear", True, False)]
 
-def questions_for(tag, shot=None):
-    """Checklist for one image tag, built from the kind of shot; plus the shot's optional plan `check: [..]` (soft)."""
+def questions_for(tag, shot=None, plan=None):
+    """Checklist for one image tag, built from the kind of shot; adds must_show (plate/cast), costume-lock (when plan.characters or shot.cast is set),
+    scale (when shot.scale is set), plus the shot's optional plan `check: [..]` (soft)."""
     base = tag[:-4] if tag.endswith("_raw") else tag
     kind = base.rsplit("_", 1)[-1]
     q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else FG if kind == "fg" else PROP)
-    chk = (shot or {}).get("check") or []
+    sh = shot or {}
+    chars = (plan or {}).get("characters") if isinstance((plan or {}).get("characters"), dict) else {}
+    chk = sh.get("check") or []
     if kind in ("plate", "cast"):   # the beat's scenery is a hard yes/no: a plate with no tunnel is rejected when a judge exists (cut-12 one-shot)
-        ms = (shot or {}).get("must_show") or []; ms = [ms] if isinstance(ms, str) else ms
+        ms = sh.get("must_show") or []; ms = [ms] if isinstance(ms, str) else ms
         q += [(f"does the image clearly show {m}", True, i < 2) for i, m in enumerate(ms)]   # the first two are hard; the rest count but cannot disqualify
+    cast = sh.get("cast") or []
+    if (chars or cast) and (kind in ("subj", "cast") or (chars and kind in chars)):
+        if kind == "cast":
+            who = [c for c in cast if not chars or c in chars] or (list(chars)[:1] if chars else [])
+        elif kind == "subj":
+            w = (sh.get("subject") or {}).get("char") or (cast[0] if cast else None)
+            who = [w] if w else (list(chars)[:1] if chars else [])
+        else:
+            who = [kind]
+        spec = "; ".join(f"{c}: {chars[c]}" for c in who if c in chars)
+        if spec:
+            q.append((f"does the character's costume and appearance match ({spec})", True, True))
+        elif cast:
+            q.append(("does the character's costume and appearance match the brief and reference sheet", True, True))
+    sc = sh.get("scale")
+    if isinstance(sc, (int, float)) and not isinstance(sc, bool) and sc > 0 and kind in ("plate", "cast", "subj"):
+        q.append((f"does the subject and prop scale look proportional to the scene (shot scale {sc:g})", True, True))
     return q + [(c, True, False) for c in ([chk] if isinstance(chk, str) else chk)]
 
 def command_judge(timeout=30):
