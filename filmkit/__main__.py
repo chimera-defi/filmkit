@@ -1,5 +1,6 @@
 """python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--pick K] [--dry]: brief to film.
+python -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]: gated review loop.
 python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
@@ -55,6 +56,9 @@ def main(a=None):
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])
+    if a[:1] == ["loop"]:
+        from . import loop
+        return loop.main(a[1:])
     if a[:1] == ["blocking"]:
         if len(a) != 2: sys.exit("usage: filmkit blocking FILM")
         from . import blocking

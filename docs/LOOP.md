@@ -1,0 +1,37 @@
+# `filmkit loop`: Gated Review Loop
+
+`filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]`
+
+Runs the build-and-review pipeline with automatic quality checks, at most one targeted redo round per stage, and a per-stage ledger.
+
+## Stages
+
+1. **`plan`**: runs `make.s_plan` (tier assignment, schema checks, staging lint, timeline/manifest/shot generation) and prints the dry-run cost estimate against `caps`. Stops on any error or over-cap estimate.
+2. **`keys`**: enables best-of-k keyframe selection by default (`k = 2` unless `plan.json` sets `keys.k` or per-shot `k`; sets `FILMKIT_JUDGE` to `python3 -m filmkit.judges.cli_judge` if unset), runs `make.s_keys`, then runs one reader check over `review/keys.jpg` and `review/picks.jpg`. Only failing fixable shots have their art archived and regenerated, once.
+3. **`clips`**: skipped if no shot has `clip`; otherwise runs `make.s_clips`, builds `review/clips.jpg`, and runs one reader check + at most one targeted clip redo.
+4. **`render`**: runs `sheet`, `render`, `audio`, `review`, `report`, then runs one reader check over `review/strip.jpg`, `review/sheet.jpg`, `review/crops.jpg` plus mechanical `review/checks.json`. On fixable failures, regenerates only the failing shots' keys (at most once, respecting `caps.renders`) and re-runs the render/review pipeline.
+5. **`gate`**: when `--ref REF.mp4` is given (skipped in full-loop runs without `--ref`; required for `--stage gate`), builds a blind pack via `filmkit.review.blind` comparing the candidate cut, `--ref`, and a disguised re-encoded twin of `--ref`, adding playback-speed clips (`<label>_clip.mp4`) for each entry. Writes `review/gate/rule.txt` before judging, runs one round across `FILMKIT_GATE_REVIEWERS`, and records `review/gate/result.json`.
+
+## Stop Rules & `KIT_FAULTS.md`
+
+- At most **one** redo round per stage; never loops repeatedly.
+- Never hand-patches `shots/*.js` or `plan.json` to mask failures.
+- Faults marked `fixable: false` or still failing after one redo round are appended to `FILM/KIT_FAULTS.md`, and the loop stops.
+
+## Environment Variables
+
+- `FILMKIT_JUDGE`: best-of-k vision judge (defaults to `python3 -m filmkit.judges.cli_judge` during `loop` when unset).
+- `FILMKIT_READER`: per-stage cheap review reader command (default: `claude -p --model haiku --allowed-tools=Read`). Receives the prompt on stdin and returns JSON `{"findings": {"<shot_id>": {"pass": bool, "issues": [...], "fixable": bool}}}`.
+- `FILMKIT_GATE_REVIEWERS`: comma-separated reviewer models for the blind gate (default: `opus,sonnet,haiku`).
+
+## Ledger (`FILM/loop.log`)
+
+Each stage appends one tab-separated line:
+
+```text
+stage	spend	passes	verdict
+```
+
+- `spend`: USD delta logged to `cost.log` during that stage.
+- `passes`: `0` (skipped), `1` (initial pass only), or `2` (initial + 1 redo round).
+- `verdict`: `pass`, `skip`, `fail: ...`, or gate panel summary.
