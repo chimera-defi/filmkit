@@ -89,6 +89,7 @@ pass rules: [docs/coldstart](docs/coldstart/README.md).
 
 | you want | use | more |
 |---|---|---|
+| best-of-k keyframes and must_show checks | `FILMKIT_JUDGE='python3 -m filmkit.judges.cli_judge' FILMKIT_JUDGE_CLI=claude` (or `agy`) | [judge](docs/IMAGE_TOOLS.md#best-of-k-keyframes-the-judge) |
 | one frame, no model: film grain, halation, chroma in under 2 s | `filmkit image finish IN OUT` | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md) |
 | a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
