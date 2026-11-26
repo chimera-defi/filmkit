@@ -1,5 +1,5 @@
 """Arg/parse part of filmkit.gen.chatgpt (no browser, no claude call)."""
-import unittest
+import pathlib, unittest
 from filmkit.gen import chatgpt as C
 
 class Parse(unittest.TestCase):
@@ -30,11 +30,18 @@ class Parse(unittest.TestCase):
     def test_assign(self):
         got = C.assign([("a", 100), ("b", 200)], [("f1", 150), ("f2", 160), ("f3", 250), ("old", 50)])
         self.assertEqual(got, {"a": "f2", "b": "f3"})
+    def test_collect_label_opaque_handling(self):
+        out = "s3.png src=/in/a.png size=(1536, 1024) mode=RGB clear=0.000 half=0.000 HAZE\n"
+        self.assertEqual(C.collect_label(out, opaque=False), ("(1536, 1024)", "HAZE"))
+        self.assertEqual(C.collect_label(out, opaque=True), ("(1536, 1024)", "OPAQUE (alpha n/a)"))
+        out_pass = "sheet.png src=/in/b.png size=(1536, 1024) mode=RGBA clear=0.510 half=0.012 PASS\n"
+        self.assertEqual(C.collect_label(out_pass, opaque=False), ("(1536, 1024)", "PASS"))
+        self.assertIsNone(C.collect_label("error: no inbox PNG"))
     def test_dry_cli(self):
         import io, contextlib, tempfile, os
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f: f.write("H\nx: y\n")
         o = io.StringIO()
-        with contextlib.redirect_stdout(o): C.main([f.name, "--out", "/tmp/none", "--dry"])
+        with contextlib.redirect_stdout(o): C.main([f.name, "--out", "/tmp/none", "--opaque", "--dry"])
         os.unlink(f.name); self.assertIn("name=x", o.getvalue())
     def test_outbox_export(self):
         import tempfile, json, hashlib, os
@@ -45,8 +52,8 @@ class Parse(unittest.TestCase):
             name, n, size = C.export(src, box, "c1_plate_0")
             self.assertRegex(name, r"^fk_c1_plate_0_[0-9a-f]{8}\.jpg$"); self.assertLessEqual(n, C.CHUNK * C.CHUNKS)
             self.assertAlmostEqual(size[0] / size[1], 1672 / 941, places=2)
-            data = open(os.path.join(box, name), "rb").read()
-            side = json.load(open(os.path.join(box, ".sha-cache", name + ".json")))
+            data = pathlib.Path(box, name).read_bytes()
+            side = json.loads(pathlib.Path(box, ".sha-cache", name + ".json").read_text())
             self.assertEqual(side["sha256"], hashlib.sha256(data).hexdigest()); self.assertEqual(side["size"], len(data))
             self.assertEqual(side["mtime_ns"], os.stat(os.path.join(box, name)).st_mtime_ns)
             r = C.stage([dict(name="c1_plate", prompt="edit it", attach=[src]), dict(name="b", prompt="p", attach=[])], box)
@@ -62,7 +69,8 @@ class Parse(unittest.TestCase):
             box = os.path.join(d, "new", "outbox")                 # created on demand
             name, n, size = C.export(rgba, box, "s_0")
             self.assertEqual(size, (40, 20))                       # tiny: not upscaled
-            self.assertEqual(Image.open(os.path.join(box, name)).getpixel((5, 5))[0] > 240, True)   # alpha -> white, not black
+            with Image.open(os.path.join(box, name)) as out_im:
+                self.assertEqual(out_im.getpixel((5, 5))[0] > 240, True)   # alpha -> white, not black
             other = os.path.join(d, "b.png"); Image.new("RGB", (40, 20), "red").save(other)
             self.assertNotEqual(C.export(other, box, "s_0")[0], name)   # same request name, new content: new file
             big = os.path.join(d, "n.png"); Image.effect_noise((800, 450), 120).convert("RGB").save(big)

@@ -1,14 +1,18 @@
 """ChatGPT Instant images in your signed-in Chrome, driven by ONE cheap worker per batch (claude -p --chrome, haiku, effort low).
-python3 -m filmkit.gen.chatgpt REQUESTS --out DIR [--chat URL] [--dry]
+python3 -m filmkit.gen.chatgpt REQUESTS --out DIR [--chat URL] [--opaque] [--dry]
 REQUESTS: line 1 is the style header sent with every request; then one 'name: prompt' per line, optionally ending in
 '[attach /abs/a.png /abs/b.jpg]' to give references with that request. With CHATGPT_OUTBOX set, each reference is
 exported to that connector outbox as a small JPEG and ChatGPT fetches it (the browser may be on another machine than the files);
 without it the worker uses file_upload, which only works when Chrome and the files are on the same machine. '#' lines are comments.
-Prints only 'name -> path, size, PASS|HAZE' or 'name -> FAILED: reason'. Recipe: recipes/chatgpt-images.md."""
+Prints only 'name -> path, size, PASS|HAZE' (or 'OPAQUE' with --opaque) or 'name -> FAILED: reason'.
+Note on HAZE: CHATGPT_COLLECT's PASS|HAZE verdict checks alpha transparency (clear > 0.4 and half < 0.03) for cut-out
+sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meaningless -- pass --opaque or judge by eye.
+Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
-COLLECT = os.environ.get("CHATGPT_COLLECT", "")   # script: --src FILE --name N --out DIR -> 'name -> path, size, PASS|HAZE'
+# Script: --src FILE --name N --out DIR -> line containing size=(W, H) and PASS|HAZE (alpha check for transparent cut-outs; meaningless for opaque plates).
+COLLECT = os.environ.get("CHATGPT_COLLECT", "")
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
 REDELIVER = os.environ.get("CHATGPT_REDELIVER", "Please deliver that PNG through the file connector now.")
@@ -24,7 +28,8 @@ def export(path, out, tag, limit=CHUNK * CHUNKS, write=True):
     later batch never changes a file a chat may still be reading. With write, save it to OUT (atomically) with the sha256
     sidecar the connector keeps in .sha-cache. Returns (name, bytes, size)."""
     from PIL import Image, ImageOps
-    im = ImageOps.exif_transpose(Image.open(path))
+    with Image.open(path) as src:
+        im = ImageOps.exif_transpose(src).copy()
     if im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info):
         im = im.convert("RGBA"); bg = Image.new("RGB", im.size, "white"); bg.paste(im, mask=im.getchannel("A")); im = bg
     im = im.convert("RGB")
@@ -111,9 +116,18 @@ def assign(sent, files):
         if hit: out[n] = hit[-1]
     return out
 
+def collect_label(stdout, opaque=False):
+    """Parse (size, label) from CHATGPT_COLLECT stdout.
+    collect_sheet's PASS|HAZE checks alpha transparency for cut-out sheets (clear > 0.4, half < 0.03), so opaque plates
+    always report HAZE; with opaque=True return 'OPAQUE (alpha n/a)' instead of a misleading HAZE."""
+    m = re.search(r"size=(\(\d+, \d+\)).*?(PASS|HAZE)", stdout)
+    if not m: return None
+    return m[1], ("OPAQUE (alpha n/a)" if opaque else m[2])
+
 def main(argv=None):
     a = argparse.ArgumentParser(); a.add_argument("requests"); a.add_argument("--out", required=True)
-    a.add_argument("--chat"); a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
+    a.add_argument("--chat"); a.add_argument("--opaque", action="store_true", help="opaque plates/keyframes: suppress meaningless alpha HAZE label")
+    a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
     head, reqs = parse(pathlib.Path(a.requests).read_text())
     if not a.dry and (not INBOX or not COLLECT): sys.exit("set CHATGPT_INBOX (where delivered PNGs land) and CHATGPT_COLLECT (the collect script); see recipes/chatgpt-images.md")
     try: stage(reqs, write=not a.dry)
@@ -135,7 +149,7 @@ def main(argv=None):
         n = q["name"]
         if n not in got: print(f"{n} -> FAILED: no inbox PNG"); continue
         c = subprocess.run([sys.executable, COLLECT, "--src", got[n], "--name", n + ".png", "--out", a.out], capture_output=True, text=True)
-        m = re.search(r"size=(\(\d+, \d+\)).*?(PASS|HAZE)", c.stdout)
-        print(f"{n} -> {os.path.join(a.out, n + '.png')}, {m[1]}, {m[2]}" if c.returncode == 0 and m else f"{n} -> FAILED: {(c.stderr or c.stdout).strip()[-80:]}")
+        parsed = collect_label(c.stdout, opaque=a.opaque) if c.returncode == 0 else None
+        print(f"{n} -> {os.path.join(a.out, n + '.png')}, {parsed[0]}, {parsed[1]}" if parsed else f"{n} -> FAILED: {(c.stderr or c.stdout).strip()[-80:]}")
 
 if __name__ == "__main__": main()

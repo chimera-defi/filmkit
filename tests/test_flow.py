@@ -1,0 +1,121 @@
+"""Offline tests for filmkit.gen.flow (no browser, no claude call)."""
+import contextlib, io, os, pathlib, tempfile, time, unittest, warnings
+from unittest import mock
+from filmkit.gen import flow as F
+
+class FlowTests(unittest.TestCase):
+    def test_parse_text_and_frames(self):
+        h, r = F.parse(
+            "# comment\n"
+            "Hand-painted gouache anime, 16:9.\n"
+            "boy: boy blinks and reaches [frame /tmp/boy.png]\n"
+            "bridge: train crosses bridge [frame /tmp/a.png /tmp/b.png]\n"
+            "sky: clouds drift over lake\n"
+        )
+        self.assertEqual(h, "Hand-painted gouache anime, 16:9.")
+        self.assertEqual([q["name"] for q in r], ["boy", "bridge", "sky"])
+        self.assertEqual(r[0]["frames"], ["/tmp/boy.png"])
+        self.assertEqual(r[1]["frames"], ["/tmp/a.png", "/tmp/b.png"])
+        self.assertEqual(r[2]["frames"], [])
+
+    def test_parse_errors(self):
+        for bad in [
+            "only header\n",
+            "H\nno colon here\n",
+            "H\na: x\na: y\n",
+            "H\na: x [frame /a.png] trailing\n",
+            "H\na: x [frame]\n",
+            "H\na: x [frame /1.png /2.png /3.png]\n",
+        ]:
+            with self.assertRaises(ValueError, msg=bad):
+                F.parse(bad)
+
+    def test_brief_guardrails_and_browser(self):
+        reqs = [dict(name="boy", prompt="blinks", frames=["/tmp/boy.png"])]
+        b = F.brief("Gouache.", reqs, credit_cap=20)
+        for token in [
+            "list_connected_browsers",
+            "STOP browser: <the exact error text>",
+            "STOP composer:",
+            "STOP page:",
+            "STOP credits:",
+            "outputs per prompt = 1",
+            "Veo 3.1 Lite",
+            "16:9",
+            "20 Flow credits",
+            "two 10 s computer waits",
+            "SENT <name>",
+            "frames-to-video",
+            "Gouache. blinks",
+        ]:
+            self.assertIn(token, b)
+        old, F.BROWSER = F.BROWSER, "browser-1-id"
+        try:
+            b2 = F.brief("Gouache.", reqs, project="https://labs.google/fx/tools/flow/project/xyz")
+            self.assertIn("select_browser browser-1-id", b2)
+            self.assertIn("https://labs.google/fx/tools/flow/project/xyz", b2)
+        finally:
+            F.BROWSER = old
+
+    def test_assign_and_parse_log(self):
+        got = F.assign([("a", 100), ("b", 200)], [("f0.mp4", 50), ("f1.mp4", 120), ("f2.mp4", 180), ("f3.mp4", 260)])
+        self.assertEqual(got, {"a": "f2.mp4", "b": "f3.mp4"})
+        log = (
+            "BROWSER b1\n"
+            "SENT boy 2026-11-26 12:00:00\n"
+            "DONE boy credits=240->230\n"
+            "SENT wolf 2026-11-26 12:02:00\n"
+            "FAIL wolf timeout\n"
+        )
+        ev = F.parse_log(log)
+        self.assertEqual([n for n, _ in ev["sent"]], ["boy", "wolf"])
+        self.assertEqual(ev["done"]["boy"], "credits=240->230")
+        self.assertEqual(ev["notes"], ["FAIL wolf timeout"])
+
+    def test_dry_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt")
+            req.write_text("Header.\nclip1: waves roll in\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = F.main([str(req), "--out", os.path.join(d, "out"), "--credit-cap", "10", "--dry"])
+            self.assertEqual(rc, 0)
+            self.assertIn("name=clip1", out.getvalue())
+            self.assertIn("10 Flow credits", out.getvalue())
+
+    def test_live_collection_mocked_no_resource_warnings(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt")
+            req.write_text("Header.\nboy: reaches out\nwolf: pushes in\n")
+            inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
+            out_dir = pathlib.Path(d, "out")
+            now = int(time.time())
+            ts1 = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now + 1))
+            ts2 = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now + 10))
+            fake_log = f"BROWSER b1\nSENT boy {ts1}\nDONE boy credits=240->230\nSENT wolf {ts2}\nFAIL wolf timeout\n"
+
+            def fake_run(cmd, **kw):
+                mp4 = inbox / "flow_boy.mp4"
+                mp4.write_bytes(b"FAKE_MP4_DATA")
+                os.utime(mp4, (now + 5, now + 5))
+                return mock.Mock(stdout=fake_log, stderr="", returncode=0)
+
+            old_inbox, F.INBOX = F.INBOX, str(inbox)
+            try:
+                buf = io.StringIO()
+                with warnings.catch_warnings(record=True) as caught, mock.patch.object(F.subprocess, "run", side_effect=fake_run), contextlib.redirect_stdout(buf):
+                    warnings.simplefilter("always", ResourceWarning)
+                    rc = F.main([str(req), "--out", str(out_dir)])
+                self.assertEqual(rc, 0)
+                rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+                self.assertEqual(rw, [], rw)
+                text = buf.getvalue()
+                self.assertIn("boy ->", text)
+                self.assertIn("credits=240->230", text)
+                self.assertIn("wolf -> FAILED: no inbox MP4", text)
+                self.assertEqual((out_dir / "boy.mp4").read_bytes(), b"FAKE_MP4_DATA")
+                self.assertIn("DONE boy", (out_dir / "flow_worker.log").read_text())
+            finally:
+                F.INBOX = old_inbox
+
+if __name__ == "__main__": unittest.main()
