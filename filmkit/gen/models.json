@@ -322,6 +322,76 @@
     "edge_alpha": 3
    },
    "pass3": null
+  },
+  {
+   "kind": "image",
+   "model": "gemini-2.5-flash-image",
+   "provider": "gemini",
+   "secs": null,
+   "secs_n": 0,
+   "cost": 0.04,
+   "cost_note": "estimate",
+   "unit": "per image",
+   "quality": null,
+   "detail": null,
+   "pass3": null,
+   "note": "unmeasured"
+  },
+  {
+   "kind": "image",
+   "model": "gemini-3.1-flash-image",
+   "provider": "gemini",
+   "secs": null,
+   "secs_n": 0,
+   "cost": 0.04,
+   "cost_note": "estimate",
+   "unit": "per image",
+   "quality": null,
+   "detail": null,
+   "pass3": null,
+   "note": "unmeasured"
+  },
+  {
+   "kind": "image",
+   "model": "gemini-3-pro-image",
+   "provider": "gemini",
+   "secs": null,
+   "secs_n": 0,
+   "cost": 0.04,
+   "cost_note": "estimate",
+   "unit": "per image",
+   "quality": null,
+   "detail": null,
+   "pass3": null,
+   "note": "unmeasured"
+  },
+  {
+   "kind": "image",
+   "model": "nano-banana-pro-preview",
+   "provider": "gemini",
+   "secs": null,
+   "secs_n": 0,
+   "cost": 0.04,
+   "cost_note": "estimate",
+   "unit": "per image",
+   "quality": null,
+   "detail": null,
+   "pass3": null,
+   "note": "unmeasured"
+  },
+  {
+   "kind": "image",
+   "model": "gemini-3.1-flash-lite-image",
+   "provider": "gemini",
+   "secs": null,
+   "secs_n": 0,
+   "cost": 0.04,
+   "cost_note": "estimate",
+   "unit": "per image",
+   "quality": null,
+   "detail": null,
+   "pass3": null,
+   "note": "unmeasured"
   }
  ],
  "video": [

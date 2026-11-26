@@ -7,7 +7,7 @@ def _cost(m, seconds):
 
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
-    ok = [m for m in _DB[kind] if m["quality"] >= min_quality and (not allow or m["model"] in allow)]
+    ok = [m for m in _DB[kind] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)]
     if not ok:
         raise LookupError(f"no {kind} model with quality >= {min_quality}")
     return min(ok, key=lambda m: (_cost(m, seconds), m["secs"]))
@@ -25,7 +25,7 @@ def video_plan(want, min_quality=4.0):
     """(model dict, seconds, usd) for one clip covering `want` s: each model priced at the length it would actually be asked for
     (fit_seconds), cheapest wins (ties: faster). What s_clips sends and what estimate prices (one function, no drift)."""
     want = want if isinstance(want, (int, float)) and not isinstance(want, bool) and want > 0 else 4
-    ok = [m for m in _DB["video"] if m["quality"] >= min_quality]
+    ok = [m for m in _DB["video"] if m.get("quality") is not None and m["quality"] >= min_quality]
     if not ok: raise LookupError(f"no video model with quality >= {min_quality}")
     pool = [m for m in ok if fit_seconds(m, want) >= want - 1e-9] or ok
     m = min(pool, key=lambda m: (_price(m, fit_seconds(m, want)), m["secs"])); secs = fit_seconds(m, want)

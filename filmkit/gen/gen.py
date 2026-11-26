@@ -64,16 +64,44 @@ class ApiMart(Provider):
             u = res[kind][0]["url"]; return "done", (u[0] if isinstance(u, list) else u), d.get("cost")
         return ("failed" if st in ("failed", "error", "cancelled") else "pending"), None, None
 
+GEMINI_PREFIXES = ("gemini-", "nano-banana")
+
+def is_gemini_model(model):
+    """True when model name explicitly targets Google Gemini / Nano Banana."""
+    return isinstance(model, str) and model.startswith(GEMINI_PREFIXES)
+
+def select_provider(model=None):
+    """Instantiate the provider for `model` or env GEN_PROVIDER (default: apimart)."""
+    if is_gemini_model(model):
+        from .google import Gemini
+        return Gemini()
+    env = (os.environ.get("GEN_PROVIDER") or "apimart").strip().lower()
+    if env == "gemini":
+        from .google import Gemini
+        return Gemini()
+    if env in ("", "apimart"):
+        return ApiMart()
+    raise ValueError(f"unknown GEN_PROVIDER: {env!r}")
+
 class Gen:
     """gen = Gen(cap=2.5); gen.image('k1', prompt, refs=[...], quality=4.5); gen.video('k1', prompt, image=path)
     cap (USD): a call is refused BEFORE it is submitted when the log total plus `est` (what this call may cost) would
     pass the cap. A paid call is only logged after it returns, so pass an honest `est` for costly calls."""
     def __init__(self, provider=None, out="out", log=None, cap=None, cap_video=None):
         self.cap, self.cap_video = cap, cap_video
-        self.p = provider or ApiMart(); self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
+        self._explicit_p = provider; self._providers = {}
+        self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
         # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
         self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
         self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0]
+    @property
+    def p(self):
+        return self._explicit_p if self._explicit_p is not None else self._provider_for(None)
+    def _provider_for(self, model=None):
+        if self._explicit_p is not None: return self._explicit_p
+        key = "gemini" if is_gemini_model(model) else (os.environ.get("GEN_PROVIDER") or "apimart").strip().lower()
+        if key not in self._providers: self._providers[key] = select_provider(model)
+        return self._providers[key]
     def _record(self, tag, model, cost, note=""):
         with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
@@ -108,15 +136,17 @@ class Gen:
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
-    def _wait(self, tid, timeout, every):
+    def _wait(self, tid, timeout, every, prov=None):
+        p = prov or self.p
         t0 = time.time()
         while time.time() - t0 < timeout:
-            time.sleep(every)
-            try: st, url, cost = self.p.poll(tid)
+            if every and not getattr(p, "sync", False): time.sleep(every)
+            try: st, url, cost = p.poll(tid)
             except requests.RequestException: continue   # transient network error: keep polling
             if st != "pending": return st, url, cost
         return "timeout", None, None
-    def _run(self, tag, model, submit, ext, timeout, every, est=0.0):
+    def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
+        p = prov or self.p
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
         mark, tid, recorded = self._claim(dest, timeout)
@@ -147,15 +177,24 @@ class Gen:
                                        "it is not paid twice. Check the provider, then delete the marker to retry") from e
                 if not tid: mark.unlink(missing_ok=True); raise RuntimeError(f"{tag}: submit returned no task id")
                 self._mark(mark, str(tid))                  # from here a dead run can be resumed
-            st, url, cost = self._wait(tid, timeout, every)
+            st, url, cost = self._wait(tid, timeout, every, prov=p)
             if st == "timeout": raise RuntimeError(f"{tag}: {model} timeout (task {tid} kept for resume)")
+            extra = p.note(tid) if hasattr(p, "note") else ""
+            note = f"{st} {tid}" + (f" {extra}" if extra else "")
             if not recorded and not self._logged(tid):      # cost row first (task id in the note), then the marker
-                self._record(tag, model, cost, f"{st} {tid}")
+                self._record(tag, model, cost, note)
             if not recorded: self._mark(mark, f"{tid} recorded")
             if st != "done": done = True; raise RuntimeError(f"{tag}: {model} {st}")
-            r = requests.get(url, timeout=180); r.raise_for_status()
-            if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
-            tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(r.content); os.replace(tmp, dest); done = True; return dest
+            if isinstance(url, str) and url.startswith("data:"):
+                data = base64.b64decode(url.split(",", 1)[1])
+            elif isinstance(url, str) and url.startswith("file://"):
+                from urllib.parse import unquote, urlparse
+                data = pathlib.Path(unquote(urlparse(url).path)).read_bytes()
+            else:
+                r = requests.get(url, timeout=180); r.raise_for_status()
+                if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
+                data = r.content
+            tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(data); os.replace(tmp, dest); done = True; return dest
         finally:
             with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]
             pl.unlink(missing_ok=True)
@@ -164,8 +203,9 @@ class Gen:
         return self.log.exists() and any(tid in l.split("\t")[3:4][0].split() for l in self.log.read_text().splitlines() if l.count("\t") >= 3)
     def image(self, tag, prompt, refs=(), model=None, quality=4.5, size="16:9", est=0.1):
         from .route import pick
-        model = model or pick("image", quality)["model"]
-        return self._run(tag, model, lambda: self.p.submit_image(model, prompt, list(refs), size), "png", 400, 4, est)
+        prov = self._provider_for(model)
+        model = model or getattr(prov, "default_image", None) or pick("image", quality)["model"]
+        return self._run(tag, model, lambda: prov.submit_image(model, prompt, list(refs), size), "png", 400, 4, est, prov=prov)
     def video(self, tag, prompt, image, model=None, quality=4.0, seconds=8, est=0.3):
         from . import route
         if model is None:
@@ -176,7 +216,8 @@ class Gen:
             if m:
                 want = seconds if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else 4
                 seconds = route.fit_seconds(m, want)
-        return self._run(tag, model, lambda: self.p.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est)
+        prov = self._provider_for(model)
+        return self._run(tag, model, lambda: prov.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est, prov=prov)
 
 def video_models():
     return {m["model"] for m in json.loads(pathlib.Path(__file__).with_name("models.json").read_text())["video"]}
