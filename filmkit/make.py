@@ -274,7 +274,7 @@ def snap_clips(p):
     ch = False
     for s in p["shots"]:
         c = s.get("clip")
-        if not isinstance(c, dict): continue
+        if not c or not isinstance(c, dict): continue
         if c.get("seconds") is not None and not (isinstance(c["seconds"], (int, float)) and not isinstance(c["seconds"], bool)):
             continue
         _, secs, _ = route.clip_plan(s)

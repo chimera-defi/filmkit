@@ -103,3 +103,11 @@ class Tier(unittest.TestCase):
             self.assertEqual([s["tier"] for s in json.loads((f / "plan.json").read_text())["shots"]], ["still", "still"])
 
 if __name__ == "__main__": unittest.main()
+
+
+class SnapEmptyClip(unittest.TestCase):
+    def test_empty_clip_dict_stays_no_clip(self):
+        from filmkit import make
+        p = {"shots": [{"id": "s1", "seconds": 4, "clip": {}}]}
+        self.assertFalse(make.snap_clips(p))
+        self.assertEqual(p["shots"][0]["clip"], {})
