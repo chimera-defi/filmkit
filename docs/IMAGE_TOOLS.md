@@ -93,7 +93,7 @@ print(json.dumps({"answers": ans}))
 `FILMKIT_JUDGE='python3 -m filmkit.judges.cli_judge'` (run from the kit root, or with it on PYTHONPATH) judges with a vision CLI, one call per image
 for the whole checklist. Pick the CLI with env `FILMKIT_JUDGE_CLI`: `claude` (default; `claude -p --model haiku`, reads the PNG with its Read tool)
 or `agy` (`agy -p ... --model gemini-4-hydrogen-medium --effort medium`, reads the file itself). Both were checked on real PNGs
-(2026-11-26): each answered a 3-question checklist correctly. `FILMKIT_JUDGE_MODEL` overrides the model, `FILMKIT_JUDGE_TIMEOUT` (default 25 s)
+(2026-11-26): each answered a 3-question checklist correctly. `FILMKIT_JUDGE_MODEL` overrides the model, `FILMKIT_JUDGE_TIMEOUT` (default 25 s, capped at 28 s because the pick kills a judge at 30 s)
 the call limit. The judge answers per image; the winner is chosen by pick.py's scoring. Failures print the exit code or a short reason, never the CLI's output.
 
 FILMKIT_JUDGE is a program path plus arguments, never a `NAME=value` prefix; its errors report the exit code only, not its output.

@@ -38,3 +38,13 @@ class T(unittest.TestCase):
         self.assertNotEqual(self.run_j("nope").returncode, 0)
 
 if __name__ == "__main__": unittest.main()
+
+
+class TestWindow(unittest.TestCase):
+    def test_window_clamps(self):
+        import os
+        from filmkit.judges import cli_judge
+        for v, want in (("60", 28.0), ("abc", 25.0), ("0", 1.0), ("10", 10.0)):
+            os.environ["FILMKIT_JUDGE_TIMEOUT"] = v
+            self.assertEqual(cli_judge.window(), want)
+        os.environ.pop("FILMKIT_JUDGE_TIMEOUT")
