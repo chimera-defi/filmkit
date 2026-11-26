@@ -112,7 +112,7 @@ For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9
    Outputs are cached by name and costs go to `cost.log`.
 3. **Motion, cheapest first:** a camera move over the still (free), then code motion in the compositor (free), then a
    video clip only where code reads fake: `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast,
-   $0.14 per 8 s; it takes 8 s only, so `make` asks for the shortest length the model accepts that covers the shot, and `--dry` prices that length). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
+   $0.14 per 8 s (table value; ApiMart billed $0.60 per clip on 2026-11-26, cause unproven: price rise or request shape. Trust `cost.log`, which stores the API-reported cost); it takes 8 s only, so `make` asks for the shortest length the model accepts that covers the shot, and `--dry` prices that length). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
    overlays. Register art in `manifest.json` `"images"`.
 4. **Render.** `bash myfilm/render.sh` (3 parallel chunks, frame count checked) writes `myfilm/out/film.mp4`;
    `bash myfilm/audio/make.sh` writes `out/track.wav` from the cue events.
