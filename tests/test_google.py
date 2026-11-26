@@ -1,0 +1,156 @@
+"""Offline tests for the Google Gemini image provider, routing, and models.json."""
+import base64, json, os, pathlib, sys, tempfile, unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from filmkit.gen import gen as genmod
+from filmkit.gen import google as gmod
+from filmkit.gen import route
+
+PNG_BYTES = b"\x89PNG\r\n\x1a\nfake-png-payload"
+
+
+def _fake_reply(png=PNG_BYTES, mime="image/png"):
+    return {
+        "candidates": [{"content": {"parts": [{"inlineData": {"mimeType": mime, "data": base64.b64encode(png).decode()}}]}}],
+        "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 1290},
+    }
+
+
+class GoogleProvider(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = pathlib.Path(self.tmp.name)
+        (self.home / "secrets").mkdir()
+        (self.home / "secrets/gemini_api_key").write_text("gem-secret-key-xyz\n")
+        self._env = mock.patch.dict(os.environ, {"HOME": str(self.home)}, clear=False)
+        self._env.start()
+        self.addCleanup(self._env.stop)
+        os.environ.pop("GEN_API_KEY", None)
+        os.environ.pop("GEN_PROVIDER", None)
+
+    def test_load_key_reads_secrets_gemini(self):
+        self.assertEqual(genmod.load_key("gemini"), "gem-secret-key-xyz")
+
+    def test_submit_poll_refs_aspect_and_gen_image(self):
+        ref = self.home / "ref.jpg"
+        ref.write_bytes(b"\xff\xd8\xff\xe0refbytes")
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = _fake_reply()
+        seen = {}
+
+        def fake_post(url, headers=None, json=None, timeout=None):
+            seen["url"] = url
+            seen["headers"] = headers
+            seen["body"] = json
+            return resp
+
+        out_dir = self.home / "art"
+        with mock.patch.object(gmod.requests, "post", side_effect=fake_post), \
+             mock.patch.object(genmod.requests, "get", side_effect=AssertionError("should not HTTP GET data URI")):
+            gn = genmod.Gen(out=out_dir)
+            dest = gn.image("bird", "a paper bird", refs=[ref], model="gemini-3.1-flash-image", size="1024x1024")
+
+        self.assertEqual(dest, out_dir / "bird.png")
+        self.assertEqual(dest.read_bytes(), PNG_BYTES)
+        self.assertEqual(seen["url"], "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent")
+        self.assertEqual(seen["headers"]["x-goog-api-key"], "gem-secret-key-xyz")
+        parts = seen["body"]["contents"][0]["parts"]
+        self.assertEqual(parts[0]["inlineData"]["mimeType"], "image/jpeg")
+        self.assertEqual(base64.b64decode(parts[0]["inlineData"]["data"]), b"\xff\xd8\xff\xe0refbytes")
+        self.assertEqual(parts[1], {"text": "a paper bird"})
+        self.assertEqual(seen["body"]["generationConfig"]["imageConfig"]["aspectRatio"], "1:1")
+        self.assertEqual(seen["body"]["generationConfig"]["responseModalities"], ["IMAGE"])
+        log_lines = (self.home / "cost.log").read_text().splitlines()
+        self.assertEqual(len(log_lines), 1)
+        tag, model, cost, note = log_lines[0].split("\t")
+        self.assertEqual((tag, model, float(cost)), ("bird", "gemini-3.1-flash-image", 0.04))
+        self.assertIn("estimate", note)
+        self.assertAlmostEqual(genmod.total_cost(self.home / "cost.log"), 0.04)
+
+    def test_aspect_mapping(self):
+        self.assertEqual(gmod._aspect("16:9"), "16:9")
+        self.assertEqual(gmod._aspect("1024x1024"), "1:1")
+        self.assertEqual(gmod._aspect("1920x1080"), "16:9")
+        self.assertEqual(gmod._aspect("1200x900"), "4:3")
+        self.assertIsNone(gmod._aspect("weird"))
+
+    def test_estimate_cost(self):
+        self.assertEqual(gmod.estimate_cost("gemini-3.1-flash-image"), (0.04, "estimate"))
+        self.assertEqual(gmod.estimate_cost("gemini-unknown-future"), (0.04, "estimate"))
+        self.assertEqual(gmod.estimate_cost("gpt-image-2"), (0.0085, ""))
+
+    def test_errors_redacted_and_video_refused(self):
+        g = gmod.Gemini()
+        r400 = mock.Mock(status_code=429, text="quota exceeded for gem-secret-key-xyz")
+        with mock.patch.object(gmod.requests, "post", return_value=r400):
+            with self.assertRaises(genmod.Refused) as ctx:
+                genmod.Gen(provider=g, out=self.home / "o").image("k", "p", model="gemini-3.1-flash-image")
+        self.assertNotIn("gem-secret-key-xyz", str(ctx.exception))
+        self.assertIn("[REDACTED]", str(ctx.exception))
+        self.assertFalse((self.home / "o/k.png.inflight").exists())
+
+        r500 = mock.Mock(status_code=503, text="backend err gem-secret-key-xyz")
+        with mock.patch.object(gmod.requests, "post", return_value=r500):
+            with self.assertRaises(RuntimeError) as ctx5:
+                g.submit_image("gemini-3.1-flash-image", "p", [], "1:1")
+        self.assertNotIn("gem-secret-key-xyz", str(ctx5.exception))
+        self.assertIn("[REDACTED]", str(ctx5.exception))
+
+        r_empty = mock.Mock(status_code=200)
+        r_empty.json.return_value = {"candidates": [{"content": {"parts": [{"text": "refused"}]}}]}
+        with mock.patch.object(gmod.requests, "post", return_value=r_empty):
+            with self.assertRaises(genmod.Refused):
+                g.submit_image("gemini-3.1-flash-image", "p", [], "1:1")
+
+        self.assertEqual(g.poll("missing"), ("failed", None, None))
+        with self.assertRaises(genmod.Refused):
+            genmod.Gen(provider=g, out=self.home / "o").video("v", "p", image="x.png", model="veo3.1-fast")
+        self.assertFalse((self.home / "o/v.mp4.inflight").exists())
+
+    def test_provider_selection(self):
+        (self.home / "secrets/apimart_api_key").write_text("am-secret")
+        self.assertIsInstance(genmod.select_provider(), genmod.ApiMart)
+        self.assertIsInstance(genmod.select_provider("gemini-2.5-flash-image"), gmod.Gemini)
+        self.assertIsInstance(genmod.select_provider("nano-banana-pro-preview"), gmod.Gemini)
+        with mock.patch.dict(os.environ, {"GEN_PROVIDER": "gemini"}):
+            self.assertIsInstance(genmod.select_provider(), gmod.Gemini)
+            resp = mock.Mock(status_code=200)
+            resp.json.return_value = _fake_reply()
+            with mock.patch.object(gmod.requests, "post", return_value=resp):
+                out = genmod.Gen(out=self.home / "g").image("dflt", "a bird")
+            self.assertEqual(out.read_bytes(), PNG_BYTES)
+            self.assertIn("\tgemini-3.1-flash-image\t", (self.home / "g/cost.log").read_text())
+        with mock.patch.dict(os.environ, {"GEN_PROVIDER": "bogus"}):
+            with self.assertRaises(ValueError):
+                genmod.select_provider()
+
+    def test_models_json_and_route_skip_unmeasured(self):
+        db = json.loads((ROOT / "filmkit/gen/models.json").read_text())
+        names = ["gemini-2.5-flash-image", "gemini-3.1-flash-image", "gemini-3-pro-image",
+                 "nano-banana-pro-preview", "gemini-3.1-flash-lite-image"]
+        by_name = {m["model"]: m for m in db["image"]}
+        for n in names:
+            self.assertIn(n, by_name)
+            self.assertIsNone(by_name[n]["quality"])
+            self.assertEqual(by_name[n]["note"], "unmeasured")
+        self.assertEqual(route.pick("image")["model"], "gpt-image-2")
+        self.assertNotIn(route.pick("image", min_quality=0.0)["model"], names)
+        self.assertTrue(any(r[0] == "gemini-3.1-flash-image" and r[1] is None for r in route.table("image")))
+
+    def test_file_url_download(self):
+        src = self.home / "local.png"
+        src.write_bytes(PNG_BYTES)
+        class FileProv:
+            sync = True
+            def submit_image(self, *a): return "t1"
+            def poll(self, t): return "done", src.as_uri(), 0.04
+        with mock.patch.object(genmod.requests, "get", side_effect=AssertionError("should not HTTP GET file://")):
+            out = genmod.Gen(provider=FileProv(), out=self.home / "f").image("k", "p", model="m")
+        self.assertEqual(out.read_bytes(), PNG_BYTES)
+
+
+if __name__ == "__main__":
+    unittest.main()

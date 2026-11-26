@@ -103,3 +103,13 @@ FILMKIT_JUDGE is a program path plus arguments, never a `NAME=value` prefix; its
 Each plan shot may carry `must_show: [nouns]` (filled from its beat: tunnel, viaduct, red train ...). The words go into the plate and cast
 keyframe prompt, and each becomes a hard question "does the image clearly show X" for the judge, so a plate with no tunnel is rejected.
 A `lighting` clause (dusk, night, dawn ...) is added to the prompt and overrides any light the style line names.
+
+## Google Gemini (direct API)
+
+`filmkit/gen/google.py` (`Gemini(Provider)`) calls `generativelanguage.googleapis.com` `:generateContent` synchronously and adapts the inline PNG reply onto `Gen`'s submit/poll/cost-log flow.
+
+- **Key:** `GEN_API_KEY` env var or `~/secrets/gemini_api_key` (mode 600); never printed, logged, or committed.
+- **Provider selection:** set `GEN_PROVIDER=gemini` (defaults to `gemini-3.1-flash-image` when `model=None`) or pass a `gemini-*` / `nano-banana*` model name to `Gen.image`; default stays `apimart`.
+- **Models:** `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`, `nano-banana-pro-preview`, `gemini-3.1-flash-lite-image` (image `generateContent` with `inlineData` refs and `imageConfig.aspectRatio`; no veo/imagen on this key).
+- **Routing and cost:** all 5 rows in `filmkit/gen/models.json` have `quality: null` and `note: "unmeasured"`, so `route.pick` never picks them automatically. Since `usageMetadata` reports tokens, per-image cost uses the `models.json` price table and defaults to `$0.04` labelled `estimate` in `cost.log`.
+- **Live probe (2026-11-26):** one probe of `gemini-3.1-flash-image` returned HTTP 429 (`generate_content_free_tier_requests`, `limit: 0` on Free Tier); a billed Gemini API key is required for live generation.

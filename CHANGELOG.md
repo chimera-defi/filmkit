@@ -4,6 +4,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- `filmkit/gen/google.py`: direct Google Gemini image provider (`Gemini(Provider)` via `generateContent` with `inlineData` refs, `imageConfig.aspectRatio`, and `$0.04` `estimate` cost logging), provider routing in `filmkit/gen/gen.py` (`GEN_PROVIDER=gemini` or `gemini-`/`nano-banana` model prefix; default stays `apimart`), 5 unmeasured `quality: null` rows in `filmkit/gen/models.json`, offline tests in `tests/test_google.py`, and docs in `docs/IMAGE_TOOLS.md`.
+
 - Docs: `docs/DIRECTOR_BRIEF.md` (merged director brief, brief syntax checked against `parse_brief`) and `docs/NEON_VS_SONNET.md` (lane comparison, n=1 per task).
 
 - `filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]` (`filmkit/loop.py`, `docs/LOOP.md`): gated review loop with best-of-k keyframes (`cli_judge` default), one cheap per-stage review read (`FILMKIT_READER`) against `plan.json` checklists, at most one targeted redo round per stage (`KIT_FAULTS.md` for unfixable/persisting faults), optional playback-speed blind gate against `--ref`, and `loop.log` spend/verdict ledger.
