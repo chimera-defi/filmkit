@@ -98,12 +98,13 @@ def setting_of(beat, char):
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
     who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
+    isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
     def clause(c):   # the character's clause keeps only its place ("the boy runs up the path" -> "up the path"): no orphaned verb
-        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if w.lower().strip(".,!?") not in who)
+        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w))
         c = strip_dress(c, who)
-        w = c.split(); k = max(i for i, x in enumerate(w) if x.lower().strip(".,!?") in who)
+        w = c.split(); k = max(i for i, x in enumerate(w) if isw(x))
         c = " ".join(w[k + 2:]) if not re.match(PLACE, w[k + 1] if k + 1 < len(w) else "", re.I) else " ".join(w[k + 1:])   # drop "sniffs", keep what it acts on
-        return " ".join(w for w in c.split() if w.lower().strip(".,!?") not in who)
+        return " ".join(w for w in c.split() if not isw(w))
     cl = [clause(c) for c in re.split(r",|;|\band\b", beat) if not re.match(r"\s*(?:holding|carrying|wearing)\b", c)]
     return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
 
@@ -119,10 +120,19 @@ def pose_of(beat, char):
     act = " ".join(w for w in act.split() if not (re.search(r"ly\W*$", w) and re.sub(r"\W", "", w.lower()) not in NOT_ADV))   # "the boy sadly" -> no verb
     return act.strip() or "standing"
 
+def caps_of(line):
+    """Header `caps: total 4, video 3, renders 3` over the defaults; a malformed pair is an error, not a silent default."""
+    c = {"total": 1.0, "video": 0.42, "renders": 2}
+    for part in filter(None, (x.strip() for x in (line or "").split(","))):
+        m = re.fullmatch(r"(total|video|renders)\s*[:=]?\s*\$?(\d+(?:\.\d+)?)", part, re.I)
+        if not m: raise ValueError(f"brief: caps `{part}` is not `total N`, `video N` or `renders N`")
+        c[m[1].lower()] = int(m[2]) if m[1].lower() == "renders" else float(m[2])
+    return c
+
 def parse_brief(text):
     kv, beats, rest, cl = {}, [], [], []
     for ln in (x.strip() for x in text.splitlines()):
-        m = re.match(r"(?i)(title|seconds|duration|style|look|character|size|fps|sound|palette|avoid)\s*:\s*(.+)", ln)
+        m = re.match(r"(?i)(title|seconds|duration|style|look|character|size|fps|sound|palette|avoid|caps)\s*:\s*(.+)", ln)
         b = re.match(r"(?:[-*]|\d+\.)\s+(.+)", ln)
         if m and m[1].lower() == "character": cl.append(m[2].strip())   # repeatable: `character: boy = a boy in a red cap`
         if m: kv[m[1].lower()] = kv["character"] if m[1].lower() == "character" and "character" in kv else m[2].strip()
@@ -210,7 +220,7 @@ def parse_brief(text):
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
             "style": style, **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
-            "caps": {"total": 1.0, "video": 0.42, "renders": 2}, "sound": {"bed": bed, "cues": []}, "shots": shots}
+            "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
 def init_from_brief(film, brief):
     t = P(brief).read_text(); (film / "brief.md").write_text(t)
@@ -252,8 +262,8 @@ def check_plan(p):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
-    if sum(route.clip_plan(s)[2] for s in sh if s.get("clip")) > p["caps"]["video"] + 1e-9:
-        e.append("clips cost more than caps.video")
+    cost = sum(route.clip_plan(s)[2] for s in sh if s.get("clip"))
+    if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}")
     return e
 
 def build_timeline(p):
@@ -390,9 +400,9 @@ def s_keys(f, p, o):
     def plan_of(tag, prompt, size, keyed):
         refs = estimate.char_ref(f, p, tag)
         fp = SPRITE + prompt if keyed else prompt + ", " + style
-        return refs, fp, stale.input_key(fp, refs, size)
+        return refs, fp, stale.input_key(fp, refs, size, estimate.image_model(p, tag))
     def one(tag, prompt, size, keyed=False):
-        png = art / f"{tag}.png"; refs, fp, k = plan_of(tag, prompt, size, keyed); st = stale.state(png, k)
+        png = art / f"{tag}.png"; refs, fp, k = plan_of(tag, prompt, size, keyed); mdl = estimate.image_model(p, tag); kw = {"model": mdl} if mdl else {}; st = stale.state(png, k)
         if st == "fresh": return
         raws = [art / f"{tag}_raw{x}.png" for x in ("", "2")]
         if st == "stale":
@@ -402,14 +412,14 @@ def s_keys(f, p, o):
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
         shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
-            if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size)
-            else: gen.image(tag, fp, refs=refs, size=size)
-            stale.stamp(png, k); return print(f"  [keys] {tag} done", flush=True)
-        raw = pick.best_of(gen, tag + "_raw", fp, K, pick.questions_for(tag, shot), refs=refs, size=size) if judged else gen.image(tag + "_raw", fp, refs=refs, size=size)
+            if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size, **kw)
+            else: gen.image(tag, fp, refs=refs, size=size, **kw)
+            stale.stamp(png, k, mdl); return print(f"  [keys] {tag} done", flush=True)
+        raw = pick.best_of(gen, tag + "_raw", fp, K, pick.questions_for(tag, shot), refs=refs, size=size, **kw) if judged else gen.image(tag + "_raw", fp, refs=refs, size=size, **kw)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
-            raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size)
+            raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        key(raw, png); stale.stamp(png, k); print(f"  [keys] {tag} done", flush=True)
+        key(raw, png); stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)

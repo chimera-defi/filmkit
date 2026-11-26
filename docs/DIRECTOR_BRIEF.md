@@ -68,7 +68,7 @@ avoid: 3D render, photo, text, extra fingers
 - Close: (0:32-0:40) At dusk the boy catches the bird. (who: boy) (clip: the boy reaches out and cups the bird)
 ```
 What the parser accepts:
-- Header keys: title, seconds (or duration), style (or look), character, size, fps, sound, palette, avoid. `seconds` is a bare number; a time range in a beat overrides it.
+- Header keys: title, seconds (or duration), style (or look), character, size, fps, sound, palette, avoid, caps. `caps: total 4, video 3, renders 3` sets the spend ceilings in USD (defaults 1.0, 0.42, 2) when the plan is made. `seconds` is a bare number; a time range in a beat overrides it.
 - `character: id = description`; id is lowercase letters and digits. `(who: id)` and cast tracking take effect only with 2+ characters; `(who: none)` or an unnamed cast gives a shot with no figure; `(who: a, b)` lists several.
 - `(scale: N)` takes a number such as 0.7, or only `tiny` (.35), `small` (.6), `full` (1.0). Any other text (for example "hand-sized") is silently ignored: check `plan.json` for `scale`.
 - `(clip: ...)`, `(veo: ...)`, `(video: ...)` ask for a video take; `(act: ...)` or a clip that names the beat's character makes a cast clip keyframed with the character.

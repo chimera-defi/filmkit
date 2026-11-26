@@ -53,6 +53,7 @@ while the camera pans. `left` right after the verb turns her round.
 ## 3. Make it
 
 1. **Plan.** `$FK new myfilm --brief brief.md` writes `plan.json`, the timeline, the manifest and one shot file per beat.
+   A brief can set spend ceilings with a header line such as `caps: total 4, video 3` (defaults $1 and $0.42).
    Edit `myfilm/plan.json` if you like (its `"_doc"` key lists the fields: shots, prompts, camera, props, caps).
 2. **Keys (paid, about 3 min).** `$FK make myfilm --until keys`, then open `myfilm/review/keys.jpg`.
    - Every keyframe should look right at full size before you pay for video.
