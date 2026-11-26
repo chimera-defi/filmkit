@@ -7,7 +7,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from filmkit import __main__ as filmkit_main, loop, make
+from filmkit import __main__ as filmkit_main, estimate, loop, make, stale
 from filmkit.gen import pick
 
 BRIEF = (
@@ -22,12 +22,12 @@ BRIEF_CLIP = (
     "- Close: she waves (act: she waves her hand and smiles)\n"
 )
 class FakeGen:
-    calls = []
+    calls = []; models = {}
     def __init__(self, **kw):
         self.out = pathlib.Path(kw["out"])
         self.log = self.out.parent / "cost.log"
     def image(self, tag, prompt, refs=(), size="16:9", **kw):
-        FakeGen.calls.append(tag)
+        FakeGen.calls.append(tag); FakeGen.models[tag] = kw.get("model")
         dest = self.out / f"{tag}.png"
         if dest.exists():
             return dest
@@ -78,6 +78,13 @@ class TestLoop(unittest.TestCase):
         with redirect_stdout(io.StringIO()): self.assertEqual(filmkit_main.main(["loop", str(d), "--dry"]), 1)
         p["caps"]["total"] = 1.0; p["shots"][0]["camera"]["move"] = "spin"; (d / "plan.json").write_text(json.dumps(p))
         with redirect_stdout(io.StringIO()): self.assertEqual(filmkit_main.main(["loop", str(d), "--dry"]), 1)
+    def test_brief_possessive_and_caps(self):
+        b = "title: T\nseconds: 8\ncaps: total 4, video 3\ncharacter: a small girl in a red coat\n- the girl's hand reaches for the gate by the river\n- a quiet hill at dusk\n"
+        p = make.parse_brief(b); self.assertEqual(p["caps"], {"total": 4.0, "video": 3.0, "renders": 2})
+        self.assertIn("gate by the river", p["shots"][0]["plate"]); self.assertEqual(make.parse_brief(BRIEF)["caps"]["video"], 0.42)
+        with self.assertRaises(ValueError): make.parse_brief("title: T\ncaps: lots\n- a hill")
+        pc = make.parse_brief(BRIEF_CLIP); pc["caps"]["video"] = 0.01
+        self.assertRegex(" ".join(make.check_plan(pc)), r"clips cost \$0\.\d\d, more than caps\.video \$0\.01")
     def test_default_judge_and_k(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             with loop._with_judge(): self.assertEqual(os.environ["FILMKIT_JUDGE"], loop.DEFAULT_JUDGE)
@@ -109,6 +116,30 @@ class TestLoop(unittest.TestCase):
         self.assertTrue(list((d / "art/rejected").glob("s2_plate_*.png")) and not list((d / "art/rejected").glob("s1_plate_*.png")))
         self.assertFalse((d / "KIT_FAULTS.md").exists())
         self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])
+    def test_keys_redo_rotates_model_and_feeds_finding(self):
+        d, reads = self.film(), []
+        def reader(stage, imgs, cl, prompt):
+            reads.append(1)
+            if len(reads) == 1: return {"findings": {"s1": {"pass": True}, "s2": {"pass": False, "issues": ["a bicycle is baked into the plate"], "fixable": True}}}
+            return {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
+        self.assertEqual(run(d, stage="keys", reader=reader), 0)
+        plan = json.loads((d / "plan.json").read_text())
+        self.assertEqual(list(plan["keys"]["models"]), ["s2"]); new = plan["keys"]["models"]["s2"]; self.assertNotEqual(new, "gpt-image-2")
+        self.assertEqual({v for t, v in FakeGen.models.items() if t.startswith("s2_plate") and v}, {new})   # the redo asked the other model
+        self.assertNotIn(new, [v for t, v in FakeGen.models.items() if t.startswith("s1_")])   # s1 stayed on the route default
+        self.assertEqual(plan["shots"][1]["avoid"], ["a bicycle is baked into the plate"])
+        self.assertIn("Do not: a bicycle is baked into the plate", estimate.frame_prompt(plan["shots"][1]))
+        self.assertEqual((d / "art/s2_plate.png.key").read_text().split("\n")[1], new)       # model recorded in the sidecar
+        self.assertIn(f"model\ts2\tgpt-image-2 -> {new}", (d / "loop.log").read_text())
+        self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])
+        # model joins the stale key: the same art under another model is stale
+        self.assertNotEqual(stale.input_key("p", [], "16:9"), stale.input_key("p", [], "16:9", new))
+    def test_next_image_skips_unrated_and_wraps(self):
+        from filmkit.gen import route
+        self.assertEqual(route.next_image("gpt-image-2"), "wan2.7-image-pro")
+        self.assertEqual(route.next_image("wan2.7-image-pro"), "gpt-image-2.6-flare")
+        self.assertEqual(route.next_image("gemini-3.1-flash-image"), "gpt-image-2.6-flare")   # unrated old model: first rated one
+        for m in ("gpt-image-2", "wan2.7-image-pro", "flux-2-max"): self.assertTrue(route.next_image(m).startswith(("gpt", "flux-3", "flux-2-flex", "seedream", "wan")))
     def test_keys_persisting_fault_stops_loop_and_unfixable_skips_redo(self):
         d, reads = self.film(), []
         js = (d / "shots/s2.js").read_text()
@@ -116,7 +147,7 @@ class TestLoop(unittest.TestCase):
         self.assertEqual(run(d, reader=bad), 1)
         self.assertEqual(reads, ["keys", "keys"]); self.assertEqual((d / "shots/s2.js").read_text(), js)
         self.assertIn("[keys] s2: still no tunnel (persisted after 1 redo round)", (d / "KIT_FAULTS.md").read_text())
-        self.assertEqual([x.split("\t")[0] for x in (d / "loop.log").read_text().splitlines()], ["plan", "keys"])
+        self.assertEqual([x.split("\t")[0] for x in (d / "loop.log").read_text().splitlines() if not x.startswith("model\t")], ["plan", "keys"])
         d2, reads = self.film(), []
         def unfix(stage, imgs, cl, prompt): reads.append(1); return {"findings": {"s1": {"pass": False, "issues": ["needs 3D"], "fixable": False}}}
         self.assertEqual(run(d2, stage="keys", reader=unfix), 1)

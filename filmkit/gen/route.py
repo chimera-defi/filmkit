@@ -58,6 +58,15 @@ def video_plan(want, min_quality=4.0, allow=None):
     m = min(pool, key=lambda m: (_price(m, fit_seconds(m, want)), m["secs"])); secs = fit_seconds(m, want)
     return m, secs, round(_price(m, secs), 4)
 
+def next_image(old, min_quality=3.5):
+    """The image model after `old` in route order that is rated (quality not None) >= min_quality and priced; wraps; never `old`."""
+    ok = [m["model"] for m in _DB["image"] if m.get("quality") is not None and m["quality"] >= min_quality and _num(m.get("cost"))]
+    ok = [x for x in ok if x != old]
+    if not ok: raise LookupError(f"no image model other than {old} with quality >= {min_quality}")
+    i = [m["model"] for m in _DB["image"]].index(old) if old in [m["model"] for m in _DB["image"]] else -1
+    after = [m["model"] for m in _DB["image"][i + 1:]] + [m["model"] for m in _DB["image"][:i + 1]]
+    return next(x for x in after if x in ok)
+
 def clip_plan(shot):
     """video_plan for a plan shot's clip: the clip's own `seconds` if set, else the shot's seconds."""
     n = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 else None

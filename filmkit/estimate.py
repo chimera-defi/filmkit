@@ -15,7 +15,12 @@ def frame_prompt(s):
     """The plate or cast keyframe prompt: the shot's `plate` + its must_show scenery + its lighting (which beats any light the style names)."""
     ms, lt = must_list(s), s.get("lighting")
     return s.get("plate", "") + (f". Must show: {', '.join(ms)}" if ms else "") + \
-        (f". Lighting, overriding any other light named in this prompt: {lt}" if lt else "")
+        (f". Lighting, overriding any other light named in this prompt: {lt}" if lt else "") + \
+        (f". Do not: {'; '.join(av)}" if (av := s.get("avoid")) else "")   # reader findings the loop fed back for this shot
+
+def image_model(p, tag):
+    """The image model the plan names for a job tag: keys.models[shot id], else keys.model, else None (route default)."""
+    k = p.get("keys") or {}; return (k.get("models") or {}).get(tag.split("_")[0]) or k.get("model") or None
 
 def key_jobs(p, shots=None):
     """[(tag, prompt, size, keyed)] for plates, sprites, props and fg; only the shots in `shots` (a set of ids) when given."""
@@ -69,7 +74,7 @@ def gait_jobs(p, m, shots=None):
 def input_key(f, p, job):
     """The stale-art key s_keys uses for one job (refs: char.png on a subject or cast tag)."""
     mk, (tag, prompt, size, keyed) = _make(), job; refs = char_ref(f, p, tag)
-    return stale.input_key(mk.SPRITE + prompt if keyed else prompt + ", " + p["style"], refs, size)
+    return stale.input_key(mk.SPRITE + prompt if keyed else prompt + ", " + p["style"], refs, size, image_model(p, tag))
 
 def pending(f, p, shots=None, redo=False):
     """{'images': [job], 'clips': [shot]}: jobs whose png is missing (or, with redo, stale), clips whose mp4 is missing."""

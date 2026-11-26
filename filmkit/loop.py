@@ -2,7 +2,7 @@
 Usage: python3 -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]."""
 import argparse, contextlib, copy, json, os, pathlib, re, shlex, subprocess, sys
 from . import estimate, make, stale, tier, timeline
-from .gen import pick
+from .gen import pick, route
 from .lint import lint
 from .review import blind, same
 
@@ -140,6 +140,28 @@ def _clips_sheet(film, clip_shots, out_jpg):
         for c, tile in enumerate(tiles): sheet.paste(tile, (c * cw, r * ch))
     sheet.save(out_jpg, quality=88); return out_jpg
 
+def _model_of(film, tag):
+    """The image model that made art/<tag>.png: the sidecar's, else the last cost.log row for the tag, else the route default."""
+    m = stale.model_of(film / "art" / f"{tag}.png")
+    log = film / "cost.log"
+    if not m and log.exists():
+        rows = [r.split("\t") for r in log.read_text().splitlines() if r.startswith(tag)]
+        m = rows[-1][1] if rows and len(rows[-1]) > 1 else None
+    return m or route.pick("image", 4.5)["model"]
+
+def _rotate_model(film, plan, sid, issues):
+    """Before a keys redo: pick the next image model (quality >= 3.5, priced) after the one that made the shot's art, add the reader's
+    issues to the shot's `avoid` (rendered as a `Do not:` line), and save both in plan.json (keys.models, shot avoid) so make sees the same inputs."""
+    tag = estimate.key_jobs(plan, {sid})[0][0]; old = _model_of(film, tag); new = route.next_image(old)
+    disk = make.J(film / "plan.json")
+    for pl in (disk, plan):
+        pl.setdefault("keys", {}).setdefault("models", {})[sid] = new
+        sh = next(s for s in pl["shots"] if s["id"] == sid)
+        av = list(dict.fromkeys(list(sh.get("avoid") or []) + [str(x) for x in issues or []]))
+        if av: sh["avoid"] = av
+    make.W(film / "plan.json", disk)
+    with open(film / "loop.log", "a") as fh: fh.write(f"model\t{sid}\t{old} -> {new}\n")
+
 def _review_and_redo(film, plan, stage, shot_ids, get_images, redo_fn, reader, extra=""):
     cl = shot_checklist(plan, shot_ids); f1 = read_review(stage, get_images(), cl, reader, extra)
     unfix = [(sid, v["issues"], "unfixable by kit") for sid, v in f1.items() if not v["pass"] and not v["fixable"]]
@@ -147,7 +169,7 @@ def _review_and_redo(film, plan, stage, shot_ids, get_images, redo_fn, reader, e
     if redo_fn is None: unfix += [(sid, f1[sid]["issues"], "render finding") for sid in redo_ids]; redo_ids = []
     if unfix: append_faults(film, stage, unfix)
     if not redo_ids: bad = [x[0] for x in unfix]; return not bad, 1, "pass" if not bad else f"fail: {','.join(bad)}"
-    ok2, msg2 = redo_fn(redo_ids)
+    ok2, msg2 = redo_fn(redo_ids, {sid: f1[sid]["issues"] for sid in redo_ids})
     if not ok2: append_faults(film, stage, [(sid, f1[sid]["issues"], f"redo failed: {msg2}") for sid in redo_ids]); return False, 2, f"fail: {msg2}"
     f2 = read_review(stage, get_images(), cl, reader, extra); seen = {x[0] for x in unfix}
     still = [(sid, f2[sid]["issues"], "persisted after 1 redo round") for sid in f2 if not f2[sid]["pass"] and sid not in seen]
@@ -170,8 +192,10 @@ def _stage_keys(film, plan, reader):
         ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
         imgs = lambda: [p for sid in ids for sfx in ("cast", "plate", "subj", "fg") for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]
-        def redo(rids):
-            for sid in rids: _clear_shot_art(film, plan, sid, "keys")
+        def redo(rids, issues=None):
+            for sid in rids:
+                _rotate_model(film, plan, sid, (issues or {}).get(sid))   # a different image model, and the reader's finding as `Do not:`
+                _clear_shot_art(film, plan, sid, "keys")
             return make.s_keys(film, plan, argparse.Namespace(shots=set(rids), redo=False, pick=None))
         ok, passes, verdict = _review_and_redo(film, plan, "keys", ids, imgs, redo, reader)
     log_ledger(film, "keys", _delta_spend(film, s0), passes, verdict); return ok
@@ -183,7 +207,7 @@ def _stage_clips(film, plan, reader):
     ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=None))
     if not ok: log_ledger(film, "clips", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
     imgs = lambda: [p for p in [_clips_sheet(film, cshots, film / "review/clips.jpg")] if p]
-    def redo(rids):
+    def redo(rids, issues=None):
         keep = {sid: (film / "art" / f"{sid}_clip.mp4").read_bytes() for sid in rids if (film / "art" / f"{sid}_clip.mp4").exists()}
         for sid in rids: _clear_shot_art(film, plan, sid, "clips")
         ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=set(rids)))

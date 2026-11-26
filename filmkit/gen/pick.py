@@ -65,12 +65,13 @@ def score(answers, questions):
     hard = any(not o for o, (_, _, h) in zip(ok, questions) if h)
     return hard, sum((HARD_W if h else 1) for o, (_, _, h) in zip(ok, questions) if o)
 
-def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", log=print):
+def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", log=print, model=None):
     """Generate up to k candidates `<tag>_c1..ck` via gen.image, judge each, copy the winner to `<tag>.png`, write
     `<tag>.pick.json`. One regeneration round (k more) if every candidate fails a hard question. A cap refusal stops
     the round with what exists. Returns the winner path; the json has `unresolved` true when a hard question still fails."""
+    kw = {"model": model} if model else {}
     judge = judge or command_judge(); out = pathlib.Path(gen.out); dest = out / f"{tag}.png"; pj = out / f"{tag}.pick.json"
-    if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size)
+    if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size, **kw)
     key = hashlib.sha256(json.dumps([prompt, size, k, [list(q) for q in questions]]).encode()).hexdigest()
     if dest.exists() and pj.exists() and json.loads(pj.read_text()).get("key") == key: return dest   # judged already
     old = sorted(out.glob(f"{tag}_c[0-9]*.png")) + ([pj] if pj.exists() else [])   # other inputs or a missing winner: old candidates are stale
@@ -79,7 +80,7 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     def run(lo, hi):
         nonlocal capped
         for i in range(lo, hi + 1):
-            try: path = gen.image(f"{tag}_c{i}", prompt, refs=refs, size=size)
+            try: path = gen.image(f"{tag}_c{i}", prompt, refs=refs, size=size, **kw)
             except CapRefused as e:
                 capped = True; log(f"  [pick] {tag}_c{i}: {e}"); return
             ans = judge(path, [q[0] for q in questions]); hard, pts = score(ans, questions)
