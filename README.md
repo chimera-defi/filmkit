@@ -120,6 +120,8 @@ outlines come from Natural Earth 1:110m and are approximate, so cite your facts 
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
+| [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
+| [docs/NEON_VS_SONNET.md](docs/NEON_VS_SONNET.md) | two build lanes compared on three kit tasks (n=1 each) |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
 
 Everything else in `docs/` is evidence behind those pages: cold-start runs, review rows, friction status, parity proofs.
