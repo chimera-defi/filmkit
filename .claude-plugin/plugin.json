@@ -1,6 +1,6 @@
 {
   "name": "film-kit",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Code-driven short films: brief to plan to canvas-composited film, with optional generated keyframes and clips.",
   "license": "MIT",
   "repository": "https://github.com/chimera-defi/film-kit",
