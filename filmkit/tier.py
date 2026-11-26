@@ -95,10 +95,10 @@ def log_curve(f, p, verdict="-", append=True):
     if not append and path.exists(): return
     with open(path, "a") as fh: fh.writelines(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows)
 
-def persist(f, p):
-    """Write the tier fields back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""
+def persist(f, p, fields=FIELDS):
+    """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""
     if not (f / "plan.json").exists(): return
     raw = json.loads((f / "plan.json").read_text())
-    for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in FIELDS if k in s})
+    for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in fields if k in s})
     t = json.dumps(raw, indent=1) + "\n"
     if (f / "plan.json").read_text() != t: (f / "plan.json").write_text(t)

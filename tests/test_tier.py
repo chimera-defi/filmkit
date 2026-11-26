@@ -1,4 +1,5 @@
-import argparse, copy, json, pathlib, tempfile, unittest
+import argparse, copy, io, json, pathlib, tempfile, unittest
+from contextlib import redirect_stdout
 from filmkit import estimate, lint, make, tier
 from tests.test_make import KITE, FakeGen, film
 from unittest import mock
@@ -75,5 +76,30 @@ class Tier(unittest.TestCase):
             self.assertEqual([r.split("\t")[1] for r in rows], GOLDEN)
             self.assertTrue(any("[plan] tiers: 3 hero, 2 simple, 2 still, est $" in str(c) for c in pr.call_args_list))
             ok, _ = make.s_plan(f, make.load_plan(f), argparse.Namespace(shots=None)); self.assertEqual(len((f / "tier_curve.tsv").read_text().splitlines()), 7)
+
+    def test_k_lint_error_still_writes_tiers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = pathlib.Path(tmp) / "f"; f.mkdir()
+            raw = make.parse_brief(KITE)
+            raw["shots"][0]["subject"] = {"prompt": "a boy by the river", "h": 0.4, "y": 0.9, "x": 0.5, "motion": "breathe"}
+            (f / "plan.json").write_text(json.dumps(raw))
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                ok, msg = make.s_plan(f, make.load_plan(f), argparse.Namespace(shots=None))
+            self.assertFalse(ok); self.assertIn("names a setting", msg)
+            self.assertNotIn("tiers not written", buf.getvalue())
+            saved = json.loads((f / "plan.json").read_text())
+            self.assertTrue(all("tier" in s and "k" in s for s in saved["shots"]))
+            self.assertEqual([s["tier"] for s in saved["shots"]], GOLDEN)
+
+            raw2 = make.parse_brief("seconds: 8\n- Wide: a red train runs into a dark tunnel\n- Wide: a hill\n")
+            raw2["shots"][0]["fg"] = {"prompt": "leafy foreground branches framing the left edge", "side": "left"}
+            (f / "plan.json").write_text(json.dumps(raw2))
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                ok2, msg2 = make.s_plan(f, make.load_plan(f), argparse.Namespace(shots=None))
+            self.assertFalse(ok2); self.assertIn("fg prompt does not name it", msg2)
+            self.assertNotIn("tiers not written", buf2.getvalue())
+            self.assertEqual([s["tier"] for s in json.loads((f / "plan.json").read_text())["shots"]], ["still", "still"])
 
 if __name__ == "__main__": unittest.main()

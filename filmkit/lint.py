@@ -2,6 +2,7 @@
 A rule exists only where a paid failure in this repo justifies it (cite the doc line)."""
 import re
 from . import blocking
+from .gen import route
 
 SETTING = "scene landscape background ground floor grass river bridge sky room shadow".split()
 NEG = re.compile(r"(?i)\b(?:no|without|not)\b[^,.]*")
@@ -18,10 +19,12 @@ def lint(p):
     for s in p["shots"]:
         if s.get("lint_ok"): continue
         i, subj = s["id"], s.get("subject") or {}
+        occ = set() if s.get("clip") else {h[1] for h in (blocking._near(blocking.asserted(t)) for _, t in blocking._texts(s)) if h}
         keyed = ([("subject", subj["prompt"])] if subj and subj.get("motion") not in ("walk", "run") else []) \
             + [(f"prop {x['name']}", x["prompt"]) for x in s.get("props") or []] + ([("fg", s["fg"]["prompt"])] if s.get("fg") else [])
         for tag, pr in keyed:   # FRICTION_STATUS.md S2 (sprite came back a painted scene); coldstart run1_FRICTION.md row 5 (unkeyed sprite paid twice)
             for k in SETTING:
+                if tag == "fg" and k in occ: continue
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):
                     err.append(f"{i}: keyed {tag} prompt names a setting ({k}); keyed art must be the subject alone, put the setting in plate"); break
         cs = s.get("cast")   # per-shot characters (plan `characters`): a beat that names one the shot does not cast is a missing figure
@@ -35,6 +38,10 @@ def lint(p):
             warn.append(f"{i}: a figure at h {subj['h']} next to {re.search(r'(?i)desk|sill|table|counter|shelf', (s.get('beat') or ''))[0]}: set shot `scale` (a doll-sized figure on a desk needs it declared) or drop the subject")
         if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
+        if s.get("clip") and isinstance(sec, (int, float)) and not isinstance(sec, bool) and sec > 0:
+            cm_, csecs, _ = route.clip_plan(s)
+            if sec > csecs + 1e-6:
+                warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
