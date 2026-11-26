@@ -184,8 +184,12 @@ def _stage_clips(film, plan, reader):
     if not ok: log_ledger(film, "clips", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
     imgs = lambda: [p for p in [_clips_sheet(film, cshots, film / "review/clips.jpg")] if p]
     def redo(rids):
+        keep = {sid: (film / "art" / f"{sid}_clip.mp4").read_bytes() for sid in rids if (film / "art" / f"{sid}_clip.mp4").exists()}
         for sid in rids: _clear_shot_art(film, plan, sid, "clips")
-        return make.s_clips(film, plan, argparse.Namespace(shots=set(rids)))
+        ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=set(rids)))
+        for sid, b in keep.items():   # a refused redo (e.g. caps.video) must not delete the clip already paid for
+            if not (film / "art" / f"{sid}_clip.mp4").exists(): (film / "art" / f"{sid}_clip.mp4").write_bytes(b)
+        return ok, msg
     ok, passes, verdict = _review_and_redo(film, plan, "clips", cids, imgs, redo, reader)
     log_ledger(film, "clips", _delta_spend(film, s0), passes, verdict); return ok
 
