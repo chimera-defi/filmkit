@@ -32,6 +32,22 @@ def never_sent(e):
     return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
         isinstance(e, requests.ConnectionError) and ("NewConnectionError" in str(e) or "Failed to establish" in str(e)))
 
+def _video_body(model, prompt, image_url, seconds):
+    """Build /v1/videos/generations body; seedance-* uses image_with_roles (first_frame) + resolution (supports model@720p alias)."""
+    base, _, res = model.partition("@")
+    body = {"model": base, "prompt": prompt, "duration": seconds}
+    if base.startswith("seedance-"):
+        body["image_with_roles"] = [{"url": image_url, "role": "first_frame"}]
+        if res:
+            body["resolution"] = res
+        elif base == "seedance-2.5":
+            body["resolution"] = "720p"
+    else:
+        body["image_urls"] = [image_url]
+        if res:
+            body["resolution"] = res
+    return body
+
 class ApiMart(Provider):
     name = "apimart"
     base = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
@@ -47,12 +63,13 @@ class ApiMart(Provider):
         except Exception: raise Refused("submit failed: " + self._red(str(r)[:300]))
     def submit_image(self, model, prompt, refs, size):
         body = {"model": model, "prompt": prompt, "size": size, "n": 1}
-        if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]
+        if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(pathlib.Path(p).read_bytes()).decode() for p in refs]
         return self._post("/v1/images/generations", body)
     def submit_video(self, model, prompt, image, seconds):
-        up = requests.post(self.base + "/v1/uploads/images", headers={"Authorization": self.h["Authorization"]},
-                           files={"file": (pathlib.Path(image).name, open(image, "rb"), "image/jpeg")}, timeout=120).json()["url"]
-        return self._post("/v1/videos/generations", {"model": model, "prompt": prompt, "duration": seconds, "image_urls": [up]})
+        with open(image, "rb") as fh:
+            up = requests.post(self.base + "/v1/uploads/images", headers={"Authorization": self.h["Authorization"]},
+                               files={"file": (pathlib.Path(image).name, fh, "image/jpeg")}, timeout=120).json()["url"]
+        return self._post("/v1/videos/generations", _video_body(model, prompt, up, seconds))
     def poll(self, tid):
         resp = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60)
         if resp.status_code == 404: return "failed", None, None      # expired/unknown task: never pending forever
@@ -161,7 +178,7 @@ class Gen:
                     spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0]
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
-                    isv = model in video_models()
+                    isv = model in video_models() or model.partition("@")[0] in video_models()
                     if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
                         raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
@@ -212,7 +229,8 @@ class Gen:
             m, seconds, _ = route.video_plan(seconds, quality)
             model = m["model"]
         else:
-            m = next((x for x in route._DB["video"] if x["model"] == model), None)
+            base_m = model.partition("@")[0]
+            m = next((x for x in route._DB["video"] if x["model"] in (model, base_m)), None)
             if m:
                 want = seconds if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else 4
                 seconds = route.fit_seconds(m, want)
@@ -235,7 +253,8 @@ def video_cost(log="cost.log"):
 
 def total_cost(log="cost.log"):
     s = 0.0
-    for line in open(log):
-        try: s += float(line.split("\t")[2])
-        except (IndexError, ValueError): pass
+    with open(log) as fh:
+        for line in fh:
+            try: s += float(line.split("\t")[2])
+            except (IndexError, ValueError): pass
     return s

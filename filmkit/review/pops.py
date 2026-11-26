@@ -43,7 +43,8 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
     _, _, fps = probe(video)
     g = read_gray(video, width)
     d = diffs(g, box, tiles)
-    tl = json.load(open(timeline)); shots = tl["shots"]
+    with open(timeline) as _f: tl = json.load(_f)
+    shots = tl["shots"]
     cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c
     cutset = {c - 1 for c in cuts}
     flags, med = [], {}

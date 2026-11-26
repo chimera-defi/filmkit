@@ -9,7 +9,10 @@ from filmkit.review import strip
 class Smoke(unittest.TestCase):
     def test_route(self):
         self.assertEqual(route.pick("image")["model"], "gpt-image-2")
-        self.assertEqual(route.pick("video", 4.0)["model"], "veo3.1-fast")
+        v = route.pick("video", 4.0)
+        self.assertEqual((v["model"], v["cost"], v["cost_per_clip"]), ("veo3.1-fast", 0.075, 0.6))
+        sd = next(m for m in route._DB["video"] if m["model"] == "seedance-2.5")
+        self.assertEqual((sd["durations"], sd["cost_per_clip"], round(route._price(sd, 8), 3)), ([5, 8], 1.089, 1.737))
     def test_validate_catches_gap(self):
         t = {"fps": 30, "w": 64, "h": 36, "shots": [{"id": "a", "start": 0, "end": 1, "src": "x"}, {"id": "b", "start": 2, "end": 3, "src": "x"}]}
         self.assertTrue(any("gap" in e for e in timeline.validate(t, "/nonexistent")))

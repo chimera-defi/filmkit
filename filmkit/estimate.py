@@ -19,8 +19,9 @@ def frame_prompt(s):
         (f". Do not: {'; '.join(av)}" if (av := s.get("avoid")) else "")   # reader findings the loop fed back for this shot
 
 def image_model(p, tag):
-    """The image model the plan names for a job tag: keys.models[shot id], else keys.model, else None (route default)."""
-    k = p.get("keys") or {}; return (k.get("models") or {}).get(tag.split("_")[0]) or k.get("model") or None
+    """The image model the plan names for a job tag: keys.models[tag|shot id], else keys.model, else None (route default)."""
+    k = p.get("keys") or {}; ms = k.get("models") or {}
+    return ms.get(tag) or ms.get(tag.split("_")[0]) or k.get("model") or None
 
 def key_jobs(p, shots=None):
     """[(tag, prompt, size, keyed)] for plates, sprites, props and fg; only the shots in `shots` (a set of ids) when given."""
@@ -46,19 +47,60 @@ def char_tag(p, s, who=None):
     who = who or (s.get("subject") or {}).get("char") or ((s.get("cast") or [None])[0] if (s.get("clip") or {}).get("cast") else None)
     return next((t for k, _, t in cs if k == who), cs[0][2])
 
+def shot_refs(f, s):
+    """External ref paths declared on shot `s` (`shot.refs`: str or [str]), resolved against film dir `f`."""
+    rs = (s or {}).get("refs") or []
+    rs = [rs] if isinstance(rs, str) else list(rs)
+    return [pathlib.Path(r) if pathlib.Path(r).is_absolute() else pathlib.Path(f) / r for r in rs if r]
+
+def external_refs(f, p, shots=None):
+    """[(shot_id, path_str)] for every kept shot declaring external `refs` (automatic External art disclosure)."""
+    out = []
+    for s in p.get("shots") or []:
+        if shots and s["id"] not in shots: continue
+        rs = s.get("refs") or []
+        rs = [rs] if isinstance(rs, str) else list(rs)
+        for r in rs:
+            if r: out.append((s["id"], str(r)))
+    return out
+
+def external_art_lines(f, p, shots=None):
+    """Markdown section lines for REPORT.md when any shot uses external `refs`, else []."""
+    ext = external_refs(f, p, shots)
+    return ["", "## External art", *[f"- {sid}: {r}" for sid, r in ext]] if ext else []
+
 def char_ref(f, p, tag):
-    """[art/char*.png] when the art tag is a subject, cast keyframe or a character prop and the sheet exists."""
+    """Reference PNG paths for a job tag: character sheet(s) (ALL `cast` sheets for cast clips; one sheet for subj/char prop)
+    plus any external `shot.refs` on plate/cast keyframes."""
     sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if x["id"] == sid), None)
-    if s is None or not (kind in ("subj", "cast") or kind in {k for k, _, _ in chars(p)}): return []
-    path = f / "art" / f"{char_tag(p, s, kind if kind not in ('subj', 'cast') else None)}.png"
-    return [path] if path.exists() else []
+    if s is None: return []
+    refs = []
+    char_ids = {k for k, _, _ in chars(p)}
+    if kind == "cast":
+        cast = s.get("cast") or []
+        tags = [char_tag(p, s, who) for who in cast] if cast else [char_tag(p, s)]
+        for ct in dict.fromkeys(t for t in tags if t):
+            path = f / "art" / f"{ct}.png"
+            if path.exists(): refs.append(path)
+    elif kind == "subj" or kind in char_ids:
+        ct = char_tag(p, s, kind if kind != "subj" else None)
+        if ct:
+            path = f / "art" / f"{ct}.png"
+            if path.exists(): refs.append(path)
+    if kind in ("plate", "cast"):
+        for r in shot_refs(f, s):
+            if r not in refs: refs.append(r)
+    return refs
 
 def needs_chars(p, shots=None):
-    """Character art tags the kept shots draw from (a shot's subject, a character prop, a cast clip)."""
+    """Character art tags the kept shots draw from (a shot's subject, a character prop, all cast members of a cast clip)."""
     out = []
     for s in p["shots"]:
         if shots and s["id"] not in shots: continue
-        if s.get("subject") or (s.get("clip") or {}).get("cast"): out.append(char_tag(p, s))
+        if s.get("subject"): out.append(char_tag(p, s))
+        if (s.get("clip") or {}).get("cast"):
+            cast = s.get("cast") or []
+            out += [char_tag(p, s, who) for who in cast] if cast else [char_tag(p, s)]
         out += [char_tag(p, s, x["name"]) for x in s.get("props") or [] if x["name"] in {k for k, _, _ in chars(p)}]
     return sorted(set(x for x in out if x), key=lambda t: (t != "char", t))
 
@@ -88,8 +130,8 @@ def pending(f, p, shots=None, redo=False):
         if not png.exists(): return True
         if not redo: return False
         if not is_char_tag(j[0]) and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
-        k = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if is_char_tag(j[0]) else
-             stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else input_key(f, p, j))
+        k = (stale.input_key(mk.SPRITE + j[1], [], "1:1", image_model(p, j[0])) if is_char_tag(j[0]) else
+             stale.input_key(j[1], [art / "char.png"], "16:9", image_model(p, j[0])) if j[0].startswith("gait_") else input_key(f, p, j))
         return stale.state(png, k, adopt=False) == "stale"
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
@@ -101,15 +143,19 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
     pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
     if clips_only: pend["images"] = []
-    ip = route.pick("image", 4.5)["cost"]; judged = [j for j in pend["images"] if not is_char_tag(j[0]) and not j[0].startswith("gait_")]
-    plans = [(s["id"], *route.clip_plan(s)) for s in pend["clips"]]   # the same call s_clips sends: model, length and price
-    t = {"images": len(pend["images"]), "image_price": ip, "image_usd": len(pend["images"]) * ip,
-         "keyed_retry_usd": sum(1 for j in pend["images"] if j[3]) * ip,
+    ip_of = lambda tag: route.image_price(image_model(p, tag))
+    prices = [ip_of(j[0]) for j in pend["images"]]
+    ip = (sum(prices) / len(prices)) if prices else route.image_price((p.get("keys") or {}).get("model"))
+    judged = [j for j in pend["images"] if not is_char_tag(j[0]) and not j[0].startswith("gait_")]
+    plans = [(s["id"], *route.clip_plan(s, p)) for s in pend["clips"]]   # the same call s_clips sends: model, length and price
+    t = {"images": len(pend["images"]), "image_price": ip, "image_usd": sum(prices),
+         "keyed_retry_usd": sum(ip_of(j[0]) for j in pend["images"] if j[3]),
          "k": max([kf(j[0].split("_")[0]) for j in judged] or [1]),
-         "pick_usd": sum(kf(j[0].split("_")[0]) - 1 for j in judged) * ip,   # best-of-k: k-1 extra images per judged job
-         "pick_retry_usd": sum(kf(j[0].split("_")[0]) for j in judged) * ip,   # second round (k more), only when every candidate fails a hard question
+         "pick_usd": sum((kf(j[0].split("_")[0]) - 1) * ip_of(j[0]) for j in judged),   # best-of-k: k-1 extra images per judged job
+         "pick_retry_usd": sum(kf(j[0].split("_")[0]) * ip_of(j[0]) for j in judged),   # second round (k more), only when every candidate fails a hard question
          "clips": len(pend["clips"]), "clip_usd": sum(u for _, _, _, u in plans),
          "clip_plans": [(sid, m["model"], secs, u) for sid, m, secs, u in plans],
+         "external_refs": external_refs(f, p, shots),
          "spent": total_cost(log) if log.exists() else 0.0, "spent_video": video_cost(log), "caps": caps}
     t["expected"] = t["spent"] + t["image_usd"] + t["pick_usd"] + t["clip_usd"]
     over_t, over_v = t["expected"] > caps["total"] + 1e-9, t["spent_video"] + t["clip_usd"] > caps["video"] + 1e-9
@@ -123,6 +169,8 @@ def render(t):
     if not cp: cd = ""
     elif len({(m, s) for _, m, s, _ in cp}) == 1: cd = f" ({cp[0][2]} s {cp[0][1]})"
     else: cd = f" ({', '.join(f'{i} {s}s {m}' for i, m, s, _ in cp)})"
+    ext = t.get("external_refs") or []
+    ext_line = ("\nExternal art: " + ", ".join(f"{sid}={r}" for sid, r in ext)) if ext else ""
     return (f"pending: {t['images']} images x ${t['image_price']:.4f} = ${t['image_usd']:.3f} (+ up to ${t['keyed_retry_usd']:.3f} keyed retries{pk}), "
             f"{t['clips']} clip{'' if t['clips'] == 1 else 's'}{cd} = ${t['clip_usd']:.3f}; spent ${t['spent']:.3f}; "
-            f"expected ${t['expected']:.3f} of caps.total ${c['total']:.2f}, video ${t['spent_video'] + t['clip_usd']:.3f} of ${c['video']:.2f}")
+            f"expected ${t['expected']:.3f} of caps.total ${c['total']:.2f}, video ${t['spent_video'] + t['clip_usd']:.3f} of ${c['video']:.2f}" + ext_line)

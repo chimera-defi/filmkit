@@ -89,7 +89,7 @@ class Plan(unittest.TestCase):
         self.assertEqual((w["subject"]["motion"], w["subject"]["dir"], w["subject"]["pace"]), ("walk", -1, .9))
         self.assertEqual((w["camera"]["move"], r["subject"]["motion"], r["camera"]["move"], r["subject"]["x"]), ("track", "run", "drift", .3))
         self.assertIsNone(a["subject"]); self.assertTrue(a["clip"]["cast"]); self.assertIn("small girl", a["plate"])
-        self.assertNotIn("cast", P["shots"][0]["clip"] or {}); self.assertEqual(P["caps"]["video"], .42)
+        self.assertNotIn("cast", P["shots"][0]["clip"] or {}); self.assertEqual(P["caps"]["video"], 1.8)
         self.assertEqual(make.check_plan(P), []); w["subject"]["pace"] = 0; self.assertIn("pace", make.check_plan(P)[0])
 
     def test_gait_sheet_keys_and_grid(self):
@@ -232,7 +232,7 @@ class Plan(unittest.TestCase):
 
     def test_clip_refused_past_video_cap(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", FakeGen):
-            d = film(tmp); p = make.load_plan(d); p["shots"][0]["clip"] = {"prompt": "it moves", "seconds": 4}
+            d = film(tmp); p = make.load_plan(d); p["caps"]["video"] = 0.40; p["shots"][0]["clip"] = {"prompt": "it moves", "seconds": 4}
             (d / "art").mkdir(exist_ok=True); Image.new("RGB", (64, 36)).save(d / "art/s1_plate.png")
             (d / "cost.log").write_text("x\tveo3.1-fast\t0.30\tdone\ny\tgpt-image-2\t0.05\tdone\n")  # .30 + .14 > .40
             ok, msg = make.s_clips(d, p, None); self.assertFalse(ok); self.assertIn("refused", msg)
@@ -429,6 +429,111 @@ class Gen(unittest.TestCase):
         self.assertIn("continuity FAIL", self._review(dd, cuts, [], "", jl=0.45))         # brighter: against the plan
         out = self._review([sh("s1", "day", "walk"), sh("s2", "day", "breathe")], [("s1", "cut"), ("s2", "cut")], [{"shot": "s1", "t": 0.1}], "day")
         self.assertIn("pops FAIL", out)                                                    # a pop at the cut-in is not gait
+
+    def test_planned_day_dusk_continuity_allows_palette_checks_luma_direction(self):
+        sh = lambda i, lt: {"id": i, "light": lt, "subject": {"motion": "breathe"}}
+        tl = {"shots": [{"id": "s1", "start": 0.0, "end": 2.0, "in": {"type": "cut"}},
+                        {"id": "s2", "start": 2.0, "end": 4.0, "in": {"type": "cut"}}]}
+        def run_rev(shots, segs):
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "run") as r, mock.patch.object(make, "probe", return_value="12"), \
+                 mock.patch.object(make, "nframes", return_value=12), mock.patch.object(make.timeline, "load", return_value=tl), \
+                 mock.patch.object(make.pops, "analyse", return_value={"flags": []}), mock.patch.object(make.continuity, "seg_stats", side_effect=segs), \
+                 mock.patch.object(make, "spend", return_value=(0, 0)), mock.patch.object(make, "W"):
+                r.return_value.returncode = 0; r.return_value.stderr = ""
+                p = {"fps": 6, "seconds": 2.0, "caps": {"total": 2, "video": 1.8}, "shots": shots}
+                f = pathlib.Path(tmp); (f / "out").mkdir(); (f / "out/film.mp4").write_text("")
+                return make.s_review(f, p, argparse.Namespace(ref=None))[1]
+        base = {"luma": 0.55, "sat": 0.30, "a": 0.0, "b": 0.0, "black": 0.10, "white": 0.90}
+        dusk_ok = {"luma": 0.33, "sat": 0.55, "a": 31.45, "b": 10.0, "black": 0.05, "white": 0.59}   # kit-oneshot4 s10 deltas
+        self.assertIn("continuity PASS", run_rev([sh("s1", "day"), sh("s2", "dusk")], [base, dusk_ok]))
+        self.assertIn("continuity PASS", run_rev([sh("s1", "dusk"), sh("s2", "day")], [dusk_ok, base]))
+        self.assertIn("continuity FAIL", run_rev([sh("s1", "dusk"), sh("s2", "day")], [base, dusk_ok]))  # darker on dusk->day
+        self.assertIn("continuity FAIL", run_rev([sh("s1", "day"), sh("s2", "day")], [base, dusk_ok]))   # unplanned same-light jump
+
+    def test_brief_parser_hyphen_objects_and_conflicting_time(self):
+        # 1) Hyphen boundary guard: PLACE must not split "close-up" on "up"
+        p_cu = make.pose_of("Close-up of the girl smiling", "the girl").lower()
+        self.assertNotRegex(p_cu, r"close-(?!up)")
+        self.assertIn("close-up", p_cu)
+        # 2) Direct objects preserved after holds/flicks/pedals across "in her hand"
+        p_tkt = make.pose_of("At noon the girl holds up in her hand a small rectangular paper train ticket", "a girl")
+        self.assertIn("holds", p_tkt); self.assertIn("ticket", p_tkt); self.assertNotIn("At noon", p_tkt)
+        p_brd = make.pose_of("The girl holds in her hand a tiny white paper bird by the lake", "a girl")
+        self.assertIn("bird", p_brd); self.assertNotIn("lake", p_brd)
+        # 3) Ridden/held objects and conflicting time-of-day stripped from empty plates
+        self.assertNotIn("at noon", make.setting_of("a calm lake at noon", "a girl", lt="lighting: dusk: low violet and orange light"))
+        self.assertIn("at dusk", make.setting_of("a river valley at dusk", "a girl", lt="lighting: evening: low amber light"))
+        b = (
+            "title: Paper Bird\nseconds: 20\n"
+            "character: girl = a girl in a white blouse and yellow scarf\n"
+            "character: boy = a boy in a red cap\n"
+            "- Wide: A red steam train crosses a tall stone viaduct over a calm lake at noon.\n"
+            "- Medium: The girl pedals her red-brown bicycle along the lakeside path at noon, the whole bicycle with both wheels in frame.\n"
+            "- Close: At noon the girl holds up in her hand a small rectangular paper train ticket; it folds into a tiny white origami paper bird.\n"
+            "- Close: At noon a close-up of the girl on her bicycle, her thumb flicks a shiny brass bicycle bell and she laughs, the bell large and sharp in the foreground.\n"
+            "- Close: At dusk the boy in the red cap at the train window smiles as the small blue origami paper bird lands on his open palm, violet and orange sky. (clip: the blue paper bird lands on his palm and he smiles)\n"
+        )
+        sh = make.parse_brief(b)["shots"]
+        self.assertNotIn("bicycle", sh[1]["plate"].split(";")[0])
+        self.assertIn("along the lakeside path", sh[1]["plate"])
+        self.assertIn("bicycle", sh[1]["subject"]["prompt"])
+        self.assertNotIn("ticket", sh[2]["plate"]); self.assertNotIn("bird", sh[2]["plate"])
+        self.assertIn("ticket", sh[2]["subject"]["prompt"])
+        self.assertNotIn("close-", sh[3]["subject"]["prompt"])
+        self.assertIn("bell", sh[3]["subject"]["prompt"]); self.assertEqual(sh[3]["subject"]["motion"], "ride")
+        self.assertNotIn("bell", sh[3]["plate"]); self.assertNotIn("flicks", sh[3]["plate"])
+        self.assertNotIn("at noon", sh[4]["plate"].lower()); self.assertIn("violet and orange sky", sh[4]["plate"])
+        self.assertIn("smiles", sh[4]["plate"])
+
+    def test_char_and_gait_sheets_honor_keys_model(self):
+        from PIL import ImageDraw
+        def sheet(path):
+            im = Image.new("RGB", (800, 400), (255, 0, 255)); d = ImageDraw.Draw(im)
+            for i in range(8):
+                x, y = i % 4 * 200 + 100, i // 4 * 200 + 100
+                d.ellipse([x - 40, y - 60, x + 40, y + 70], fill=(60, 40, 40))
+            im.save(path)
+        seen = {}
+        class G(FakeGen):
+            def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                seen[tag] = kw.get("model")
+                if "sheet" in tag:
+                    sheet(self.out / f"{tag}.png"); return self.out / f"{tag}.png"
+                return super().image(tag, prompt, refs, size, **kw)
+        B = "title: T\nseconds: 8\ncharacter: a girl\n- Wide: a valley\n- The girl walks along the bridge\n"
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", G):
+            d = film(tmp, B)
+            raw = json.loads((d / "plan.json").read_text())
+            raw["keys"] = {"model": "wan2.7-image-pro"}
+            (d / "plan.json").write_text(json.dumps(raw))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
+            self.assertEqual(seen["char"], "wan2.7-image-pro")
+            self.assertEqual(seen["gait_walk_sheet"], "wan2.7-image-pro")
+            self.assertEqual((d / "art/char.png.key").read_text().splitlines()[1], "wan2.7-image-pro")
+            self.assertEqual((d / "art/gait_walk_sheet.png.key").read_text().splitlines()[1], "wan2.7-image-pro")
+            # Changing keys.model marks char.png stale without --redo
+            raw["keys"]["model"] = "gpt-image-2.6-flare"
+            (d / "plan.json").write_text(json.dumps(raw))
+            ok, msg = make.s_keys(d, make.load_plan(d), argparse.Namespace(shots=None, redo=False, pick=None))
+            self.assertFalse(ok); self.assertIn("char", msg)
+
+    def test_route_pick_and_external_refs_hooks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp); p = make.load_plan(d)
+            with mock.patch.object(make.estimate, "external_refs", return_value=[("s1", "chatgpt_art/s1.png")], create=True):
+                ok, _ = make.s_report(d, p, argparse.Namespace(ref=None))
+            self.assertTrue(ok)
+            rep = (d / "REPORT.md").read_text()
+            self.assertIn("## External art", rep); self.assertIn("- s1: chatgpt_art/s1.png", rep)
+        seen = {}
+        def fake_clip_plan(s, plan=None): seen["clip_plan"] = plan; return ({"model": "veo3.1-fast"}, 8, 0.6)
+        def fake_q(tag, shot=None, plan=None): seen["q"] = plan; return []
+        with mock.patch.object(make.route, "clip_plan", fake_clip_plan), mock.patch.object(make.pick, "questions_for", fake_q):
+            make._clip_plan({"id": "s1"}, {"clips": {"model": "seedance-2.5"}})
+            make._pick_questions("s1_plate", {"id": "s1"}, {"characters": {"girl": "g"}})
+        self.assertEqual(seen["clip_plan"], {"clips": {"model": "seedance-2.5"}})
+        self.assertEqual(seen["q"], {"characters": {"girl": "g"}})
 
     def test_cap_video(self):
         with tempfile.TemporaryDirectory() as tmp:

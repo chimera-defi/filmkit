@@ -4,11 +4,14 @@ import datetime, hashlib, json, pathlib
 
 def input_key(prompt, refs, size, model=None):
     """The exact final prompt, the size and the bytes of each ref in order, plus the model when the plan names one (a changed model is a changed input)."""
-    return hashlib.sha256(json.dumps([prompt, size, [hashlib.sha256(pathlib.Path(r).read_bytes()).hexdigest() for r in refs]] + ([model] if model else [])).encode()).hexdigest()
+    mdl = model.strip() or None if isinstance(model, str) else model
+    return hashlib.sha256(json.dumps([prompt, size, [hashlib.sha256(pathlib.Path(r).read_bytes()).hexdigest() for r in refs]] + ([mdl] if mdl else [])).encode()).hexdigest()
 
 def side(dest): return dest.with_name(dest.name + ".key")
 
-def stamp(dest, key, model=None): side(dest).write_text(key + (f"\n{model}" if model else ""))
+def stamp(dest, key, model=None):
+    mdl = model.strip() or None if isinstance(model, str) else model
+    side(dest).write_text(key + (f"\n{mdl}" if mdl else ""))
 
 def model_of(dest):
     """The image model recorded in the sidecar (second line), or None."""
