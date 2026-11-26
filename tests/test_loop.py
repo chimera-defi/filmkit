@@ -1,0 +1,233 @@
+"""Offline tests for filmkit.loop: mocked generator/reader/gate/ffmpeg, no paid calls, no network."""
+import io, json, os, pathlib, subprocess, sys, tempfile, unittest
+from contextlib import redirect_stdout
+from unittest import mock
+from PIL import Image
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from filmkit import __main__ as filmkit_main, loop, make
+from filmkit.gen import pick
+
+BRIEF = (
+    "title: Loop Test\nseconds: 8\ncharacter: a small red fox in a blue scarf\nsound: wind\n"
+    "- Wide: a misty valley at dusk, a stone bridge\n"
+    "- Medium: the fox stops beside a dark tunnel\n"
+)
+
+BRIEF_CLIP = (
+    "title: Clip Loop Test\nseconds: 8\ncharacter: a small girl in a yellow coat\nsound: wind\n"
+    "- Wide: a sunny hill, a tall pine\n"
+    "- Close: she waves (act: she waves her hand and smiles)\n"
+)
+class FakeGen:
+    calls = []
+    def __init__(self, **kw):
+        self.out = pathlib.Path(kw["out"])
+        self.log = self.out.parent / "cost.log"
+    def image(self, tag, prompt, refs=(), size="16:9", **kw):
+        FakeGen.calls.append(tag)
+        dest = self.out / f"{tag}.png"
+        if dest.exists():
+            return dest
+        if tag.endswith("_raw") or tag == "char" or "_raw_" in tag:
+            im = Image.new("RGB", (200, 200), (255, 0, 255))
+            im.paste((200, 60, 30), (60, 40, 140, 190))
+        else:
+            im = Image.new("RGB", (320, 180), (90, 140, 200))
+        im.save(dest)
+        with open(self.log, "a") as fh:
+            fh.write(f"{tag}\tgpt-image-2\t0.01\tdone\n")
+        return dest
+    def video(self, tag, prompt, image=None, **kw):
+        FakeGen.calls.append(tag)
+        dest = self.out / f"{tag}.mp4"
+        dest.write_bytes(b"mp4")
+        with open(self.log, "a") as fh:
+            fh.write(f"{tag}\tveo3.1-fast\t0.14\tdone\n")
+        return dest
+def _make_film(tmp, brief=BRIEF):
+    b = pathlib.Path(tmp) / "brief.md"
+    b.write_text(brief)
+    d = pathlib.Path(tmp) / "film"
+    with redirect_stdout(io.StringIO()):
+        filmkit_main.new(str(d), brief=str(b))
+    return d
+def _ok_judge(image, questions):
+    return [("readable" not in q and "people or animals" not in q) for q in questions]
+def run(d, **kw):
+    with mock.patch.dict(os.environ, {"FILMKIT_JUDGE": "stub"}), redirect_stdout(io.StringIO()):
+        return loop.run_loop(d, **kw)
+class TestLoop(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        for m in (mock.patch.object(make, "Gen", FakeGen), mock.patch.object(pick, "command_judge", return_value=_ok_judge)):
+            m.start(); self.addCleanup(m.stop)
+        FakeGen.calls.clear()
+    def film(self, brief=BRIEF): return _make_film(tempfile.mkdtemp(dir=self.tmp.name), brief)
+    def test_dispatch_dry_and_plan_stage(self):
+        d, buf = self.film(), io.StringIO()
+        with redirect_stdout(buf): self.assertEqual(filmkit_main.main(["loop", str(d), "--dry"]), 0)
+        self.assertIn("[dry] pending:", buf.getvalue()); self.assertIn("[plan] would run", buf.getvalue())
+        self.assertEqual(run(d, stage="plan"), 0)
+        self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t"), ["plan", "0.0000", "1", "pass"])
+        p = json.loads((d / "plan.json").read_text()); p["caps"]["total"] = 0.001; (d / "plan.json").write_text(json.dumps(p))
+        self.assertEqual(run(d, stage="plan"), 1)
+        self.assertTrue((d / "loop.log").read_text().splitlines()[-1].split("\t")[3].startswith("fail:"))
+        with redirect_stdout(io.StringIO()): self.assertEqual(filmkit_main.main(["loop", str(d), "--dry"]), 1)
+        p["caps"]["total"] = 1.0; p["shots"][0]["camera"]["move"] = "spin"; (d / "plan.json").write_text(json.dumps(p))
+        with redirect_stdout(io.StringIO()): self.assertEqual(filmkit_main.main(["loop", str(d), "--dry"]), 1)
+    def test_default_judge_and_k(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            with loop._with_judge(): self.assertEqual(os.environ["FILMKIT_JUDGE"], loop.DEFAULT_JUDGE)
+            self.assertNotIn("FILMKIT_JUDGE", os.environ)
+        self.assertEqual(pick.shot_k(loop._default_k({"shots": [{"id": "s1"}]}), "s1"), 2)
+        self.assertEqual(loop._default_k({"keys": {"k": 3}})["keys"]["k"], 3)
+    def test_checklist_parse_and_reader(self):
+        cl = loop.shot_checklist(make.parse_brief(BRIEF))
+        self.assertIn("stone bridge", "\n".join(cl["s1"])); self.assertIn("occluder/fg:", "\n".join(cl["s2"]))
+        raw = 'noise {"x": 1}\n```json\n{"findings": {"s1": {"pass": true}, "s2": {"pass": false, "issues": ["no tunnel"]}}}\n```'
+        r = loop.parse_findings(raw, ["s1", "s2", "s3"])
+        self.assertEqual((r["s1"]["pass"], r["s2"]["pass"], r["s2"]["issues"], r["s3"]["pass"]), (True, False, ["no tunnel"], True))
+        self.assertFalse(loop.parse_findings('{"s1": ["too bright"]}', ["s1"])["s1"]["pass"])
+        with self.assertRaises(RuntimeError): loop.parse_findings("nope", ["s1"])
+        with mock.patch.dict(os.environ, {"FILMKIT_READER": "FOO=bar claude"}), self.assertRaises(RuntimeError): loop.command_reader()
+        with mock.patch.dict(os.environ, {"FILMKIT_READER": "r"}), mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=5, stdout="SECRET")):
+            with self.assertRaises(RuntimeError) as c: loop.command_reader()("keys", [], {}, "p")
+            self.assertIn("code 5", str(c.exception)); self.assertNotIn("SECRET", str(c.exception))
+    def test_keys_redo_once_reads_full_res_art(self):
+        d, reads = self.film(), []
+        def reader(stage, imgs, cl, prompt):
+            reads.append(imgs)
+            if len(reads) == 1: return {"findings": {"s1": {"pass": True}, "s2": {"pass": False, "issues": ["no tunnel"], "fixable": True}}}
+            return {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
+        self.assertEqual(run(d, stage="keys", reader=reader), 0)
+        self.assertEqual(len(reads), 2)
+        self.assertTrue(all(p.endswith(".png") and "/art/s" in p for p in reads[0]) and any(p.endswith("s2_fg.png") for p in reads[0]))
+        self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 2)  # s1 never redone
+        self.assertTrue(list((d / "art/rejected").glob("s2_plate_*.png")) and not list((d / "art/rejected").glob("s1_plate_*.png")))
+        self.assertFalse((d / "KIT_FAULTS.md").exists())
+        self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])
+    def test_keys_persisting_fault_stops_loop_and_unfixable_skips_redo(self):
+        d, reads = self.film(), []
+        js = (d / "shots/s2.js").read_text()
+        def bad(stage, imgs, cl, prompt): reads.append(stage); return {"findings": {"s2": {"pass": False, "issues": ["still no tunnel"], "fixable": True}}}
+        self.assertEqual(run(d, reader=bad), 1)
+        self.assertEqual(reads, ["keys", "keys"]); self.assertEqual((d / "shots/s2.js").read_text(), js)
+        self.assertIn("[keys] s2: still no tunnel (persisted after 1 redo round)", (d / "KIT_FAULTS.md").read_text())
+        self.assertEqual([x.split("\t")[0] for x in (d / "loop.log").read_text().splitlines()], ["plan", "keys"])
+        d2, reads = self.film(), []
+        def unfix(stage, imgs, cl, prompt): reads.append(1); return {"findings": {"s1": {"pass": False, "issues": ["needs 3D"], "fixable": False}}}
+        self.assertEqual(run(d2, stage="keys", reader=unfix), 1)
+        self.assertEqual(len(reads), 1)
+    def test_clips_skip_and_targeted_redo(self):
+        self.assertEqual(run(self.film(), stage="clips"), 0)
+        d, reads = self.film(BRIEF_CLIP), []
+        (d / "art").mkdir(exist_ok=True); Image.new("RGB", (320, 180)).save(d / "art/s2_cast.png")
+        inflight = d / "art/s2_clip.mp4.inflight"; inflight.write_text("task9")
+        def reader(stage, imgs, cl, prompt):
+            reads.append(1); self.assertTrue((d / "review/clips.jpg").is_file())
+            return {"findings": {"s2": {"pass": len(reads) > 1, "issues": ["frozen hand"], "fixable": True}}}
+        with mock.patch.object(make.pops, "probe", return_value=(640, 360, 24.0)), mock.patch.object(loop.same, "probe", return_value=(640, 360, 4.0)), \
+             mock.patch.object(loop.same, "frame", return_value=__import__("numpy").zeros((180, 320, 3), dtype="uint8")):
+            self.assertEqual(run(d, stage="clips", reader=reader), 0)
+        self.assertEqual(FakeGen.calls, ["s2_clip", "s2_clip"]); self.assertTrue(inflight.exists())
+        self.assertTrue(list((d / "art/rejected").glob("s2_clip_*.mp4")))
+    def test_render_finding_goes_to_faults_without_rebuying_keys(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", FakeGen):
+            d = _make_film(tmp)
+            (d / "review").mkdir(exist_ok=True)
+            Image.new("RGB", (64, 36)).save(d / "review/strip.jpg")
+            (d / "review/checks.json").write_text(json.dumps([["frames", True, "240 of 240"]]))
+            renders, ok = [], (True, "ok")
+            pipe = [mock.patch.object(make, n, return_value=ok) for n in ("s_sheet", "s_audio", "s_review", "s_report")]
+            pipe.append(mock.patch.object(make, "s_render", side_effect=lambda *a: renders.append(1) or ok))
+            for m in pipe: m.start()
+            self.addCleanup(mock.patch.stopall)
+            good = lambda *a: {"findings": {"s1": {"pass": True, "issues": []}, "s2": {"pass": True, "issues": []}}}
+            bad = lambda *a: {"findings": {"s1": {"pass": False, "issues": ["bad framing"], "fixable": True}}}
+            FakeGen.calls.clear()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(loop.run_loop(d, stage="render", reader=good), 0)
+                self.assertEqual(loop.run_loop(d, stage="render", reader=bad), 1)
+            self.assertEqual((len(renders), FakeGen.calls), (2, []))
+            self.assertIn("[render] s1: bad framing (render finding)", (d / "KIT_FAULTS.md").read_text())
+    def test_stage_error_is_logged_and_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = _make_film(tmp)
+            with mock.patch.object(make, "s_plan", side_effect=ValueError("boom\nbad")), redirect_stdout(io.StringIO()):
+                self.assertEqual(loop.run_loop(d, stage="plan"), 1)
+            self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[3], "fail: ValueError: boom bad")
+    def _gate(self, judge, reviewers="opus,sonnet,haiku"):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        d = _make_film(tmp.name)
+        (d / "out").mkdir(exist_ok=True)
+        (d / "out/final.mp4").write_bytes(b"cand")
+        ref = pathlib.Path(tmp.name) / "ref.mp4"
+        ref.write_bytes(b"ref")
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(loop.run_loop(d, stage="gate", ref=None), 1)  # missing --ref
+        def fake_blind(argv):
+            out = pathlib.Path(argv[argv.index("--out") + 1])
+            spec = json.loads(pathlib.Path(argv[0]).read_text())
+            self.specs = spec
+            key = {}
+            for rv in argv[argv.index("--reviewers") + 1].split(","):
+                (out / rv).mkdir(parents=True, exist_ok=True)
+                key[rv] = {"A": "candidate", "B": "ref", "C": "twin"}
+                (out / rv / "A_film.jpg").write_bytes(b"a")
+                (out / rv / "README.txt").write_text("Reviewer.\n")
+            (out / "KEY.json").write_text(json.dumps(key))
+        with mock.patch.object(loop, "_make_twin", side_effect=lambda r, t: pathlib.Path(t).write_bytes(b"t")), \
+             mock.patch.object(loop.same, "probe", return_value=(640, 360, 8.0)), \
+             mock.patch.object(loop.blind, "main", side_effect=fake_blind), \
+             mock.patch.dict(os.environ, {"FILMKIT_GATE_REVIEWERS": reviewers}), redirect_stdout(io.StringIO()):
+            rc = loop.run_loop(d, stage="gate", ref=str(ref), gate_judge=judge)
+        return rc, json.loads((d / "review/gate/result.json").read_text()), d
+
+    @staticmethod
+    def _sheet(*rows):
+        return "SCORES (criterion: A B C):\n" + "\n".join(f"{c}: {r}" for c, r in zip(loop.GATE_CRIT, rows)) + "\nVERDICT: A"
+    def test_gate_panel_needs_every_judge(self):
+        win, lose = self._sheet("8 6 6", "8 6 7", "8 6 6", "7 7 7"), self._sheet("5 6 6", "5 6 6", "5 6 6", "5 6 6")
+        seen = []
+        def judge(rv, rvd, prompt):
+            seen.append(prompt)
+            return lose if rv == "haiku" else win
+        rc, res, d = self._gate(judge)
+        self.assertEqual((rc, res["PANEL"], res["passed"], res["total"]), (1, "FAIL", 2, 3))
+        self.assertNotIn("mp4", seen[0])
+        self.assertIn("30 fps image tiles", seen[0])
+        rc, res, _ = self._gate(lambda *a: win)
+        self.assertEqual((rc, res["PANEL"], res["passed"]), (0, "PASS", 3))
+        self.assertFalse(res["judges"]["opus"]["noisy"])
+        # abstention fails; ref/twin noise is reported but does not gate
+        noisy = self._sheet("9 1 8", "9 6 6", "9 6 6", "9 6 6")
+        rc, res, _ = self._gate(lambda rv, *a: "abstained" if rv == "haiku" else noisy)
+        self.assertFalse(res["judges"]["haiku"]["judge_pass"])
+        self.assertTrue(res["judges"]["opus"]["judge_pass"] and res["judges"]["opus"]["noisy"])
+    def test_gate_spec_and_readme_identical_across_cuts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d, tmp = _make_film(tmp), pathlib.Path(tmp)
+            (d / "timeline.json").write_text(json.dumps({"shots": [{"id": "s1", "start": 0, "end": 1}, {"id": "s2", "start": 1, "end": 2}]}))
+            vids = {k: tmp / f"{k}.mp4" for k in ("candidate", "ref", "twin")}
+            for v in vids.values():
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=64x36:r=10:d=2", str(v)], check=True)
+            spec = loop._gate_spec(d, vids, {k: 2.0 for k in vids})
+            c = spec["cuts"]
+            for k in c: self.assertEqual((c[k]["cuts"], sorted(c[k]["beats"])), ([1], ["m_mid", "s1", "s2"]))
+            self.assertEqual((c["candidate"]["beats"]["m_mid"], c["twin"]["beats"]["m_mid"]), ([0.5, 1.5], [0.75, 1.75]))
+            self.assertEqual(spec["tiles"]["m_mid"], {"fps": 30, "cols": 10, "w": 192})
+            (tmp / "spec.json").write_text(json.dumps(spec))
+            loop.blind.main([str(tmp / "spec.json"), "--out", str(tmp / "g"), "--reviewers", "opus", "--seed", "3"])
+            key = json.loads((tmp / "g/KEY.json").read_text())["opus"]
+            lines = (tmp / "g/opus/README.txt").read_text().splitlines()
+            for lb in key: self.assertTrue(any(f"{lb}_cuts.jpg" in x for x in lines), lb)
+            self.assertEqual(len([x for x in lines if "_cuts.jpg" in x]), 3)
+    def test_gate_judge_errors(self):
+        for exc in (subprocess.TimeoutExpired("claude", 600), None):
+            res = mock.Mock(returncode=2, stdout="") if exc is None else None
+            with mock.patch.object(loop.subprocess, "run", side_effect=exc, return_value=res):
+                with self.assertRaises(RuntimeError):
+                    loop._default_gate_judge("opus", pathlib.Path("."), "p")

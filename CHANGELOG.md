@@ -4,6 +4,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- `filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]` (`filmkit/loop.py`, `docs/LOOP.md`): gated review loop with best-of-k keyframes (`cli_judge` default), one cheap per-stage review read (`FILMKIT_READER`) against `plan.json` checklists, at most one targeted redo round per stage (`KIT_FAULTS.md` for unfixable/persisting faults), optional playback-speed blind gate against `--ref`, and `loop.log` spend/verdict ledger.
+
 ## v0.9.1 Neon-built clip fit, ready judge, tools guide (2026-11-26)
 
 - Clip length snap and reconciliation: `parse_brief`, `s_plan`, and `Gen.video` snap requested clip lengths to an allowed duration for the chosen video model (`veo3.1-fast`: 8 s); `route.video_plan` prefers models covering the shot length; `estimate.render` shows the snapped model and length; `s_clips` trims shorter shots in `manifest.json` (`from`/`to`, keeping +0.6 s before a dissolve) and `lint` warns when a shot outlasts its clip.
