@@ -2,6 +2,10 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+- `filmkit.judges.cli_judge`: ready FILMKIT_JUDGE for best-of-k and must_show checks, via `claude` (haiku) or `agy` (env FILMKIT_JUDGE_CLI).
+
 ## v0.8.2 ChatGPT worker stops on a browser permission error (2026-11-25)
 
 - When `select_browser` returns an error such as "Claude in Chrome requires permission", the worker prints
