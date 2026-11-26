@@ -167,8 +167,15 @@ class Gen:
         model = model or pick("image", quality)["model"]
         return self._run(tag, model, lambda: self.p.submit_image(model, prompt, list(refs), size), "png", 400, 4, est)
     def video(self, tag, prompt, image, model=None, quality=4.0, seconds=8, est=0.3):
-        from .route import pick
-        model = model or pick("video", quality, seconds)["model"]
+        from . import route
+        if model is None:
+            m, seconds, _ = route.video_plan(seconds, quality)
+            model = m["model"]
+        else:
+            m = next((x for x in route._DB["video"] if x["model"] == model), None)
+            if m:
+                want = seconds if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0 else 4
+                seconds = route.fit_seconds(m, want)
         return self._run(tag, model, lambda: self.p.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est)
 
 def video_models():

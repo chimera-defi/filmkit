@@ -4,8 +4,8 @@ from contextlib import redirect_stdout
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
-from filmkit import estimate, lint, make
-from filmkit.gen import pick, route
+from filmkit import blocking, estimate, lint, make
+from filmkit.gen import gen as genmod, pick, route
 from test_make import film, FakeGen
 
 BRIEF = """title: Paper bird
@@ -100,7 +100,23 @@ class OneShot(unittest.TestCase):
     def test_boy_clips_are_not_drawn_twice_and_scenery_is_kept(self):
         self.assertIsNone(self.sh[4]["subject"]); self.assertIn("paint its subject in place: the boy", self.sh[4]["plate"])
         c = make.parse_brief(BRIEF)["shots"][4]; self.assertTrue(c["clip"]["cast"]); self.assertIsNone(c["subject"]); self.assertIn("a boy in a red cap", c["plate"])
-        self.assertIn("dark tunnel", self.sh[3]["must_show"]); self.assertEqual(self.sh[9]["lighting"][:4], "dusk"); self.assertEqual(self.sh[7]["clip"]["seconds"], self.sh[7]["seconds"])
+        self.assertIn("dark tunnel", self.sh[3]["must_show"]); self.assertEqual(self.sh[9]["lighting"][:4], "dusk"); self.assertEqual(self.sh[7]["clip"]["seconds"], 8)
+
+    def test_tunnel_fg_and_clean_plan(self):
+        self.assertIn("tunnel", self.sh[3]["fg"]["prompt"])
+        self.assertEqual(lint.lint(self.p)[0], [])
+        for i in (4, 7, 9):
+            self.assertEqual(self.sh[i]["seconds"], 4.0)
+            self.assertEqual(self.sh[i]["clip"]["seconds"], 8)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
+            d = film(tmp, (ROOT / "tests/fixtures/oneshot_brief.md").read_text())
+            plan = json.loads((d / "plan.json").read_text())
+            self.assertTrue(all("tier" in s and "k" in s for s in plan["shots"]))
+            self.assertTrue((d / "timeline.json").is_file() and (d / "shots/s4.js").is_file())
+        bp = make.parse_brief("character: a girl\n- Wide: a valley\n- Wide: she rides under a stone bridge\n")
+        self.assertIn("bridge", bp["shots"][1]["fg"]["prompt"])
+        self.assertEqual(blocking.lint(bp)[0], [])
+        self.assertEqual(lint.lint(bp)[0], [])
 
     def test_ride_has_wheels_in_the_plan_and_a_bicycle_in_the_prompt(self):
         s = self.sh[1]["subject"]; self.assertEqual(len(s["wheels"]), 2); self.assertIn("whole bicycle", s["prompt"]); self.assertEqual(s["dir"], 1)
@@ -120,7 +136,7 @@ class Clips(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
             d = film(tmp, BRIEF); p = make.load_plan(d); (d / "art").mkdir(exist_ok=True)
             s = next(x for x in p["shots"] if x.get("clip")); (d / "art" / "s5_cast.png").write_bytes(b"x")
-            self.assertEqual(s["clip"]["seconds"], s["seconds"])
+            self.assertEqual(s["clip"]["seconds"], 8)
             sent = []
             class G(FakeGen):
                 def video(self, tag, prompt, image, model=None, seconds=None, est=None, **k): sent.append((model, seconds, est)); raise RuntimeError("stop")
@@ -130,6 +146,57 @@ class Clips(unittest.TestCase):
                 except RuntimeError: pass
             self.assertEqual(sent[0][1], 8); self.assertNotEqual(sent[0][1], 4)
             self.assertAlmostEqual(t["clip_usd"], sent[0][2] * t["clips"]); self.assertAlmostEqual(sent[0][2], 0.14)
+
+    def test_snap_in_plan_trim_in_cut_and_gen_video(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
+            d = film(tmp, BRIEF)
+            raw = json.loads((d / "plan.json").read_text())
+            raw["shots"][4]["clip"]["seconds"] = 4.0
+            (d / "plan.json").write_text(json.dumps(raw))
+            with redirect_stdout(io.StringIO()):
+                ok, msg = make.s_plan(d, make.load_plan(d), None)
+            self.assertTrue(ok, msg)
+            self.assertEqual(json.loads((d / "plan.json").read_text())["shots"][4]["clip"]["seconds"], 8)
+            t = estimate.table(d, make.load_plan(d), clips_only=True)
+            self.assertIn("8 s veo3.1-fast", estimate.render(t))
+            self.assertEqual(t["clip_plans"], [("s5", "veo3.1-fast", 8, 0.14)])
+
+        B = ("seconds: 16\n"
+             "- Wide: (0:00-0:04) a valley (clip: a bird flies)\n"
+             "- Wide: (0:04-0:08) a hill (clip: clouds drift)\n"
+             "- Wide: (0:08-0:16) a lake (clip: ripples spread)\n")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
+            d = film(tmp, B); p = make.load_plan(d)
+            p["caps"]["video"] = 1.0; p["caps"]["total"] = 2.0; p["shots"][2]["in"] = "dissolve"
+            (d / "art").mkdir(exist_ok=True)
+            for sid in ("s1", "s2", "s3"): (d / "art" / f"{sid}_plate.png").write_bytes(b"x")
+            class G(FakeGen):
+                def video(self, tag, prompt, image, model=None, seconds=None, est=None, **k):
+                    (self.out / f"{tag}.mp4").write_bytes(b"v")
+            with mock.patch.object(make, "Gen", G), mock.patch.object(make.pops, "probe", return_value=(0, 0, 24.0)), redirect_stdout(io.StringIO()):
+                ok, msg = make.s_clips(d, p, None)
+            self.assertTrue(ok, msg)
+            clips = json.loads((d / "manifest.json").read_text())["clips"]
+            self.assertEqual((clips["s1_clip"]["from"], clips["s1_clip"]["to"]), (0, 4.0))
+            self.assertEqual((clips["s2_clip"]["from"], clips["s2_clip"]["to"]), (0, 4.6))
+            self.assertNotIn("to", clips["s3_clip"])
+
+        lp = make.parse_brief("seconds: 10\n- Wide: a hill (clip: clouds drift)\n")
+        self.assertTrue(any("10 s" in w and "8 s" in w for w in lint.lint(lp)[1]))
+        self.assertEqual(route.video_plan(7, min_quality=2.0)[:2][1], 8)
+        self.assertEqual(route.video_plan(12)[1], 8)
+
+        submitted = []
+        class Prov:
+            def submit_video(self, model, prompt, image, seconds):
+                submitted.append((model, seconds)); return "t1"
+            def poll(self, tid): return "done", "http://x/y", 0.14
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
+            g.return_value.content = b"mp4"; g.return_value.headers = {"content-type": "video/mp4"}
+            gn = genmod.Gen(provider=Prov(), out=tmp)
+            gn.video("v1", "p", "img.png", model="veo3.1-fast", seconds=4)
+            gn.video("v2", "p", "img.png", seconds=4)
+        self.assertEqual(submitted, [("veo3.1-fast", 8), ("veo3.1-fast", 8)])
 
 class Verbs(unittest.TestCase):
     def test_verbs_in_the_brief_become_motions(self):

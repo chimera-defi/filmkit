@@ -97,13 +97,14 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
     if clips_only: pend["images"] = []
     ip = route.pick("image", 4.5)["cost"]; judged = [j for j in pend["images"] if not is_char_tag(j[0]) and not j[0].startswith("gait_")]
-    clip_usd = lambda s: route.clip_plan(s)[2]          # the same call s_clips sends: model, length and price
+    plans = [(s["id"], *route.clip_plan(s)) for s in pend["clips"]]   # the same call s_clips sends: model, length and price
     t = {"images": len(pend["images"]), "image_price": ip, "image_usd": len(pend["images"]) * ip,
          "keyed_retry_usd": sum(1 for j in pend["images"] if j[3]) * ip,
          "k": max([kf(j[0].split("_")[0]) for j in judged] or [1]),
          "pick_usd": sum(kf(j[0].split("_")[0]) - 1 for j in judged) * ip,   # best-of-k: k-1 extra images per judged job
          "pick_retry_usd": sum(kf(j[0].split("_")[0]) for j in judged) * ip,   # second round (k more), only when every candidate fails a hard question
-         "clips": len(pend["clips"]), "clip_usd": sum(clip_usd(s) for s in pend["clips"]),
+         "clips": len(pend["clips"]), "clip_usd": sum(u for _, _, _, u in plans),
+         "clip_plans": [(sid, m["model"], secs, u) for sid, m, secs, u in plans],
          "spent": total_cost(log) if log.exists() else 0.0, "spent_video": video_cost(log), "caps": caps}
     t["expected"] = t["spent"] + t["image_usd"] + t["pick_usd"] + t["clip_usd"]
     over_t, over_v = t["expected"] > caps["total"] + 1e-9, t["spent_video"] + t["clip_usd"] > caps["video"] + 1e-9
@@ -113,6 +114,10 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
 
 def render(t):
     c = t["caps"]; pk = f", + ${t['pick_usd']:.3f} for best-of-{t['k']} picks, up to ${t['pick_retry_usd']:.3f} more for a second round" if t["k"] > 1 else ""
+    cp = t.get("clip_plans") or []
+    if not cp: cd = ""
+    elif len({(m, s) for _, m, s, _ in cp}) == 1: cd = f" ({cp[0][2]} s {cp[0][1]})"
+    else: cd = f" ({', '.join(f'{i} {s}s' for i, _, s, _ in cp)})"
     return (f"pending: {t['images']} images x ${t['image_price']:.4f} = ${t['image_usd']:.3f} (+ up to ${t['keyed_retry_usd']:.3f} keyed retries{pk}), "
-            f"{t['clips']} clip{'' if t['clips'] == 1 else 's'} = ${t['clip_usd']:.3f}; spent ${t['spent']:.3f}; "
+            f"{t['clips']} clip{'' if t['clips'] == 1 else 's'}{cd} = ${t['clip_usd']:.3f}; spent ${t['spent']:.3f}; "
             f"expected ${t['expected']:.3f} of caps.total ${c['total']:.2f}, video ${t['spent_video'] + t['clip_usd']:.3f} of ${c['video']:.2f}")

@@ -24,10 +24,11 @@ def _price(m, secs):
 def video_plan(want, min_quality=4.0):
     """(model dict, seconds, usd) for one clip covering `want` s: each model priced at the length it would actually be asked for
     (fit_seconds), cheapest wins (ties: faster). What s_clips sends and what estimate prices (one function, no drift)."""
-    want = want if isinstance(want, (int, float)) and want > 0 else 4
+    want = want if isinstance(want, (int, float)) and not isinstance(want, bool) and want > 0 else 4
     ok = [m for m in _DB["video"] if m["quality"] >= min_quality]
     if not ok: raise LookupError(f"no video model with quality >= {min_quality}")
-    m = min(ok, key=lambda m: (_price(m, fit_seconds(m, want)), m["secs"])); secs = fit_seconds(m, want)
+    pool = [m for m in ok if fit_seconds(m, want) >= want - 1e-9] or ok
+    m = min(pool, key=lambda m: (_price(m, fit_seconds(m, want)), m["secs"])); secs = fit_seconds(m, want)
     return m, secs, round(_price(m, secs), 4)
 
 def clip_plan(shot):

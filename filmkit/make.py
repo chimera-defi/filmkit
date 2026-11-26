@@ -3,7 +3,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
 import argparse, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from . import env, estimate, stale, timeline, tier
+from . import blocking, env, estimate, stale, timeline, tier
 from .lint import lint
 from .cut import loud
 from .cut.key import key, on_key
@@ -189,6 +189,8 @@ def parse_brief(text):
         if act: plate = f"{fr} view: {cw or base}; {cdesc}, {pose}; same place{'' if lt else ' and light'} as: {base}"   # a keyframe WITH the character
         elif cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
             f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
+        occ = None if cm else blocking._near(blocking.asserted(b0))
+        fg_what = (f"foreground {occ[1]} mouth" if occ[1] in ("tunnel", "cave") else f"foreground {occ[1]}") if occ else FG[i % 3]
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
             "plate": plate,
             **({"cast": cast} if len(chars) > 1 else {}), **({"scale": sc} if sc else {}), **({"must_show": ms} if ms else {}), **({"lighting": lt[10:]} if lt else {}),
@@ -198,13 +200,13 @@ def parse_brief(text):
                 **({"dir": d, "pace": PACE[gait]} if gait else {"dir": d, "wheels": WHEELS} if mot == "ride" else {})},
             "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c])}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
                        "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1) if not act],   # a cast clip animates the keyframe: no sprites on top
-            "fg": {"prompt": f"{FG[i % 3]} framing the {side} edge, soft, no characters", "side": side}   # depth on every
-            if fr != "close" and not act else None,   # non-close shot (run-3 gate: judges scored depth below cut 12's framed shots)
+            "fg": {"prompt": f"{fg_what} framing the {side} edge, soft, no characters", "side": side}   # depth on every
+            if (fr != "close" and not act) or occ else None,   # non-close shot (run-3 gate); occluder beats name the occluder
             "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
                                          "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": "dusk" if re.search("dusk|sunset|evening|twilight|night", beat + (kv.get("style") or kv.get("look") or ""), re.I) else "day",   # the beat or style line, not the palette: it names dusk for the end only
-            "clip": {"prompt": cm[2].strip(), "seconds": s, **({"cast": True} if act else {})} if cm else None})
+            "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
             "style": style, **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
@@ -267,11 +269,33 @@ def build_timeline(p):
     return {"fps": p["fps"], "w": w, "h": h, "duration": p["seconds"], "cues": cues, "shots": shots,
             "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
 
+def snap_clips(p):
+    """Snap each shot's clip.seconds to an allowed duration for its routed video model. Returns True if any shot changed."""
+    ch = False
+    for s in p["shots"]:
+        c = s.get("clip")
+        if not c or not isinstance(c, dict): continue
+        if c.get("seconds") is not None and not (isinstance(c["seconds"], (int, float)) and not isinstance(c["seconds"], bool)):
+            continue
+        _, secs, _ = route.clip_plan(s)
+        if c.get("seconds") != secs: c["seconds"] = secs; ch = True
+    return ch
+
+def clip_trim(shots, idx, clip_secs):
+    """Manifest trim {'from': 0, 'to': cut_to} when the shot's cut length is shorter than the clip, else None.
+    Keeps +0.6 s when the next shot dissolves in (build_timeline dissolve dur, docs/CANVAS.md:46)."""
+    sec = shots[idx].get("seconds")
+    if not (isinstance(sec, (int, float)) and not isinstance(sec, bool) and sec > 0): return None
+    tail = 0.6 if idx + 1 < len(shots) and shots[idx + 1].get("in") == "dissolve" else 0.0
+    to = round(sec + tail, 3)
+    return {"from": 0, "to": to} if to < clip_secs - 1e-6 else None
+
 def s_plan(f, p, o):
     changed = tier.assign(p)                               # a tier is a rule, not a choice: filled once, then plan.json wins
-    errs, warns = lint(p); err = check_plan(p) + errs
-    if changed and not err: tier.persist(f, p)             # a plan that fails its checks is never rewritten
-    if err: print("[plan] plan.json has errors: tiers not written")
+    chk = check_plan(p); errs, warns = lint(p); err = chk + errs
+    clip_ch = snap_clips(p) if not chk else False
+    if not chk and (changed or clip_ch): tier.persist(f, p, tier.FIELDS + (("clip",) if clip_ch else ()))
+    if chk: print("[plan] plan.json has errors: tiers not written")
     ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
@@ -394,16 +418,20 @@ def s_clips(f, p, o):
     if todo: print(estimate.render(estimate.table(f, p, shots)), flush=True)
     if todo: print(f"clips: {len(todo)} paid video clip(s), about {3 * len(todo)} min or more; run make in the background "
                    "(nohup ... > make.log &) and tail the log: a killed run resumes from the task id in art/*.inflight", flush=True)
-    for s in (s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots)):
+    for idx, s in enumerate(p["shots"]):
+        if not (s.get("clip") and (not shots or s["id"] in shots)): continue
         tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
+        model, secs, usd = route.clip_plan(s)      # the model's allowed length covering the shot, priced by the same call as `--dry`
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
-            model, secs, usd = route.clip_plan(s)      # the model's allowed length covering the shot, priced by the same call as `--dry`
             if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, model=model["model"], seconds=secs, est=usd); n += 1
-        m["clips"][tag] = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
+        entry = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
+        cut = clip_trim(p["shots"], idx, secs)
+        if cut is not None: entry.update(cut)
+        m["clips"][tag] = entry
     W(f / "manifest.json", m); return True, f"{n} new clips"
 
 def s_sheet(f, p, o):

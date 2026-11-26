@@ -4,6 +4,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- Clip length snap and reconciliation: `parse_brief`, `s_plan`, and `Gen.video` snap requested clip lengths to an allowed duration for the chosen video model (`veo3.1-fast`: 8 s); `route.video_plan` prefers models covering the shot length; `estimate.render` shows the snapped model and length; `s_clips` trims shorter shots in `manifest.json` (`from`/`to`, keeping +0.6 s before a dissolve) and `lint` warns when a shot outlasts its clip.
+- Planner occluder `fg` and tier persistence: `parse_brief` writes an occluder-naming `fg` prompt (e.g. `foreground tunnel mouth`) when a beat enters an occluder (`lint` allows required occluders in `fg`); `s_plan` writes tiers to `plan.json` even when a shot has a lint error (only schema errors from `check_plan` block rewriting `plan.json`).
 - `docs/TOOLS.md`: a guide to 12 outside tools (three.js, Blender, Bullet, ffmpeg and others) with licence, fit and a verdict each; docs only.
 - `filmkit.judges.cli_judge`: ready FILMKIT_JUDGE for best-of-k and must_show checks, via `claude` (haiku) or `agy` (env FILMKIT_JUDGE_CLI).
 
