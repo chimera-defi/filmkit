@@ -28,7 +28,7 @@ def _with_judge():
         else: os.environ.pop("FILMKIT_JUDGE", None)
 
 def _default_k(plan):
-    """k=2 in memory only when the plan sets no keys.k (tier k per shot still wins); never written to plan.json."""
+    """k=2 in memory only when the plan sets no keys.k (non-hero shots without per-shot k inherit it); never written to plan.json."""
     plan.setdefault("keys", {}).setdefault("k", 2); return plan
 
 def shot_checklist(plan, shot_ids=None):
@@ -43,14 +43,15 @@ def shot_checklist(plan, shot_ids=None):
         subj, clip = s.get("subject"), s.get("clip") or {}
         if subj:
             sc = f", scale {s['scale']}" if s.get("scale") is not None else (f", height {subj['h']}" if subj.get("h") is not None else "")
-            items.append(f"subject: {subj.get('prompt', '')} (motion: {subj.get('motion', 'still')}{sc})")
+            items.append(f"subject: {subj.get('prompt', '')} (*_subj.png transparent cutout; motion: {subj.get('motion', 'still')}{sc})")
         elif clip.get("cast"):
             cd = (plan.get("characters") or {}).get((s.get("cast") or [None])[0]) or plan.get("character") or ""
-            items.append(f"cast subject: {cd}")
-        elif has_char: items.append("subject: none (empty plate)")
-        if s.get("scale") is not None and not subj: items.append(f"scale: {s['scale']}")
+            sc = f" (framing scale {s['scale']})" if s.get("scale") is not None else ""
+            items.append(f"cast keyframe: {cd}{sc} (*_cast.png full-scene clip start frame WITH character, NOT a transparent cutout)")
+        elif has_char: items.append("subject: none (*_plate.png empty background)")
+        if s.get("scale") is not None and not subj and not clip.get("cast"): items.append(f"scale: {s['scale']}")
         items.append(f"time of day: {s.get('lighting') or s.get('light') or 'day'}")
-        if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')}")
+        if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')} (*_fg.png transparent cutout)")
         if clip: items.append(f"clip: {clip.get('prompt', '')}")
         out[sid] = items
     return out
@@ -59,8 +60,14 @@ def reader_prompt(stage, images, checklist, extra=""):
     imgs = "\n".join(f"- {p}" for p in images) or "- (none)"
     shots = "\n".join(f"{sid}:\n" + "\n".join(f"  - {it}" for it in items) for sid, items in checklist.items())
     note = f"\nMechanical checks:\n{extra}\n" if extra else ""
-    return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{note}\nPer-shot checklist:\n{shots}\n\n"
-            "Check beat, must_show, subject/costume, scale, time of day, occluder. Set fixable=false only for kit limits.\n"
+    legend = (
+        "\nAsset types (judge each file strictly by its role):\n"
+        "- *_plate.png: full-scene empty background plate (NO characters or main subject).\n"
+        "- *_cast.png: full-scene opaque clip keyframe WITH the character in the scene (NEVER expect a transparent cutout for *_cast.png).\n"
+        "- *_subj.png / *_fg.png: transparent RGBA cutouts (keyed subject sprite or foreground framing element).\n"
+    ) if stage == "keys" else ""
+    return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{legend}{note}\nPer-shot checklist:\n{shots}\n\n"
+            "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits.\n"
             'Reply with JSON only: {"findings": {"<shot_id>": {"pass": true/false, "issues": ["..."], "fixable": true/false}}}')
 
 def parse_findings(text, valid_ids):
@@ -83,12 +90,38 @@ def parse_findings(text, valid_ids):
         else: out[sid] = {"pass": True, "issues": [], "fixable": True}
     return out
 
+def _agy_reader_cmd(argv, images, prompt):
+    """Rewrite an `agy ...` reader argv to pass `-p <prompt>` and `--add-dir` for each image directory."""
+    rest, skip = [], False
+    for i, tok in enumerate(argv[1:]):
+        if skip: skip = False; continue
+        if tok in ("-p", "--print", "--prompt"):
+            nxt = argv[i + 2] if i + 2 < len(argv) else ""
+            if nxt and not nxt.startswith("-"): skip = True
+            continue
+        rest.append(tok)
+    existing = {rest[i + 1] for i, t in enumerate(rest) if t == "--add-dir" and i + 1 < len(rest)}
+    dirs = []
+    for p in images or ():
+        if not p: continue
+        d = str(pathlib.Path(p).resolve().parent)
+        if d not in dirs: dirs.append(d)
+    add = [x for d in dirs if d not in existing for x in ("--add-dir", d)]
+    cwd = next((d for d in dirs if pathlib.Path(d).is_dir()), None)
+    return [argv[0], "-p", prompt, *rest, *add], cwd
+
 def command_reader(timeout=120):
-    """Build reader callable from FILMKIT_READER (default `claude -p --model haiku --allowed-tools=Read`)."""
+    """Build reader callable from FILMKIT_READER (default `claude -p --model haiku --allowed-tools=Read`; supports `agy` Gemini/Claude 5.5 too)."""
     argv = shlex.split(os.environ.get("FILMKIT_READER", "").strip() or DEFAULT_READER)
     if argv and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", argv[0]): raise RuntimeError("FILMKIT_READER must start with a program, not NAME=value")
+    is_agy = bool(argv) and pathlib.Path(argv[0]).name == "agy"
     def _run(stage, images, checklist, prompt):
-        try: r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout)
+        if is_agy:
+            cmd, cwd = _agy_reader_cmd(argv, images, prompt)
+            kw = {"stdin": subprocess.DEVNULL, **({"cwd": cwd} if cwd else {})}
+        else:
+            cmd, kw = argv, {"input": prompt}
+        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
         except subprocess.TimeoutExpired: raise RuntimeError(f"reader timed out after {timeout} s")
         except OSError as e: raise RuntimeError(f"reader could not start ({type(e).__name__})")
         if r.returncode: raise RuntimeError(f"reader exited with code {r.returncode}")
@@ -264,9 +297,39 @@ def score_gate(gate_dir, key_path):
     res = {"PANEL": "PASS" if total and passed == total else "FAIL", "passed": passed, "total": total, "judges": judges}
     (pathlib.Path(gate_dir) / "result.json").write_text(json.dumps(res, indent=1) + "\n"); return res
 
+def _gate_judge_spec(rv):
+    """Resolve a FILMKIT_GATE_REVIEWERS entry to (cli, model, effort).
+    Supports Claude CLI (`opus`, `sonnet`, `haiku`, `claude:<model>`), `agy` Gemini (`gemini-*`, `agy:gemini-*[@effort]`),
+    and `agy` Claude 5.5 (`agy:claude-opus-5-5-medium`, `agy:claude-sonnet-5-5`, or bare names when `FILMKIT_GATE_CLI=agy`)."""
+    spec, effort = rv.strip(), None
+    if "@" in spec:
+        spec, effort = spec.rsplit("@", 1)
+        effort = effort.strip() or None
+    if ":" in spec:
+        cli, model = (x.strip() for x in spec.split(":", 1))
+    elif spec.startswith("gemini-"):
+        cli, model = "agy", spec
+    else:
+        cli = os.environ.get("FILMKIT_GATE_CLI", "claude").strip() or "claude"
+        model = spec
+    if cli not in ("claude", "agy") or not model:
+        raise RuntimeError(f"invalid gate judge spec {rv!r}: expected claude or agy model")
+    if cli == "agy" and effort is None and model.startswith("gemini-") and "orchestrator" not in model:
+        m = re.search(r"-(low|medium|high|xhigh|max)$", model)
+        effort = m[1] if m else "medium"
+    return cli, model, effort
+
 def _default_gate_judge(rv, rvd, prompt):
-    try: r = subprocess.run(["claude", "-p", "--model", rv, "--allowed-tools=Read", "--add-dir", str(rvd)], input=prompt, capture_output=True, text=True, timeout=600)
+    cli, model, effort = _gate_judge_spec(rv)
+    if cli == "agy":
+        cmd = ["agy", "-p", prompt, "--model", model] + (["--effort", effort] if effort else []) + ["--add-dir", str(rvd)]
+        kw = {"stdin": subprocess.DEVNULL, "cwd": str(rvd)}
+    else:
+        cmd = ["claude", "-p", "--model", model, "--allowed-tools=Read", "--add-dir", str(rvd)]
+        kw = {"input": prompt}
+    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, **kw)
     except subprocess.TimeoutExpired: raise RuntimeError(f"gate judge {rv} timed out after 600 s")
+    except OSError as e: raise RuntimeError(f"gate judge {rv} could not start ({type(e).__name__})")
     if r.returncode: raise RuntimeError(f"gate judge {rv} exited with code {r.returncode}")
     return r.stdout
 

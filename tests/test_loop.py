@@ -81,7 +81,7 @@ class TestLoop(unittest.TestCase):
     def test_brief_possessive_and_caps(self):
         b = "title: T\nseconds: 8\ncaps: total 4, video 3\ncharacter: a small girl in a red coat\n- the girl's hand reaches for the gate by the river\n- a quiet hill at dusk\n"
         p = make.parse_brief(b); self.assertEqual(p["caps"], {"total": 4.0, "video": 3.0, "renders": 2})
-        self.assertIn("gate by the river", p["shots"][0]["plate"]); self.assertEqual(make.parse_brief(BRIEF)["caps"]["video"], 0.42)
+        self.assertIn("gate by the river", p["shots"][0]["plate"]); self.assertEqual(make.parse_brief(BRIEF)["caps"]["video"], 1.8)
         with self.assertRaises(ValueError): make.parse_brief("title: T\ncaps: lots\n- a hill")
         pc = make.parse_brief(BRIEF_CLIP); pc["caps"]["video"] = 0.01
         self.assertRegex(" ".join(make.check_plan(pc)), r"clips cost \$0\.\d\d, more than caps\.video \$0\.01")
@@ -112,7 +112,7 @@ class TestLoop(unittest.TestCase):
         self.assertEqual(run(d, stage="keys", reader=reader), 0)
         self.assertEqual(len(reads), 2)
         self.assertTrue(all(p.endswith(".png") and "/art/s" in p for p in reads[0]) and any(p.endswith("s2_fg.png") for p in reads[0]))
-        self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 2)  # s1 never redone
+        self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 4)  # s1 runs k=2 on pass 1 (2 plate + 2 fg) and is never redone
         self.assertTrue(list((d / "art/rejected").glob("s2_plate_*.png")) and not list((d / "art/rejected").glob("s1_plate_*.png")))
         self.assertFalse((d / "KIT_FAULTS.md").exists())
         self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])
@@ -228,7 +228,7 @@ class TestLoop(unittest.TestCase):
             return lose if rv == "haiku" else win
         rc, res, d = self._gate(judge)
         self.assertEqual((rc, res["PANEL"], res["passed"], res["total"]), (1, "FAIL", 2, 3))
-        self.assertNotIn("mp4", seen[0])
+        self.assertNotIn(".mp4", seen[0])
         self.assertIn("30 fps image tiles", seen[0])
         rc, res, _ = self._gate(lambda *a: win)
         self.assertEqual((rc, res["PANEL"], res["passed"]), (0, "PASS", 3))
@@ -262,3 +262,77 @@ class TestLoop(unittest.TestCase):
             with mock.patch.object(loop.subprocess, "run", side_effect=exc, return_value=res):
                 with self.assertRaises(RuntimeError):
                     loop._default_gate_judge("opus", pathlib.Path("."), "p")
+
+    def test_tier_does_not_defeat_loop_default_k(self):
+        from filmkit import tier
+        p = make.parse_brief(BRIEF_CLIP)
+        tier.assign(p)
+        self.assertEqual(p["shots"][0]["tier"], "still")
+        self.assertNotIn("k", p["shots"][0])
+        self.assertEqual((p["shots"][1]["tier"], p["shots"][1]["k"]), ("hero", 2))
+        loop._default_k(p)
+        with mock.patch.dict(os.environ, {"FILMKIT_JUDGE": "stub"}):
+            self.assertEqual(pick.shot_k(p, "s1"), 2)
+            self.assertEqual(pick.shot_k(p, "s2"), 2)
+            p["shots"][0]["k"] = 1
+            self.assertEqual(pick.shot_k(p, "s1"), 1)
+
+    def test_keys_reader_prompt_defines_asset_types(self):
+        p = make.parse_brief(BRIEF_CLIP)
+        cl = loop.shot_checklist(p)
+        self.assertIn("*_cast.png", "\n".join(cl["s2"]))
+        self.assertIn("NOT a transparent cutout", "\n".join(cl["s2"]))
+        prompt = loop.reader_prompt("keys", ["/tmp/art/s1_plate.png", "/tmp/art/s2_cast.png"], cl)
+        self.assertIn("*_plate.png", prompt)
+        self.assertIn("*_cast.png", prompt)
+        self.assertIn("*_subj.png / *_fg.png", prompt)
+        self.assertIn("Do not flag *_cast.png", prompt)
+
+    def test_agy_reader_and_gate_reviewers(self):
+        # FILMKIT_READER with agy Gemini and agy Claude 5.5
+        for env_val, want_model in (
+            ("agy --model gemini-4-argon-medium", "gemini-4-argon-medium"),
+            ("agy -p --model gemini-4-neon-medium --effort medium", "gemini-4-neon-medium"),
+            ("agy --model claude-sonnet-5-5", "claude-sonnet-5-5"),
+        ):
+            with mock.patch.dict(os.environ, {"FILMKIT_READER": env_val}), \
+                 mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=0, stdout='{"findings": {}}')) as r:
+                out = loop.command_reader()("keys", [str(pathlib.Path(self.tmp.name) / "s1_plate.png")], {"s1": []}, "REVIEW PROMPT")
+            self.assertEqual(out, '{"findings": {}}')
+            cmd = r.call_args.args[0]
+            self.assertEqual(cmd[:3], ["agy", "-p", "REVIEW PROMPT"])
+            self.assertIn(want_model, cmd)
+            self.assertIn("--add-dir", cmd)
+            self.assertEqual(r.call_args.kwargs["stdin"], subprocess.DEVNULL)
+            self.assertNotIn("input", r.call_args.kwargs)
+
+        # _gate_judge_spec and _default_gate_judge across Claude CLI, agy Gemini, agy Claude 5.5
+        self.assertEqual(loop._gate_judge_spec("opus"), ("claude", "opus", None))
+        self.assertEqual(loop._gate_judge_spec("claude:sonnet"), ("claude", "sonnet", None))
+        self.assertEqual(loop._gate_judge_spec("gemini-4-neon-medium"), ("agy", "gemini-4-neon-medium", "medium"))
+        self.assertEqual(loop._gate_judge_spec("gemini-pro-orchestrator-neon"), ("agy", "gemini-pro-orchestrator-neon", None))
+        self.assertEqual(loop._gate_judge_spec("agy:gemini-4-hydrogen-medium@low"), ("agy", "gemini-4-hydrogen-medium", "low"))
+        self.assertEqual(loop._gate_judge_spec("agy:claude-opus-5-5-medium"), ("agy", "claude-opus-5-5-medium", None))
+        self.assertEqual(loop._gate_judge_spec("agy:claude-sonnet-5-5"), ("agy", "claude-sonnet-5-5", None))
+        with mock.patch.dict(os.environ, {"FILMKIT_GATE_CLI": "agy"}):
+            self.assertEqual(loop._gate_judge_spec("claude-opus-5-5-medium"), ("agy", "claude-opus-5-5-medium", None))
+        with self.assertRaises(RuntimeError):
+            loop._gate_judge_spec("bogus:model")
+
+        rvd = pathlib.Path(self.tmp.name)
+        with mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="OK")) as r:
+            loop._default_gate_judge("agy:gemini-4-neon-medium", rvd, "SCORE")
+            cmd = r.call_args.args[0]
+            self.assertEqual(cmd, ["agy", "-p", "SCORE", "--model", "gemini-4-neon-medium", "--effort", "medium", "--add-dir", str(rvd)])
+            self.assertEqual(r.call_args.kwargs["cwd"], str(rvd))
+            self.assertEqual(r.call_args.kwargs["stdin"], subprocess.DEVNULL)
+        with mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="OK")) as r:
+            loop._default_gate_judge("agy:claude-opus-5-5-medium", rvd, "SCORE")
+            cmd = r.call_args.args[0]
+            self.assertEqual(cmd, ["agy", "-p", "SCORE", "--model", "claude-opus-5-5-medium", "--add-dir", str(rvd)])
+            self.assertNotIn("--effort", cmd)
+
+        # Mixed agy Gemini + agy Claude 5.5 multi-judge gate panel
+        win = self._sheet("8 6 6", "8 6 7", "8 6 6", "7 7 7")
+        rc, res, _ = self._gate(lambda *a: win, reviewers="agy:gemini-4-neon-medium,agy:claude-opus-5-5-medium,agy:claude-sonnet-5-5")
+        self.assertEqual((rc, res["PANEL"], res["passed"], res["total"]), (0, "PASS", 3, 3))

@@ -2,7 +2,7 @@
 hero = real motion worth a paid clip or a best-of-k key; simple = code-animated subject or props over a plate;
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
-import json, re, sys
+import inspect, json, re, sys
 from .lint import ZOOM, TRAVEL
 
 TIERS = ["still", "simple", "hero"]
@@ -36,7 +36,7 @@ def pick(p, i):
 def _fill(p, s):
     """Fill only what the shot left out. Returns True if anything changed."""
     t, w, was = s["tier"], _w(p), json.dumps(s, sort_keys=True)
-    s.setdefault("k", KEYS[t])
+    if KEYS[t] > 1: s.setdefault("k", KEYS[t])
     if t == "still": s.setdefault("fx", ["motes"])
     c = s.get("camera"); sec = s.get("seconds") or 0
     if c is None and t == "still": s["camera"] = c = {"move": "push"}
@@ -64,7 +64,8 @@ def escalate(p, shot_id, why="review failed"):
     t = s["tier"]
     if t == "hero": return t
     s["tier"] = TIERS[TIERS.index(t) + 1]; s["tier_why"] = f"{t} -> {s['tier']}: {why}"
-    s["k"] = KEYS[s["tier"]]; _fill(p, s)
+    if KEYS[s["tier"]] > 1: s["k"] = KEYS[s["tier"]]
+    _fill(p, s)
     return s["tier"]
 
 def _usd(p, shot):
@@ -73,7 +74,7 @@ def _usd(p, shot):
     from .gen import route
     ip = route.pick("image", 4.5)["cost"]; usd = len([j for j in estimate.key_jobs(p, {shot["id"]})]) * ip
     if shot.get("clip"):
-        usd += route.clip_plan(shot)[2]
+        usd += (route.clip_plan(shot, p) if len(inspect.signature(route.clip_plan).parameters) >= 2 else route.clip_plan(shot))[2]
     return usd
 
 def cost_table(p):

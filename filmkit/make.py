@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, json, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, timeline, tier
 from .lint import lint
@@ -81,48 +81,138 @@ def probe(path, what, *x):
 
 CLOTHES = {"dress", "boots", "jeans", "glasses", "pants", "shorts", "trousers", "socks", "shoes", "gloves", "pajamas", "clothes", "overalls", "slippers", "sandals", "leggings", "tights", "dungarees"}
 def strip_dress(c, who):
-    """"the boy in the red coat waves" -> "the boy waves": a character's "in the <clothes>" runs up to its verb (a word in -s/-ed/-ing)."""
+    """"the boy in the red coat waves" -> "the boy waves": a character's "in the <clothes>" runs up to its verb (a word in -s/-ed/-ing) or a place preposition."""
     w = c.split(); out = []; i = 0
     while i < len(w):
         out.append(w[i])
         if re.sub(r"\W", "", w[i].lower()) in who and i + 2 < len(w) and w[i + 1].lower() == "in" and w[i + 2].lower() in ("the", "a", "an"):
             j = i + 3
-            while j < len(w) and j < i + 6 and not (re.search(r"[a-z]{2,}(?:s|ed|ing)\W*$", w[j]) and re.sub(r"\W", "", w[j].lower()) not in CLOTHES): j += 1
+            while j < len(w) and j < i + 6 and not (re.search(r"[a-z]{2,}(?:s|ed|ing)\W*$", w[j]) and re.sub(r"\W", "", w[j].lower()) not in CLOTHES) and not re.fullmatch(PLACE, w[j].strip(".,!?"), re.I): j += 1
             i = j; continue
         i += 1
     return " ".join(out)
 
+PLACE = r"(?<!-)\b(?:up into|up|down|along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|where)\b(?!-)"
+OBJ_VERB = re.compile(r"(?i)\b(?:holds?|holding|lifts?|lifting|raises?|raising|flicks?|flicking|pedals?|pedalling|pedaling|rides?|riding|rings?|ringing|catches?|catching|cups?|cupping|carries?|carrying)\b")
+IN_HAND = re.compile(r"(?i)\b(?:in|on)\s+(?:her|his|their|my)\s+(?:open\s+)?(?:hands?|palms?|fingers?|arms?)\b")
+TIME_GROUPS = {
+    "day": r"(?:all\s+)?(?:at\s+(?:noon|midday|daytime)|in\s+(?:daylight|the\s+(?:morning|afternoon)|(?:summer\s+)?noon\s+light)|(?:summer\s+)?noon\s+light)",
+    "dusk": r"(?:at\s+(?:dusk|sunset|twilight|evening)|in\s+the\s+evening)",
+    "night": r"(?:at\s+(?:night|midnight))",
+    "dawn": r"(?:at\s+(?:dawn|sunrise))",
+}
+TIME_ANY = re.compile(r"(?i)\b(?:" + "|".join(TIME_GROUPS.values()) + r")\b")
+_LT_GROUP = {"day": "day", "noon": "day", "midday": "day", "morning": "day", "afternoon": "day",
+             "dusk": "dusk", "sunset": "dusk", "evening": "dusk", "twilight": "dusk",
+             "night": "night", "midnight": "night", "dawn": "dawn", "sunrise": "dawn"}
+def _time_group(lt):
+    m = re.search(r"(?i)\b(" + "|".join(_LT_GROUP) + r")\b", lt or "")
+    return _LT_GROUP[m[1].lower()] if m else None
+
+def strip_time(text, lt=""):
+    """Remove time-of-day clauses that conflict with `lt` (e.g. 'at noon' on a dusk shot)."""
+    grp = _time_group(lt)
+    if not grp or not text: return text
+    rx = r"(?i)\b(?:" + "|".join(v for k, v in TIME_GROUPS.items() if k != grp) + r")\b"
+    out = re.sub(rx, "", text)
+    out = re.sub(r"\s+([,;:.!?])", r"\1", out)
+    out = re.sub(r"\s{2,}", " ", out)
+    out = re.sub(r"(?:^[,;]\s*|\s*[,;]\s*$)", "", out)
+    return out.strip()
+
+def _mask_obj(c):
+    """Protect phrasal 'holds up' and 'in her hand' from being split by PLACE (word-char joiner prevents \\b match)."""
+    c = re.sub(r"(?i)\b(holds?|holding|lifts?|lifting|raises?|raising)\s+up\b", lambda m: m[1] + "__FK__up", c)
+    return IN_HAND.sub(lambda m: m[0].replace(" ", "__FK__"), c)
+
+_OBJ_STOP = {"the", "a", "an", "her", "his", "their", "my", "its", "this", "that", "up", "in", "on", "of", "with", "small", "tiny", "big", "large", "shiny", "old", "new", "white", "blue", "red", "brown", "brass", "paper", "origami", "rectangular", "whole", "hand"}
+def _obj_nouns(c):
+    """Head noun(s) of ridden/held direct objects in a character clause, so sibling clauses about those objects leave empty plates."""
+    m = OBJ_VERB.search(c)
+    if not m:
+        m2 = re.search(r"(?i)\bon\s+(?:her|his|their)\s+([a-z][a-z-]+)", c)
+        return {m2[1].lower()} if m2 else set()
+    rest = _mask_obj(c[m.start():])[len(m[0]):]
+    tail = re.split(PLACE, rest, maxsplit=1)[0]
+    ws = [re.sub(r"[^a-z]", "", x.lower()) for x in tail.split() if "__FK__" not in x]
+    ws = [w for w in ws if len(w) >= 3 and w not in _OBJ_STOP]
+    return {ws[-1]} if ws else set()
+
 PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
-def setting_of(beat, char):
-    """The beat without its character clauses: plates are empty, and a plate prompt naming the character paints it in."""
+def setting_of(beat, char, lt=""):
+    """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
     who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
+    raw_chunks = [x.strip() for x in re.split(r",|;", beat) if x.strip()]
+    obj_nouns = set()
+    for ch in raw_chunks:
+        for sub in re.split(r"\band\b", ch):
+            if who & set(re.findall(r"[a-z]+", sub.lower())):
+                obj_nouns |= _obj_nouns(strip_dress(sub, who))
     def clause(c):   # the character's clause keeps only its place ("the boy runs up the path" -> "up the path"): no orphaned verb
+        if obj_nouns and not MUST.search(c):
+            cwords = set(re.findall(r"[a-z]+", c.lower()))
+            if obj_nouns & cwords and not (who & cwords): return ""
+            if re.match(r"(?i)^\s*it\b", c): return ""   # "it folds into a tiny paper bird..." describes the held object
         if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w))
         c = strip_dress(c, who)
+        if (m := OBJ_VERB.search(c)):
+            rest = _mask_obj(c[m.start():])[len(m[0]):]
+            pm = re.search(PLACE, rest, re.I)
+            if not pm: return ""
+            c = rest[pm.start():].replace("__FK__", " ")
+            return " ".join(w for w in c.split() if not isw(w))
         w = c.split(); k = max(i for i, x in enumerate(w) if isw(x))
         c = " ".join(w[k + 2:]) if not re.match(PLACE, w[k + 1] if k + 1 < len(w) else "", re.I) else " ".join(w[k + 1:])   # drop "sniffs", keep what it acts on
         return " ".join(w for w in c.split() if not isw(w))
-    cl = [clause(c) for c in re.split(r",|;|\band\b", beat) if not re.match(r"\s*(?:holding|carrying|wearing)\b", c)]
-    return ", ".join(c for c in cl if len(c.split()) >= 3)   # a clause that was mostly the character goes
+    cl = []
+    for ch in raw_chunks:
+        if obj_nouns and not MUST.search(ch) and (obj_nouns & set(re.findall(r"[a-z]+", ch.lower()))) and not (who & set(re.findall(r"[a-z]+", ch.lower()))):
+            continue
+        subs = re.split(r"\band\b", ch) if (who & set(re.findall(r"[a-z]+", ch.lower())) or re.search(r"\b(?:is|are|was|were|has|have|\w+(?:s|ed|ing))\b", ch.lower())) else [ch]
+        for c in subs:
+            if not re.match(r"\s*(?:holding|carrying|wearing)\b", c):
+                res = strip_time(clause(c), lt) if lt else clause(c)
+                if len(res.split()) >= 3: cl.append(res)
+    return ", ".join(cl)   # a clause that was mostly the character goes
 
-PLACE = r"\b(?:up|down|along|at|in|on|onto|over|across|into|through|beside|by|near|under|past|towards?|from|up into|where)\b"
 NOT_ADV = {"lily", "belly", "family", "jelly", "holly", "bully", "rally", "ally", "butterfly", "july", "molly", "polly", "sally", "emily", "reply", "supply", "fly", "ugly"}
 ADV = {"alone", "together", "there", "here", "just", "still", "again"}
 def pose_of(beat, char):
     """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
     who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]))
-    c = next((c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))), "")
-    act = " ".join(w for w in re.split(PLACE, strip_dress(c, who), maxsplit=1)[0].split() if w.lower().strip(".,!?") not in who | {"a", "an", "the"})
-    act = " ".join(w for w in act.split() if w.lower().strip(".,!?") not in ADV)   # "the boy alone on the hill" -> no verb
-    act = " ".join(w for w in act.split() if not (re.search(r"ly\W*$", w) and re.sub(r"\W", "", w.lower()) not in NOT_ADV))   # "the boy sadly" -> no verb
-    return act.strip() or "standing"
+    isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who
+    cands = [c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))]
+    c = next((x for x in cands if OBJ_VERB.search(x)), cands[0] if cands else "")
+    c = TIME_ANY.sub("", strip_dress(c, who)).strip()
+    mc = _mask_obj(c) if OBJ_VERB.search(c) else IN_HAND.sub(lambda m: m[0].replace(" ", "__FK__"), c)
+    parts = re.split(PLACE, mc, maxsplit=1)
+    def clean(seg):
+        out = []
+        for w in seg.split():
+            if "__FK__" in w: out.append(w.replace("__FK__", " "))
+            elif not isw(w) and w.lower().strip(".,!?") not in {"a", "an", "the"}: out.append(w)
+        act = " ".join(out)
+        act = " ".join(w for w in act.split() if w.lower().strip(".,!?") not in ADV)   # "the boy alone on the hill" -> no verb
+        return " ".join(w for w in act.split() if not (re.search(r"ly\W*$", w) and re.sub(r"\W", "", w.lower()) not in NOT_ADV)).strip()
+    act = clean(parts[0])
+    if not act and len(parts) > 1:
+        m = re.search(r"\b([a-z]{2,}(?:s|ed|ing))\b", parts[1])
+        if m and m[1].lower() not in CLOTHES | {"this", "his", "hers", "its", "as", "is", "was", "has"}:
+            act = clean(re.split(PLACE, parts[1][m.start():], maxsplit=1)[0])
+    return act or "standing"
+
+def _clip_plan(s, p=None):
+    return route.clip_plan(s, p) if p is not None and len(inspect.signature(route.clip_plan).parameters) >= 2 else route.clip_plan(s)
+
+def _pick_questions(tag, shot, p=None):
+    return pick.questions_for(tag, shot, p) if p is not None and len(inspect.signature(pick.questions_for).parameters) >= 3 else pick.questions_for(tag, shot)
 
 def caps_of(line):
     """Header `caps: total 4, video 3, renders 3` over the defaults; a malformed pair is an error, not a silent default."""
-    c = {"total": 1.0, "video": 0.42, "renders": 2}
+    c = {"total": 2.0, "video": 1.8, "renders": 2}
     for part in filter(None, (x.strip() for x in (line or "").split(","))):
         m = re.fullmatch(r"(total|video|renders)\s*[:=]?\s*\$?(\d+(?:\.\d+)?)", part, re.I)
         if not m: raise ValueError(f"brief: caps `{part}` is not `total N`, `video N` or `renders N`")
@@ -178,8 +268,8 @@ def parse_brief(text):
         prev = cast or prev
         cdesc = chars[cast[0]] if cast else char
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9)); where = setting_of(b0, cdesc); pose = pose_of(b0, cdesc)
-        for c in cast[1:]: where = setting_of(where, chars[c]) or where   # every cast member leaves the empty plate
+        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(b0); where = setting_of(b0, cdesc, lt); pose = pose_of(b0, cdesc)
+        for c in cast[1:]: where = setting_of(where, chars[c], lt) or where   # every cast member leaves the empty plate
         cid = cast[0] if cast else hn
         act = bool(cm and char and (cm[1].lower() == "act" or (cid and re.search(rf"(?i)\b{cid}\b", b0) and re.search(rf"(?i)\b{cid}\b|\b(?:he|she|they|his|her)\b", cm[2]))))   # she must be the beat's actor   # a clip that shows the character is a cast clip: keyframe with her, no sprite
         who = bool(char) and (not act) and ((len(chars) > 1 and bool(cast)) or (len(chars) <= 1 and (not named_somewhere or bool(re.search(rf"(?i)\b{hn}\b", b0)) or (bool(re.search(rf"(?i)\b(?:{'|'.join(PRON)})\b", b0)) and not re.search(rf"(?i)\b{PEOPLE}\b", b0)))))   # several characters: a shot naming none has no figure
@@ -191,12 +281,13 @@ def parse_brief(text):
         if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"\d*\.?\d+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
         base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
-        lt, ms = lighting(b0), must_show(b0, " ".join(chars.values()) or char or "")
+        bref = strip_time(base, lt) if lt else base       # drop conflicting time-of-day (e.g. "at noon") from base on a dusk shot
+        ms = must_show(b0, " ".join(chars.values()) or char or "")
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
-                 + (f"{where}; same place{'' if lt else ' and light'} as: {base}" if where and where != base else base)
+                 + (f"{where}; same place{'' if lt else ' and light'} as: {bref}" if where and where != bref else bref)
 )   # must_show and lighting join the prompt in estimate.key_jobs
         cw = "" if len(set(where.lower().split()) & set(pose.lower().split())) > len(where.split()) / 2 else where   # where = the action, not a place
-        if act: plate = f"{fr} view: {cw or base}; {cdesc}, {pose}; same place{'' if lt else ' and light'} as: {base}"   # a keyframe WITH the character
+        if act: plate = f"{fr} view: {cw or bref}; {cdesc}, {pose}; same place{'' if lt else ' and light'} as: {bref}"   # a keyframe WITH the character
         elif cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
             f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
         occ = None if cm else blocking._near(blocking.asserted(b0))
@@ -262,7 +353,7 @@ def check_plan(p):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
-    cost = sum(route.clip_plan(s)[2] for s in sh if s.get("clip"))
+    cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
     if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}")
     return e
 
@@ -288,7 +379,7 @@ def snap_clips(p):
         if not c or not isinstance(c, dict): continue
         if c.get("seconds") is not None and not num(c["seconds"]):
             continue
-        _, secs, _ = route.clip_plan(s)
+        _, secs, _ = _clip_plan(s, p)
         if c.get("seconds") != secs: c["seconds"] = secs; ch = True
         if c.get("trim") is not None:
             tr = c["trim"]
@@ -331,7 +422,7 @@ def s_plan(f, p, o):
         tag = f"{s['id']}_clip"
         if not s.get("clip") or tag not in m["clips"] or not isinstance(m["clips"][tag], dict): continue
         entry = m["clips"][tag]
-        _, secs, _ = route.clip_plan(s)
+        _, secs, _ = _clip_plan(s, p)
         to = entry.get("to")
         num_to = isinstance(to, (int, float)) and not isinstance(to, bool)
         if (num_to and to > secs - 1e-6) or (entry.get("from") == 0 and num_to):
@@ -364,7 +455,8 @@ def gait_cycle(gen, f, g, p):
         sh = art / f"{tag}.png"
         if not sh.exists():
             pr = gait_prompt(g, p, tag.endswith("2")); rf = [char] if char.exists() else []
-            gen.image(tag, pr, refs=rf, size="16:9"); stale.stamp(sh, stale.input_key(pr, rf, "16:9"))
+            mdl = estimate.image_model(p, tag); kw = {"model": mdl} if mdl else {}
+            gen.image(tag, pr, refs=rf, size="16:9", **kw); stale.stamp(sh, stale.input_key(pr, rf, "16:9", mdl), mdl)
         bad = ([] if on_key(sh) >= .4 else ["not on magenta"]) + cells.grid_ok(sh, 4, 2)
         if not bad: break
         msgs.append(f"{sh.name}: " + ", ".join(bad))
@@ -383,13 +475,14 @@ def s_keys(f, p, o):
     STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"
     cdesc = {t: v for _, v, t in estimate.chars(p)}
     for ct in estimate.needs_chars(p, shots):   # one sheet per character the kept shots draw: art/char.png (default), art/char_<id>.png
-        cpng = art / f"{ct}.png"; cp = SPRITE + f"{cdesc[ct]}, full body, side view"; ck = stale.input_key(cp, [], "1:1"); st = stale.state(cpng, ck)
+        cpng = art / f"{ct}.png"; cp = SPRITE + f"{cdesc[ct]}, full body, side view"; mdl = estimate.image_model(p, ct); kw = {"model": mdl} if mdl else {}
+        ck = stale.input_key(cp, [], "1:1", mdl); st = stale.state(cpng, ck)
         if st == "stale" and not redo: return False, STALE.format(ct)
         if st == "stale": stale.archive(cpng, "inputs changed")
-        if st != "fresh": gen.image(ct, cp, size="1:1"); stale.stamp(cpng, ck)
+        if st != "fresh": gen.image(ct, cp, size="1:1", **kw); stale.stamp(cpng, ck, mdl)
     gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
     for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject") and (not shots or s["id"] in shots)} & set(PACE)) if p.get("character") else []:
-        sh = art / f"gait_{g}_sheet.png"; gk = stale.input_key(gait_prompt(g, p), [char], "16:9")
+        gtag = f"gait_{g}_sheet"; sh = art / f"{gtag}.png"; gk = stale.input_key(gait_prompt(g, p), [char], "16:9", estimate.image_model(p, gtag))
         if stale.state(sh, gk) == "stale":
             if not redo: gerrs.append(STALE.format(sh.stem)); continue
             stale.archive(sh, "inputs changed", extra=[art / "gait_{}_sheet2.png".format(g)]); m["cycles"].pop(f"gait_{g}", None)
@@ -412,10 +505,10 @@ def s_keys(f, p, o):
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
         shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
-            if judged: pick.best_of(gen, tag, fp, K, pick.questions_for(tag, shot), refs=refs, size=size, **kw)
+            if judged: pick.best_of(gen, tag, fp, K, _pick_questions(tag, shot, p), refs=refs, size=size, **kw)
             else: gen.image(tag, fp, refs=refs, size=size, **kw)
             stale.stamp(png, k, mdl); return print(f"  [keys] {tag} done", flush=True)
-        raw = pick.best_of(gen, tag + "_raw", fp, K, pick.questions_for(tag, shot), refs=refs, size=size, **kw) if judged else gen.image(tag + "_raw", fp, refs=refs, size=size, **kw)
+        raw = pick.best_of(gen, tag + "_raw", fp, K, _pick_questions(tag, shot, p), refs=refs, size=size, **kw) if judged else gen.image(tag + "_raw", fp, refs=refs, size=size, **kw)
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
@@ -457,7 +550,7 @@ def s_clips(f, p, o):
     for idx, s in enumerate(p["shots"]):
         if not (s.get("clip") and (not shots or s["id"] in shots)): continue
         tag, plate = f"{s['id']}_clip", f / "art" / f"{s['id']}_{'cast' if s['clip'].get('cast') else 'plate'}.png"; dest = f / "art" / f"{tag}.mp4"
-        model, secs, usd = route.clip_plan(s)      # the model's allowed length covering the shot, priced by the same call as `--dry`
+        model, secs, usd = _clip_plan(s, p)      # the model's allowed length covering the shot, priced by the same call as `--dry`
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
@@ -545,11 +638,13 @@ def s_review(f, p, o):
           for s in tl["shots"]]
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
-    def bad(s):   # a planned light change excuses a palette jump only toward the planned light, and not wildly
+    def bad(s):   # a planned light change (e.g. day<->dusk) excuses palette/highlight shifts when luma does not move the wrong way
         i = tl["shots"].index(s); a, b = lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"])
         if a == b: return True
         d = {k: st[i][k] - st[i - 1][k] for k in L}; o = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
-        return any(abs(d[k]) > 2 * L[k] for k in L) or (a in o and b in o and o[a] != o[b] and abs(d["luma"]) > L["luma"] and (d["luma"] < 0) != (o[b] < o[a]))
+        if a in o and b in o and o[a] != o[b]:
+            return abs(d["luma"]) > L["luma"] and (d["luma"] < 0) != (o[b] < o[a])
+        return any(abs(d[k]) > 2 * L[k] for k in L)
     hard = [s["id"] for s in jumps if s["in"]["type"] == "cut" and bad(s)]
     soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
     chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
@@ -583,6 +678,8 @@ def s_report(f, p, o):
     L += [f"- {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} {n}: {x}" for n, ok, x in chk]
     un = pick.unresolved(f / "art")
     if un: L += ["", "## Needs your eyes", *[f"- {t}: {r} (review/picks.jpg)" for t, r in un]]
+    ext = estimate.external_refs(f, p) if hasattr(estimate, "external_refs") else []
+    if ext: L += ["", "## External art", *[f"- {sid}: {path}" for sid, path in ext]]
     L += ["", "## Files", "- out/final.mp4, out/final_720p.mp4, out/poster.jpg",
           "- review/strip.jpg, review/sheet.jpg, review/keys.jpg", "", "## Open questions"]
     L += [f"- {n}: {x}. Look at review/strip.jpg around it." for n, ok, x in chk if ok is False]
