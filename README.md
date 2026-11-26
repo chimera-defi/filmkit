@@ -118,6 +118,7 @@ outlines come from Natural Earth 1:110m and are approximate, so cite your facts 
 | [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
+| [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
 
 Everything else in `docs/` is evidence behind those pages: cold-start runs, review rows, friction status, parity proofs.

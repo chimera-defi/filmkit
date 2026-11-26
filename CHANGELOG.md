@@ -2,6 +2,10 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## Unreleased
+
+- `docs/TOOLS.md`: a guide to 12 outside tools (three.js, Blender, Bullet, ffmpeg and others) with licence, fit and a verdict each; docs only.
+
 ## v0.8.2 ChatGPT worker stops on a browser permission error (2026-11-25)
 
 - When `select_browser` returns an error such as "Claude in Chrome requires permission", the worker prints

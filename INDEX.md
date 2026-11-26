@@ -37,6 +37,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 ## Single images
 
 Which route for which job, with cost and speed: [docs/IMAGE_TOOLS.md](docs/IMAGE_TOOLS.md).
+Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOLS.md](docs/TOOLS.md).
 
 | problem | use |
 |---|---|
