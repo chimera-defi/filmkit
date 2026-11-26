@@ -32,7 +32,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="blind", description=__doc__.split("\n")[0])
     p.add_argument("spec"); p.add_argument("--out", required=True)
     p.add_argument("--reviewers", required=True); p.add_argument("--seed", type=int, default=11)
-    o = p.parse_args(argv); spec = json.load(open(o.spec)); names = list(spec["cuts"]); tiles = spec.get("tiles", {})
+    o = p.parse_args(argv)
+    with open(o.spec) as fh: spec = json.load(fh)
+    names = list(spec["cuts"]); tiles = spec.get("tiles", {})
     dflt = {"fps": 4, "cols": 8, "w": 320}; key, used = {}, set()
     for rv in o.reviewers.split(","):
         rng = random.Random(f"{o.seed}:{rv}"); perm = names[:]
@@ -55,10 +57,10 @@ def main(argv=None):
         if r: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"],
                                                       "w": tiles.get("_film", dflt)["w"]},
                    os.path.join(d, "ref.jpg")); files.append("ref.jpg: the reference film, whole duration")
-        open(os.path.join(d, "README.txt"), "w").write(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n"
-                                                              + "\n".join(files) + "\n")
+        with open(os.path.join(d, "README.txt"), "w") as fh:
+            fh.write(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n" + "\n".join(files) + "\n")
         print(rv, "->", len(files), "files")
-    json.dump(key, open(os.path.join(o.out, "KEY.json"), "w"), indent=1)
+    with open(os.path.join(o.out, "KEY.json"), "w") as fh: json.dump(key, fh, indent=1)
     return 0
 
 if __name__ == "__main__": sys.exit(main())

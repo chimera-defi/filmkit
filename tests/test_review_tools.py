@@ -1,7 +1,8 @@
 """Synthetic tests for review/pops, continuity, cues (ffmpeg + numpy, temp dir)."""
-import json, subprocess, tempfile, unittest, pathlib, wave
+import json, os, subprocess, tempfile, unittest, pathlib, warnings, wave
 import numpy as np
-from filmkit.review import pops, continuity, cues
+from filmkit.gen import gen
+from filmkit.review import blind, continuity, cues, pops
 
 def write_video(path, frames, fps=30):
     h, w = frames[0].shape[:2]
@@ -17,6 +18,10 @@ def moving(n, color, jump=None, w=192, h=108):
         x = 2 * i + (60 if jump == i else 0); f[40:70, x:x + 20] = 255
         out.append(f)
     return out
+
+def solid(n, color, w=192, h=108):
+    f = np.empty((h, w, 3), np.uint8); f[:] = color
+    return [f.copy() for _ in range(n)]
 
 class Tools(unittest.TestCase):
     def setUp(self):
@@ -39,9 +44,33 @@ class Tools(unittest.TestCase):
             **{"in": {"type": "cut"}})])
         j = self.d / "o.json"
         continuity.main([str(self.d / "c.mp4"), "--timeline", t, "--json", str(j)])
-        self.assertTrue(json.load(open(j))[1]["flags"])
+        self.assertTrue(json.loads(j.read_text())[1]["flags"])
         continuity.main([str(self.d / "c.mp4"), "--timeline", t, "--allow", "two", "--json", str(j)])
-        self.assertEqual(json.load(open(j))[1]["flags"], [])
+        self.assertEqual(json.loads(j.read_text())[1]["flags"], [])
+
+    def test_continuity_calibrated_thresholds(self):
+        # Moderate same-lighting cut (cool sky -> sunlit warm meadow: dluma/dblack/dwhite ~0.11, db ~21-22, which
+        # previously tripped the old 0.10/20 limits) must NOT trip, while genuine luma/black/color-cast jumps still flag.
+        v = self.d / "cal.mp4"
+        frames = (
+            solid(30, (115, 148, 162))    # s1: cool noon cyan
+            + solid(30, (158, 174, 150))  # s2: warm sunlit path (same-lighting shift within calibrated LIM)
+            + solid(30, (25, 28, 32))     # s3: crushed dark black/luma jump (must flag luma, black, white)
+            + solid(30, (210, 80, 130))   # s4: harsh magenta cast jump (must flag a, luma, sat, black, white)
+        )
+        write_video(v, frames)
+        t = self.tl([
+            dict(id="s1", start=0, end=1, **{"in": {"type": "cut"}}),
+            dict(id="s2", start=1, end=2, **{"in": {"type": "cut"}}),
+            dict(id="s3", start=2, end=3, **{"in": {"type": "cut"}}),
+            dict(id="s4", start=3, end=4, **{"in": {"type": "cut"}}),
+        ])
+        j = self.d / "cal.json"
+        continuity.main([str(v), "--timeline", t, "--json", str(j)])
+        rows = json.loads(j.read_text())
+        self.assertEqual(rows[1]["flags"], [], rows[1])
+        self.assertTrue({"luma", "black", "white"}.issubset(set(rows[2]["flags"])), rows[2])
+        self.assertTrue({"luma", "a", "black", "white"}.issubset(set(rows[3]["flags"])), rows[3])
 
     def test_continuity_skips_fade_dissolve_and_end_fade_tails(self):
         # Painted watercolour-like bright palette: 0.6s fade-in, 0.6s dissolve-in from dark, 0.8s end_fade
@@ -80,8 +109,30 @@ class Tools(unittest.TestCase):
         )
         j = self.d / "fade_out.json"
         continuity.main([str(v), "--timeline", t, "--json", str(j)])
-        rows = json.load(open(j))
+        rows = json.loads(j.read_text())
         self.assertEqual([r["flags"] for r in rows], [[], [], []])
+
+    def test_no_resource_warnings_in_gen_continuity_blind(self):
+        # Verify unclosed-file ResourceWarnings are gone in gen.total_cost, continuity.main, and blind.main.
+        log = self.d / "cost.log"
+        log.write_text("k1\tgpt-image-2\t0.0085\tdone\nk2\tveo3.1-fast\t0.60\tdone\n")
+        v = self.d / "rw.mp4"
+        write_video(v, solid(30, (100, 110, 120)) + solid(30, (100, 110, 120)))
+        t = self.tl([dict(id="a", start=0, end=1, **{"in": {"type": "cut"}}), dict(id="b", start=1, end=2, **{"in": {"type": "cut"}})])
+        crops = self.d / "crops.json"; crops.write_text(json.dumps({"c": [[0.2, 0, 0, 400, 400], [1.2, 0, 0, 400, 400]]}))
+        spec = self.d / "spec.json"
+        spec.write_text(json.dumps({
+            "cuts": {"c1": {"video": str(v), "beats": {"b1": [0, 1]}, "cuts": [1.0]}, "c2": {"video": str(v), "beats": {"b1": [0, 1]}, "cuts": [1.0]}},
+            "tiles": {"b1": {"fps": 2, "cols": 2, "w": 80}},
+        }))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            self.assertAlmostEqual(gen.total_cost(str(log)), 0.6085, places=4)
+            continuity.main([str(v), "--timeline", t, "--json", str(self.d / "rw.json"), "--crops", str(crops), "--sheet", str(self.d / "sh.jpg")])
+            self.assertEqual(blind.main([str(spec), "--out", str(self.d / "blind"), "--reviewers", "r1,r2"]), 0)
+        rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+        self.assertEqual(rw, [], [f"{w.filename}:{w.lineno}: {w.message}" for w in rw])
+        self.assertTrue(os.path.exists(self.d / "blind" / "KEY.json"))
 
     def test_cues_offsets(self):
         sr = 16000; x = np.zeros(sr * 3, np.float32); x += np.random.default_rng(0).normal(0, 1e-4,

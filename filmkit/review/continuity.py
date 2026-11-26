@@ -10,7 +10,10 @@ import sys, json, argparse, subprocess, io
 import numpy as np
 from .pops import probe
 
-LIM = dict(luma=0.10, sat=0.15, a=8.0, b=20.0, black=0.10, white=0.10)  # abs deltas; ~ ref.mp4 own shot-to-shot spread
+# Abs shot-to-shot deltas; calibrated on shipped ghibli-cut12/out/out_cut14.mp4 (0/11 same-lighting cuts flagged;
+# planned day->dusk duskboy flags until --allow), kit-oneshot4/film/out/film.mp4 (real color/black/luma jumps s5/s7/s10
+# still caught; borderline s8 black -0.104 cleared), and ghibli-ref/dl/ref.mp4.
+LIM = dict(luma=0.14, sat=0.20, a=10.0, b=24.0, black=0.15, white=0.15)
 
 def lab(rgb):
     c = rgb / 255.0
@@ -116,8 +119,11 @@ def main(argv=None):
         nflag += bool(fl); res.append(dict(shot=i, **s, flags=fl))
         print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
               f"{s['black']:.2f} {s['white']:.2f}  | {line}")
-    if a.json: json.dump(res, open(a.json, "w"), indent=1)
-    if a.crops and a.sheet: sheet(a.video, json.load(open(a.crops)), a.sheet, de=a.de); print("sheet", a.sheet)
+    if a.json:
+        with open(a.json, "w") as fh: json.dump(res, fh, indent=1)
+    if a.crops and a.sheet:
+        with open(a.crops) as fh: crops = json.load(fh)
+        sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)
     return 0
 
 if __name__ == "__main__": sys.exit(main())

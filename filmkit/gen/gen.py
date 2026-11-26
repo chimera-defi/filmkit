@@ -47,11 +47,12 @@ class ApiMart(Provider):
         except Exception: raise Refused("submit failed: " + self._red(str(r)[:300]))
     def submit_image(self, model, prompt, refs, size):
         body = {"model": model, "prompt": prompt, "size": size, "n": 1}
-        if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode() for p in refs]
+        if refs: body["image_urls"] = ["data:image/jpeg;base64," + base64.b64encode(pathlib.Path(p).read_bytes()).decode() for p in refs]
         return self._post("/v1/images/generations", body)
     def submit_video(self, model, prompt, image, seconds):
-        up = requests.post(self.base + "/v1/uploads/images", headers={"Authorization": self.h["Authorization"]},
-                           files={"file": (pathlib.Path(image).name, open(image, "rb"), "image/jpeg")}, timeout=120).json()["url"]
+        with open(image, "rb") as fh:
+            up = requests.post(self.base + "/v1/uploads/images", headers={"Authorization": self.h["Authorization"]},
+                               files={"file": (pathlib.Path(image).name, fh, "image/jpeg")}, timeout=120).json()["url"]
         return self._post("/v1/videos/generations", {"model": model, "prompt": prompt, "duration": seconds, "image_urls": [up]})
     def poll(self, tid):
         resp = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60)
@@ -235,7 +236,8 @@ def video_cost(log="cost.log"):
 
 def total_cost(log="cost.log"):
     s = 0.0
-    for line in open(log):
-        try: s += float(line.split("\t")[2])
-        except (IndexError, ValueError): pass
+    with open(log) as fh:
+        for line in fh:
+            try: s += float(line.split("\t")[2])
+            except (IndexError, ValueError): pass
     return s

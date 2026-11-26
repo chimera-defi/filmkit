@@ -1,0 +1,161 @@
+"""Google Flow video clips in your signed-in Chrome, driven by ONE cheap worker per batch (claude -p --chrome, haiku, effort low).
+python3 -m filmkit.gen.flow REQUESTS --out DIR [--project URL] [--model MODEL] [--aspect 16:9] [--credit-cap N] [--dry]
+REQUESTS: line 1 is the style/camera header sent with every request; then one 'name: prompt' per line, optionally ending in
+'[frame /abs/start.png]' or '[frame /abs/start.png /abs/end.png]' for Frames-to-Video (omit for Text-to-Video). '#' lines
+are comments. file_upload only works when Chrome and the frame files are on the same machine (on a remote Linux host driving
+Mac Chrome, paths must be on the Mac or staged there first).
+Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any STOP/FAIL/CREDITS lines from the worker).
+Recipe: recipes/google-flow.md."""
+import argparse, os, pathlib, re, shutil, subprocess, sys, time
+
+URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
+BROWSER = os.environ.get("FLOW_BROWSER", "")            # optional browser id from list_connected_browsers (signed in to Google Flow)
+INBOX = os.environ.get("FLOW_INBOX", "")                # directory where downloaded .mp4 clips land (synced Chrome Downloads)
+MODEL = os.environ.get("FLOW_MODEL", "Veo 3.1 Lite")    # 10 Flow credits per 8 s 720p clip on Google AI Plus (~$0.25)
+ASPECT = os.environ.get("FLOW_ASPECT", "16:9")          # Landscape 16:9 (or 9:16)
+CREDIT_CAP = os.environ.get("FLOW_CREDIT_CAP", "")      # optional integer max Flow credits to spend in one batch
+
+def parse(text):
+    """Parse a Flow requests file: header line + 'name: prompt [frame /start.png [/end.png]]' lines."""
+    lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
+    if len(lines) < 2:
+        raise ValueError("need a header line and at least one 'name: prompt' line")
+    reqs = []
+    for l in lines[1:]:
+        m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[frame\s+([^\]]+)\])?", l)
+        if not m or "[frame" in m[2]:
+            raise ValueError(f"bad request line ([frame start [end]] goes last): {l[:60]}")
+        frames = m[3].split() if m[3] else []
+        if len(frames) > 2:
+            raise ValueError(f"{m[1]}: at most 2 frames (start and optional end), got {len(frames)}")
+        reqs.append(dict(name=m[1], prompt=m[2], frames=frames))
+    names = [r["name"] for r in reqs]
+    if len(set(names)) != len(names):
+        raise ValueError("duplicate names")
+    return lines[0], reqs
+
+def brief(head, reqs, project=None, model=None, aspect=None, credit_cap=None):
+    """Build the single-worker claude -p --chrome brief for Google Flow."""
+    url = project or URL
+    mdl = model or MODEL
+    asp = aspect or ASPECT
+    cap = credit_cap if credit_cap is not None else (int(CREDIT_CAP) if str(CREDIT_CAP).strip() else None)
+    where = f"Open this Flow project in a NEW tab: {url}" if project else f"Open {url} in a NEW tab and start a new project."
+    cap_line = (f"Credit cap for this batch: {cap} Flow credits total. Read the credit balance before every clip; "
+                f"if spending the next clip would pass {cap} spent in this batch or drop below the clip's credit cost, "
+                "do NOT click Generate: print 'STOP credits: <balance> (cap reached)' and end.") if cap is not None else (
+                "Read the credit balance before and after every clip; if the page shows insufficient credits or a quota/limit wall, "
+                "print 'STOP credits: <exact text>' and end.")
+    items = "\n".join(
+        f"{i}. name={r['name']} mode={'frames-to-video' if r['frames'] else 'text-to-video'} "
+        f"frames={' '.join(r['frames']) or 'none'}\n   TEXT: {head} {r['prompt']}"
+        for i, r in enumerate(reqs, 1)
+    )
+    if BROWSER:
+        pick = f"select_browser {BROWSER}, then tabs_context_mcp createIfEmpty:true and print 'BROWSER {BROWSER}'."
+    else:
+        pick = ("call list_connected_browsers. Check the browsers one at a time, in the listed order, and STOP at the first that is "
+                f"signed in to Google Flow: select_browser it, tabs_context_mcp createIfEmpty:true, open {URL} in a NEW tab (never use an "
+                "existing tab), wait 8 s, and check page text/DOM (read only: never click sign-in or type credentials). Close that probe tab. "
+                "When signed in (no Google sign-in button/login form), stay on that browser (select_browser it again if you moved), print "
+                "'BROWSER <id>' and go on. If no browser is signed in, print only 'STOP page: not signed in to Google Flow on any browser' and end.")
+    pick += (" If select_browser returns an error (such as 'Claude in Chrome requires permission', which only the operator can approve "
+             "on that Mac), print 'STOP browser: <the exact error text>' and end; never retry or work around it.")
+    return f"""You generate video clips in Google Flow in the user's Chrome (claude-in-chrome tools; load them in ONE ToolSearch call:
+list_connected_browsers, select_browser, tabs_context_mcp, tabs_create_mcp, browser_batch, computer, find, file_upload, javascript_tool,
+get_page_text, tabs_close_mcp).
+Pick the browser first (several can be connected, and only one may be signed in to Google Flow): {pick}
+Be brief; prefer get_page_text / javascript_tool checks to screenshots (scale 0.5 if you must; javascript_tool returns ~1k chars max).
+{where} Wait 8 s after load.
+Hard safety rules:
+- Login form, Google sign-in wall, CAPTCHA, consent/terms wall, or quota/limit notice: print 'STOP page: <exact text>' and end.
+  Never enter credentials, never click through a CAPTCHA, never bypass a gate.
+- Never select, clear or edit prompt text you did not type: if the prompt composer already holds text, print 'STOP composer: <exact text>' and end.
+- Before the first Generate, open Flow's settings menu and verify: model = '{mdl}', aspect = '{asp}', and outputs per prompt = 1
+  (Flow can default to 2 outputs, which doubles credit spend). If you cannot confirm 1 output, print 'STOP page: could not set 1 output' and end.
+- {cap_line}
+For each request below, in order:
+a. Check the prompt box is empty (read only). If non-empty, print 'STOP composer: <exact text>' and end.
+b. Read the current Flow credit balance (before). Check mode: if frames is not none, select Frames to Video and upload the start frame
+   (and second path as end frame if given) via file_upload on the hidden file input (never click an OS file picker). If file_upload fails
+   (e.g. remote host path missing on the Chrome machine), print 'FAIL <name> upload: <exact error>' and go on.
+c. Run Bash `date '+%F %T'`, print 'SENT <name> <that output>'. Type TEXT into the prompt box and click Generate.
+d. Poll every 20 s (browser_batch: two 10 s computer waits — wait max is 10 s — then get_page_text / javascript_tool check for the new
+   finished <video> tile) until the clip finishes (typically 55-95 s on Veo 3.1 Lite). After 4 minutes without a finished clip,
+   print 'FAIL <name> timeout' and go on.
+e. Click Download (720p MP4) on the new clip so Chrome saves the MP4, wait 5 s, read the credit balance (after), and print
+   'DONE <name> credits=<before>-><after>'.
+Close only the tab you opened. Final output: only the BROWSER/SENT/DONE/FAIL/STOP lines.
+Requests:
+{items}"""
+
+def assign(sent, files):
+    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest mp4 after its send and before the next send}."""
+    out = {}
+    for i, (n, t0) in enumerate(sent):
+        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
+        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
+        if hit: out[n] = hit[-1]
+    return out
+
+def parse_log(log):
+    """Extract structured events from flow_worker.log."""
+    sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S")))
+            for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
+    done = {m[1]: m[2] for m in re.finditer(r"^DONE (\S+)\s*(.*)$", log, re.M)}
+    notes = [m[1] for m in re.finditer(r"^(STOP .*|FAIL .*)$", log, re.M)]
+    return dict(sent=sent, done=done, notes=notes)
+
+def collect_mp4(src, out_dir, name):
+    """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
+    dest = pathlib.Path(out_dir) / f"{name}.mp4"
+    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dest)
+    return str(dest), dest.stat().st_size
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="flow", description=__doc__.split("\n")[0])
+    p.add_argument("requests"); p.add_argument("--out", required=True)
+    p.add_argument("--project", help="existing Google Flow project URL (default: start new project)")
+    p.add_argument("--model", default=None, help=f"Flow model name (default: {MODEL})")
+    p.add_argument("--aspect", default=None, help=f"aspect ratio (default: {ASPECT})")
+    p.add_argument("--credit-cap", type=int, default=None, help="max Flow credits to spend in this batch")
+    p.add_argument("--dry", action="store_true", help="print worker brief without launching Chrome/claude")
+    a = p.parse_args(argv)
+    head, reqs = parse(pathlib.Path(a.requests).read_text())
+    if not a.dry and not INBOX:
+        sys.exit("set FLOW_INBOX (directory where downloaded Flow .mp4 clips land); see recipes/google-flow.md")
+    b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
+    if a.dry:
+        print(b); return 0
+    t0 = time.time()
+    dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["frames"]})
+    cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low",
+           *[x for d in dirs for x in ("--add-dir", d)],
+           "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
+    os.makedirs(a.out, exist_ok=True)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs))
+        log = r.stdout
+    except subprocess.TimeoutExpired as e:
+        log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        print("worker timed out")
+    pathlib.Path(a.out, "flow_worker.log").write_text(log)
+    ev = parse_log(log)
+    for line in ev["notes"]:
+        print(line)
+    files = [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
+             for d, _, fs in os.walk(INBOX) for f in fs
+             if f.lower().endswith(".mp4") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
+    got = assign(ev["sent"], files)
+    for q in reqs:
+        n = q["name"]
+        if n not in got:
+            print(f"{n} -> FAILED: no inbox MP4"); continue
+        dest, size = collect_mp4(got[n], a.out, n)
+        extra = f" ({ev['done'][n]})" if ev["done"].get(n) else ""
+        print(f"{n} -> {dest}, {size} B{extra}")
+    return 0
+
+if __name__ == "__main__": sys.exit(main())
