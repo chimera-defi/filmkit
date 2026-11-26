@@ -442,9 +442,10 @@
    "model": "veo3.1-fast",
    "secs": 99.2,
    "secs_n": 2,
-   "cost": 0.0177,
+   "cost": 0.075,
    "unit": "per second",
-   "cost_per_clip": 0.14,
+   "cost_per_clip": 0.6,
+   "cost_note": "ApiMart billed $0.60 per 8 s clip across kit-oneshot3 and kit-oneshot4 (2026-11-26); earlier bench logged $0.14",
    "seconds": 7.9,
    "quality": 4.0,
    "detail": {
@@ -541,6 +542,30 @@
     5
    ],
    "durations_note": "unverified: the length of the bench clip; other lengths may be accepted"
+  },
+  {
+   "kind": "video",
+   "model": "seedance-2.5",
+   "secs": 180.0,
+   "secs_n": 0,
+   "cost": 0.217125,
+   "unit": "per second",
+   "cost_per_clip": 1.089,
+   "seconds": 5.0,
+   "quality": 4.5,
+   "detail": {
+    "identity": 4.7,
+    "motion": 4.0,
+    "clean": 4.5
+   },
+   "resolution": "720p",
+   "api_note": "ApiMart 720p payload requires image_with_roles (first_frame) + resolution: '720p' (bench alias 'seedance-2.5@720p'; not yet wired in default ApiMart.submit_video which sends image_urls)",
+   "note": "720p (1280x720, 24 fps); beat veo3.1-fast 3-0 blind A/B on boy_close & dusk at 8 s ($1.737/clip, ghibli-scratch/seedance_1125); 5 s $1.089/clip (5/6 usable, mean 3.72 vs veo 2.83 in 2026-11-25 frontier recheck); 480p 5 s was $0.484; secs unmeasured estimate",
+   "durations": [
+    5,
+    8
+   ],
+   "durations_note": "5 s ($1.089) and 8 s ($1.737) verified at 720p (2026-11-25 frontier recheck and seedance_1125/film_cost.log); other lengths unverified"
   },
   {
    "kind": "video",

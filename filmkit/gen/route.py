@@ -16,6 +16,18 @@ def _priced(m, secs):
 def _cost(m, seconds):
     return m["cost"] * (seconds if m.get("unit") == "per second" else 1)
 
+def _motion(m):
+    d = m.get("detail")
+    return d.get("motion") if isinstance(d, dict) else None
+
+def image_price(model=None, min_quality=4.5):
+    """Per-image USD cost of `model` from models.json, else the routed default image model."""
+    if model:
+        m = next((x for x in _DB["image"] if x["model"] == model), None)
+        if m and _num(m.get("cost")):
+            return m["cost"]
+    return pick("image", min_quality)["cost"]
+
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
     ok = [m for m in _DB[kind] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)
@@ -44,13 +56,17 @@ def fit_seconds(m, want):
 def _price(m, secs):
     return m["cost_per_clip"] if m.get("cost_per_clip") is not None and m.get("seconds") is not None and abs(secs - m["seconds"]) < .5 else _cost(m, secs)
 
-def video_plan(want, min_quality=4.0, allow=None):
+def video_plan(want, min_quality=4.0, allow=None, min_motion=None):
     """(model dict, seconds, usd) for one clip covering `want` s: each model priced at the length it would actually be asked for
-    (fit_seconds), cheapest wins (ties: faster). What s_clips sends and what estimate prices (one function, no drift)."""
+    (fit_seconds), cheapest wins (ties: faster). Optional `min_motion` (e.g. 3.5) excludes low-motion models on action clips.
+    What s_clips sends and what estimate prices (one function, no drift)."""
     want = want if isinstance(want, (int, float)) and not isinstance(want, bool) and want > 0 else 4
     ok = [m for m in _DB["video"] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)
+          and (min_motion is None or (_num(_motion(m)) and _motion(m) >= min_motion))
           and _priced(m, fit_seconds(m, want))]
-    if not ok: raise LookupError(f"no video model with quality >= {min_quality}")
+    if not ok:
+        extra = f" and motion >= {min_motion}" if min_motion is not None else ""
+        raise LookupError(f"no video model with quality >= {min_quality}{extra}")
     pool = [m for m in ok if fit_seconds(m, want) >= want - 1e-9]
     if not pool:
         best = max(fit_seconds(m, want) for m in ok)
@@ -67,10 +83,20 @@ def next_image(old, min_quality=3.5):
     after = [m["model"] for m in _DB["image"][i + 1:]] + [m["model"] for m in _DB["image"][:i + 1]]
     return next(x for x in after if x in ok)
 
-def clip_plan(shot):
-    """video_plan for a plan shot's clip: the clip's own `seconds` if set, else the shot's seconds."""
+def clip_plan(shot, plan=None, min_motion=None):
+    """video_plan for a plan shot's clip: honors shot.clip.model > plan.clips.model pinning, optional min_motion
+    (arg > shot.clip.min_motion > plan.clips.min_motion), and clip.seconds > shot.seconds."""
     n = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 else None
-    return video_plan(n((shot.get("clip") or {}).get("seconds")) or n(shot.get("seconds")) or 4)
+    clip = shot.get("clip") or {}
+    cfg = (plan or {}).get("clips") or {}
+    want = n(clip.get("seconds")) or n(shot.get("seconds")) or 4
+    pinned = clip.get("model") or cfg.get("model")
+    if pinned:
+        if not any(m["model"] == pinned for m in _DB["video"]):
+            raise LookupError(f"unknown video model: {pinned}")
+        return video_plan(want, min_quality=0.0, allow={pinned})
+    mm = min_motion if min_motion is not None else (clip.get("min_motion") if clip.get("min_motion") is not None else cfg.get("min_motion"))
+    return video_plan(want, min_motion=mm)
 
 def table(kind, seconds=8):
     return sorted(((m["model"], m["quality"], round(_cost(m, seconds), 3)) for m in _DB[kind]), key=lambda r: r[2])

@@ -4,7 +4,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
-from filmkit import env, estimate, make
+from filmkit import env, estimate, make, stale
 from test_make import film, FakeGen
 
 class Estimate(unittest.TestCase):
@@ -19,7 +19,13 @@ class Estimate(unittest.TestCase):
         b3 = (ROOT / "docs/coldstart/brief3.md").read_text()
         with mock.patch.object(make, "Gen", side_effect=AssertionError("Gen built")), mock.patch("filmkit.gen.gen.ApiMart", side_effect=AssertionError("ApiMart built")):
             d, p = self.plan(b3); t = estimate.table(d, p)
-        self.assertGreater(t["images"], 10); self.assertFalse(t["over"], t)
+        self.assertGreater(t["images"], 10)
+        if p["caps"]["video"] < 0.45:
+            # Before default caps.video is raised to $1.80, 3 x $0.1488 Hailuo clips exceed old $0.42 cap.
+            self.assertTrue(t["over"], t)
+            p["caps"]["total"], p["caps"]["video"] = 2.0, 1.80
+            t = estimate.table(d, p)
+        self.assertFalse(t["over"], t)
         self.assertAlmostEqual(t["image_usd"], t["images"] * 0.0085); self.assertTrue(estimate.render(t).startswith("pending:"))
 
     def test_s_keys_refuses_before_any_call(self):
@@ -44,9 +50,9 @@ class Estimate(unittest.TestCase):
     def test_render_shows_model_for_mixed_clip_lengths(self):
         base = {"images": 0, "image_price": 0.0085, "image_usd": 0.0, "keyed_retry_usd": 0.0,
                 "k": 1, "pick_usd": 0.0, "pick_retry_usd": 0.0,
-                "clips": 2, "clip_usd": 0.2888, "spent": 0.0, "spent_video": 0.0, "expected": 0.2888,
-                "caps": {"total": 1.0, "video": 0.42}}
-        mixed = {**base, "clip_plans": [("s1", "MiniMax-Hailuo-2.3-Fast", 6, 0.1488), ("s2", "veo3.1-fast", 8, 0.14)]}
+                "clips": 2, "clip_usd": 0.7488, "spent": 0.0, "spent_video": 0.0, "expected": 0.7488,
+                "caps": {"total": 2.0, "video": 1.8}}
+        mixed = {**base, "clip_plans": [("s1", "MiniMax-Hailuo-2.3-Fast", 6, 0.1488), ("s2", "veo3.1-fast", 8, 0.6)]}
         txt = estimate.render(mixed)
         self.assertIn("s1 6s MiniMax-Hailuo-2.3-Fast", txt)
         self.assertIn("s2 8s veo3.1-fast", txt)
@@ -54,5 +60,79 @@ class Estimate(unittest.TestCase):
         txt2 = estimate.render(same_model)
         self.assertIn("s1 5s modelA", txt2)
         self.assertIn("s2 8s modelA", txt2)
+
+    def test_per_model_image_pricing_and_char_gait_stale_model(self):
+        b = ("title: Walk\nseconds: 8\ncharacter: a small girl\n"
+             "- Wide: a valley\n- The girl walks along the bridge\n")
+        d, p = self.plan(b)
+        p["keys"] = {"model": "gpt-image-2.6-flare"}
+        t = estimate.table(d, p, k=2)
+        self.assertAlmostEqual(t["image_price"], 0.0265)
+        self.assertAlmostEqual(t["image_usd"], t["images"] * 0.0265)
+        judged = [j for j in estimate.pending(d, p)["images"] if not estimate.is_char_tag(j[0]) and not j[0].startswith("gait_")]
+        self.assertAlmostEqual(t["pick_usd"], len(judged) * 0.0265)
+        self.assertAlmostEqual(t["pick_retry_usd"], 2 * len(judged) * 0.0265)
+
+        # Per-shot override on s2 prices s2 jobs at wan2.7-image-pro ($0.0544) while others stay at gpt-image-2 ($0.0085)
+        p["keys"] = {"models": {"s2": "wan2.7-image-pro"}}
+        pend_imgs = estimate.pending(d, p)["images"]
+        t2 = estimate.table(d, p, k=2)
+        exp_img = sum(0.0544 if j[0].startswith("s2_") else 0.0085 for j in pend_imgs)
+        exp_keyed = sum((0.0544 if j[0].startswith("s2_") else 0.0085) for j in pend_imgs if j[3])
+        self.assertAlmostEqual(t2["image_usd"], exp_img)
+        self.assertAlmostEqual(t2["keyed_retry_usd"], exp_keyed)
+
+        # Char and gait stale keys in pending(..., redo=True) include keys.model
+        art = d / "art"; art.mkdir(exist_ok=True)
+        (art / "char.png").write_bytes(b"char")
+        (art / "gait_walk_sheet.png").write_bytes(b"gait")
+        ck = stale.input_key(make.SPRITE + f"{p['character']}, full body, side view", [], "1:1", "gpt-image-2")
+        gk = stale.input_key(make.gait_prompt("walk", p), [art / "char.png"], "16:9", "gpt-image-2")
+        stale.stamp(art / "char.png", ck, "gpt-image-2")
+        stale.stamp(art / "gait_walk_sheet.png", gk, "gpt-image-2")
+        p["keys"] = {"model": "gpt-image-2"}
+        tags_same = [j[0] for j in estimate.pending(d, p, redo=True)["images"]]
+        self.assertNotIn("char", tags_same); self.assertNotIn("gait_walk_sheet", tags_same)
+        p["keys"] = {"model": "gpt-image-2.6-flare"}
+        tags_diff = [j[0] for j in estimate.pending(d, p, redo=True)["images"]]
+        self.assertIn("char", tags_diff); self.assertIn("gait_walk_sheet", tags_diff)
+
+    def test_multi_cast_char_ref_and_needs_chars(self):
+        b = ("title: Duo\nseconds: 8\ncharacter: girl = a girl in yellow scarf\ncharacter: boy = a boy in red cap\n"
+             "- Close: The girl and the boy wave. (who: girl, boy) (act: they wave together)\n")
+        d, p = self.plan(b)
+        self.assertEqual(estimate.needs_chars(p, {"s1"}), ["char", "char_boy"])
+        art = d / "art"; art.mkdir(exist_ok=True)
+        (art / "char.png").write_bytes(b"g"); (art / "char_boy.png").write_bytes(b"b")
+        refs = estimate.char_ref(d, p, "s1_cast")
+        self.assertEqual([r.name for r in refs], ["char.png", "char_boy.png"])
+
+    def test_external_shot_refs_hashed_and_disclosed(self):
+        d, p = self.plan()
+        ext = d / "ext_ref.png"; ext.write_bytes(b"v1")
+        p["shots"][0]["refs"] = ["ext_ref.png"]
+        self.assertEqual([r.resolve() for r in estimate.char_ref(d, p, "s1_plate")], [ext.resolve()])
+        self.assertEqual(estimate.char_ref(d, p, "s1_fg"), [])   # external refs do not leak into keyed fg
+        job = next(j for j in estimate.key_jobs(p, {"s1"}) if j[0] == "s1_plate")
+        k1 = estimate.input_key(d, p, job)
+        ext.write_bytes(b"v2")
+        k2 = estimate.input_key(d, p, job)
+        self.assertNotEqual(k1, k2)
+        t = estimate.table(d, p)
+        self.assertEqual(t["external_refs"], [("s1", "ext_ref.png")])
+        rendered = estimate.render(t)
+        self.assertIn("External art: s1=ext_ref.png", rendered)
+        self.assertEqual(estimate.external_art_lines(d, p), ["", "## External art", "- s1: ext_ref.png"])
+
+    def test_table_uses_pinned_clip_model(self):
+        b = "title: Pin\nseconds: 8\ncaps: total 4, video 3\n- Wide: a hill (clip: clouds move)\n"
+        d, p = self.plan(b)
+        p["clips"] = {"model": "seedance-2.5"}
+        p["shots"][0]["clip"]["seconds"] = 8
+        t = estimate.table(d, p, clips_only=True)
+        self.assertEqual(t["clip_plans"], [("s1", "seedance-2.5", 8, 1.737)])
+        p["shots"][0]["clip"]["model"] = "veo3.1-fast"
+        t2 = estimate.table(d, p, clips_only=True)
+        self.assertEqual(t2["clip_plans"], [("s1", "veo3.1-fast", 8, 0.6)])
 
 if __name__ == "__main__": unittest.main()

@@ -53,8 +53,9 @@ while the camera pans. `left` right after the verb turns her round.
 ## 3. Make it
 
 1. **Plan.** `$FK new myfilm --brief brief.md` writes `plan.json`, the timeline, the manifest and one shot file per beat.
-   A brief can set spend ceilings with a header line such as `caps: total 4, video 3` (defaults $1 and $0.42).
-   Edit `myfilm/plan.json` if you like (its `"_doc"` key lists the fields: shots, prompts, camera, props, caps).
+   A brief can set spend ceilings with a header line such as `caps: total 4, video 3` (defaults $2 and $1.80).
+   Edit `myfilm/plan.json` if you like (its `"_doc"` key lists the fields: shots, prompts, `refs`, `keys`, `clips`, camera, props, caps).
+   Pin a video model across the film with `"clips": {"model": "veo3.1-fast"}` (or `kling-v3 (std)`, `seedance-2.5`), or set `"min_motion": 3.5` to keep low-motion models off action clips; pin per shot with `shot.clip.model`. Any external reference PNGs listed in `shot.refs` are hashed into stale keys and disclosed automatically under `External art`.
 2. **Keys (paid, about 3 min).** `$FK make myfilm --until keys`, then open `myfilm/review/keys.jpg`.
    - Every keyframe should look right at full size before you pay for video.
    - A gait sheet must show 8 whole poses, one per cell.
@@ -112,8 +113,7 @@ For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9
    ```
    Outputs are cached by name and costs go to `cost.log`.
 3. **Motion, cheapest first:** a camera move over the still (free), then code motion in the compositor (free), then a
-   video clip only where code reads fake: `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')` (veo3.1-fast,
-   $0.14 per 8 s (table value; ApiMart billed $0.60 per clip on 2026-11-26, cause unproven: price rise or request shape. Trust `cost.log`, which stores the API-reported cost); it takes 8 s only, so `make` asks for the shortest length the model accepts that covers the shot, and `--dry` prices that length). Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
+   video clip only where code reads fake: `Gen().video('lake_v', prompt, image='myfilm/art/lake.png')`. `route.video_plan` picks the cheapest quality >= 4.0 model covering the shot (`MiniMax-Hailuo-2.3-Fast` $0.1488/6 s for `<= 6 s`, or `kling-v3 (std)` $0.336/5 s with `min_motion >= 3.5`; `veo3.1-fast` $0.60/8 s for `7–8 s`, verified on ApiMart 2026-11-26). Pin `veo3.1-fast`, `kling-v3 (std)`, or `seedance-2.5` ($1.089/5 s, $1.737/8 s at 720p; note `seedance-2.5` needs ApiMart `image_with_roles` + `resolution` payload) via `plan.json` `clips.model` or `shot.clip.model`. `make` asks for the shortest length the model accepts that covers the shot, and `--dry` prices that length. Play it as a clip layer (`manifest.json` `"clips"`, `FK.clip`) so code keeps timing, camera and
    overlays. Register art in `manifest.json` `"images"`.
 4. **Render.** `bash myfilm/render.sh` (3 parallel chunks, frame count checked) writes `myfilm/out/film.mp4`;
    `bash myfilm/audio/make.sh` writes `out/track.wav` from the cue events.

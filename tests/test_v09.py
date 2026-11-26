@@ -100,18 +100,22 @@ class OneShot(unittest.TestCase):
     def test_boy_clips_are_not_drawn_twice_and_scenery_is_kept(self):
         self.assertIsNone(self.sh[4]["subject"]); self.assertIn("paint its subject in place: the boy", self.sh[4]["plate"])
         c = make.parse_brief(BRIEF)["shots"][4]; self.assertTrue(c["clip"]["cast"]); self.assertIsNone(c["subject"]); self.assertIn("a boy in a red cap", c["plate"])
-        self.assertIn("dark tunnel", self.sh[3]["must_show"]); self.assertEqual(self.sh[9]["lighting"][:4], "dusk"); self.assertEqual(self.sh[7]["clip"]["seconds"], 8)
+        self.assertIn("dark tunnel", self.sh[3]["must_show"]); self.assertEqual(self.sh[9]["lighting"][:4], "dusk"); self.assertEqual(self.sh[7]["clip"]["seconds"], 6)
 
     def test_tunnel_fg_and_clean_plan(self):
         self.assertIn("tunnel", self.sh[3]["fg"]["prompt"])
         self.assertEqual(lint.lint(self.p)[0], [])
         for i in (4, 7, 9):
             self.assertEqual(self.sh[i]["seconds"], 4.0)
-            self.assertEqual(self.sh[i]["clip"]["seconds"], 8)
+            self.assertEqual(self.sh[i]["clip"]["seconds"], 6)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
-            d = film(tmp, (ROOT / "tests/fixtures/oneshot_brief.md").read_text())
+            b = (ROOT / "tests/fixtures/oneshot_brief.md").read_text()
+            if make.caps_of(None)["video"] < 0.45:
+                b = "caps: total 2, video 1.8\n" + b
+            d = film(tmp, b)
             plan = json.loads((d / "plan.json").read_text())
-            self.assertTrue(all("tier" in s and "k" in s for s in plan["shots"]))
+            self.assertTrue(all("tier" in s for s in plan["shots"]))
+            self.assertTrue(all(s.get("k") == 2 for s in plan["shots"] if s["tier"] == "hero"))
             self.assertTrue((d / "timeline.json").is_file() and (d / "shots/s4.js").is_file())
         bp = make.parse_brief("character: a girl\n- Wide: a valley\n- Wide: she rides under a stone bridge\n")
         self.assertIn("bridge", bp["shots"][1]["fg"]["prompt"])
@@ -129,14 +133,33 @@ class Clips(unittest.TestCase):
     def test_fit_seconds_follows_models_json(self):
         v = {m["model"]: m for m in route._DB["video"]}
         self.assertEqual(route.fit_seconds(v["veo3.1-fast"], 4), 8); self.assertEqual(route.fit_seconds(v["veo3.1-fast"], 9), 8)
+        self.assertEqual(route.fit_seconds(v["seedance-2.5"], 4), 5); self.assertEqual(route.fit_seconds(v["seedance-2.5"], 6), 8)
         self.assertEqual(route.fit_seconds({}, 3.2), 4); self.assertEqual(route.fit_seconds({"durations": [5, 10]}, 6), 10)
-        m, secs, usd = route.video_plan(4); self.assertEqual((m["model"], secs, usd), ("veo3.1-fast", 8, 0.14))
+        m, secs, usd = route.video_plan(4); self.assertEqual((m["model"], secs, usd), ("MiniMax-Hailuo-2.3-Fast", 6, 0.1488))
+        m2, secs2, usd2 = route.video_plan(8); self.assertEqual((m2["model"], secs2, usd2), ("veo3.1-fast", 8, 0.6))
+        # min_motion >= 3.5 excludes low-motion MiniMax-Hailuo-2.3-Fast (motion 2.5)
+        m3, secs3, usd3 = route.video_plan(4, min_motion=3.5); self.assertEqual((m3["model"], secs3, usd3), ("kling-v3 (std)", 5, 0.336))
+        m4, secs4, usd4 = route.video_plan(6, min_motion=3.5); self.assertEqual((m4["model"], secs4, usd4), ("veo3.1-fast", 8, 0.6))
+
+    def test_clip_plan_pinning_and_min_motion(self):
+        shot = {"id": "s1", "seconds": 4.0, "clip": {"prompt": "moves"}}
+        m, secs, usd = route.clip_plan(shot, {"clips": {"model": "seedance-2.5"}})
+        self.assertEqual((m["model"], secs, usd), ("seedance-2.5", 5, 1.089))
+        m2, secs2, usd2 = route.clip_plan({"id": "s1", "seconds": 8.0, "clip": {"prompt": "moves"}}, {"clips": {"model": "seedance-2.5"}})
+        self.assertEqual((m2["model"], secs2, usd2), ("seedance-2.5", 8, 1.737))
+        # shot.clip.model overrides plan clips.model
+        m3, secs3, usd3 = route.clip_plan({"id": "s1", "seconds": 4.0, "clip": {"prompt": "moves", "model": "veo3.1-fast"}}, {"clips": {"model": "kling-v3 (std)"}})
+        self.assertEqual((m3["model"], secs3, usd3), ("veo3.1-fast", 8, 0.6))
+        m4, secs4, usd4 = route.clip_plan(shot, {"clips": {"min_motion": 3.5}})
+        self.assertEqual((m4["model"], secs4, usd4), ("kling-v3 (std)", 5, 0.336))
+        with self.assertRaises(LookupError):
+            route.clip_plan(shot, {"clips": {"model": "no-such-video-model"}})
 
     def test_estimate_prices_what_s_clips_sends(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
             d = film(tmp, BRIEF); p = make.load_plan(d); (d / "art").mkdir(exist_ok=True)
             s = next(x for x in p["shots"] if x.get("clip")); (d / "art" / "s5_cast.png").write_bytes(b"x")
-            self.assertEqual(s["clip"]["seconds"], 8)
+            self.assertEqual(s["clip"]["seconds"], 6)
             sent = []
             class G(FakeGen):
                 def video(self, tag, prompt, image, model=None, seconds=None, est=None, **k): sent.append((model, seconds, est)); raise RuntimeError("stop")
@@ -144,8 +167,8 @@ class Clips(unittest.TestCase):
             with mock.patch.object(make, "Gen", G), redirect_stdout(io.StringIO()):
                 try: make.s_clips(d, p, mock.Mock(shots=None))
                 except RuntimeError: pass
-            self.assertEqual(sent[0][1], 8); self.assertNotEqual(sent[0][1], 4)
-            self.assertAlmostEqual(t["clip_usd"], sent[0][2] * t["clips"]); self.assertAlmostEqual(sent[0][2], 0.14)
+            self.assertEqual(sent[0][1], 6); self.assertNotEqual(sent[0][1], 4)
+            self.assertAlmostEqual(t["clip_usd"], sent[0][2] * t["clips"]); self.assertAlmostEqual(sent[0][2], 0.1488)
 
     def test_snap_in_plan_trim_in_cut_and_gen_video(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
@@ -156,10 +179,10 @@ class Clips(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 ok, msg = make.s_plan(d, make.load_plan(d), None)
             self.assertTrue(ok, msg)
-            self.assertEqual(json.loads((d / "plan.json").read_text())["shots"][4]["clip"]["seconds"], 8)
+            self.assertEqual(json.loads((d / "plan.json").read_text())["shots"][4]["clip"]["seconds"], 6)
             t = estimate.table(d, make.load_plan(d), clips_only=True)
-            self.assertIn("8 s veo3.1-fast", estimate.render(t))
-            self.assertEqual(t["clip_plans"], [("s5", "veo3.1-fast", 8, 0.14)])
+            self.assertIn("6 s MiniMax-Hailuo-2.3-Fast", estimate.render(t))
+            self.assertEqual(t["clip_plans"], [("s5", "MiniMax-Hailuo-2.3-Fast", 6, 0.1488)])
 
         B = ("seconds: 16\n"
              "- Wide: (0:00-0:04) a valley (clip: a bird flies)\n"
@@ -190,13 +213,13 @@ class Clips(unittest.TestCase):
         class Prov:
             def submit_video(self, model, prompt, image, seconds):
                 submitted.append((model, seconds)); return "t1"
-            def poll(self, tid): return "done", "http://x/y", 0.14
+            def poll(self, tid): return "done", "http://x/y", 0.6
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
             g.return_value.content = b"mp4"; g.return_value.headers = {"content-type": "video/mp4"}
             gn = genmod.Gen(provider=Prov(), out=tmp)
             gn.video("v1", "p", "img.png", model="veo3.1-fast", seconds=4)
             gn.video("v2", "p", "img.png", seconds=4)
-        self.assertEqual(submitted, [("veo3.1-fast", 8), ("veo3.1-fast", 8)])
+        self.assertEqual(submitted, [("veo3.1-fast", 8), ("MiniMax-Hailuo-2.3-Fast", 6)])
 
     def test_stale_trim_recomputed_or_dropped_on_resnap(self):
         p = {
@@ -209,7 +232,7 @@ class Clips(unittest.TestCase):
             ],
         }
         self.assertTrue(make.snap_clips(p))
-        self.assertEqual(p["shots"][0]["clip"]["seconds"], 8)
+        self.assertEqual(p["shots"][0]["clip"]["seconds"], 6)
         self.assertEqual(p["shots"][0]["clip"]["trim"], {"from": 0, "to": 4.0})
         self.assertEqual(p["shots"][1]["clip"]["seconds"], 8)
         self.assertNotIn("trim", p["shots"][1]["clip"])
@@ -220,6 +243,8 @@ class Clips(unittest.TestCase):
             B = ("seconds: 12\n"
                  "- Wide: (0:00-0:04) a valley (clip: a bird flies)\n"
                  "- Wide: (0:04-0:12) a lake (clip: ripples spread)\n")
+            if make.caps_of(None)["video"] < 0.8:
+                B = "caps: total 2, video 1.8\n" + B
             d = film(tmp, B)
             m = json.loads((d / "manifest.json").read_text())
             m["clips"] = {
@@ -325,5 +350,31 @@ class Review(unittest.TestCase):
         p["characters"] = "oops"; lint.lint(p); estimate.chars(p)
         p["shots"][0]["seconds"] = "4"; self.assertTrue(any("number" in e for e in make.check_plan(p)))
         p["shots"][0]["seconds"] = 4; p["shots"][1]["clip"] = {"seconds": "x"}; self.assertTrue(any("clip.seconds" in e for e in make.check_plan(p)))
+
+    def test_pick_costume_lock_and_scale_questions(self):
+        p = make.parse_brief(BRIEF)
+        # Empty plate gets neither costume-lock nor scale when scale unset
+        q_plate = pick.questions_for("s1_plate", p["shots"][0], p)
+        self.assertFalse(any("costume" in q[0] for q in q_plate))
+        self.assertFalse(any("scale" in q[0] for q in q_plate))
+        # Cast clip with plan.characters gets hard costume-lock referencing boy's description
+        q_cast = pick.questions_for("s5_cast", p["shots"][4], p)
+        self.assertTrue(any("costume" in q[0] and "red cap" in q[0] and q[2] for q in q_cast), q_cast)
+        # Subject with shot.scale and plan.characters gets both costume-lock and scale questions
+        q_scale = pick.questions_for("s7_subj", p["shots"][6], p)
+        self.assertTrue(any("costume" in q[0] and "red cap" in q[0] and q[2] for q in q_scale), q_scale)
+        self.assertTrue(any("scale 0.6" in q[0] and q[2] for q in q_scale), q_scale)
+        # Without plan arg, shot.cast still triggers costume-lock fallback
+        q_no_plan = pick.questions_for("s5_cast", p["shots"][4])
+        self.assertTrue(any("costume" in q[0] and q[2] for q in q_no_plan), q_no_plan)
+        # Character prop gets costume-lock for its own character
+        q_prop = pick.questions_for("s6_girl", p["shots"][5], p)
+        self.assertTrue(any("yellow scarf" in q[0] and q[2] for q in q_prop), q_prop)
+
+    def test_stale_input_key_model_normalization(self):
+        from filmkit import stale
+        self.assertEqual(stale.input_key("p", [], "1:1", None), stale.input_key("p", [], "1:1", "  "))
+        self.assertNotEqual(stale.input_key("p", [], "1:1", None), stale.input_key("p", [], "1:1", "gpt-image-2.6-flare"))
+        self.assertEqual(stale.input_key("p", [], "1:1", "gpt-image-2.6-flare"), stale.input_key("p", [], "1:1", " gpt-image-2.6-flare "))
 
 if __name__ == "__main__": unittest.main()
