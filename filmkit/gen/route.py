@@ -1,6 +1,6 @@
 """Model routing: pick the cheapest bench model that passes a quality floor."""
 import json, pathlib
-_DB = json.load(open(pathlib.Path(__file__).with_name("models.json")))
+_DB = json.loads(pathlib.Path(__file__).with_name("models.json").read_text())
 
 def _num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
