@@ -270,15 +270,27 @@ def build_timeline(p):
             "end_fade": {"start": round(p["seconds"] - 0.8, 3), "dur": 0.8}}
 
 def snap_clips(p):
-    """Snap each shot's clip.seconds to an allowed duration for its routed video model. Returns True if any shot changed."""
+    """Snap each shot's clip.seconds to an allowed duration for its routed video model and reconcile any stale trim. Returns True if any shot changed."""
     ch = False
-    for s in p["shots"]:
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    for idx, s in enumerate(p["shots"]):
         c = s.get("clip")
         if not c or not isinstance(c, dict): continue
-        if c.get("seconds") is not None and not (isinstance(c["seconds"], (int, float)) and not isinstance(c["seconds"], bool)):
+        if c.get("seconds") is not None and not num(c["seconds"]):
             continue
         _, secs, _ = route.clip_plan(s)
         if c.get("seconds") != secs: c["seconds"] = secs; ch = True
+        if c.get("trim") is not None:
+            tr = c["trim"]
+            to = tr.get("to") if isinstance(tr, dict) else tr
+            frm = tr.get("from", 0) if isinstance(tr, dict) else 0
+            if (not num(to)) or to > secs - 1e-6 or (num(frm) and frm >= to):
+                cut = clip_trim(p["shots"], idx, secs)
+                if cut is None:
+                    c.pop("trim", None)
+                else:
+                    c["trim"] = cut if isinstance(tr, dict) else cut["to"]
+                ch = True
     return ch
 
 def clip_trim(shots, idx, clip_secs):
@@ -305,6 +317,20 @@ def s_plan(f, p, o):
     m = J(f / "manifest.json") if (f / "manifest.json").exists() else {}
     m["helpers"] = list(dict.fromkeys(m.get("helpers", []) + ["particles", "look", "auto", "verbs"]))
     for k in ("images", "cycles", "clips"): m.setdefault(k, {})
+    for idx, s in enumerate(p["shots"]):
+        tag = f"{s['id']}_clip"
+        if not s.get("clip") or tag not in m["clips"] or not isinstance(m["clips"][tag], dict): continue
+        entry = m["clips"][tag]
+        _, secs, _ = route.clip_plan(s)
+        to = entry.get("to")
+        num_to = isinstance(to, (int, float)) and not isinstance(to, bool)
+        if (num_to and to > secs - 1e-6) or (entry.get("from") == 0 and num_to):
+            cut = clip_trim(p["shots"], idx, secs)
+            if cut is None:
+                entry.pop("to", None)
+                if entry.get("from") == 0: entry.pop("from", None)
+            else:
+                entry.update(cut)
     W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
@@ -505,7 +531,8 @@ def s_review(f, p, o):
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + .25) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
                 + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
-    st = [continuity.seg_stats(str(film), s["start"], s["end"]) for s in tl["shots"]]
+    st = [continuity.seg_stats(str(film), s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
+          for s in tl["shots"]]
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
     def bad(s):   # a planned light change excuses a palette jump only toward the planned light, and not wildly

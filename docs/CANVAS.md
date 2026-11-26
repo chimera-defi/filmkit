@@ -43,7 +43,7 @@ myfilm/shots/<id>.js   FK.shot({id, assets: [...], draw(g, t, u, FK) {...}})   (
 A shot is one of: `draw: "shots/x.js"` (code), `src: "plate.png"` + optional `move: [z0,z1,cx0,cy0,cx1,cy1]`
 (built-in: cover-fit still, smoothstep zoom/pan, same meaning as `filmkit/cut/camera.py`), or `clip: "take.mp4"`
 (built-in: full-frame clip). Transitions: `in: {type: cut|fade|dissolve, dur}`; `end_fade: {start, dur}`.
-Shots must draw correctly until `end + 0.7 s` (dissolve overlap).
+Shots must draw correctly past `end` through the next shot's dissolve `in.dur` (`0.6 s` in `make.py` `build_timeline` and `clip_trim`; `engine.js` `FK.load` preloads outgoing assets up to `end + 0.7 s`).
 
 ## API (frozen; shot writers use only this)
 Time and maths (`core.js`, also in Node):

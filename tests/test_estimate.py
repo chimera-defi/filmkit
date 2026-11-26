@@ -41,4 +41,18 @@ class Estimate(unittest.TestCase):
             self.assertEqual(make.main([str(d), "--dry", "--until", "clips", "--shot", "s1,s2"]), 0)
         self.assertTrue(any(l.startswith("pending:") for l in buf.getvalue().splitlines()), buf.getvalue())
 
+    def test_render_shows_model_for_mixed_clip_lengths(self):
+        base = {"images": 0, "image_price": 0.0085, "image_usd": 0.0, "keyed_retry_usd": 0.0,
+                "k": 1, "pick_usd": 0.0, "pick_retry_usd": 0.0,
+                "clips": 2, "clip_usd": 0.2888, "spent": 0.0, "spent_video": 0.0, "expected": 0.2888,
+                "caps": {"total": 1.0, "video": 0.42}}
+        mixed = {**base, "clip_plans": [("s1", "MiniMax-Hailuo-2.3-Fast", 6, 0.1488), ("s2", "veo3.1-fast", 8, 0.14)]}
+        txt = estimate.render(mixed)
+        self.assertIn("s1 6s MiniMax-Hailuo-2.3-Fast", txt)
+        self.assertIn("s2 8s veo3.1-fast", txt)
+        same_model = {**base, "clip_plans": [("s1", "modelA", 5, 0.10), ("s2", "modelA", 8, 0.16)]}
+        txt2 = estimate.render(same_model)
+        self.assertIn("s1 5s modelA", txt2)
+        self.assertIn("s2 8s modelA", txt2)
+
 if __name__ == "__main__": unittest.main()
