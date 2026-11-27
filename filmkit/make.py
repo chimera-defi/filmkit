@@ -476,14 +476,14 @@ def s_keys(f, p, o):
     cdesc = {t: v for _, v, t in estimate.chars(p)}
     for ct in estimate.needs_chars(p, shots):   # one sheet per character the kept shots draw: art/char.png (default), art/char_<id>.png
         cpng = art / f"{ct}.png"; cp = SPRITE + f"{cdesc[ct]}, full body, side view"; mdl = estimate.image_model(p, ct); kw = {"model": mdl} if mdl else {}
-        ck = stale.input_key(cp, [], "1:1", mdl); st = stale.state(cpng, ck)
+        ck = stale.input_key(cp, [], "1:1", mdl); st = stale.state(cpng, ck, legacy=stale.input_key(cp, [], "1:1"))
         if st == "stale" and not redo: return False, STALE.format(ct)
         if st == "stale": stale.archive(cpng, "inputs changed")
         if st != "fresh": gen.image(ct, cp, size="1:1", **kw); stale.stamp(cpng, ck, mdl)
     gerrs = []   # a failed gait sheet is reported; the plates, sprites and fg still run
     for g in sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject") and (not shots or s["id"] in shots)} & set(PACE)) if p.get("character") else []:
         gtag = f"gait_{g}_sheet"; sh = art / f"{gtag}.png"; gk = stale.input_key(gait_prompt(g, p), [char], "16:9", estimate.image_model(p, gtag))
-        if stale.state(sh, gk) == "stale":
+        if stale.state(sh, gk, legacy=stale.input_key(gait_prompt(g, p), [char], "16:9")) == "stale":
             if not redo: gerrs.append(STALE.format(sh.stem)); continue
             stale.archive(sh, "inputs changed", extra=[art / "gait_{}_sheet2.png".format(g)]); m["cycles"].pop(f"gait_{g}", None)
         fr = m["cycles"].get(f"gait_{g}", {}).get("frames")

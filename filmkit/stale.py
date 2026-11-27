@@ -18,14 +18,16 @@ def model_of(dest):
     s = side(dest); l = s.read_text().split("\n") if s.exists() else []
     return l[1].strip() or None if len(l) > 1 else None
 
-def state(dest, key, adopt=True):
+def state(dest, key, adopt=True, legacy=None):
     """'missing', 'fresh' or 'stale'. Art with no sidecar is legacy: fresh, and (adopt) given the key, so old films never pay again."""
     if not dest.exists(): return "missing"
     s = side(dest)
     if not s.exists():
         if adopt: stamp(dest, key)
         return "fresh"
-    return "fresh" if s.read_text().split("\n")[0].strip() == key else "stale"
+    l = s.read_text().split("\n"); got = l[0].strip()
+    if got == key or (legacy and got == legacy and model_of(dest) is None): return "fresh"   # old key made before the model joined it
+    return "stale"
 
 def archive(dest, reason, extra=()):
     """Move dest, its sidecar and any extra files to rejected/<stem>_<n><suffix> (n = next free integer); log one line."""

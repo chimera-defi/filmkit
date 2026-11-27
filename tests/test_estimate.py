@@ -136,3 +136,21 @@ class Estimate(unittest.TestCase):
         self.assertEqual(t2["clip_plans"], [("s1", "veo3.1-fast", 8, 0.6)])
 
 if __name__ == "__main__": unittest.main()
+
+
+class ReviewFixes(unittest.TestCase):
+    def test_missing_shot_ref_dropped(self):
+        import tempfile, pathlib
+        d = pathlib.Path(tempfile.mkdtemp()); (d / "a.png").write_bytes(b"x")
+        r = estimate.shot_refs(d, {"id": "s1", "refs": ["a.png", "nope.png"]})
+        self.assertEqual([x.name for x in r], ["a.png"])
+
+    def test_legacy_key_without_model_is_fresh(self):
+        import tempfile, pathlib
+        d = pathlib.Path(tempfile.mkdtemp()); png = d / "c.png"; png.write_bytes(b"x")
+        old = stale.input_key("p", [], "1:1"); new = stale.input_key("p", [], "1:1", "m")
+        stale.stamp(png, old)
+        self.assertEqual(stale.state(png, new), "stale")
+        self.assertEqual(stale.state(png, new, legacy=old), "fresh")
+        stale.stamp(png, old, "other")
+        self.assertEqual(stale.state(png, new, legacy=old), "stale")
