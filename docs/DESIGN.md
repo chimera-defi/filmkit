@@ -62,7 +62,7 @@ Video (8 s clip cost; rubric: fidelity to keyframe, motion, no morphing):
 | model | q | $/s | $ per 8 s | note |
 |---|---|---|---|---|
 | wan2.6-i2v-flash | 2.83 | 0.017 | 0.13 | cheapest, fails: background drifts, shapes change |
-| veo3.1-fast | 4.00 | 0.018 | 0.14 | default: cheapest that passes; natural blink; verified live |
+| veo3.1-fast | 4.00 | 0.018 (at $0.14; $0.075 at $0.60) | 0.14 billed 2026-11-25; 0.60 billed 2026-11-26 and 11-27 | was the default as the cheapest that passes; at $0.60 Hailuo is cheaper, so pin veo3.1-fast for 8 s motion shots; natural blink; verified live |
 | MiniMax-Hailuo-2.3-Fast | 4.17 | 0.025 | 0.20 | most faithful, little motion; was down once (service_unavailable) |
 | kling-v3 (std) | 4.33 | 0.067 | 0.54 | liveliest; use when motion matters more than price |
 | kling-v4-flash | 4.00 | 0.086 | 0.69 | slight face and scene shift |
@@ -72,7 +72,7 @@ Rule: `route.pick(kind, min_quality)` returns the cheapest model at or above the
 data, re-run the bench and replace `models.json` when models change. Bench sample sizes are small
 (4-13 runs per model); treat scores as ordering, not precision, and judge your own takes. Measured cost (the first film project's `cost.log`, 27 rows, retries included) = $3.33. Logged
 2.6-flare keyframes cost about $0.09-0.11 each, ~4x the bench figure in models.json ($0.0265), so
-plan with the logged number: 13 keyframes ~ $1.3, each veo3.1-fast clip +$0.14. A 40 s film is
+plan with the logged number: 13 keyframes ~ $1.3, each veo3.1-fast clip +$0.14 (billed 2026-11-25 price; $0.60 since 2026-11-26). A 40 s film is
 not proven under $2 once any clips are added.
 
 ## Provider layer
@@ -89,7 +89,7 @@ Single source of truth; shots must tile 0..duration exactly.
 - Cheapest-model-that-passes routing built on a published rubric bench, not on brand names; a
   routing table you can regenerate.
 - Code first, model second: every shot is a still plus deterministic motion; paid video is the
-  exception, justified per shot. Result: stills + camera moves cost about $1.3 per 13 keyframes (logged prices); every clip adds $0.14.
+  exception, justified per shot. Result: stills + camera moves cost about $1.3 per 13 keyframes (logged prices); every clip adds $0.14 at the 11-25 price ($0.60 billed 11-26 and 11-27).
 - Timeline-as-contract: one JSON drives picture, sound and validation; cue times are read, never typed.
 - Strip check against a reference as a first-class step, so style matching is reviewed, not guessed.
 - Idempotent, cost-logged generation: re-running a pipeline never pays twice.
