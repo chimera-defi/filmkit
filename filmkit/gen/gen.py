@@ -36,7 +36,7 @@ def _video_body(model, prompt, image_url, seconds):
     """Build /v1/videos/generations body; seedance-* uses image_with_roles (first_frame) + resolution (supports model@720p alias)."""
     base, _, res = model.partition("@")
     body = {"model": base, "prompt": prompt, "duration": seconds}
-    if base.startswith("seedance-"):
+    if base == "seedance-2.5":
         body["image_with_roles"] = [{"url": image_url, "role": "first_frame"}]
         if res:
             body["resolution"] = res

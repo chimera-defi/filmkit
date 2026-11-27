@@ -184,3 +184,13 @@ class Tools(unittest.TestCase):
         self.assertTrue(all(abs(c["frames"]) <= 1 for c in r[:3]))
 
 if __name__ == "__main__": unittest.main()
+
+
+class ReviewFixesVideo(unittest.TestCase):
+    def test_seedance_other_models_keep_image_urls_and_pin_suffix(self):
+        from filmkit.gen import gen, route
+        self.assertIn("image_with_roles", gen._video_body("seedance-2.5@720p", "p", "u", 5))
+        for m in ("seedance-2.0", "seedance-2.5-flash"):
+            b = gen._video_body(m, "p", "u", 5); self.assertIn("image_urls", b); self.assertNotIn("image_with_roles", b)
+        m, _, _ = route.clip_plan({"clip": {"model": "seedance-2.5@720p"}})
+        self.assertEqual(m["model"], "seedance-2.5@720p")
