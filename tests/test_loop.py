@@ -96,13 +96,47 @@ class TestLoop(unittest.TestCase):
         self.assertIn("stone bridge", "\n".join(cl["s1"])); self.assertIn("occluder/fg:", "\n".join(cl["s2"]))
         raw = 'noise {"x": 1}\n```json\n{"findings": {"s1": {"pass": true}, "s2": {"pass": false, "issues": ["no tunnel"]}}}\n```'
         r = loop.parse_findings(raw, ["s1", "s2", "s3"])
-        self.assertEqual((r["s1"]["pass"], r["s2"]["pass"], r["s2"]["issues"], r["s3"]["pass"]), (True, False, ["no tunnel"], True))
+        self.assertEqual((r["s1"]["pass"], r["s2"]["pass"], r["s2"]["issues"], r["s3"]["pass"]), (True, False, ["no tunnel"], False))
         self.assertFalse(loop.parse_findings('{"s1": ["too bright"]}', ["s1"])["s1"]["pass"])
         with self.assertRaises(RuntimeError): loop.parse_findings("nope", ["s1"])
         with mock.patch.dict(os.environ, {"FILMKIT_READER": "FOO=bar claude"}), self.assertRaises(RuntimeError): loop.command_reader()
         with mock.patch.dict(os.environ, {"FILMKIT_READER": "r"}), mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=5, stdout="SECRET")):
             with self.assertRaises(RuntimeError) as c: loop.command_reader()("keys", [], {}, "p")
             self.assertIn("code 5", str(c.exception)); self.assertNotIn("SECRET", str(c.exception))
+    def test_missing_or_malformed_verdict_fails(self):
+        # a reply that names no shot, or answers in a shape we cannot read, must not pass the shot
+        for raw in ('{"findings": {}}', '{"findings": {"s1": "ok"}}', '{"findings": {"s1": {"pass": "yes"}}}', '{"findings": {"s1": {"issues": 3}}}',
+                    '{"findings": {"s1": {}}}', '{"findings": {"s1": {"pass": 1}}}', '{"findings": {"s1": {"issues": ["x"]}}}'):
+            r = loop.parse_findings(raw, ["s1"])["s1"]
+            self.assertEqual((r["pass"], r["fixable"]), (False, False), raw)
+        self.assertTrue(loop.parse_findings('{"findings": {"s1": {"pass": true}}}', ["s1"])["s1"]["pass"])
+        self.assertFalse(loop.parse_findings('{"findings": {"s1": {"pass": false, "fixable": "no"}}}', ["s1"])["s1"]["fixable"])   # fails closed: no redo
+        with self.assertRaises(RuntimeError): loop.read_review("render", [], {"s1": []}, reader=lambda *a: '{"findings": {}}')
+    def test_unreadable_reply_after_redo_fails(self):
+        d, n = self.film(), []
+        def reader(stage, imgs, cl, prompt):
+            n.append(1)
+            return {"findings": {"s1": {"pass": True}, "s2": {"pass": False, "issues": ["no tunnel"]}}} if len(n) == 1 else {"findings": {}}
+        self.assertEqual(run(d, stage="keys", reader=reader), 1)
+        self.assertIn("persisted after 1 redo round", (d / "KIT_FAULTS.md").read_text())
+    def test_render_without_strip_fails(self):
+        d = self.film(); ok = (True, "ok"); calls = []
+        with mock.patch.multiple(make, s_sheet=mock.DEFAULT, s_render=mock.DEFAULT, s_audio=mock.DEFAULT, s_review=mock.DEFAULT, s_report=mock.DEFAULT) as m:
+            for v in m.values(): v.return_value = ok
+            good = lambda *a: calls.append(1) or {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
+            self.assertEqual(run(d, stage="render", reader=good), 1)
+        self.assertEqual(calls, []); self.assertIn("review/strip.jpg missing", (d / "loop.log").read_text())
+        (d / "review").mkdir(exist_ok=True); Image.new("RGB", (64, 36)).save(d / "review/strip.jpg")
+        with mock.patch.multiple(make, s_sheet=mock.DEFAULT, s_render=mock.DEFAULT, s_audio=mock.DEFAULT, s_review=mock.DEFAULT, s_report=mock.DEFAULT) as m:
+            for v in m.values(): v.return_value = ok
+            self.assertEqual(run(d, stage="render", reader=good), 1)
+        self.assertEqual(calls, []); self.assertIn("review/checks.json missing", (d / "loop.log").read_text())
+    def test_claude_reader_gets_image_dirs(self):
+        img = str(pathlib.Path(self.tmp.name) / "art" / "s1_plate.png")
+        with mock.patch.dict(os.environ, {"FILMKIT_READER": ""}), mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="{}")) as r:
+            loop.command_reader()("keys", [img], {"s1": []}, "P")
+        cmd = r.call_args.args[0]
+        self.assertEqual(cmd[:2], ["claude", "-p"]); self.assertEqual(cmd[-2:], ["--add-dir", str(pathlib.Path(img).parent)])
     def test_keys_redo_once_reads_full_res_art(self):
         d, reads = self.film(), []
         def reader(stage, imgs, cl, prompt):
