@@ -81,13 +81,13 @@ def parse_findings(text, valid_ids):
             found = obj["findings"] if isinstance(obj.get("findings"), dict) else obj; break
     if found is None: raise RuntimeError("reader returned no usable findings JSON")
     out = {}
-    for sid in valid_ids:
+    for sid in valid_ids:   # a shot the reader skipped or answered in an unreadable shape FAILS (not redone: nothing says what to fix)
         v = found.get(sid)
-        if isinstance(v, dict):
+        if isinstance(v, dict) and isinstance(v.get("issues", []), (list, str, type(None))) and v.get("pass", True) in (True, False):
             iss = v.get("issues") or []; iss = [iss] if isinstance(iss, str) else [str(x) for x in iss]
-            out[sid] = {"pass": bool(v.get("pass", not iss)), "issues": iss, "fixable": bool(v.get("fixable", True))}
+            out[sid] = {"pass": v["pass"] if "pass" in v else not iss, "issues": iss, "fixable": v.get("fixable", True) is not False}
         elif isinstance(v, list): iss = [str(x) for x in v]; out[sid] = {"pass": not iss, "issues": iss, "fixable": True}
-        else: out[sid] = {"pass": True, "issues": [], "fixable": True}
+        else: out[sid] = {"pass": False, "issues": [f"reader gave no readable verdict ({type(v).__name__})"], "fixable": False}
     return out
 
 def _agy_reader_cmd(argv, images, prompt):
@@ -120,7 +120,9 @@ def command_reader(timeout=120):
             cmd, cwd = _agy_reader_cmd(argv, images, prompt)
             kw = {"stdin": subprocess.DEVNULL, **({"cwd": cwd} if cwd else {})}
         else:
-            cmd, kw = argv, {"input": prompt}
+            dirs = list(dict.fromkeys(str(pathlib.Path(p).resolve().parent) for p in images or () if p))
+            cmd = argv + [x for d in dirs for x in ("--add-dir", d)] if pathlib.Path(argv[0]).name == "claude" else argv   # Read outside cwd
+            kw = {"input": prompt}
         try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
         except subprocess.TimeoutExpired: raise RuntimeError(f"reader timed out after {timeout} s")
         except OSError as e: raise RuntimeError(f"reader could not start ({type(e).__name__})")
@@ -129,6 +131,7 @@ def command_reader(timeout=120):
     return _run
 
 def read_review(stage, images, checklist, reader=None, extra=""):
+    if not images: raise RuntimeError(f"{stage}: no images to review")   # a reader shown nothing must not pass anything
     raw = (reader or command_reader())(stage, [str(p) for p in images], checklist, reader_prompt(stage, images, checklist, extra))
     return parse_findings(json.dumps(raw) if isinstance(raw, dict) else str(raw), list(checklist))
 
@@ -262,6 +265,8 @@ def _stage_render(film, plan, ref, reader):
     def checks():
         cp = film / "review/checks.json"; rows = json.loads(cp.read_text()) if cp.exists() else []
         return rows, "\n".join(f"{n}: {'PASS' if v else 'INFO' if v is None else 'FAIL'} ({x})" for n, v, x in rows)
+    for need in ("review/strip.jpg", "review/checks.json"):   # the review stage's own outputs; without them nothing was checked
+        if not (film / need).exists(): log_ledger(film, "render", _delta_spend(film, s0), 1, f"fail: {need} missing"); return False
     imgs = lambda: [p for p in (film / "review/strip.jpg", film / "review/sheet.jpg", film / "review/crops.jpg") if p.exists()]
     ok, passes, verdict = _review_and_redo(film, plan, "render", [s["id"] for s in plan["shots"]], imgs, None, reader, checks()[1])
     if ok and any(v is False for _, v, _ in checks()[0]): ok, verdict = False, "fail: checks"
