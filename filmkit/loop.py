@@ -83,10 +83,10 @@ def parse_findings(text, valid_ids):
     out = {}
     for sid in valid_ids:   # a shot the reader skipped or answered in an unreadable shape FAILS (not redone: nothing says what to fix)
         v = found.get(sid)
-        if isinstance(v, dict) and isinstance(v.get("issues", []), (list, str, type(None))) and v.get("pass", True) in (True, False):
+        if isinstance(v, dict) and type(v.get("pass")) is bool and isinstance(v.get("issues", []), (list, str, type(None))):
             iss = v.get("issues") or []; iss = [iss] if isinstance(iss, str) else [str(x) for x in iss]
-            out[sid] = {"pass": v["pass"] if "pass" in v else not iss, "issues": iss, "fixable": v.get("fixable", True) is not False}
-        elif isinstance(v, list): iss = [str(x) for x in v]; out[sid] = {"pass": not iss, "issues": iss, "fixable": True}
+            out[sid] = {"pass": v["pass"], "issues": iss, "fixable": v.get("fixable", True) is True}
+        elif isinstance(v, list): iss = [str(x) for x in v]; out[sid] = {"pass": not iss, "issues": iss, "fixable": True}   # short form: the issues
         else: out[sid] = {"pass": False, "issues": [f"reader gave no readable verdict ({type(v).__name__})"], "fixable": False}
     return out
 
