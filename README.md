@@ -59,7 +59,7 @@ Spending is safe by default:
 | `review` | frame count, duration, black frames, pose pops, palette jumps, spend; a strip against a reference with `--ref` | `review/strip.jpg` |
 | `report` | spend, renders and every failed check | `REPORT.md` |
 
-The rules behind the stages, learned over six hand-built cuts of one film (cuts 9 to 14):
+The rules behind the stages, learned over six hand-built cuts of one film:
 1. **Keyframes first, and cheap.** Look at every keyframe before paying for video.
 2. **Code owns what is rigid.** Trains, rails, walls and props are drawn in code; a video model only gets what deforms
    (faces, hands, cloth, animals).
@@ -72,16 +72,16 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md).
 
 Honest status: a fresh agent's film beats our earlier cold-start film on every judge, and still trails the hand-built film.
 
-Every gate below is blind and against **cut 12**, a 44 s film we built by hand on the same engine. Scores are out of 10.
+Every gate below is blind and against **the reference film**, a 44 s film we built by hand on the same engine. Scores are out of 10.
 
-| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | cut 12 |
+| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | reference |
 |---|---|---|---|
 | depth | 5-7 | 6-7 | 8-9 |
-| motion | 3-5 | 5-6 (ties cut 12 for two judges in run 3) | 4-7 |
-| continuity, polish | 4-6 | 6-9; above cut 12 for every judge in the final run | 5-6 |
-| result | beat the earlier fox film, 3 of 3 judges | **failed** the cut 12 gate | |
+| motion | 3-5 | 5-6 (ties the reference for two judges in run 3) | 4-7 |
+| continuity, polish | 4-6 | 6-9; above the reference for every judge in the final run | 5-6 |
+| result | beat the earlier fox film, 3 of 3 judges | **failed** the reference gate | |
 
-What still loses is depth: cut 12 has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
+What still loses is depth: the reference has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
 front of a prop). The kit's plates are one painting with one subject and a soft foreground strip. Runs, judges and pass
 rules: git history ("docs: drop run history docs").
 

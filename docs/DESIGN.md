@@ -3,7 +3,7 @@
 Goal: let anyone make a high-quality short video cheaply by mixing four things, using the cheapest
 one that passes: (1) code (deterministic compositing, rigs, camera moves), (2) image models,
 (3) video models, (4) free textures and open-source assets.
-Origin: the 2026-11 "Ghibli Claude" film (canvas engine + ChatGPT keyframes + veo clips). The film
+Origin: a 2026-11 hand-built anime-style short (canvas engine + ChatGPT keyframes + veo clips). The film
 engine stays as it is; filmkit extracts only the generic parts.
 
 ## Line budget
@@ -100,7 +100,7 @@ No GUI, no editor, no model hosting, no prompt-library, no art in the repo (brin
 CC0 textures; record the licence next to each asset). No film-specific art or story.
 
 ## Risks / open items
-- Film-only libs now ported as generic modules (cut 9 -> film-kit): form shading (`helpers/look.js`, with haze, shafts, dapple),
+- Film-only libs now ported as generic modules (old engine -> film-kit): form shading (`helpers/look.js`, with haze, shafts, dapple),
   rail trains (`helpers/rail.js`), the paper-bird fold (`helpers/fold.js`: `bakeCycle` + `fold`, no seal specifics), face strokes
   (`helpers/face.js`; all opt-in via the manifest `"helpers"` key) and pre-blurred plates for rack focus (`FK.plate({blur})`, `FK.blurred`). Left in the film: its shot
   tables, sprite-name regexes, the seal engraving and the per-character sad-face coordinates.

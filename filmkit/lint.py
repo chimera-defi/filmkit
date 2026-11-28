@@ -44,7 +44,7 @@ def lint(p):
                 warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
-        if v / sec > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
+        if v / sec > LIMIT:   # docs/LESSONS.md "background morphs"; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw

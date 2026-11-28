@@ -1,6 +1,6 @@
 # filmkit canvas: deterministic 2D compositor (design, frozen API)
 
-Extracted from the cut 9 film's own engine (not in this repo): only the generic parts. No film art, no
+Extracted from a hand-built film's own engine (not in this repo): only the generic parts. No film art, no
 shot-name tables, no sprite-name regexes (stamp engraving and per-shot configs stay in the film). The film-only helpers
 were later ported as generic modules: form shade, haze, shafts, dapple, rail, fold, face strokes, blurred plates. Frames are a pure function of
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
@@ -72,7 +72,7 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 - `FK.sprite(g, id, x, y, {s | sx,sy, rot, flip, a, op, frame, fx,fy | ax,ay, tint: {c, a, mode}, shadow: {w, h, a}})`
   anchor default = manifest `fx, fy` (else bottom centre); tint is cached per (id, frame, colour, a, mode) and never
   veils transparent pixels; `shadow` = soft multiply ellipse under the anchor (contact shadow).
-  More sprite options (cut 11): `rim: {c, a, k}` a light rim on the alpha edge facing the light, `blur` px (offscreen, cached),
+  More sprite options : `rim: {c, a, k}` a light rim on the alpha edge facing the light, `blur` px (offscreen, cached),
   `form: FK.LIGHT.day` (helper `look`) a form shadow, passed through by every helper that draws sprites (`FK.bird`, `FK.cycle`).
   `FK.place(g, x, y, o)` applies the same translate / rotate / flip / scale a sprite gets (for your own drawing on top).
 - `FK.shadow(g, x, y, w, h, {a=.4, c='#2b2a55'})`.
@@ -95,7 +95,7 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
 - Helper `particles` (`filmkit/helpers/particles.js`, manifest `"helpers": ["particles"]`):
   `FK.petals(g, t, {n=24, seed, rect: [x,y,w,h], fall=60, wind=40, size=[6,12], c=['#f6c9d6','#fff0f4'], a=.9})`
   tumbling petals that wrap inside rect; `FK.motes(g, t, {n, seed, rect, vx, vy, size, c, a})` lighter-blend motes;
-  `{soft: true}` draws the cut 10 look instead: glowing gradient dots that wander.
+  `{soft: true}` draws the older look instead: glowing gradient dots that wander.
 - `FK.splash(g, x, y, t0, t, {r=60, squash=.28, rings=2, drops=10, life=1.1, c='#eaf6ff', seed})` ring(s) on water
   plus a droplet crown; draws nothing outside [t0, t0 + life].
 - Rig (`rig.js`, pure in t): `FK.rig.breath(t, {hz=.38, amp=.007, ph})` scale delta; `FK.rig.blink(t, {seed, every=4,
@@ -149,7 +149,7 @@ The header comment of each file is its full reference; the short form:
   `FK.spokes(g, id, t, x, y, {rps, n})` over manifest `"wheels"`; `FK.warp(g, id, x, y, t, {...})` -> `{at(ix, iy)}` wind in strips.
 - `FK.puppet.part(g, id, x, y, o, parts)`: several polygons cut from one sprite, each redrawn about its own pivot, children riding their
   parent (`of`); keep |rot| under ~0.09 rad. Curves `nod`, `breath`, `flick`, `crank`, `blink`, `life`, `lid` (stepped on twos unless
-  `fps` says otherwise). Exact port of the cut 10 engine rig, so cut 10 shots port without a visible change.
+  `fps` says otherwise). Exact port of the old engine rig, so old shots port without a visible change.
 ## Porting and film-local code
 Manifest, load order: `"helpers"` (names `^[a-z]+$`), then `"libs": ["lib/x.js", ...]` (film-local scripts, path under
 the project, `^[\w./-]+\.js$`, no `..`; loaded in order), then shot scripts. Libs may use every `FK.*` the

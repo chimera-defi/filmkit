@@ -74,9 +74,9 @@ class Import(unittest.TestCase):
         b = json.loads(self.mp.read_text())["images"]["b"]; self.assertEqual((b["fx"], b["fy"]), (0.5, 1))
 
     def test_real_manifests(self):
-        base = pathlib.Path(os.environ.get("CUT10_WORK", "/nonexistent"))   # optional: a cut 10 engine work dir
+        base = pathlib.Path(os.environ.get("FILMKIT_OLD_ENGINE_DIR", "/nonexistent"))   # optional: an old engine work dir
         for rel in ("art/manifest.json", "engine/extra_art/manifest.json"):
-            if not (base / rel).exists(): self.skipTest("cut10 work dir not present")
+            if not (base / rel).exists(): self.skipTest("old engine work dir not present")
             r = run("import", base / rel, self.film, "--all"); self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreater(len(json.loads(self.mp.read_text())["images"]), 20)
 

@@ -1,6 +1,6 @@
 title: The Lantern Keeper
 seconds: 24
-style: hand-painted Ghibli-like watercolour and gouache background art, warm dusk light, soft clouds, no text
+style: hand-painted anime watercolour and gouache background art, warm dusk light, soft clouds, no text
 character: a small girl in a yellow raincoat holding a glowing paper lantern, side view
 sound: wind
 - Wide: a river valley at dusk, an old stone bridge below, the first lights in the village houses

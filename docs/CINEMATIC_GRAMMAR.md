@@ -31,8 +31,8 @@ Measured: the cut times. Estimated from 0.25 s samples: the speeds. Extract fram
 
 `filmkit/blocking.py` runs inside the plan lint (`make --only plan`, `estimate`) and as `python -m filmkit blocking FILM` (exit 1 on errors). Each is deterministic and free.
 
-1. **Occlusion (error, warn when nothing moves):** a beat, subject or prop prompt with an entering verb (enters, into, through, behind, under, past, emerges) within three words of an enterable occluder (tunnel, cave, door, gate, arch, fence, tree, wall, bridge) needs an `fg` layer that names the occluder, or a `clip`. Cut 14 drew the train over the tunnel; docs/CANVAS.md:119.
-2. **Support (warn):** a train, cart, car, boat, wagon or sled prop needs `motion` still or drift-left/right and `y` 0.55 to 0.95; cut 14's train floated.
+1. **Occlusion (error, warn when nothing moves):** a beat, subject or prop prompt with an entering verb (enters, into, through, behind, under, past, emerges) within three words of an enterable occluder (tunnel, cave, door, gate, arch, fence, tree, wall, bridge) needs an `fg` layer that names the occluder, or a `clip`. One film drew a train over the tunnel; docs/CANVAS.md:119.
+2. **Support (warn):** a train, cart, car, boat, wagon or sled prop needs `motion` still or drift-left/right and `y` 0.55 to 0.95; a train once floated this way.
 3. **Direction (warn):** neighbouring shots on the same plate must not reverse a pan or a walk `dir` (180-degree rule) unless the later shot has `cutaway`.
 4. **Focal (warn):** push then pull on the same subject with amounts over 2x apart changes the lens feel.
 5. **Muted test (warn):** every shot needs a camera move, a moving subject or prop, an fx or a clip, or it is a dead shot.

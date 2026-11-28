@@ -1,7 +1,7 @@
-# Porting a shot from the cut 9/10 engine (`L.*`) to film-kit (`FK.*`)
+# Porting a shot from an older canvas engine (`L.*`) to film-kit (`FK.*`)
 
-Source: the cut 10 film's own engine (`lib/*.js` and `engine.js`, not in this repo). Cut 11 ported all 13 cut 10 shots with this table and
-checked each against the engine still (a cut 11 parity script, now `filmkit.review.same`: mean abs diff <= 3/255, no 240x180 block above 6/255).
+Source: the older film's own engine (`lib/*.js` and `engine.js`, not in this repo). A first port covered all 13 shots with this table and
+checked each against the engine still (a parity script, now `filmkit.review.same`: mean abs diff <= 3/255, no 240x180 block above 6/255).
 Everywhere: assets are `FK.A[id]` / `FK.need(id)` (no `L.img`/`L.cyc`), the logical canvas is the timeline `w x h`, `L.scale`
 is `FK.scale`, and film-specific code (cue tables, sprite-name regexes, measured polygons) goes in the film's `lib/` via the
 manifest `"libs"`.
@@ -29,7 +29,7 @@ manifest `"libs"`.
 | `Rail.make` | `FK.rail` (helper `rail`) |
 | Film-only, keep in the film's `lib/`: `L.clip.plate` (brass engraving), train lamps, `L.rig.cat`, `eyeSync`, `eyeKeep`, `mC_wet`, `girlSad`, `boySad`, `L.shade.cfg` and the `CHAR` regex, the paper-bird seal and wing table | |
 
-Traps met on the cut 11 port:
+Traps met on that port:
 - The engine shaded every character sprite through a wrapper; without `form` the port is flat and fails parity by ~5/255.
 - The haze band and shafts sit at the end of the engine's draw (`shade.post`); call them last in the shot.
 - Clip frames in `.fk_cache/clip_<id>/` start at `00001.jpg`; frame index 0 is that file.

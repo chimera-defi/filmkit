@@ -1,6 +1,6 @@
 ---
 name: code-animation
-description: Use when asked to make or recreate a short animated film, motion piece, explainer clip or "Ghibli-style" video in code (canvas + Playwright + ffmpeg), when mixing generated keyframes and video-model clips (veo, kling) with code motion, when choosing the cheapest image or video model for a shot, or when adding character motion, parallax, water, particles or a grade to such a video.
+description: Use when asked to make or recreate a short animated film, motion piece, explainer clip or anime-style video in code (canvas + Playwright + ffmpeg), when mixing generated keyframes and video-model clips (veo, kling) with code motion, when choosing the cheapest image or video model for a shot, or when adding character motion, parallax, water, particles or a grade to such a video.
 license: MIT
 compatibility: Requires Python 3.9+ (Pillow, requests, numpy), ffmpeg, Node with Playwright and Chrome; a generation key only for paid keyframes and clips; `python3 -m filmkit doctor` checks
 ---
@@ -19,7 +19,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
 - `README.md`: install and test commands.
 - `QUICKSTART.md`: a film from a brief in two commands (`bin/filmkit new NAME --brief brief.md`, then `bin/filmkit make NAME`),
   the brief format and the checkpoints. `make` plans, generates keys and clips under caps, animates characters, renders, mixes and reviews.
-- `recipes/cut9-method.md`: the step order for a new film (reference strip and defects table, keyframes first,
+- `recipes/method.md`: the step order for a new film (reference strip and defects table, keyframes first,
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `examples/code_only`: every layer a shot can draw from code alone, switched on one at a time with captions.
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,

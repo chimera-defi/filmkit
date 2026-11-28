@@ -1,4 +1,4 @@
-# One-shot kit test: the cut 12 story, written as a short brief
+# One-shot kit test: a short story, written as a short brief
 title: The paper bird
 seconds: 44 s
 style: hand-painted watercolour anime background art, classic Japanese animated feature look, summer noon light, no text

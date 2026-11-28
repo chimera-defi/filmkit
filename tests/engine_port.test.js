@@ -1,4 +1,4 @@
-// node --test: cut 10 engine port. Browser (skips without Playwright/Chrome): libs order, --shot, ax/ay, afterShot.
+// node --test: old engine port. Browser (skips without Playwright/Chrome): libs order, --shot, ax/ay, afterShot.
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 global.window = {}; require('../filmkit/canvas/core.js'); const FK = window.FK;

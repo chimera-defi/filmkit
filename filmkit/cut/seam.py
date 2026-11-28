@@ -8,9 +8,9 @@ python3 -m filmkit.cut.seam IN.mp4 OUT.mp4 --between A B [--between A B ...] [--
   --hold A --poly x,y;x,y;... [--track x,y,w,h] [--until B]
                  paste frame A's pixels inside the polygon (take px, 2 px feather) over frames A+1 .. B-1 (default:
                  to the end), shifted by the drift of the --track box (phase correlation against
-                 frame A; pick a box of static set, not the moving character). For a costume detail the take dissolves (cut 11:
+                 frame A; pick a box of static set, not the moving character). For a costume detail the take dissolves (an earlier film:
                  a rolled sleeve that went see-through for 9 frames while the window post slid in front of it).
-  --src S        take the held pixels from frame S instead of A (any frame, also a later clean one: cut 12 painted out a
+  --src S        take the held pixels from frame S instead of A (any frame, also a later clean one: an earlier film painted out a
                  smear the take left over the lake on frames 63-91 with frame 95, where the hand had left the shot).
   --keep-warm D  inside the polygon, keep the current frame where red exceeds blue by more than D (skin over a cool set),
                  with its outline (mask grown 9 px), so a hand passing through the held area stays.
