@@ -16,7 +16,7 @@ class Estimate(unittest.TestCase):
         d = film(self.tmp.name, brief) if brief else film(self.tmp.name); return d, make.load_plan(d)
 
     def test_brief3_table_needs_no_key_and_is_under_default_caps(self):
-        b3 = (ROOT / "docs/coldstart/brief3.md").read_text()
+        b3 = (ROOT / "tests/fixtures/coldstart_brief3.md").read_text()
         with mock.patch.object(make, "Gen", side_effect=AssertionError("Gen built")), mock.patch("filmkit.gen.gen.ApiMart", side_effect=AssertionError("ApiMart built")):
             d, p = self.plan(b3); t = estimate.table(d, p)
         self.assertGreater(t["images"], 10)

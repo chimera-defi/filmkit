@@ -29,7 +29,7 @@ train, overlays and timing. Painted keyframes come from an image model; a few vi
 | 9 | 43.8 s, $1.09 of generation (4 keyframes $0.39, 5 veo takes $0.70, 3 used); review rounds 1 to 5 failed, 6 and 7 passed | the whole method: [recipes/cut9-method.md](../recipes/cut9-method.md) |
 | 10 | the train coded in fitted perspective over an empty plate | rule 2: [recipes/rigid-vehicle.md](../recipes/rigid-vehicle.md) |
 | 11 | all 13 shots ported onto the kit, each within 3/255 of the old engine; two leads built it at once | rule 6 and the A/B lessons below; [recipes/port-old-film.md](../recipes/port-old-film.md) |
-| 12 | renders bit-exact from the kit (1314 of 1314 frames identical, [parity/cut12.md](parity/cut12.md)) | the bar every cold start is judged against |
+| 12 | renders bit-exact from the kit (1314 of 1314 frames identical) | the bar every cold start is judged against |
 | 13 | fixed ten small faults in cut 12; failed the blind gate twice | judges split on one matter of taste: how big the bird is when it enters a shot |
 | 14 | the bird enters at 1.5x its perched size, fully in frame; three full-size fault passes, each fault fixed or left with a reason; $0.10 of new images | rule 5, and the ship rule below |
 
@@ -44,12 +44,12 @@ Two judge traps from these rounds:
 - Haiku as a sheet judge tends to call versions identical. Check with a pixel diff before trusting a tie (on three
   sheets the cut 14 vs cut 12 difference was 1.5 to 3.5, against 0.9 to 1.3 between cut 12 and its twin).
 - Judges spot a twin made of identical files. Re-encode it, and for a hard control also crop, shift colour and offset
-  time ([coldstart PASS_RULE_v3](coldstart/PASS_RULE_v3.md)).
+  time (rule: git history).
 
 ## Cold starts: a fresh agent with only the kit
 
 A fresh agent got a fresh clone, a short brief and a $1 cap. Every gate is blind and against cut 12. Full runs and
-scores: [coldstart/README.md](coldstart/README.md).
+scores: see git history.
 
 | version | turns, time, generation | depth | motion | continuity, polish | result |
 |---|---|---|---|---|---|
@@ -103,3 +103,9 @@ soft foreground strip. Closing the gap needs per-shot depth planning (a mid-grou
 foreground, a camera move that shows the parallax), not more cycles.
 
 **Motion in held shots.** Walk cycles read as motion; held close-ups between clips do not, for two of four judges.
+
+## Builders and paid calls
+- Headless `agy` denies shell commands and reads outside its working directory: give it a workable sandbox first.
+- Every builder lane (Sonnet, Neon) shipped defects an independent review caught; none was merge-ready unreviewed.
+- Free an in-flight marker only on a provable refusal (4xx, no task id, connect failure); a timeout after the POST may still be billed.
+- A plan-hash approval file is ceremony when the agent that writes the plan can also write the approval; a pre-spend table and cap do the work.

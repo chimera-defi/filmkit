@@ -55,7 +55,7 @@ helpers in the film's own `lib/`.
   `docs/IMAGE_TOOLS.md`. Draft free (ChatGPT batch) or with gpt-image-2; flare only where faces or style must be best.
 - `finish` every frame, generated or coded, so they share one film surface (seed per frame for video).
 - Rigid geometry (rails, walls, vehicles) can be painted in code (`filmkit.paint`, `docs/IMAGE_TOOLS.md` "Code painting") or rendered as a
-  3D prop (`filmkit.model3d`, optional, `docs/SAND3D_ASSESSMENT.md`); anything that deforms stays generated.
+  3D prop (`filmkit.model3d`, optional, `docs/IMAGE_TOOLS.md`); anything that deforms stays generated.
 - Before accepting a frame, look at `review/crops.jpg` (1:1 crops) as well as the scaled sheet.
 
 ## Staffing (when an agent team builds a film)

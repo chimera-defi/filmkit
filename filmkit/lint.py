@@ -22,7 +22,7 @@ def lint(p):
         occ = set() if s.get("clip") else {h[1] for h in (blocking._near(blocking.asserted(t)) for _, t in blocking._texts(s)) if h}
         keyed = ([("subject", subj["prompt"])] if subj and subj.get("motion") not in ("walk", "run") else []) \
             + [(f"prop {x['name']}", x["prompt"]) for x in s.get("props") or []] + ([("fg", s["fg"]["prompt"])] if s.get("fg") else [])
-        for tag, pr in keyed:   # FRICTION_STATUS.md S2 (sprite came back a painted scene); coldstart run1_FRICTION.md row 5 (unkeyed sprite paid twice)
+        for tag, pr in keyed:   # docs/LESSONS.md: a sprite that came back as a painted scene, or unkeyed, is paid twice
             for k in SETTING:
                 if tag == "fg" and k in occ: continue
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):

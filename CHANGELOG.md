@@ -4,6 +4,7 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- Removed run-history docs (see git history): `docs/coldstart/` (briefs moved to `tests/fixtures/coldstart_brief*.md`), `docs/parity/`, `NEON_VS_SONNET`, `FRICTION_STATUS`, `PUBLIC_READINESS`, `REVIEWS`, `ANIME_PLUGIN_ASSESSMENT`, `SAND3D_ASSESSMENT`, `LEARNINGS_LAST_PAGE`, `docs/img/sand3d_*.jpg`. Still-useful rules moved to LESSONS and IMAGE_TOOLS.
 - `filmkit/gen/google.py`: direct Google Gemini image provider (`Gemini(Provider)` via `generateContent` with `inlineData` refs, `imageConfig.aspectRatio`, and `$0.04` `estimate` cost logging), provider routing in `filmkit/gen/gen.py` (`GEN_PROVIDER=gemini` or `gemini-`/`nano-banana` model prefix; default stays `apimart`), 5 unmeasured `quality: null` rows in `filmkit/gen/models.json`, offline tests in `tests/test_google.py`, and docs in `docs/IMAGE_TOOLS.md`.
 
 - Docs: `docs/DIRECTOR_BRIEF.md` (merged director brief, brief syntax checked against `parse_brief`) and `docs/NEON_VS_SONNET.md` (lane comparison, n=1 per task).

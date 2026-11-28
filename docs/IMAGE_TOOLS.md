@@ -19,7 +19,7 @@ Every number below came from a command on our host (12-core Linux, no GPU), from
 | local upscale | Pillow `resize(..., Image.LANCZOS)` or ffmpeg `scale=...:flags=lanczos` | $0 | 1.9 s for 2x of 1536x1024 | soft, no new detail | final size only; `finish()` after it hides the softness |
 | finish | `filmkit image finish IN OUT [--seed N]` | $0 | 1.6-1.7 s per 1536x1024 frame | film halation, grain, chroma | any frame, generated or coded; seed per frame for video |
 | code painting | `filmkit image paint-scene NAME OUT [--layers DIR]` ([below](#code-painting)) | $0 | 17-21 s and 1.7 GB peak per 2048x1152 plate | exact geometry, deterministic | plates whose perspective must be right and which you want as parallax layers |
-| 3D prop (optional) | `filmkit.model3d` over sand3d ([assessment](SAND3D_ASSESSMENT.md)) | $0, 1 GB install | 1.3-1.6 s per 2048x1152 view | cel-flat, needs the paint pass | rigid props that turn or must sit on a plate's perspective |
+| 3D prop (optional) | `filmkit.model3d` over sand3d ([traps below](#3d-props)) | $0, 1 GB install | 1.3-1.6 s per 2048x1152 view | cel-flat, needs the paint pass | rigid props that turn or must sit on a plate's perspective |
 | crop review | `filmkit image crop-review IN OUT` | $0 | 0.35 s for a 2048x1152 frame | — | checking texture and edges at 1:1 before you accept a frame; `make` writes `review/crops.jpg` |
 
 ## Notes
@@ -56,7 +56,7 @@ The audit loop caught these flaws, each with its fix:
 - misaligned shadows: one sun vector.
 
 `examples/paint-platform` uses the scene in a shot. A rendered 2048x1152 parallax frame costs about 1.9 s of CPU;
-details in [LEARNINGS_LAST_PAGE.md](LEARNINGS_LAST_PAGE.md#render-time-on-our-host).
+render budget and throughput are in [LESSONS.md](LESSONS.md).
 
 ## Best of k keyframes (the judge)
 
@@ -113,3 +113,8 @@ A `lighting` clause (dusk, night, dawn ...) is added to the prompt and overrides
 - **Models:** `gemini-2.5-flash-image`, `gemini-3.1-flash-image`, `gemini-3-pro-image`, `nano-banana-pro-preview`, `gemini-3.1-flash-lite-image` (image `generateContent` with `inlineData` refs and `imageConfig.aspectRatio`; no veo/imagen on this key).
 - **Routing and cost:** all 5 rows in `filmkit/gen/models.json` have `quality: null` and `note: "unmeasured"`, so `route.pick` never picks them automatically. Since `usageMetadata` reports tokens, per-image cost uses the `models.json` price table and defaults to `$0.04` labelled `estimate` in `cost.log`.
 - **Live probe (2026-11-26):** one probe of `gemini-3.1-flash-image` returned HTTP 429 (`generate_content_free_tier_requests`, `limit: 0` on Free Tier); a billed Gemini API key is required for live generation.
+
+## 3D props
+- sand3d works in millimetres: give the Blender camera a bounded clip range (`clip_end = 1e7` tears coplanar parts). bpy 4.5 needs Python 3.11.
+- Blender camera columns are (right, up, -forward); FOV `2*atan(w/2/fl)`. FLAT light with outlines keeps palette colours; STUDIO reads as dark plastic.
+- FLAT hides cut-through windows: give openings a dark inner material. Same build gives pixel-identical frames; compare pixels, not PNG bytes.
