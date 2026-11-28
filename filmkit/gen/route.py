@@ -92,9 +92,10 @@ def clip_plan(shot, plan=None, min_motion=None):
     want = n(clip.get("seconds")) or n(shot.get("seconds")) or 4
     pinned = clip.get("model") or cfg.get("model")
     if pinned:
-        if not any(m["model"] == pinned for m in _DB["video"]):
+        if not any(m["model"] == pinned.partition("@")[0] for m in _DB["video"]):
             raise LookupError(f"unknown video model: {pinned}")
-        return video_plan(want, min_quality=0.0, allow={pinned})
+        m, secs, usd = video_plan(want, min_quality=0.0, allow={pinned.partition("@")[0]})
+        return ({**m, "model": pinned} if "@" in pinned else m), secs, usd
     mm = min_motion if min_motion is not None else (clip.get("min_motion") if clip.get("min_motion") is not None else cfg.get("min_motion"))
     return video_plan(want, min_motion=mm)
 

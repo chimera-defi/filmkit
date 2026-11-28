@@ -445,7 +445,7 @@
    "cost": 0.075,
    "unit": "per second",
    "cost_per_clip": 0.6,
-   "cost_note": "ApiMart billed $0.60 per 8 s clip across kit-oneshot3 and kit-oneshot4 (2026-11-26); earlier bench logged $0.14",
+   "cost_note": "ApiMart billed $0.60 per 8 s clip across kit-oneshot3 and kit-oneshot4 (2026-11-26); earlier bench logged $0.14 (billed 2026-11-25, tasks task_01M88C47PSHPT5MPVA5A3QYR7G, task_01M88E13B4K0YGQNXVZ76XQ03Y). A probe on 2026-11-27 with the bench request shape (duration 8, aspect_ratio 16:9) also billed $0.60 (task_01M8D87QMDQ68VNMBYAAYZPM8A, settled): the price rose, the request shape is not the cause. Source: ApiMart /v1/tasks cost field. Decision 2026-11-27: pin veo3.1-fast via clips.model for 8 s motion shots; cheapest-quality routing now prefers Hailuo for 6 s",
    "seconds": 7.9,
    "quality": 4.0,
    "detail": {

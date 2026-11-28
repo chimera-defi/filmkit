@@ -1,6 +1,6 @@
 """What `make keys` and `make clips` will cost, before any paid call. Pure: never builds Gen or ApiMart, needs no key.
 The table-before-spend and --shot pilot idea is from makevoid/claude-make-an-anime (MIT)."""
-import json, pathlib
+import json, pathlib, sys
 from . import stale
 from .gen import route
 
@@ -51,7 +51,10 @@ def shot_refs(f, s):
     """External ref paths declared on shot `s` (`shot.refs`: str or [str]), resolved against film dir `f`."""
     rs = (s or {}).get("refs") or []
     rs = [rs] if isinstance(rs, str) else list(rs)
-    return [pathlib.Path(r) if pathlib.Path(r).is_absolute() else pathlib.Path(f) / r for r in rs if r]
+    out = [pathlib.Path(r) if pathlib.Path(r).is_absolute() else pathlib.Path(f) / r for r in rs if r]
+    for q in out:
+        if not q.exists(): print(f"warning: shot {(s or {}).get('id')} ref not found, dropped: {q}", file=sys.stderr)
+    return [q for q in out if q.exists()]
 
 def external_refs(f, p, shots=None):
     """[(shot_id, path_str)] for every kept shot declaring external `refs` (automatic External art disclosure)."""
@@ -132,7 +135,9 @@ def pending(f, p, shots=None, redo=False):
         if not is_char_tag(j[0]) and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
         k = (stale.input_key(mk.SPRITE + j[1], [], "1:1", image_model(p, j[0])) if is_char_tag(j[0]) else
              stale.input_key(j[1], [art / "char.png"], "16:9", image_model(p, j[0])) if j[0].startswith("gait_") else input_key(f, p, j))
-        return stale.state(png, k, adopt=False) == "stale"
+        lg = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if is_char_tag(j[0]) else
+              stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else None)
+        return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, j[0])) == "stale"
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
 
