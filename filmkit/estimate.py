@@ -137,7 +137,7 @@ def pending(f, p, shots=None, redo=False):
              stale.input_key(j[1], [art / "char.png"], "16:9", image_model(p, j[0])) if j[0].startswith("gait_") else input_key(f, p, j))
         lg = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if is_char_tag(j[0]) else
               stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else None)
-        return stale.state(png, k, adopt=False, legacy=lg) == "stale"
+        return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, j[0])) == "stale"
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
 

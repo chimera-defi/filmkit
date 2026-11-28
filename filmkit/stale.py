@@ -18,16 +18,22 @@ def model_of(dest):
     s = side(dest); l = s.read_text().split("\n") if s.exists() else []
     return l[1].strip() or None if len(l) > 1 else None
 
-def state(dest, key, adopt=True, legacy=None):
-    """'missing', 'fresh' or 'stale'. Art with no sidecar is legacy: fresh, and (adopt) given the key, so old films never pay again."""
+def state(dest, key, adopt=True, legacy=None, model=None):
+    """'missing', 'fresh' or 'stale'. Art with no sidecar is legacy: fresh, and (adopt) given the key, so old films never pay again.
+    `legacy` (the key without a model) still counts as fresh when the sidecar names no model and `model` is unset or the route
+    default, the model that made that art; naming any other model is a changed input."""
     if not dest.exists(): return "missing"
     s = side(dest)
     if not s.exists():
         if adopt: stamp(dest, key)
         return "fresh"
     l = s.read_text().split("\n"); got = l[0].strip()
-    if got == key or (legacy and got == legacy and model_of(dest) is None): return "fresh"   # old key made before the model joined it
+    if got == key or (legacy and got == legacy and model_of(dest) is None and model in (None, _default_model())): return "fresh"
     return "stale"
+
+def _default_model():
+    from .gen import route
+    return route.pick("image", 4.5)["model"]
 
 def archive(dest, reason, extra=()):
     """Move dest, its sidecar and any extra files to rejected/<stem>_<n><suffix> (n = next free integer); log one line."""

@@ -38,10 +38,7 @@ def _video_body(model, prompt, image_url, seconds):
     body = {"model": base, "prompt": prompt, "duration": seconds}
     if base == "seedance-2.5":
         body["image_with_roles"] = [{"url": image_url, "role": "first_frame"}]
-        if res:
-            body["resolution"] = res
-        elif base == "seedance-2.5":
-            body["resolution"] = "720p"
+        body["resolution"] = res or "720p"
     else:
         body["image_urls"] = [image_url]
         if res:

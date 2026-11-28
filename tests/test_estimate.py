@@ -147,10 +147,13 @@ class ReviewFixes(unittest.TestCase):
 
     def test_legacy_key_without_model_is_fresh(self):
         import tempfile, pathlib
-        d = pathlib.Path(tempfile.mkdtemp()); png = d / "c.png"; png.write_bytes(b"x")
-        old = stale.input_key("p", [], "1:1"); new = stale.input_key("p", [], "1:1", "m")
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        d = pathlib.Path(t.name); png = d / "c.png"; png.write_bytes(b"x")
+        dm = stale._default_model(); old = stale.input_key("p", [], "1:1"); new = stale.input_key("p", [], "1:1", dm)
         stale.stamp(png, old)
         self.assertEqual(stale.state(png, new), "stale")
-        self.assertEqual(stale.state(png, new, legacy=old), "fresh")
+        self.assertEqual(stale.state(png, new, legacy=old, model=dm), "fresh")    # naming the default model changes nothing
+        other = stale.input_key("p", [], "1:1", "other-model")
+        self.assertEqual(stale.state(png, other, legacy=old, model="other-model"), "stale")   # a real model swap is noticed
         stale.stamp(png, old, "other")
-        self.assertEqual(stale.state(png, new, legacy=old), "stale")
+        self.assertEqual(stale.state(png, new, legacy=old, model=dm), "stale")
