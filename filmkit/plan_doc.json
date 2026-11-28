@@ -4,6 +4,7 @@
  "size": "WxH of the render",
  "fps": "frames per second",
  "style": "appended to every image prompt",
+ "look": "optional: a named look from filmkit/styles/looks.json (watercolour-anime default, papercut, ink-wash, storybook-gouache): its sprite sentence goes in cut-out and gait prompts, its grade in finish.sh, its fx on new shots; brief `look: <name>` (style: still overrides the scene text)",
  "character": "optional: art/char.png is made once and passed as a reference for every subject; `characters` {id: description} (several `character: id = text` lines in the brief) gives each its own art/char_<id>.png, the first is the default",
  "caps": "total and video are USD ceilings on cost.log; renders is the number of full renders allowed",
  "keys": "k (best-of candidates), model (image model for every key, char and gait sheet), models {shot id: model} (the loop sets one when it redoes a shot with a different model; the model is part of the stale key and is written on line 2 of art/<png>.key)",

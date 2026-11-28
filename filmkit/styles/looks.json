@@ -1,0 +1,27 @@
+{
+ "_doc": "Named looks for `look: <name>` in a brief. style = the scene prompt suffix (a brief's style: line overrides it); sprite = the look sentence in cut-out and gait-sheet prompts; grade = the colour step of cut/finish.sh (ffmpeg filters); fx = the default plate effects. Add a look here; nothing else names one.",
+ "watercolour-anime": {
+  "style": "hand-painted watercolour anime background art, soft light, no text",
+  "sprite": "Hand-painted anime watercolour look",
+  "grade": "colorbalance=rm=0.012:gm=0.004:bm=-0.012,format=yuv444p,eq=saturation=0.8:gamma=0.93:contrast=1.03",
+  "fx": ["mist", "motes"]
+ },
+ "papercut": {
+  "style": "layered cut-paper diorama, flat matte coloured paper sheets with scissor-cut and torn edges, soft drop shadows between the paper layers, visible paper fibre texture, no outlines, no text",
+  "sprite": "Cut-paper craft look: flat matte coloured paper pieces with clean scissor-cut edges and visible paper fibre, no outlines",
+  "grade": "format=yuv444p,eq=saturation=1.0:gamma=0.98:contrast=1.06",
+  "fx": []
+ },
+ "ink-wash": {
+  "style": "East Asian ink-wash painting on warm rice paper, black sumi ink in graded washes, sparse muted colour accents, generous empty paper, no text",
+  "sprite": "Ink-wash brush painting look: confident black sumi ink strokes with sparse muted colour accents",
+  "grade": "colorbalance=rm=0.02:gm=0.01:bm=-0.02,format=yuv444p,eq=saturation=0.6:gamma=0.97:contrast=1.08",
+  "fx": ["mist"]
+ },
+ "storybook-gouache": {
+  "style": "mid-century picture-book gouache illustration, flat simple shapes, limited warm palette, dry-brush texture, no text",
+  "sprite": "Mid-century picture-book gouache look: flat simple shapes, limited warm palette, dry-brush texture",
+  "grade": "format=yuv444p,eq=saturation=0.9:gamma=0.96:contrast=1.04",
+  "fx": ["motes"]
+ }
+}
