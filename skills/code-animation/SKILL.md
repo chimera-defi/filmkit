@@ -87,7 +87,7 @@ Camera move over a still (free) -> code motion in the compositor (rigs, parallax
 
 ## Blocking lint
 
-Five staging checks run with the plan lint and as `python -m filmkit blocking FILM` (exit 1 on errors); `lint_ok: "reason"` on a shot clears them. The rules, cut-14 evidence and credits: `docs/CINEMATIC_GRAMMAR.md`.
+Five staging checks run with the plan lint and as `python -m filmkit blocking FILM` (exit 1 on errors); `lint_ok: "reason"` on a shot clears them. The rules, evidence and credits: `docs/CINEMATIC_GRAMMAR.md`.
 
 ## How to choose a tier
 `make plan` sets `tier` per shot: `hero` (a clip, or an act/entrance beat on the first or last shot: real motion, best-of-2 keys),

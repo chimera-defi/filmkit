@@ -1,5 +1,5 @@
 // filmkit helper verbs (needs rig; opt-in "verbs", make adds it): cell-free procedural motion for a subject sprite, one entry per verb
-// in the cut-12 one-shot brief: ride (pedal bob, wheel turn, bell flick), hold (lift and hold), wave, look. FK.verbs.pose(name, t, o) is
+// in a one-shot test brief: ride (pedal bob, wheel turn, bell flick), hold (lift and hold), wave, look. FK.verbs.pose(name, t, o) is
 // pure data (testable); FK.verbs.draw places the sprite from it. o: k (sprite scale), dir (1|-1), u (shot progress 0..1), W (frame width).
 (() => {
   const FK = window.FK, TAU = Math.PI * 2, CRANK = 1.4;   // CRANK: pedal turns per second

@@ -109,3 +109,6 @@ foreground, a camera move that shows the parallax), not more cycles.
 - Every builder lane (Sonnet, Neon) shipped defects an independent review caught; none was merge-ready unreviewed.
 - Free an in-flight marker only on a provable refusal (4xx, no task id, connect failure); a timeout after the POST may still be billed.
 - A plan-hash approval file is ceremony when the agent that writes the plan can also write the approval; a pre-spend table and cap do the work.
+- A judge that abstains or returns no score fails the gate; a task id that later returns 404 (expired) counts as failed, never as done.
+- A keys redo that moves whole shots to a dearer model can spend the budget without a film: two look tests (2026-11-29) spent $2.96 and
+  stopped at keys. Redo only the faulted layers, and keep keyed cut-outs on the model that keys cleanly.
