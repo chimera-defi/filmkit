@@ -243,12 +243,22 @@ def _stage_plan(film, plan):
     if not ok or t["over"]: log_ledger(film, "plan", 0.0, 1, f"fail: {msg if not ok else t['reason']}"); return False, plan
     log_ledger(film, "plan", 0.0, 1, "pass"); return True, plan
 
+def _flat(film, p):
+    """A cut-out as the reader sees it: on grey. Image readers drop alpha, so a keyed PNG shows its magenta and gets failed."""
+    from PIL import Image
+    im = Image.open(p)
+    if im.mode != "RGBA": return p
+    out = film / "review" / "reader" / p.name; out.parent.mkdir(parents=True, exist_ok=True)
+    bg = Image.new("RGBA", im.size, (128, 128, 128, 255)); bg.alpha_composite(im); bg.convert("RGB").save(out); return out
+
 def _stage_keys(film, plan, reader):
     s0, ids = sum(make.spend(film)), [s["id"] for s in plan["shots"]]
     with _with_judge():
         ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
-        imgs = lambda: [p for sid in ids for sfx in ("cast", "plate", "subj", "fg") for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]
+        uses = {s["id"]: {"cast", "plate"} | {k for k, f in (("subj", "subject"), ("fg", "fg")) if s.get(f)} for s in plan["shots"]}
+        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "fg") if sfx in uses[sid]
+                        for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]   # only layers the plan uses: a re-plan leaves old sprites on disk
         def redo(rids, issues=None):
             for sid in rids:
                 for tag in _redo_tags(film, plan, sid, (issues or {}).get(sid)): _clear_tag_art(film, tag)   # only the faulted layers
