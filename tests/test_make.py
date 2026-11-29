@@ -444,7 +444,7 @@ class Gen(unittest.TestCase):
                 f = pathlib.Path(tmp); (f / "out").mkdir(); (f / "out/film.mp4").write_text("")
                 return make.s_review(f, p, argparse.Namespace(ref=None))[1]
         base = {"luma": 0.55, "sat": 0.30, "a": 0.0, "b": 0.0, "black": 0.10, "white": 0.90}
-        dusk_ok = {"luma": 0.33, "sat": 0.55, "a": 31.45, "b": 10.0, "black": 0.05, "white": 0.59}   # kit-oneshot4 s10 deltas
+        dusk_ok = {"luma": 0.33, "sat": 0.55, "a": 31.45, "b": 10.0, "black": 0.05, "white": 0.59}   # a real film's deltas
         self.assertIn("continuity PASS", run_rev([sh("s1", "day"), sh("s2", "dusk")], [base, dusk_ok]))
         self.assertIn("continuity PASS", run_rev([sh("s1", "dusk"), sh("s2", "day")], [dusk_ok, base]))
         self.assertIn("continuity FAIL", run_rev([sh("s1", "dusk"), sh("s2", "day")], [base, dusk_ok]))  # darker on dusk->day

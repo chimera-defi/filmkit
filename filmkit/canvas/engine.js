@@ -21,7 +21,7 @@
   const cover = (g, im, id, o = {}) => { // cover-fit draw; P.pt maps image px to layer coords
     const w = im.naturalWidth, h = im.naturalHeight, s = Math.max(W / w, H / h) * (o.cover || 1);
     const k = (f, n) => FK.clamp(f ?? 0.5, n, 1 - n);          // keep the window inside the image: no edge shows
-    const kf = (f, n) => (o.free ? f ?? 0.5 : k(f, n)); // o.free: no clamp, an edge may show (cut 10 plate)
+    const kf = (f, n) => (o.free ? f ?? 0.5 : k(f, n)); // o.free: no clamp, an edge may show (an older plate)
     const fx = kf(o.fx, W / (2 * w * s)), fy = kf(o.fy, H / (2 * h * s));
     const x = W / 2 + (o.dx || 0) - fx * w * s, y = H / 2 + (o.dy || 0) - fy * h * s;
     g.drawImage(im, x, y, w * s, h * s);
@@ -193,7 +193,7 @@
     g.save(); g.globalCompositeOperation = l.mode || 'multiply'; g.globalAlpha = l.a ?? 1;
     g.fillStyle = l.c; g.fillRect(0, 0, W, H); g.restore();
   });
-  FK.vignette = (g, a = 0.35, size = 0.55, outer = H * 1.15) => { // cut 10 used outer 1250
+  FK.vignette = (g, a = 0.35, size = 0.55, outer = H * 1.15) => { // an older film used outer 1250
     const gr = g.createRadialGradient(W / 2, H / 2, H * size, W / 2, H / 2, outer);
     gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(0,0,0,${a})`);
     g.save(); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();

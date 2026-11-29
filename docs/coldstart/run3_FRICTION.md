@@ -1,5 +1,0 @@
-| what happened | where | workaround |
-|---|---|---|
-| `make` runs paid veo clips in the foreground for minutes; my 115 s timeout killed it mid-clip. The `.inflight` marker holds no task id, so the s5 job was orphaned: possibly billed at the provider but never logged, and it cannot be resumed or recovered. | `filmkit/gen/gen.py` `_run`/`_claim` | Deleted the stale marker and dropped the s5 clip (the kite is painted in the plate, camera drift only), so video spend stays at most $0.42 even if the orphan was billed. Later runs were backgrounded. |
-| The brief-to-plan step pastes beat text into prompts as written: plates read "the runs up the meadow path...", "the walks along...", subject pose "alone", and a wide s5 gets a tiny boy subject. | `plan.json` plate/subject prompts after `new --brief` | Rewrote every plate and subject prompt by hand before generating. |
-| The review marks FAIL on things that are intended: continuity on the planned sunset grade change (s7) and the s2 cut, and pops on the in-place walk cycle (s4). | `review/checks.json`, REPORT.md | Left as open questions and judged from strip.jpg: no visible pops, and the grade change is deliberate. |

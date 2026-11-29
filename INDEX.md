@@ -19,7 +19,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 | reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` to `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |
-| the order of work for a whole film | [recipes/cut9-method.md](recipes/cut9-method.md); the agent skill `skills/code-animation` |
+| the order of work for a whole film | [recipes/method.md](recipes/method.md); the agent skill `skills/code-animation` |
 | camera, cuts, focus, depth and colour rules | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md); the agent skill `skills/cinematic-grammar` |
 | an older film (own engine) moved onto the kit, proven unchanged | [recipes/port-old-film.md](recipes/port-old-film.md) (`filmkit.port`, `filmkit import --shots`, `review.same`); name map [docs/PORTING.md](docs/PORTING.md) |
 | one timeline for picture, sound and validation | `filmkit/timeline.py` (`validate`, `cue`; `python3 -m filmkit.timeline T.json`) |
@@ -46,7 +46,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | a plate with exact perspective, as parallax layers | `image paint-scene NAME OUT [--layers DIR]` ([code painting](docs/IMAGE_TOOLS.md#code-painting)) |
 | brush strokes that follow the forms | `image repaint IN OUT [--labels L.png] [--seed N]` |
 | texture and edges at 1:1 before you accept a frame | `image crop-review IN OUT`; `make` writes `review/crops.jpg` |
-| a rigid 3D prop on a plate's perspective, or turning | `filmkit.model3d` over sand3d, optional ([assessment](docs/SAND3D_ASSESSMENT.md)) |
+| a rigid 3D prop on a plate's perspective, or turning | `filmkit.model3d` over sand3d, optional ([traps](docs/IMAGE_TOOLS.md#3d-props)) |
 
 ## Motion
 
@@ -68,7 +68,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | petals, motes (`{soft: true}`: glowing dots), splash | helper `particles` (pure in t); water shimmer `FK.water` (core) |
 | water plane: rings, splash crown, wake, a floating bird, glints | helper `water` (`FK.surf.*`) |
 | rack focus | manifest `"blur"` (pre-blurred plate copies) + `FK.plate({blur})`, `FK.blurred` |
-| faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`, code does the rest; [cut9-method](recipes/cut9-method.md) step 5 |
+| faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`, code does the rest; [method](recipes/method.md) step 5 |
 | a clip upscaled or sharpened at extraction; a bad stretch held or skipped | manifest clip `"vf"`; `FK.clip(..., {map})`, `P.n`, `FK.clipN` |
 | a pose that jumps in one frame, or a take held on threes, inside a generated clip | `python3 -m filmkit.cut.seam IN OUT --between A B [--hard box]` (flow in-betweens; output 4:4:4); code picks the frame with `FK.clip(.., {rate: 0, map})`; a detail the take dissolves: `--hold A --poly ... --track box` |
 | code owns the timing of a generated take (landing on a cue) | `FK.clip(g, id, t, {rate: 0, map: () => frame})` (core) |

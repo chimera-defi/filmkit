@@ -40,7 +40,7 @@ def _moves(s):
         x.get("motion") not in (None, "", "still") for x in s.get("props") or [])
 
 def occlusion(s):
-    """[(level, msg)]. docs/CANVAS.md:119 'at a tunnel mouth clip the train, never draw through the stone'; cut 14 drew the train over
+    """[(level, msg)]. docs/CANVAS.md:119 'at a tunnel mouth clip the train, never draw through the stone'; a film once drew the train over
     the tunnel. Error when something moves; a warning when nothing does (the text may just describe the scene). An fg must name the occluder."""
     if s.get("clip"): return []
     for tag, t in _texts(s):
@@ -52,11 +52,11 @@ def occlusion(s):
             return [("error", f"{s['id']}: {tag} {v} a {o} but the fg prompt does not name it; make the fg the {o} (docs/CANVAS.md:119)")]
         return [("error" if _moves(s) else "warn",
                  f"{s['id']}: {tag} {v} a {o} but nothing is drawn in front of it; add fg {{prompt, side}} "
-                 f"(the occluder) or a clip, or lint_ok with a reason (docs/CANVAS.md:119, cut 14)")]
+                 f"(the occluder) or a clip, or lint_ok with a reason (docs/CANVAS.md:119)")]
     return []
 
 def support(s):
-    """Cut 14: a toy train slid along the sky. Rolling things sit on the ground band and move only by drift."""
+    """A toy train once slid along the sky. Rolling things sit on the ground band and move only by drift."""
     out = []
     for x in s.get("props") or []:
         if not ROLLING.search(asserted(f"{x.get('name', '')} {x.get('prompt', '')}")): continue
@@ -85,7 +85,7 @@ def same_scene(a, b):
 def _pan(s): return {"pan-left": -1, "pan-right": 1}.get((s.get("camera") or {}).get("move", ""), 0)
 
 def continuity(shots):
-    """Direction (180-degree rule; cut 14 reversed pan between neighbours) and focal (JBORRAi one-camera rule) warnings."""
+    """Direction (180-degree rule; a film reversed pan between neighbours) and focal (JBORRAi one-camera rule) warnings."""
     out = []
     for a, b in zip(shots, shots[1:]):
         if a.get("lint_ok") or b.get("lint_ok") or not same_scene(a, b): continue

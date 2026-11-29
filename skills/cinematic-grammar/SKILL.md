@@ -12,7 +12,7 @@ always travels, the picture has depth, focus is chosen per shot, and one object 
 cuts. A flat plate with a slow pan and a vignette misses all four. This skill says what each quality is and
 how to encode it. The code to encode it with is the `film-kit` repo: its
 `INDEX.md` maps each problem to a tool, recipe or skill; camera layers by depth, plates, rigs and the renderer are in
-`docs/CANVAS.md`, the film method in `recipes/cut9-method.md`; the `code-animation` skill says what to open when. The rules as a table are in `docs/CINEMATIC_GRAMMAR.md`.
+`docs/CANVAS.md`, the film method in `recipes/method.md`; the `code-animation` skill says what to open when. The rules as a table are in `docs/CINEMATIC_GRAMMAR.md`.
 
 ## Evidence
 

@@ -1,6 +1,6 @@
 # filmkit/review: evidence and reviewers
 
-Reviewers judge strips, not the playing video, so the strips are the evidence. Read-only reviewers, same prompt, three models, a stop rule: see `recipes/cut9-method.md`.
+Reviewers judge strips, not the playing video, so the strips are the evidence. Read-only reviewers, same prompt, three models, a stop rule: see `recipes/method.md`.
 
 | tool | use |
 |---|---|
@@ -16,7 +16,7 @@ Reviewers judge strips, not the playing video, so the strips are the evidence. R
 | `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids] [--tol 3]` | per cue, the nearest audio onset above the floor within the window; PASS within tol frames. Run on the effects stem (music onsets mask cues); `--swell` cues (fade-ins) are listed, not scored |
 | `python3 -m filmkit.review.align SRC contacts.json [--fps 30] [--t0 S] [--tol 1.5] [--strips DIR] [--json o] [--strict]` | contact slip: prop box vs surface box, tracked by sub-pixel phase correlation (both follow, so camera moves cancel); `normal` deg keeps only the component off the surface (rolling along it is allowed); max, frame, mean, frames over tol; `--strips` writes a 1:1 crop of every frame per contact. SRC is an mp4 or a PNG dir |
 
-Evidence set per render (cut 9 used all of it; the film-specific scripts were `mkstrips.sh`, `mkbreath.sh`, not ported):
+Evidence set per render (one film used all of it; the film-specific scripts were `mkstrips.sh`, `mkbreath.sh`, not ported):
 - Whole film at 2 fps in chunks, plus the reference's strips of the same beats.
 - Every cut boundary: last frame before | first frame after, side by side (loop over `timeline["shots"]`, same code as camcheck).
 - Crops at 8 fps for what is small: a sleeping animal, legs on pedals, a hand.
@@ -25,17 +25,17 @@ Evidence set per render (cut 9 used all of it; the film-specific scripts were `m
 - Full-resolution stills of each hard beat.
 Name files `TAG_*.jpg` per round so a reviewer never reads last round's image.
 
-## Blind ranking of several cuts (cut 11 lessons)
+## Blind ranking of several cuts
 - `blind.py` packs are the whole evidence: reviewers read only their pack folder; `KEY.json` stays with the lead.
 - Beat strips at 4 fps hide in-betweens: a take that was fixed from stepped to smooth looks the same as before. Give
   every seam its own strip at the film's frame rate (30 fps, about half a second).
 - A fast camera move reads as "the background morphs" on a strip. If two reviewers say so, the move is too fast for the
-  shot (cut 11's ride went from zoom 1.7 -> 1 in 2.3 s to 1.35 -> 1 in 3.5 s); the grammar skill's 5-8 % a second holds.
+  shot (one ride went from zoom 1.7 -> 1 in 2.3 s to 1.35 -> 1 in 3.5 s); the grammar skill's 5-8 % a second holds.
 - Measure the judges: put one cut in the spec twice under two names. A reviewer that scores the twins more than a
   point apart, or praises in one what it faults in the other, is noise on that criterion; report it, do not hide it.
-  Cut 11: all three judges saw that the twin's files were identical, so it measured little. Re-encode the twin's
+  In one round all three judges saw that the twin's files were identical, so it measured little. Re-encode the twin's
   strips (other quality, 1 px crop) or it is only a check that the judge opened the files.
-- A fix made after a blind round can add a defect: cut 11's dusk grade left an ungraded box behind the cat, where a
+- A fix made after a blind round can add a defect: a dusk grade left an ungraded box behind the cat, where a
   clip overlay was drawn after the grade. After any new grade, open a still of every overlay in that shot.
 - `pops.py` at the default `k 3` misses stepped motion under a moving camera (ratio about 2); run the preset on an
   older cut with a known defect first. It does not see a swap when a large moving object shares the crop.

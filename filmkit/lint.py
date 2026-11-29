@@ -22,7 +22,7 @@ def lint(p):
         occ = set() if s.get("clip") else {h[1] for h in (blocking._near(blocking.asserted(t)) for _, t in blocking._texts(s)) if h}
         keyed = ([("subject", subj["prompt"])] if subj and subj.get("motion") not in ("walk", "run") else []) \
             + [(f"prop {x['name']}", x["prompt"]) for x in s.get("props") or []] + ([("fg", s["fg"]["prompt"])] if s.get("fg") else [])
-        for tag, pr in keyed:   # FRICTION_STATUS.md S2 (sprite came back a painted scene); coldstart run1_FRICTION.md row 5 (unkeyed sprite paid twice)
+        for tag, pr in keyed:   # a keyed prompt that names a setting comes back as a painted scene that will not key, and is paid twice
             for k in SETTING:
                 if tag == "fg" and k in occ: continue
                 if re.search(rf"(?i)\b{k}\b", asserted(pr)):
@@ -44,7 +44,7 @@ def lint(p):
                 warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
-        if v / sec > LIMIT:   # docs/LESSONS-cut11-ab.md "background morphs"; warning only, drift on wides is deliberate
+        if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw

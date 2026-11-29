@@ -1,7 +1,7 @@
 # Port an older film onto filmkit (and prove nothing moved)
 
-Use this when a film was built on its own engine (cuts 9 and 10: `L.*`, `SHOTS.register`) and the next cut should be
-built on the kit. Cut 11 did it for 13 shots in one pass. The rule: port first with no visual change and prove it with a
+Use this when a film was built on its own engine (an older canvas engine: `L.*`, `SHOTS.register`) and the next cut should be
+built on the kit. One film did it for 13 shots in one pass. The rule: port first with no visual change and prove it with a
 number, then improve shots one at a time. A port that also "fixes a few things" cannot be checked.
 
 ## Steps
@@ -20,13 +20,13 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
 6. Parity gate, before any change: compare the same instants of the old film and the port,
    `python3 -m filmkit.review.same OLD.mp4 NEW.mp4 --times 1.0,2.5,... [--map "20.4:20.0"] [--tol 2.0]` (mean absolute
    RGB difference on 0..255; stills work too; exit 1 over `--tol`). Three instants per shot (12 %, 50 %, 88 % of the
-   shot) catch a wrong anchor, a missing layer and a wrong clip frame. Cut 11: 13 shots, 0.147 to 0.433 against stills
+   shot) catch a wrong anchor, a missing layer and a wrong clip frame. 13 shots, 0.147 to 0.433 against stills
    from the old engine at 38 of 39 instants; the 39th sat in the tail of a shot that had been made longer, so it had no
    counterpart (4.6 against the old shot's last frames). Keep the old timeline until the gate passes, and save the
    gate's output as a log. Fix until every shot is under 1.
 7. Only now change shots. Re-run the gate on the shots you did not touch after every kit change.
 
-## What the rename cannot know (each cost time on cut 11)
+## What the rename cannot know (each cost time in the first port)
 | trap | what you see | fix |
 |---|---|---|
 | old plates were not clamped to the frame | a plate stops at the frame edge | `FK.plate(.., {free: true})` (tool adds it) |
@@ -43,5 +43,5 @@ number, then improve shots one at a time. A port that also "fixes a few things" 
   cut first as a control: it must flag the defect you already know.
 - `cut.seam` (flow in-betweens, `--hard` box for eyes, `--hold` for a detail the take dissolves) replaces the stepped
   frames of a take. It ghosts an eye that closes between two keys for two frames; look at a 30 fps crop. (A second
-  tool, `cut.tween`, blended inside one box; it ghosted about as much on cut 11's noon landing and was dropped.)
+  tool, `cut.tween`, blended inside one box; it ghosted about as much on a noon landing and was dropped.)
 - `--lock` stills (camera moves off) are the only way to measure small motion such as breathing.

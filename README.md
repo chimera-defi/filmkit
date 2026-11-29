@@ -59,7 +59,7 @@ Spending is safe by default:
 | `review` | frame count, duration, black frames, pose pops, palette jumps, spend; a strip against a reference with `--ref` | `review/strip.jpg` |
 | `report` | spend, renders and every failed check | `REPORT.md` |
 
-The rules behind the stages, learned over six hand-built cuts of one film (cuts 9 to 14):
+The rules behind the stages, learned over six hand-built cuts of one film:
 1. **Keyframes first, and cheap.** Look at every keyframe before paying for video.
 2. **Code owns what is rigid.** Trains, rails, walls and props are drawn in code; a video model only gets what deforms
    (faces, hands, cloth, animals).
@@ -72,18 +72,18 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md).
 
 Honest status: a fresh agent's film beats our earlier cold-start film on every judge, and still trails the hand-built film.
 
-Every gate below is blind and against **cut 12**, a 44 s film we built by hand on the same engine. Scores are out of 10.
+Every gate below is blind and against **the reference film**, a 44 s film we built by hand on the same engine. Scores are out of 10.
 
-| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | cut 12 |
+| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | reference |
 |---|---|---|---|
 | depth | 5-7 | 6-7 | 8-9 |
-| motion | 3-5 | 5-6 (ties cut 12 for two judges in run 3) | 4-7 |
-| continuity, polish | 4-6 | 6-9; above cut 12 for every judge in the final run | 5-6 |
-| result | beat the earlier fox film, 3 of 3 judges | **failed** the cut 12 gate | |
+| motion | 3-5 | 5-6 (ties the reference for two judges in run 3) | 4-7 |
+| continuity, polish | 4-6 | 6-9; above the reference for every judge in the final run | 5-6 |
+| result | beat the earlier fox film, 3 of 3 judges | **failed** the reference gate | |
 
-What still loses is depth: cut 12 has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
-front of a prop). The kit's plates are one painting with one subject and a soft foreground strip. Runs, judges and the
-pass rules: [docs/coldstart](docs/coldstart/README.md).
+What still loses is depth: the reference has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
+front of a prop). The kit's plates are one painting with one subject and a soft foreground strip. Runs, judges and pass
+rules: git history ("docs: drop run history docs").
 
 ## What else is in the box
 
@@ -93,13 +93,13 @@ pass rules: [docs/coldstart](docs/coldstart/README.md).
 | one frame, no model: film grain, halation, chroma in under 2 s | `filmkit image finish IN OUT` | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md) |
 | a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
-| a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [SAND3D_ASSESSMENT](docs/SAND3D_ASSESSMENT.md) |
+| a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props) |
 | a map-and-collage explainer timed to narration | `filmkit new NAME --style vox-map --script script.txt` | [vox-map notes](docs/styles/vox-map/NOTES.md) |
 | a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
-| the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
-| art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
-| props that sit on their surface to the pixel (wheel on rail, foot on ground) | `filmkit.review.align` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
-| a mix at -16 LUFS with a measured review row | built into `make` | [ANIME_PLUGIN_ASSESSMENT](docs/ANIME_PLUGIN_ASSESSMENT.md) |
+| the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [PRIOR_ART](docs/PRIOR_ART.md) |
+| art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [PRIOR_ART](docs/PRIOR_ART.md) |
+| props that sit on their surface to the pixel (wheel on rail, foot on ground) | `filmkit.review.align` | [PRIOR_ART](docs/PRIOR_ART.md) |
+| a mix at -16 LUFS with a measured review row | built into `make` | [PRIOR_ART](docs/PRIOR_ART.md) |
 
 ![finish before/after](docs/img/finish_before_after.jpg)
 
@@ -121,10 +121,7 @@ outlines come from Natural Earth 1:110m and are approximate, so cite your facts 
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
-| [docs/NEON_VS_SONNET.md](docs/NEON_VS_SONNET.md) | two build lanes compared on three kit tasks (n=1 each) |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
-
-Everything else in `docs/` is evidence behind those pages: cold-start runs, review rows, friction status, parity proofs.
 
 ## Working on the kit
 
@@ -132,7 +129,6 @@ Everything else in `docs/` is evidence behind those pages: cold-start runs, revi
 2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
 3. Land with `git merge --no-ff` and add a line to [CHANGELOG.md](CHANGELOG.md).
 
-Open and closed friction from every cold start: [docs/FRICTION_STATUS.md](docs/FRICTION_STATUS.md).
 Two agent skills ship in `skills/`: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus, depth, colour); link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).

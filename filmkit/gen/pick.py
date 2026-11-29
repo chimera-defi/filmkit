@@ -27,7 +27,7 @@ def questions_for(tag, shot=None, plan=None):
     sh = shot or {}
     chars = (plan or {}).get("characters") if isinstance((plan or {}).get("characters"), dict) else {}
     chk = sh.get("check") or []
-    if kind in ("plate", "cast"):   # the beat's scenery is a hard yes/no: a plate with no tunnel is rejected when a judge exists (cut-12 one-shot)
+    if kind in ("plate", "cast"):   # the beat's scenery is a hard yes/no: a plate with no tunnel is rejected when a judge exists
         ms = sh.get("must_show") or []; ms = [ms] if isinstance(ms, str) else ms
         q += [(f"does the image clearly show {m}", True, i < 2) for i, m in enumerate(ms)]   # the first two are hard; the rest count but cannot disqualify
     cast = sh.get("cast") or []

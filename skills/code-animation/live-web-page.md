@@ -21,7 +21,7 @@ Traps:
 - Phone perf runs (DPR3, 4x CPU) are noisy under host load: run base/candidate as interleaved pairs, several times.
 - Clearing a layer's inline `translate` in the frame a move lands counts as a layout shift (CLS 1.1 per walk). Park it at
   `translate: 0px` and clear it ~400 ms later. Measure CLS on a full walk, not only frame times.
-Judging recipe: record real-time clips (Playwright recordVideo, 25 fps, key presses logged). Cut 6-frame strips at the same
+Judging recipe: record real-time clips (Playwright recordVideo, 25 fps, key presses logged). Cut strips of 6 frames at the same
 offsets from the press (T: over the transition; H: 1.2 s apart in the held room; S: one still). Put A above B with sides
 randomised by seed. Use a fresh judge on a strong model with the art rules and a JSON verdict. Score touched vs untouched pairs separately:
 touched must win, untouched must not lose. Write the bar before the first frame.

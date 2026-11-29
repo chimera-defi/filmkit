@@ -56,7 +56,7 @@ def must_show(beat, held=""):
     own = set(re.findall(r"[a-z]{3,}", held.lower()))   # what the characters wear or carry is theirs, not scenery
     return [o for o in out if not any(o != x and o in x for x in out) and o.split()[-1] not in own][:5]
 def lighting(beat):
-    """The time-of-day clause a plate prompt needs ('At dusk ...' painted in noon light was a cut-12 one-shot failure), or ''."""
+    """The time-of-day clause a plate prompt needs ('At dusk ...' painted in noon light was a one-shot test failure), or ''."""
     m = re.search(r"(?i)\b(" + "|".join(TIMES) + r")\b", beat); return "lighting: " + TIMES[m[1].lower()] if m else ""
 PACE = {"walk": .9, "run": 1.6}                    # gait cycles per second
 CAST = ". Keep the character's face, clothes and colours exactly as in the first frame; natural small movement, hair and cloth move; camera still; no text."
@@ -324,12 +324,15 @@ def init_from_brief(film, brief):
     W(film / "plan.json", {"_doc": DOC, **plan}); print(s_plan(film, load_plan(film), None)[1])
 
 def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
+LAYER_NAMES = ("subj", "fg", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
+
 def check_plan(p):
     e, sh = [], p["shots"]
     if len({s["id"] for s in sh}) != len(sh): e.append("shot ids are not unique")
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
+    if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
         if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
@@ -355,6 +358,8 @@ def check_plan(p):
             e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
         if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
+        if any(x.get("name") in LAYER_NAMES for x in s.get("props") or []):
+            e.append(f"{i}: a prop cannot be named subj, fg, plate, cast or clip: its art would share a layer's file name")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
     cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))

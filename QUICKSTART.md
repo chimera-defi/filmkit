@@ -102,7 +102,7 @@ Posting anywhere public is your call.
 
 ## 6. By hand, without `make`
 
-For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9-method.md](recipes/cut9-method.md)).
+For a film you build shot by shot (the hand-built method: [recipes/method.md](recipes/method.md)).
 
 1. **Timeline.** Shots and cues in `timeline.json`; validate gaps, overlaps, files and cues with
    `python3 -m filmkit.timeline myfilm/timeline.json`.
@@ -124,4 +124,4 @@ For a film you build shot by shot (the method behind cuts 9 to 14: [recipes/cut9
 Starting points:
 - `python3 -m filmkit new myfilm --seconds 8` (no brief) makes a one-shot procedural example: `bash myfilm/render.sh`.
 - `examples/code_only` shows what a shot can draw from code alone, layer by layer.
-- Cut 9 (43.8 s) cost $1.09 in generation. Model prices and quality: [docs/DESIGN.md](docs/DESIGN.md#model-routing).
+- A hand-built 43.8 s film cost $1.09 in generation. Model prices and quality: [docs/DESIGN.md](docs/DESIGN.md#model-routing).

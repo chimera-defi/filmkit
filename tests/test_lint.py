@@ -14,7 +14,7 @@ def with_subject(prompt, **kw):
 
 class Lint(unittest.TestCase):
     def test_generated_plans_clean(self):
-        for b in ("examples/brief.md", "docs/coldstart/brief.md", "docs/coldstart/brief3.md"):
+        for b in ("examples/brief.md", "tests/fixtures/coldstart_brief.md", "tests/fixtures/coldstart_brief3.md"):
             self.assertEqual(lint(plan(b))[0], [], b)
         self.assertNotIn("ground", asserted("a fox, no ground, no shadow"))
 
@@ -31,7 +31,7 @@ class Lint(unittest.TestCase):
         p = plan("examples/brief.md"); p["size"] = "1920x1080"
         p["shots"][0]["seconds"] = 1.5; p["shots"][0]["camera"] = {"move": "pan-right", "amount": 1}
         self.assertEqual(len(lint(p)[1]), 1)
-        self.assertEqual(lint(plan("docs/coldstart/brief3.md"))[1], [])
+        self.assertEqual(lint(plan("tests/fixtures/coldstart_brief3.md"))[1], [])
 
     def test_s_plan_refuses(self):
         p = with_subject("a fox standing on the river bank")

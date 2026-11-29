@@ -22,7 +22,7 @@ def pairs(video, times, w, out):
     p = 1 / fps
     # ffmpeg -ss gives the first frame at or after the time asked: t - 1.5 p is the last frame of the old shot,
     # t - p / 2
-    # the first of the new one (cut 11 round 1 asked for t -+ p / 2 and showed two frames of the new shot)
+    # the first of the new one (an earlier round asked for t -+ p / 2 and showed two frames of the new shot)
     rows = [np.hstack([frame(video, max(0, t - 1.5 * p), w), frame(video, max(0, t - p / 2), w)]) for t in times]
     with tempfile.TemporaryDirectory() as d:
         Image.fromarray(np.vstack(rows)).save(os.path.join(d, "x.png"))

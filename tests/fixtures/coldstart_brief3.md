@@ -1,6 +1,6 @@
 title: The Paper Kite
 seconds: 26
-style: hand-painted Ghibli-like watercolour and gouache background art, warm late-afternoon light, tall soft clouds, no text
+style: hand-painted anime watercolour and gouache background art, warm late-afternoon light, tall soft clouds, no text
 character: a small boy in a blue shirt and a long red scarf
 sound: wind
 - Wide: a hilltop meadow above the sea, long grass, a lone pine tree, towering clouds

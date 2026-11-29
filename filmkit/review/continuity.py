@@ -10,9 +10,9 @@ import sys, json, argparse, subprocess, io
 import numpy as np
 from .pops import probe
 
-# Abs shot-to-shot deltas; calibrated on shipped ghibli-cut12/out/out_cut14.mp4 (0/11 same-lighting cuts flagged;
-# planned day->dusk duskboy flags until --allow), kit-oneshot4/film/out/film.mp4 (real color/black/luma jumps s5/s7/s10
-# still caught; borderline s8 black -0.104 cleared), and ghibli-ref/dl/ref.mp4.
+# Abs shot-to-shot deltas; calibrated on a shipped 44 s hand-built film (0/11 same-lighting cuts flagged; a planned day->dusk
+# change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
+# and one reference film.
 LIM = dict(luma=0.14, sat=0.20, a=10.0, b=24.0, black=0.15, white=0.15)
 
 def lab(rgb):

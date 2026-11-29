@@ -1,4 +1,4 @@
-// filmkit helper (opt-in: "puppet"): a nested cutout puppet from ONE sprite, plus hand-made motion curves (cut 10 engine rig).
+// filmkit helper (opt-in: "puppet"): a nested cutout puppet from ONE sprite, plus hand-made motion curves (older engine rig).
 // FK.rig.part turns one sprite about one pivot; FK.puppet.part cuts several polygons out of one sprite, erases them from the base and
 // redraws each about its own pivot, children riding their parent (ears on a head on a body). Pure in t, canvases cached by key.
 //  FK.puppet.part(g, id, x, y, o, parts)  o = FK.sprite placement (s|sx,sy, rot, flip, a, op, fx,fy|ax,ay, frame, tint) + src (canvas

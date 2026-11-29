@@ -24,7 +24,7 @@
     r.addColorStop(0, c); r.addColorStop(0.35, c.replace(/[\d.]+\)$/, '.45)')); r.addColorStop(1, c.replace(/[\d.]+\)$/, '0)'));
     x.fillStyle = r; x.fillRect(0, 0, 64, 64); return k;
   })());
-  FK.motes = (g, t, o = {}) => { // lighter-blend dust that drifts and twinkles; soft: true = glowing dots that wander (cut 10 look)
+  FK.motes = (g, t, o = {}) => { // lighter-blend dust that drifts and twinkles; soft: true = glowing dots that wander (older look)
     if (o.soft) return softMotes(g, t, o);
     const { n = 30, seed = 2, rect = [0, 0, 1920, 1080], vx = 8, vy = -6, size = [1.5, 4], c = '#fff3c4', a = 0.6 } = o;
     g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = c;
