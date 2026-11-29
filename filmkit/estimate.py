@@ -21,7 +21,7 @@ def frame_prompt(s):
 def image_model(p, tag):
     """The image model the plan names for a job tag: keys.models[tag|shot id], else keys.model, else None (route default)."""
     k = p.get("keys") or {}; ms = k.get("models") or {}
-    return ms.get(tag) or ms.get(tag.split("_")[0]) or k.get("model") or None
+    return ms.get(tag) or next((ms[k] for k in sorted(ms, key=len, reverse=True) if tag.startswith(k + "_")), None) or k.get("model") or None
 
 def _dont(layer):
     """A cut-out layer's prompt plus its own reader findings (`avoid`, set by the loop) as a `Do not:` line."""

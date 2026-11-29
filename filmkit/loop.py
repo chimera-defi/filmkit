@@ -70,6 +70,8 @@ def reader_prompt(stage, images, checklist, extra=""):
             "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"
             'Reply with JSON only: {"findings": {"<shot_id>": {"pass": true/false, "issues": ["..."], "fixable": true/false}}}')
 
+NOTE = re.compile(r"\((?:pass|ok|correct|fine)\)\s*\.?\s*$", re.I)   # a reader note on what is right, not a fault
+
 def parse_findings(text, valid_ids):
     """Extract the last usable findings JSON object from text and normalize per valid shot id."""
     cleaned, dec, valid, found = re.sub(r"```(?:json)?|```", "", text or ""), json.JSONDecoder(), set(valid_ids), None
@@ -85,7 +87,9 @@ def parse_findings(text, valid_ids):
         v = found.get(sid)
         if isinstance(v, dict) and type(v.get("pass")) is bool and isinstance(v.get("issues", []), (list, str, type(None))):
             iss = v.get("issues") or []; iss = [iss] if isinstance(iss, str) else [str(x) for x in iss]
-            out[sid] = {"pass": v["pass"], "issues": iss, "fixable": v.get("fixable", True) is True}
+            faults = [x for x in iss if not NOTE.search(x)]   # "... (pass)" notes say what is right; they are not faults
+            if not v["pass"] and iss and not faults: faults = ["reader failed it but named only what is right"]; v = {**v, "fixable": False}
+            out[sid] = {"pass": v["pass"], "issues": faults, "fixable": v.get("fixable", True) is True}
         elif isinstance(v, list): iss = [str(x) for x in v]; out[sid] = {"pass": not iss, "issues": iss, "fixable": True}   # short form: the issues
         else: out[sid] = {"pass": False, "issues": [f"reader gave no readable verdict ({type(v).__name__})"], "fixable": False}
     return out
@@ -187,15 +191,15 @@ def _model_of(film, tag):
         m = rows[-1][1] if rows and len(rows[-1]) > 1 else None
     return m or route.pick("image", 4.5)["model"]
 
-NOTE = re.compile(r"\((?:pass|ok|correct|fine)\)\s*\.?\s*$", re.I)   # a reader note on what is right, not a fault
-
 def _tag_issues(plan, sid, issues):
     """{tag: [issues]}: an issue naming a key job tag goes to that tag, any other to the shot's frame (plate or cast).
     Notes on what is right ("... (pass)") are dropped: fed back as `Do not:` they would forbid the right thing."""
     jobs, out = estimate.key_jobs(plan, {sid}), {}
     for x in (str(i) for i in issues or []):
         if NOTE.search(x): continue
-        for t in [t for t, *_ in jobs if t in x] or [jobs[0][0]]: out.setdefault(t, []).append(x)
+        hit = [t for t, *_ in jobs if re.search(rf"(?<![\w]){re.escape(t)}(?![\w])", x)]
+        hit = [t for t in hit if not any(u != t and u.startswith(t + "_") for u in hit)]   # s1_lamp_shade, not also s1_lamp
+        for t in hit or [jobs[0][0]]: out.setdefault(t, []).append(x)
     return out
 
 def _redo_tags(film, plan, sid, issues):
