@@ -23,6 +23,10 @@ def image_model(p, tag):
     k = p.get("keys") or {}; ms = k.get("models") or {}
     return ms.get(tag) or ms.get(tag.split("_")[0]) or k.get("model") or None
 
+def _dont(layer):
+    """A cut-out layer's prompt plus its own reader findings (`avoid`, set by the loop) as a `Do not:` line."""
+    return layer["prompt"] + (f". Do not: {'; '.join(av)}" if (av := layer.get("avoid")) else "")
+
 def key_jobs(p, shots=None):
     """[(tag, prompt, size, keyed)] for plates, sprites, props and fg; only the shots in `shots` (a set of ids) when given."""
     pace, jobs = _make().PACE, []
@@ -30,9 +34,9 @@ def key_jobs(p, shots=None):
         if shots and s["id"] not in shots: continue
         cast = (s.get("clip") or {}).get("cast")        # a cast clip starts from a keyframe WITH the character
         jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", frame_prompt(s), "16:9", False))
-        if s.get("subject") and s["subject"].get("motion") not in pace: jobs.append((f"{s['id']}_subj", s["subject"]["prompt"], "1:1", True))
-        for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", x["prompt"], "1:1", True))
-        if s.get("fg"): jobs.append((f"{s['id']}_fg", s["fg"]["prompt"], "16:9", True))
+        if s.get("subject") and s["subject"].get("motion") not in pace: jobs.append((f"{s['id']}_subj", _dont(s["subject"]), "1:1", True))
+        for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", _dont(x), "1:1", True))
+        if s.get("fg"): jobs.append((f"{s['id']}_fg", _dont(s["fg"]), "16:9", True))
     return jobs
 
 def chars(p):

@@ -62,12 +62,12 @@ def reader_prompt(stage, images, checklist, extra=""):
     note = f"\nMechanical checks:\n{extra}\n" if extra else ""
     legend = (
         "\nAsset types (judge each file strictly by its role):\n"
-        "- *_plate.png: full-scene empty background plate (NO characters or main subject).\n"
+        "- *_plate.png: full-scene background plate with NO characters and without the shot's cut-out subject; its must_show items belong in it.\n"
         "- *_cast.png: full-scene opaque clip keyframe WITH the character in the scene (NEVER expect a transparent cutout for *_cast.png).\n"
         "- *_subj.png / *_fg.png: transparent RGBA cutouts (keyed subject sprite or foreground framing element).\n"
     ) if stage == "keys" else ""
     return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{legend}{note}\nPer-shot checklist:\n{shots}\n\n"
-            "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits.\n"
+            "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"
             'Reply with JSON only: {"findings": {"<shot_id>": {"pass": true/false, "issues": ["..."], "fixable": true/false}}}')
 
 def parse_findings(text, valid_ids):
@@ -146,15 +146,17 @@ def log_ledger(film, stage, spend_usd, passes, verdict):
     with open(film / "loop.log", "a") as fh: fh.write(f"{stage}\t{spend_usd:.4f}\t{passes}\t{verdict}\n")
 def _delta_spend(film, s0): return max(0.0, round(sum(make.spend(film)) - s0, 4))
 
+def _clear_tag_art(film, tag):
+    art = film / "art"; png = art / f"{tag}.png"
+    pats = (f"{tag}_raw.png", f"{tag}_raw2.png", f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json")
+    ex = [p for pat in pats for p in sorted(art.glob(pat))]
+    if png.exists(): stale.archive(png, "loop redo", extra=ex)
+    elif ex: stale.archive(ex[0], "loop redo", extra=ex[1:])
+
 def _clear_shot_art(film, plan, shot_id, stage):
     art = film / "art"
     if stage == "keys":
-        for tag, *_ in estimate.key_jobs(plan, {shot_id}):
-            png = art / f"{tag}.png"
-            pats = (f"{tag}_raw.png", f"{tag}_raw2.png", f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json")
-            ex = [p for pat in pats for p in sorted(art.glob(pat))]
-            if png.exists(): stale.archive(png, "loop redo", extra=ex)
-            elif ex: stale.archive(ex[0], "loop redo", extra=ex[1:])
+        for tag, *_ in estimate.key_jobs(plan, {shot_id}): _clear_tag_art(film, tag)
     elif stage == "clips" and (art / f"{shot_id}_clip.mp4").exists(): stale.archive(art / f"{shot_id}_clip.mp4", "loop redo")
 
 def _clips_sheet(film, clip_shots, out_jpg):
@@ -185,18 +187,33 @@ def _model_of(film, tag):
         m = rows[-1][1] if rows and len(rows[-1]) > 1 else None
     return m or route.pick("image", 4.5)["model"]
 
-def _rotate_model(film, plan, sid, issues):
-    """Before a keys redo: pick the next image model (quality >= 3.5, priced) after the one that made the shot's art, add the reader's
-    issues to the shot's `avoid` (rendered as a `Do not:` line), and save both in plan.json (keys.models, shot avoid) so make sees the same inputs."""
-    tag = estimate.key_jobs(plan, {sid})[0][0]; old = _model_of(film, tag); new = route.next_image(old)
-    disk = make.J(film / "plan.json")
-    for pl in (disk, plan):
-        pl.setdefault("keys", {}).setdefault("models", {})[sid] = new
-        sh = next(s for s in pl["shots"] if s["id"] == sid)
-        av = list(dict.fromkeys(list(sh.get("avoid") or []) + [str(x) for x in issues or []]))
-        if av: sh["avoid"] = av
-    make.W(film / "plan.json", disk)
-    with open(film / "loop.log", "a") as fh: fh.write(f"model\t{sid}\t{old} -> {new}\n")
+NOTE = re.compile(r"\((?:pass|ok|correct|fine)\)\s*\.?\s*$", re.I)   # a reader note on what is right, not a fault
+
+def _tag_issues(plan, sid, issues):
+    """{tag: [issues]}: an issue naming a key job tag goes to that tag, any other to the shot's frame (plate or cast).
+    Notes on what is right ("... (pass)") are dropped: fed back as `Do not:` they would forbid the right thing."""
+    jobs, out = estimate.key_jobs(plan, {sid}), {}
+    for x in (str(i) for i in issues or []):
+        if NOTE.search(x): continue
+        for t in [t for t, *_ in jobs if t in x] or [jobs[0][0]]: out.setdefault(t, []).append(x)
+    return out
+
+def _redo_tags(film, plan, sid, issues):
+    """Before a keys redo: for each tag the reader faulted, add its issues to that layer's `avoid` (a `Do not:` line in its prompt).
+    The frame (plate/cast) also moves to the next image model; keyed cut-outs keep theirs (another model may not key cleanly).
+    Saved in plan.json (keys.models[tag], avoid) so make sees the same inputs. Returns the tags to remake."""
+    ti, disk = _tag_issues(plan, sid, issues), make.J(film / "plan.json")
+    keyed = {t: k for t, _, _, k in estimate.key_jobs(plan, {sid})}
+    for tag, iss in ti.items():
+        if not keyed[tag]:
+            old = _model_of(film, tag); new = route.next_image(old)
+            with open(film / "loop.log", "a") as fh: fh.write(f"model\t{tag}\t{old} -> {new}\n")
+        for pl in (disk, plan):
+            sh = next(s for s in pl["shots"] if s["id"] == sid); part = tag[len(sid) + 1:]
+            if not keyed[tag]: pl.setdefault("keys", {}).setdefault("models", {})[tag] = new; layer = sh
+            else: layer = sh["subject"] if part == "subj" else sh["fg"] if part == "fg" else next(x for x in sh.get("props") or [] if x["name"] == part)
+            layer["avoid"] = list(dict.fromkeys(list(layer.get("avoid") or []) + iss))
+    make.W(film / "plan.json", disk); return list(ti)
 
 def _review_and_redo(film, plan, stage, shot_ids, get_images, redo_fn, reader, extra=""):
     cl = shot_checklist(plan, shot_ids); f1 = read_review(stage, get_images(), cl, reader, extra)
@@ -230,8 +247,7 @@ def _stage_keys(film, plan, reader):
         imgs = lambda: [p for sid in ids for sfx in ("cast", "plate", "subj", "fg") for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]
         def redo(rids, issues=None):
             for sid in rids:
-                _rotate_model(film, plan, sid, (issues or {}).get(sid))   # a different image model, and the reader's finding as `Do not:`
-                _clear_shot_art(film, plan, sid, "keys")
+                for tag in _redo_tags(film, plan, sid, (issues or {}).get(sid)): _clear_tag_art(film, tag)   # only the faulted layers
             return make.s_keys(film, plan, argparse.Namespace(shots=set(rids), redo=False, pick=None))
         ok, passes, verdict = _review_and_redo(film, plan, "keys", ids, imgs, redo, reader)
     log_ledger(film, "keys", _delta_spend(film, s0), passes, verdict); return ok

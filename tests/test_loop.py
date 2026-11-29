@@ -1,5 +1,5 @@
 """Offline tests for filmkit.loop: mocked generator/reader/gate/ffmpeg, no paid calls, no network."""
-import io, json, os, pathlib, subprocess, sys, tempfile, unittest
+import argparse, io, json, os, pathlib, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 from PIL import Image
@@ -154,20 +154,31 @@ class TestLoop(unittest.TestCase):
         d, reads = self.film(), []
         def reader(stage, imgs, cl, prompt):
             reads.append(1)
-            if len(reads) == 1: return {"findings": {"s1": {"pass": True}, "s2": {"pass": False, "issues": ["a bicycle is baked into the plate"], "fixable": True}}}
+            if len(reads) == 1: return {"findings": {"s1": {"pass": True}, "s2": {"pass": False, "issues": ["a bicycle is baked into the plate", "s2_subj: the scarf is green", "the fox's colour is right (pass)"], "fixable": True}}}
             return {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
         self.assertEqual(run(d, stage="keys", reader=reader), 0)
         plan = json.loads((d / "plan.json").read_text())
-        self.assertEqual(list(plan["keys"]["models"]), ["s2"]); new = plan["keys"]["models"]["s2"]; self.assertNotEqual(new, "gpt-image-2")
+        self.assertEqual(list(plan["keys"]["models"]), ["s2_plate"]); new = plan["keys"]["models"]["s2_plate"]; self.assertNotEqual(new, "gpt-image-2")
+        self.assertNotIn(new, [v for t, v in FakeGen.models.items() if t.startswith("s2_subj")])   # a keyed cut-out keeps its model
+        self.assertEqual(plan["shots"][1]["subject"]["avoid"], ["s2_subj: the scarf is green"])     # the cut-out's fault reaches its own prompt
+        self.assertIn("Do not: s2_subj: the scarf is green", estimate.key_jobs(plan, {"s2"})[1][1])
         self.assertEqual({v for t, v in FakeGen.models.items() if t.startswith("s2_plate") and v}, {new})   # the redo asked the other model
         self.assertNotIn(new, [v for t, v in FakeGen.models.items() if t.startswith("s1_")])   # s1 stayed on the route default
         self.assertEqual(plan["shots"][1]["avoid"], ["a bicycle is baked into the plate"])
         self.assertIn("Do not: a bicycle is baked into the plate", estimate.frame_prompt(plan["shots"][1]))
         self.assertEqual((d / "art/s2_plate.png.key").read_text().split("\n")[1], new)       # model recorded in the sidecar
-        self.assertIn(f"model\ts2\tgpt-image-2 -> {new}", (d / "loop.log").read_text())
+        self.assertIn(f"model\ts2_plate\tgpt-image-2 -> {new}", (d / "loop.log").read_text())
         self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])
         # model joins the stale key: the same art under another model is stale
         self.assertNotEqual(stale.input_key("p", [], "16:9"), stale.input_key("p", [], "16:9", new))
+    def test_redo_remakes_only_faulted_tags(self):
+        d = self.film(); self.assertEqual(run(d, stage="keys", reader=lambda *a: {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}), 0)
+        plan = json.loads((d / "plan.json").read_text()); FakeGen.calls.clear()
+        self.assertEqual(loop._redo_tags(d, plan, "s2", ["s2_subj: tail missing", "plate is fine (pass)"]), ["s2_subj"])
+        loop._clear_tag_art(d, "s2_subj"); make.s_keys(d, plan, argparse.Namespace(shots={"s2"}, redo=False, pick=None))
+        self.assertFalse([c for c in FakeGen.calls if c.startswith("s2_plate")])   # the plate the reader passed is not paid for again
+        self.assertTrue([c for c in FakeGen.calls if c.startswith("s2_subj")])
+        self.assertFalse(json.loads((d / "plan.json").read_text()).get("keys", {}).get("models"))   # no model change for a cut-out
     def test_next_image_skips_unrated_and_wraps(self):
         from filmkit.gen import route
         self.assertEqual(route.next_image("gpt-image-2"), "wan2.7-image-pro")
