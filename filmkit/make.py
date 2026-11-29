@@ -540,7 +540,7 @@ def s_keys(f, p, o):
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     jt, cover = {j[0] for j in jobs}, set(shots or (s["id"] for s in p["shots"]))
     for t in [t for t in m["images"] if t.partition("_")[0] in cover and t.partition("_")[2] in ("plate", "cast", "subj", "fg") and t not in jt]:
-        del m["images"][t]   # a re-plan drops a kit layer: the render must not load it (hand-registered entries stay)
+        del m["images"][t]   # a re-plan drops a kit layer: the render must not load it (other names, e.g. s1_sky, stay)
     W(f / "manifest.json", m); sheet_keys(f); pick.contact_sheet(art, f / "review/picks.jpg")
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."
     return True, f"{len(m['images'])} images; look at review/keys.jpg; delete a bad png and re-run `make --only keys`"

@@ -63,7 +63,7 @@ Video (8 s clip cost; rubric: fidelity to keyframe, motion, no morphing):
 |---|---|---|---|---|
 | wan2.6-i2v-flash | 2.83 | 0.017 | 0.13 | cheapest, fails: background drifts, shapes change |
 | veo3.1-fast | 4.00 | 0.018 (at $0.14; $0.075 at $0.60) | 0.14 billed 2026-11-25; 0.60 billed 2026-11-26 and 11-27 | was the default as the cheapest that passes; at $0.60 Hailuo is cheaper, so pin veo3.1-fast for 8 s motion shots; natural blink; verified live |
-| MiniMax-Hailuo-2.3-Fast | 4.17 | 0.025 | 0.20 | most faithful, little motion; was down once (service_unavailable) |
+| MiniMax-Hailuo-2.3-Fast | 4.17 | 0.025 | 0.20 (0.1488 per 6 s billed 2026-11-29) | most faithful, little motion; was down once (service_unavailable); image-to-video only, needs `first_frame_image` (HTTP 400 without it, 2026-11-29) |
 | kling-v3 (std) | 4.33 | 0.067 | 0.54 | liveliest; use when motion matters more than price |
 | kling-v4-flash | 4.00 | 0.086 | 0.69 | slight face and scene shift |
 | veo3.1-quality | 4.00 | 0.125 | 1.00 | same score as fast at 7x price: never |

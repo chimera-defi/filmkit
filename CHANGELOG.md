@@ -4,6 +4,20 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- Plate text (`make.parse_brief`, `setting_of`): only the head noun of a character, and of what it holds or has "with",
+  marks a clause as the character's ("an old lighthouse keeper with a white beard" no longer cuts "white lighthouse" from
+  a plate). A beat with no time word keeps the previous shot's light. "its" never puts the lone character in a shot,
+  "it" only a non-human one, and a role head noun (keeper, captain, baker, ...) counts as a person.
+- `filmkit loop` keys review: the reader gets cut-outs composited onto grey (`review/reader/`), since image readers drop
+  alpha and failed correctly keyed PNGs as "magenta", and only layer kinds the plan uses (a plate is always sent).
+- `make keys` drops manifest entries for kit layers (plate, cast, subj, fg) a re-plan removed (any `sN_plate|cast|subj|fg` entry not in the run's jobs, hand-added ones too; other names stay).
+- Video: `MiniMax-Hailuo-*` requests also send `first_frame_image` (APIMart answered HTTP 400 without it, 2026-11-29).
+- Open kit faults found by the 2026-11-29 papercut look test (not fixed): a beat inside a building ("climbs the stairs
+  inside the lighthouse") still gets the exterior plate of the first shot; the reader failed the `(act: ...)` cast
+  keyframe on every pass (palette, the action not yet visible in a start frame); a shot "at dawn" gets the `light` field "day"
+  (the plate text keeps the dawn clause); props are never shown to the keys reader; in a
+  several-character brief a character's name stayed in an empty plate's text once (not reproduced by a later probe).
+
 - Removed run-history docs (see git history): `docs/coldstart/` (briefs moved to `tests/fixtures/coldstart_brief*.md`), `docs/parity/`, `NEON_VS_SONNET`, `FRICTION_STATUS`, `PUBLIC_READINESS`, `REVIEWS`, `ANIME_PLUGIN_ASSESSMENT`, `SAND3D_ASSESSMENT`, `LEARNINGS_LAST_PAGE`, `docs/img/sand3d_*.jpg`. Still-useful rules moved to LESSONS and IMAGE_TOOLS.
   Still open from those docs: before any public flip, one history rewrite (local paths and host names in old commits, author email) and the vox-map post's link (old PUBLIC_READINESS rows 4, 6, 8, 14; read it with `git show 56efe27~1:docs/PUBLIC_READINESS.md`); a 2x2 sheet can be sliced as 4x1 with no automatic grid check; per-shot depth planning; `docs/img/finish_before_after.jpg` shows plates that follow a reference storyboard (swap in a neutral image before a public flip). The old-engine test env var is now `FILMKIT_OLD_ENGINE_DIR` (the old name still works).
 - `filmkit/gen/google.py`: direct Google Gemini image provider (`Gemini(Provider)` via `generateContent` with `inlineData` refs, `imageConfig.aspectRatio`, and `$0.04` `estimate` cost logging), provider routing in `filmkit/gen/gen.py` (`GEN_PROVIDER=gemini` or `gemini-`/`nano-banana` model prefix; default stays `apimart`), 5 unmeasured `quality: null` rows in `filmkit/gen/models.json`, offline tests in `tests/test_google.py`, and docs in `docs/IMAGE_TOOLS.md`.

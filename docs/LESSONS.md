@@ -112,3 +112,6 @@ foreground, a camera move that shows the parallax), not more cycles.
 - A judge that abstains or returns no score fails the gate; a task id that later returns 404 (expired) counts as failed, never as done.
 - A keys redo that moves whole shots to a dearer model can spend the budget without a film: two look tests (2026-11-29) spent $2.96 and
   stopped at keys. Redo only the faulted layers, and keep keyed cut-outs on the model that keys cleanly.
+- Read the plate prompts in `plan.json` before paying for keys: a parser slip ("A small red, on a rocky island") made every plate
+  miss the subject, and three paid rounds faulted the art for it. After a re-plan, `make --only keys --redo` re-buys only the
+  frames whose prompts changed; the loop then reviews them. If the loop stops at keys, `make --from clips` still finishes the film.
