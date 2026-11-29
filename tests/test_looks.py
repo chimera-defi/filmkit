@@ -22,6 +22,14 @@ class TestLooks(unittest.TestCase):
         self.assertEqual(p["shots"][0]["fx"], lk["fx"]); self.assertEqual(make.look_of(p)["grade"], lk["grade"])
         self.assertEqual(make.parse_brief(BRIEF.format(look="look: papercut\nstyle: my own words\n"))["style"], "my own words")
 
+    def test_estimate_keys_follow_the_look(self):
+        # estimate.input_key is the stale key make uses: a keyed cut-out under another look is new art, under the default it is unchanged
+        import tempfile; from filmkit import estimate
+        f = pathlib.Path(tempfile.mkdtemp()); d, pc = (make.parse_brief(BRIEF.format(look=x)) for x in ("", "look: papercut\n"))
+        job = next(j for j in estimate.key_jobs(d) if j[3])
+        self.assertNotEqual(estimate.input_key(f, d, job), estimate.input_key(f, pc, job))
+        from filmkit import stale; self.assertEqual(estimate.input_key(f, d, job), stale.input_key(make.SPRITE + job[1], estimate.char_ref(f, d, job[0]), job[2], None))
+
     def test_unknown_look_is_style_text(self):
         p = make.parse_brief(BRIEF.format(look="look: charcoal sketch on grey paper\n"))
         self.assertNotIn("look", p); self.assertEqual(p["style"], "charcoal sketch on grey paper"); self.assertEqual(make.sprite(p), make.SPRITE)
@@ -30,6 +38,7 @@ class TestLooks(unittest.TestCase):
         for name, lk in styles.LOOKS.items():
             self.assertEqual(set(lk) >= {"style", "sprite", "grade", "fx"}, True, name)
             self.assertTrue(set(lk["fx"]) <= set(make.FXS), name)
+            self.assertFalse(set(lk["grade"]) & set(";[]'"), f"{name}: the grade is spliced into finish.sh's filter graph: one chain, no ; [ ] or quotes")
             r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:d=0.1", "-vf", lk["grade"], "-f", "null", "-"],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{name}: {r.stderr[-200:]}")

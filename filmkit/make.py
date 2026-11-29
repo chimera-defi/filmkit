@@ -21,7 +21,7 @@ FXS = ["mist", "motes", "petals", "shafts"]
 STYLE, LOOK = styles.look()["style"], styles.look()["sprite"]   # the default look (filmkit/styles/looks.json)
 SPRITE_HEAD = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
                "no ground, no base or platform under the feet, no shadow, no frame. ")
-SPRITE = SPRITE_HEAD + LOOK + ". Subject: "
+SPRITE = SPRITE_HEAD + LOOK + ". Subject: "   # the default look's sprite line; tests pin it so old films keep their stale-art keys
 def look_of(p): return styles.look(p.get("look")) or styles.look()
 def sprite(p): return SPRITE_HEAD + look_of(p)["sprite"] + ". Subject: "   # == SPRITE for the default look: old films keep their keys
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
