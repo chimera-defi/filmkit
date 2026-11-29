@@ -43,7 +43,7 @@ def shot_checklist(plan, shot_ids=None):
         subj, clip = s.get("subject"), s.get("clip") or {}
         if subj:
             sc = f", scale {s['scale']}" if s.get("scale") is not None else (f", height {subj['h']}" if subj.get("h") is not None else "")
-            items.append(f"subject: {subj.get('prompt', '')} (*_subj.png transparent cutout; motion: {subj.get('motion', 'still')}{sc})")
+            items.append(f"subject: {subj.get('prompt', '')} (*_subj.png cutout on grey; motion: {subj.get('motion', 'still')}{sc})")
         elif clip.get("cast"):
             cd = (plan.get("characters") or {}).get((s.get("cast") or [None])[0]) or plan.get("character") or ""
             sc = f" (framing scale {s['scale']})" if s.get("scale") is not None else ""
@@ -51,7 +51,7 @@ def shot_checklist(plan, shot_ids=None):
         elif has_char: items.append("subject: none (*_plate.png empty background)")
         if s.get("scale") is not None and not subj and not clip.get("cast"): items.append(f"scale: {s['scale']}")
         items.append(f"time of day: {s.get('lighting') or s.get('light') or 'day'}")
-        if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')} (*_fg.png transparent cutout)")
+        if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')} (*_fg.png cutout on grey)")
         if clip: items.append(f"clip: {clip.get('prompt', '')}")
         out[sid] = items
     return out
@@ -64,7 +64,7 @@ def reader_prompt(stage, images, checklist, extra=""):
         "\nAsset types (judge each file strictly by its role):\n"
         "- *_plate.png: full-scene background plate with NO characters and without the shot's cut-out subject; its must_show items belong in it.\n"
         "- *_cast.png: full-scene opaque clip keyframe WITH the character in the scene (NEVER expect a transparent cutout for *_cast.png).\n"
-        "- *_subj.png / *_fg.png: transparent RGBA cutouts (keyed subject sprite or foreground framing element).\n"
+        "- *_subj.png / *_fg.png: keyed cutouts (subject sprite or foreground framing element), shown on flat grey: the grey is the transparent area, so never flag the grey or transparency.\n"
     ) if stage == "keys" else ""
     return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{legend}{note}\nPer-shot checklist:\n{shots}\n\n"
             "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"
@@ -243,12 +243,23 @@ def _stage_plan(film, plan):
     if not ok or t["over"]: log_ledger(film, "plan", 0.0, 1, f"fail: {msg if not ok else t['reason']}"); return False, plan
     log_ledger(film, "plan", 0.0, 1, "pass"); return True, plan
 
+def _flat(film, p):
+    """A cut-out as the reader sees it: on grey. Image readers drop alpha, so a keyed PNG shows its magenta and gets failed."""
+    from PIL import Image
+    im = Image.open(p)
+    if im.mode in ("P", "LA"): im = im.convert("RGBA")
+    if im.mode != "RGBA": return p
+    out = film / "review" / "reader" / p.name; out.parent.mkdir(parents=True, exist_ok=True)
+    bg = Image.new("RGBA", im.size, (128, 128, 128, 255)); bg.alpha_composite(im); bg.convert("RGB").save(out); return out
+
 def _stage_keys(film, plan, reader):
     s0, ids = sum(make.spend(film)), [s["id"] for s in plan["shots"]]
     with _with_judge():
         ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
-        imgs = lambda: [p for sid in ids for sfx in ("cast", "plate", "subj", "fg") for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]
+        uses = {s["id"]: {"cast", "plate"} | {k for k, f in (("subj", "subject"), ("fg", "fg")) if s.get(f)} for s in plan["shots"]}
+        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "fg") if sfx in uses[sid]
+                        for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]   # only layers the plan uses: a re-plan leaves old sprites on disk
         def redo(rids, issues=None):
             for sid in rids:
                 for tag in _redo_tags(film, plan, sid, (issues or {}).get(sid)): _clear_tag_art(film, tag)   # only the faulted layers

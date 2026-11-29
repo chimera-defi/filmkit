@@ -145,7 +145,7 @@ class TestLoop(unittest.TestCase):
             return {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
         self.assertEqual(run(d, stage="keys", reader=reader), 0)
         self.assertEqual(len(reads), 2)
-        self.assertTrue(all(p.endswith(".png") and "/art/s" in p for p in reads[0]) and any(p.endswith("s2_fg.png") for p in reads[0]))
+        self.assertTrue(all(p.endswith(".png") and ("/art/s" in p or "/review/reader/s" in p) for p in reads[0]) and any(p.endswith("s2_fg.png") for p in reads[0]))
         self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 4)  # s1 runs k=2 on pass 1 (2 plate + 2 fg) and is never redone
         self.assertTrue(list((d / "art/rejected").glob("s2_plate_*.png")) and not list((d / "art/rejected").glob("s1_plate_*.png")))
         self.assertFalse((d / "KIT_FAULTS.md").exists())
@@ -333,6 +333,19 @@ class TestLoop(unittest.TestCase):
             self.assertEqual(pick.shot_k(p, "s2"), 2)
             p["shots"][0]["k"] = 1
             self.assertEqual(pick.shot_k(p, "s1"), 1)
+
+    def test_keys_reader_sees_cutouts_on_grey_and_only_planned_layers(self):
+        from PIL import Image
+        d, reads = self.film(), []
+        def reader(stage, imgs, cl, prompt):
+            reads.append(imgs); return {"findings": {"s1": {"pass": True}, "s2": {"pass": True}}}
+        self.assertEqual(run(d, stage="keys", reader=reader), 0)
+        Image.new("RGBA", (4, 4), (255, 0, 255, 0)).save(d / "art" / "s1_subj.png")   # an old sprite the plan has no subject for
+        reads.clear(); self.assertEqual(run(d, stage="keys", reader=reader), 0)
+        self.assertFalse(any(p.endswith("s1_subj.png") for p in reads[0]))
+        fg = next(p for p in reads[0] if p.endswith("s2_fg.png"))
+        im = Image.open(fg); self.assertEqual(im.mode, "RGB"); self.assertNotIn("/art/", fg)
+        self.assertFalse(any(px == (255, 0, 255) for px in im.getdata()))
 
     def test_keys_reader_prompt_defines_asset_types(self):
         p = make.parse_brief(BRIEF_CLIP)
