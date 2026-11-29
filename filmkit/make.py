@@ -160,7 +160,7 @@ def setting_of(beat, char, lt=""):
             cwords = set(re.findall(r"[a-z]+", c.lower()))
             if obj_nouns & cwords and not (who & cwords): return ""
             if re.match(r"(?i)^\s*it\b", c): return ""   # "it folds into a tiny paper bird..." describes the held object
-        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w))
+        if not (who - {"its"}) & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w) or w.lower().strip(".,!?") == "its")   # "a boat with its own lamp" is no character clause
         c = strip_dress(c, who)
         if (m := OBJ_VERB.search(c)):
             rest = _mask_obj(c[m.start():])[len(m[0]):]
@@ -255,7 +255,10 @@ def parse_brief(text):
     hn = next(iter(chars), None)        # the lone character's id (its head noun): once any beat names it, a beat naming neither it nor a pronoun has no figure
     named_somewhere = bool(hn) and len(chars) == 1 and any(re.search(rf"(?i)\b{hn}\b", b) for b in beats)
     PEOPLE = r"(girl|boy|man|woman|child|kid|person|lady|princess|prince|knight|farmer|sailor|traveller|traveler|baby|grandmother|grandfather|mother|father|teacher|monk|witch|wizard)"
-    human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", "")))
+    ROLE = {"keeper", "captain", "fisherman", "fisher", "baker", "painter", "soldier", "student", "doctor", "nurse", "cook", "chef",
+            "king", "queen", "hunter", "shepherd", "gardener", "musician", "artist", "pilot", "driver", "guard", "merchant", "uncle", "aunt"}
+    heads = [(re.findall(r"[a-z]+", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", d.lower())[0]) or [""])[-1] for d in (list(chars.values()) or [kv.get("character") or ""])]
+    human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", ""))) or bool(ROLE & set(heads))   # a role counts as the head noun only: "keeper" of "lighthouse keeper", not "king" of "king penguin"
     lk = styles.look(kv["look"]) if kv.get("look") else None   # a named look; any other look: text is a style line (older briefs)
     style = kv.get("style") or (lk["style"] if lk else kv.get("look")) or STYLE
     char, snd, fx0 = kv.get("character"), kv.get("sound", "wind").lower(), (lk or styles.look())["fx"]
@@ -278,7 +281,7 @@ def parse_brief(text):
         for c in cast[1:]: where = setting_of(where, chars[c], lt) or where   # every cast member leaves the empty plate
         cid = cast[0] if cast else hn
         act = bool(cm and char and (cm[1].lower() == "act" or (cid and re.search(rf"(?i)\b{cid}\b", b0) and re.search(rf"(?i)\b{cid}\b|\b(?:he|she|they|his|her)\b", cm[2]))))   # she must be the beat's actor   # a clip that shows the character is a cast clip: keyframe with her, no sprite
-        who = bool(char) and (not act) and ((len(chars) > 1 and bool(cast)) or (len(chars) <= 1 and (not named_somewhere or bool(re.search(rf"(?i)\b{hn}\b", b0)) or (bool(re.search(rf"(?i)\b(?:{'|'.join(PRON)})\b", b0)) and not re.search(rf"(?i)\b{PEOPLE}\b", b0)))))   # several characters: a shot naming none has no figure
+        who = bool(char) and (not act) and ((len(chars) > 1 and bool(cast)) or (len(chars) <= 1 and (not named_somewhere or bool(re.search(rf"(?i)\b{hn}\b", b0)) or (bool(re.search(rf"(?i)\b(?:{'|'.join(PRON - {'its'} - ({'it'} if human else set()))})\b", b0)) and not re.search(rf"(?i)\b{PEOPLE}\b", b0)))))   # several characters: a shot naming none has no figure; "its own lamp" is the boat's: "its" never casts the figure, "it" only a non-human one
         lead = not cast or cast[0] == next(iter(chars), None)   # gait cycle sheets exist for the default character only
         verb = next((v for v, rx in (("ride", RIDE), ("run", RUN), ("walk", WALK), ("wave", WAVE), ("hold", HOLD), ("look", LOOKV)) if rx.search(pose)), None)
         gait = verb if who and verb in PACE and lead else None

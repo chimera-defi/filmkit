@@ -586,5 +586,19 @@ def test_shot_without_a_time_word_keeps_the_light_before_it():
     assert [s["light"] for s in make.parse_brief(b)["shots"]] == ["dusk", "dusk", "day", "day"]
 
 
+def test_its_does_not_put_a_person_in_the_shot():
+    # "a boat with its own lamp": "its" is the boat, so a shot about the boat has no keeper sprite
+    b = ("character: keeper = an old lighthouse keeper in a yellow raincoat\n"
+         "- Wide: The keeper stands by the lighthouse at dusk.\n- Medium: At night a small boat with its own lamp rocks on the waves.\n"
+         "- Wide: Waves break around it.\n")
+    sh = make.parse_brief(b)["shots"]
+    assert sh[0]["subject"] and not sh[1]["subject"] and not sh[2]["subject"], sh
+    assert "small boat with its own lamp" in sh[1]["plate"], sh[1]["plate"]
+    pg = make.parse_brief("character: a king penguin\n- Wide: The penguin stands on the ice.\n- Medium: It waves its flipper.\n")["shots"]
+    assert all(x["subject"] for x in pg), pg   # an animal named by a role word keeps "It"
+    fox = make.setting_of("The fox waves its tail by the river.", "a small red fox")
+    assert "its tail" not in fox, fox
+
+
 if __name__ == "__main__":
     unittest.main()
