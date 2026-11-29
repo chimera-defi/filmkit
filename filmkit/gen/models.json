@@ -560,7 +560,7 @@
    },
    "resolution": "720p",
    "api_note": "ApiMart 720p payload uses image_with_roles (role: 'first_frame') + resolution: '720p'; ApiMart.submit_video sends this automatically via _video_body",
-   "note": "720p (1280x720, 24 fps); beat veo3.1-fast 3-0 blind A/B on boy_close & dusk at 8 s ($1.737/clip); 5 s $1.089/clip (5/6 usable, mean 3.72 vs veo 2.83 in 2026-11-25 frontier recheck); 480p 5 s was $0.484; secs unmeasured estimate",
+   "note": "720p (1280x720, 24 fps); beat veo3.1-fast 3-0 blind A/B on two 8 s shots (a close-up and a dusk wide) ($1.737/clip); 5 s $1.089/clip (5/6 usable, mean 3.72 vs veo 2.83 in 2026-11-25 frontier recheck); 480p 5 s was $0.484; secs unmeasured estimate",
    "durations": [
     5,
     8

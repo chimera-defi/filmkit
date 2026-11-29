@@ -3,7 +3,7 @@ import pathlib, re, subprocess, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BANNED = re.compile(r"(?i)ghibli|\bastra\b|\bcuts? ?(?:[5-9]|1[0-8])\b(?! ?s\b)"
-                    r"|/home/|~/workspace|kit-oneshot|kit-film|chimericlabs|CUT10_WORK")
+                    r"|/home/|~/workspace|kit-oneshot|kit-film|chimericlabs|CUT10_WORK|boy_close|duskboy")
 
 
 class TestGeneric(unittest.TestCase):

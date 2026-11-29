@@ -2,7 +2,7 @@
 FILM_DIR/art/ and merge them into FILM_DIR/manifest.json. --shots PATH (a shot file or a dir of them) takes the ids
 from the `assets: [...]` lists there. --keep refuses (exit 1, nothing written) when an id or file is already in the
 film with other content, instead of replacing it. Clips are imported too. An id may be SRC=DST to take another
-film's entry under this film's name (e.g. clip_boy_close=boy_close swaps in its take; the DST entry is replaced).
+film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
 import json, pathlib, re, shutil, sys
