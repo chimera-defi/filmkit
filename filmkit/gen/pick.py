@@ -88,7 +88,7 @@ def score(answers, questions):
 def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", log=print, model=None):
     """Generate up to k candidates `<tag>_c1..ck` via gen.image, judge each, copy the winner to `<tag>.png`, write
     `<tag>.pick.json`. One regeneration round (k more) if every candidate fails a hard question. A cap refusal stops
-    the round with what exists. Returns the winner path; the json has `unresolved` true when a hard question still fails."""
+    the round with what exists; a candidate whose task fails is skipped (none generated -> error). Returns the winner path; the json has `unresolved` true when a hard question still fails."""
     kw = {"model": model} if model else {}
     judge = judge or command_judge(); out = pathlib.Path(gen.out); dest = out / f"{tag}.png"; pj = out / f"{tag}.pick.json"
     if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size, **kw)
@@ -103,6 +103,8 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
             try: path = gen.image(f"{tag}_c{i}", prompt, refs=refs, size=size, **kw)
             except CapRefused as e:
                 capped = True; log(f"  [pick] {tag}_c{i}: {e}"); return
+            except RuntimeError as e:   # one failed task (provider "failed", timeout) costs that candidate, not the shot
+                log(f"  [pick] {tag}_c{i}: {e}; skipped"); continue
             ans = judge(path, [q[0] for q in questions]); hard, pts = score(ans, questions)
             rows.append({"candidate": f"{tag}_c{i}", "answers": ans, "hard_fail": hard, "score": pts})
     def best():

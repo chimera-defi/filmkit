@@ -109,6 +109,15 @@ class T(unittest.TestCase):
             def image(self, *a, **k): raise RuntimeError("provider error mentioning cap in passing")
         with self.assertRaises(RuntimeError): pick.best_of(Boom(out=self.out), "s1_plate", "p", 3, Q, judge=scripted([OK]))
 
+    def test_l_one_failed_candidate_is_skipped(self):   # a provider "failed" task on c2 stopped a paid run's keys stage (2026-11-29)
+        class Flaky(Gen):
+            def image(self, tag, *a, **k):
+                if tag.endswith("_c2"): raise RuntimeError(f"{tag}: gpt-image-2 failed")
+                return super().image(tag, *a, **k)
+        w = pick.best_of(Flaky(out=self.out), "s1_plate", "p", 2, Q, judge=scripted([OK]))
+        j = json.loads((self.out / "s1_plate.pick.json").read_text())
+        self.assertEqual((j["candidates"], j["winner"]), (["s1_plate_c1"], "s1_plate_c1")); self.assertTrue(w.exists())
+
 class Make(unittest.TestCase):
     def test_keys_stage_judged(self):
         with tempfile.TemporaryDirectory() as t:
