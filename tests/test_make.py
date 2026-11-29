@@ -569,9 +569,6 @@ class Env(unittest.TestCase):
                            capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "PW"})
         self.assertNotEqual(r.stdout.strip(), "None", r.stderr)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 def test_plate_keeps_setting_words_the_character_description_shares():
     # "an old lighthouse keeper with a white beard": only "keeper" (and "beard") name the figure, so the plate keeps the lighthouse
@@ -580,3 +577,14 @@ def test_plate_keeps_setting_words_the_character_description_shares():
          "- Medium: The keeper climbs the stairs inside the lighthouse. (who: keeper)\n")
     s1 = make.parse_brief(b)["shots"][0]["plate"]
     assert "white lighthouse on a rocky island" in s1, s1
+
+
+def test_shot_without_a_time_word_keeps_the_light_before_it():
+    # its plate says "same place and light as" the dusk shot, so the reader's checklist must not say day
+    b = ("- Wide: A lighthouse on a rocky island at dusk.\n- Medium: Waves break on the rocks.\n"
+         "- Wide: At noon gulls circle the lighthouse.\n- Medium: A boat drifts past.\n")
+    assert [s["light"] for s in make.parse_brief(b)["shots"]] == ["dusk", "dusk", "day", "day"]
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -42,6 +42,7 @@ LEFT = re.compile(rf"(?i)\b(?:{WV}|{RV}|rides?|riding|pedal\w*)\s+(?:to the\s+)?
 TIMES = {"dusk": "dusk: low violet and orange light", "sunset": "sunset: low orange light", "evening": "evening: low amber light",
          "twilight": "twilight: violet blue light", "night": "night: dark blue, moonlit", "dawn": "dawn: pale pink and gold first light",
          "sunrise": "sunrise: pale pink and gold first light"}
+DAYW = re.compile(r"(?i)\b(?:day|daytime|daylight|morning|noon|midday|afternoon|sunny)\b")
 ADJ = r"(?:(?:red|white|green|blue|yellow|black|grey|gray|brown|brass|stone|wooden|iron|dark|old|low|long|tall|big|small|golden|steel)\s+){0,2}"
 SCENERY = ("tunnel|viaduct|bridge|causeway|lake|river|reeds?|hillside|hills?|mountains?|forest|village|station|platform|window|sill|desk|"
            "lighthouse|waterfall|harbou?r|beach|shore|cliff|meadow|field|path|road|tracks?|train(?!\\s+tickets?)|carriage|boat|ship|castle|tower|barn|cottage|"
@@ -144,7 +145,7 @@ PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
 def setting_of(beat, char, lt=""):
     """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
-    held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for x in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
+    held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for y in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()) for x in re.split(r"\band\b", y))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
     hw = re.findall(r"[a-z]{3,}", head)   # only the head noun names the figure: "lighthouse" in "an old lighthouse keeper" is the setting
     who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"}
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
@@ -311,7 +312,8 @@ def parse_brief(text):
             "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
                                          "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": list(fx0) + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
-            "light": "dusk" if re.search("dusk|sunset|evening|twilight|night", beat + (kv.get("style") or kv.get("look") or ""), re.I) else "day",   # the beat or style line, not the palette: it names dusk for the end only
+            "light": "dusk" if re.search("dusk|sunset|evening|twilight|night", beat + (kv.get("style") or kv.get("look") or ""), re.I)   # the beat or style line, not the palette: it names dusk for the end only
+                     else shots[-1]["light"] if shots and not lt and not DAYW.search(beat) else "day",   # no time word: the plate is "same place and light as" the shot before
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
