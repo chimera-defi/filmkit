@@ -41,6 +41,7 @@ def _video_body(model, prompt, image_url, seconds):
         body["resolution"] = res or "720p"
     else:
         body["image_urls"] = [image_url]
+        if base.startswith("MiniMax-Hailuo"): body["first_frame_image"] = image_url   # APIMart 2026-11-29: HTTP 400 "first_frame_image is required"
         if res:
             body["resolution"] = res
     return body

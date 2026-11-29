@@ -220,6 +220,9 @@ class Plan(unittest.TestCase):
             (d / "art/s1_subj.png").unlink()                              # delete a bad png: redone from scratch
             with redirect_stdout(io.StringIO()): make.main([str(d), "--only", "keys"])
             self.assertEqual([c[0] for c in FakeGen.calls[n:]], ["s1_subj_raw"])
+            pl = json.loads((d / "plan.json").read_text()); pl["shots"][0]["subject"] = None; (d / "plan.json").write_text(json.dumps(pl))
+            with redirect_stdout(io.StringIO()): make.main([str(d), "--only", "keys"])   # a re-plan dropped s1's sprite
+            self.assertNotIn("s1_subj", json.loads((d / "manifest.json").read_text())["images"])
 
     def test_render_refused_past_cap_and_rerun_is_up_to_date(self):
         with tempfile.TemporaryDirectory() as tmp:
