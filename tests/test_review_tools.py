@@ -192,5 +192,7 @@ class ReviewFixesVideo(unittest.TestCase):
         self.assertIn("image_with_roles", gen._video_body("seedance-2.5@720p", "p", "u", 5))
         for m in ("seedance-2.0", "seedance-2.5-flash"):
             b = gen._video_body(m, "p", "u", 5); self.assertIn("image_urls", b); self.assertNotIn("image_with_roles", b)
+        self.assertEqual(gen._video_body("MiniMax-Hailuo-2.3-Fast", "p", "u", 6)["first_frame_image"], "u")   # image-to-video only
+        self.assertNotIn("first_frame_image", gen._video_body("veo3.1-fast", "p", "u", 8))
         m, _, _ = route.clip_plan({"clip": {"model": "seedance-2.5@720p"}})
         self.assertEqual(m["model"], "seedance-2.5@720p")
