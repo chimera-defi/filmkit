@@ -119,7 +119,7 @@ def gait_jobs(p, m, shots=None):
 def input_key(f, p, job):
     """The stale-art key s_keys uses for one job (refs: char.png on a subject or cast tag)."""
     mk, (tag, prompt, size, keyed) = _make(), job; refs = char_ref(f, p, tag)
-    return stale.input_key(mk.SPRITE + prompt if keyed else prompt + ", " + p["style"], refs, size, image_model(p, tag))
+    return stale.input_key(mk.sprite(p) + prompt if keyed else prompt + ", " + p["style"], refs, size, image_model(p, tag))
 
 def pending(f, p, shots=None, redo=False):
     """{'images': [job], 'clips': [shot]}: jobs whose png is missing (or, with redo, stale), clips whose mp4 is missing."""
@@ -133,9 +133,9 @@ def pending(f, p, shots=None, redo=False):
         if not png.exists(): return True
         if not redo: return False
         if not is_char_tag(j[0]) and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
-        k = (stale.input_key(mk.SPRITE + j[1], [], "1:1", image_model(p, j[0])) if is_char_tag(j[0]) else
+        k = (stale.input_key(mk.sprite(p) + j[1], [], "1:1", image_model(p, j[0])) if is_char_tag(j[0]) else
              stale.input_key(j[1], [art / "char.png"], "16:9", image_model(p, j[0])) if j[0].startswith("gait_") else input_key(f, p, j))
-        lg = (stale.input_key(mk.SPRITE + j[1], [], "1:1") if is_char_tag(j[0]) else
+        lg = (stale.input_key(mk.sprite(p) + j[1], [], "1:1") if is_char_tag(j[0]) else
               stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else None)
         return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, j[0])) == "stale"
     return {"images": [j for j in jobs if need(j)],

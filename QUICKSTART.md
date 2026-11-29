@@ -38,6 +38,7 @@ avoid: 3D render, photo, text
 | you write | what it does |
 |---|---|
 | `title`, `seconds`, `style`, `character`, `size`, `fps`, `sound` | film settings |
+| `look: papercut` (or `ink-wash`, `storybook-gouache`; default `watercolour-anime`) | the whole look from one line: scene style, cut-out and gait prompts, grade and effects; presets live in `filmkit/styles/looks.json`, add your own there |
 | `palette:` | a colour script, added to every image prompt |
 | `avoid:` | a "must not look like" list, added to every image prompt |
 | `Wide:`, `Medium:` or `Close:` at the start of a beat | framing and subject size |

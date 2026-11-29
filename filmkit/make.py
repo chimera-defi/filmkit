@@ -3,7 +3,7 @@ python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
 import argparse, inspect, json, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-from . import blocking, env, estimate, stale, timeline, tier
+from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
 from .cut import loud
 from .cut.key import key, on_key
@@ -18,10 +18,12 @@ CYCLE = ["push", "pan-right", "rise", "pull"]
 MOTIONS = ["breathe", "bob", "drift-left", "drift-right", "still", "rise", "walk", "run", "ride", "hold", "wave", "look"]
 VERBS = ("ride", "hold", "wave", "look")   # cell-free procedural motions (helpers/verbs.js)
 FXS = ["mist", "motes", "petals", "shafts"]
-STYLE = "hand-painted watercolour anime background art, soft light, no text"
-LOOK = "Hand-painted anime watercolour look"
-SPRITE = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
-          "no ground, no base or platform under the feet, no shadow, no frame. " + LOOK + ". Subject: ")
+STYLE, LOOK = styles.look()["style"], styles.look()["sprite"]   # the default look (filmkit/styles/looks.json)
+SPRITE_HEAD = ("one cut-out sprite on a plain flat solid magenta #ff00ff background, nothing else in the image: no scenery, "
+               "no ground, no base or platform under the feet, no shadow, no frame. ")
+SPRITE = SPRITE_HEAD + LOOK + ". Subject: "   # the default look's sprite line; tests pin it so old films keep their stale-art keys
+def look_of(p): return styles.look(p.get("look")) or styles.look()
+def sprite(p): return SPRITE_HEAD + look_of(p)["sprite"] + ". Subject: "   # == SPRITE for the default look: old films keep their keys
 FRAMING = re.compile(r"(?i)^(wide|long|establishing|medium|mid|close(?:-?up)?)(?: shot)?\s*[:,-]\s*")
 CLIP = re.compile(r"(?i)\s*\((clip|veo|video|act)\s*:\s*([^)]+)\)")   # act = the character acts in the clip (cast)
 RANGE = r"(\d+):(\d{2}(?:\.\d+)?)\s*[-\u2013]\s*(\d+):(\d{2}(?:\.\d+)?)"
@@ -58,7 +60,7 @@ def lighting(beat):
     m = re.search(r"(?i)\b(" + "|".join(TIMES) + r")\b", beat); return "lighting: " + TIMES[m[1].lower()] if m else ""
 PACE = {"walk": .9, "run": 1.6}                    # gait cycles per second
 CAST = ". Keep the character's face, clothes and colours exactly as in the first frame; natural small movement, hair and cloth move; camera still; no text."
-GAIT = (LOOK + ". A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
+GAIT = (". A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
         "{g} poses in a grid of 4 columns by 2 rows, reading left to right then top to bottom, one full {what}, each pose "
         "fully inside its own cell with clear space between cells, same size, feet on one shared baseline, no ground line drawn, plain flat "
         "solid magenta #ff00ff background, no text, no numbers, no grid lines, no shadows")
@@ -252,7 +254,9 @@ def parse_brief(text):
     named_somewhere = bool(hn) and len(chars) == 1 and any(re.search(rf"(?i)\b{hn}\b", b) for b in beats)
     PEOPLE = r"(girl|boy|man|woman|child|kid|person|lady|princess|prince|knight|farmer|sailor|traveller|traveler|baby|grandmother|grandfather|mother|father|teacher|monk|witch|wizard)"
     human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", "")))
-    style, char, snd = kv.get("style") or kv.get("look") or STYLE, kv.get("character"), kv.get("sound", "wind").lower()
+    lk = styles.look(kv["look"]) if kv.get("look") else None   # a named look; any other look: text is a style line (older briefs)
+    style = kv.get("style") or (lk["style"] if lk else kv.get("look")) or STYLE
+    char, snd, fx0 = kv.get("character"), kv.get("sound", "wind").lower(), (lk or styles.look())["fx"]
     style += "".join(f"; {k}: {kv[k]}" for k in ("palette", "avoid") if kv.get(k))   # every image prompt carries the colour script and the don'ts
     shots, base, prev = [], "", []
     for i, (beat, s) in enumerate(zip(beats, secs)):
@@ -305,12 +309,12 @@ def parse_brief(text):
             if (fr != "close" and not act) or occ else None,   # non-close shot (run-3 gate); occluder beats name the occluder
             "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
                                          "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
-            "fx": ["mist", "motes"] + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
+            "fx": list(fx0) + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": "dusk" if re.search("dusk|sunset|evening|twilight|night", beat + (kv.get("style") or kv.get("look") or ""), re.I) else "day",   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
-            "style": style, **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
+            "style": style, **({"look": kv["look"].strip().lower()} if lk else {}), **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
 def init_from_brief(film, brief):
@@ -442,7 +446,7 @@ def s_plan(f, p, o):
 
 def gait_prompt(g, p, retry=False):
     char_ = re.sub(r"(?i)^(?:a|an|the)\s+", "", p["character"])
-    return GAIT.format(g=g, char=char_, what=WHAT[g]) + (
+    return look_of(p)["sprite"] + GAIT.format(g=g, char=char_, what=WHAT[g]) + (
         ". Each pose fully inside its own cell: leave wide empty magenta margins, no figure touching a cell edge" if retry else "")
 
 def gait_cycle(gen, f, g, p):
@@ -475,7 +479,7 @@ def s_keys(f, p, o):
     STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"
     cdesc = {t: v for _, v, t in estimate.chars(p)}
     for ct in estimate.needs_chars(p, shots):   # one sheet per character the kept shots draw: art/char.png (default), art/char_<id>.png
-        cpng = art / f"{ct}.png"; cp = SPRITE + f"{cdesc[ct]}, full body, side view"; mdl = estimate.image_model(p, ct); kw = {"model": mdl} if mdl else {}
+        cpng = art / f"{ct}.png"; cp = sprite(p) + f"{cdesc[ct]}, full body, side view"; mdl = estimate.image_model(p, ct); kw = {"model": mdl} if mdl else {}
         ck = stale.input_key(cp, [], "1:1", mdl); st = stale.state(cpng, ck, legacy=stale.input_key(cp, [], "1:1"), model=mdl)
         if st == "stale" and not redo: return False, STALE.format(ct)
         if st == "stale": stale.archive(cpng, "inputs changed")
@@ -492,7 +496,7 @@ def s_keys(f, p, o):
             except Exception as x: gerrs.append(str(x))
     def plan_of(tag, prompt, size, keyed):
         refs = estimate.char_ref(f, p, tag)
-        fp = SPRITE + prompt if keyed else prompt + ", " + style
+        fp = sprite(p) + prompt if keyed else prompt + ", " + style
         return refs, fp, stale.input_key(fp, refs, size, estimate.image_model(p, tag))
     def one(tag, prompt, size, keyed=False):
         png = art / f"{tag}.png"; refs, fp, k = plan_of(tag, prompt, size, keyed); mdl = estimate.image_model(p, tag); kw = {"model": mdl} if mdl else {}; st = stale.state(png, k)
@@ -600,7 +604,7 @@ def s_audio(f, p, o):
     (f / "audio").mkdir(exist_ok=True); W(f / "audio/events.json", ev)
     ff = ["ffmpeg", "-y", "-loglevel", "error"]
     for c in (["python3", "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", "out/track.wav"],
-              ["bash", env.kit() / "filmkit/cut/finish.sh", "out/film.mp4", "out/track.wav", "out/final.mp4"],
+              ["bash", env.kit() / "filmkit/cut/finish.sh", "out/film.mp4", "out/track.wav", "out/final.mp4", look_of(p)["grade"]],
               ff + ["-i", "out/final.mp4", "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", 22, "-c:a", "copy",
                     "out/final_720p.mp4"],
               ff + ["-ss", p["seconds"] * 0.4, "-i", "out/final.mp4", "-frames:v", 1, "-q:v", 2, "out/poster.jpg"]):
