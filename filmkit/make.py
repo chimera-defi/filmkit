@@ -144,8 +144,9 @@ PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
 def setting_of(beat, char, lt=""):
     """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
-    held = " ".join(re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries
-    who = PRON | set(re.findall(r"[a-z]{3,}", head + " " + held)) - {"the", "and", "small", "little", "young", "old"}
+    held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for x in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
+    hw = re.findall(r"[a-z]{3,}", head)   # only the head noun names the figure: "lighthouse" in "an old lighthouse keeper" is the setting
+    who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"}
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
     raw_chunks = [x.strip() for x in re.split(r",|;", beat) if x.strip()]
     obj_nouns = set()

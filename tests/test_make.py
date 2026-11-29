@@ -571,3 +571,12 @@ class Env(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_plate_keeps_setting_words_the_character_description_shares():
+    # "an old lighthouse keeper with a white beard": only "keeper" (and "beard") name the figure, so the plate keeps the lighthouse
+    b = ("character: keeper = an old lighthouse keeper with a short white beard, a navy knit cap\n"
+         "- Wide: A small red and white lighthouse on a rocky island at dusk.\n"
+         "- Medium: The keeper climbs the stairs inside the lighthouse. (who: keeper)\n")
+    s1 = make.parse_brief(b)["shots"][0]["plate"]
+    assert "white lighthouse on a rocky island" in s1, s1
