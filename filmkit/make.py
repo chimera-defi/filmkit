@@ -147,7 +147,7 @@ def setting_of(beat, char, lt=""):
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for y in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()) for x in re.split(r"\band\b", y))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
     hw = re.findall(r"[a-z]{3,}", head)   # only the head noun names the figure: "lighthouse" in "an old lighthouse keeper" is the setting
-    who = PRON - {"its"} | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"}
+    who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"}
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
     raw_chunks = [x.strip() for x in re.split(r",|;", beat) if x.strip()]
     obj_nouns = set()
@@ -160,7 +160,7 @@ def setting_of(beat, char, lt=""):
             cwords = set(re.findall(r"[a-z]+", c.lower()))
             if obj_nouns & cwords and not (who & cwords): return ""
             if re.match(r"(?i)^\s*it\b", c): return ""   # "it folds into a tiny paper bird..." describes the held object
-        if not who & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w))
+        if not (who - {"its"}) & set(re.findall(r"[a-z]+", c.lower())): return " ".join(w for w in c.split() if not isw(w) or w.lower().strip(".,!?") == "its")   # "a boat with its own lamp" is no character clause
         c = strip_dress(c, who)
         if (m := OBJ_VERB.search(c)):
             rest = _mask_obj(c[m.start():])[len(m[0]):]
@@ -254,8 +254,11 @@ def parse_brief(text):
     if chars: kv["character"] = next(iter(chars.values()))
     hn = next(iter(chars), None)        # the lone character's id (its head noun): once any beat names it, a beat naming neither it nor a pronoun has no figure
     named_somewhere = bool(hn) and len(chars) == 1 and any(re.search(rf"(?i)\b{hn}\b", b) for b in beats)
-    PEOPLE = r"(girl|boy|man|woman|child|kid|person|lady|princess|prince|knight|farmer|sailor|traveller|traveler|baby|grandmother|grandfather|mother|father|teacher|monk|witch|wizard|keeper|captain|fisherman|fisher|baker|painter|soldier|student|doctor|nurse|cook|chef|king|queen|hunter|shepherd|gardener|musician|artist|pilot|driver|guard|merchant|uncle|aunt|grandma|grandpa|granny)"
-    human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", "")))
+    PEOPLE = r"(girl|boy|man|woman|child|kid|person|lady|princess|prince|knight|farmer|sailor|traveller|traveler|baby|grandmother|grandfather|mother|father|teacher|monk|witch|wizard)"
+    ROLE = {"keeper", "captain", "fisherman", "fisher", "baker", "painter", "soldier", "student", "doctor", "nurse", "cook", "chef",
+            "king", "queen", "hunter", "shepherd", "gardener", "musician", "artist", "pilot", "driver", "guard", "merchant", "uncle", "aunt"}
+    heads = [(re.findall(r"[a-z]+", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", d.lower())[0]) or [""])[-1] for d in (list(chars.values()) or [kv.get("character") or ""])]
+    human = bool(re.search(rf"(?i)\b{PEOPLE}\b", " ".join(chars.values()) or kv.get("character", ""))) or bool(ROLE & set(heads))   # a role counts as the head noun only: "keeper" of "lighthouse keeper", not "king" of "king penguin"
     lk = styles.look(kv["look"]) if kv.get("look") else None   # a named look; any other look: text is a style line (older briefs)
     style = kv.get("style") or (lk["style"] if lk else kv.get("look")) or STYLE
     char, snd, fx0 = kv.get("character"), kv.get("sound", "wind").lower(), (lk or styles.look())["fx"]

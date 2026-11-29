@@ -594,6 +594,10 @@ def test_its_does_not_put_a_person_in_the_shot():
     sh = make.parse_brief(b)["shots"]
     assert sh[0]["subject"] and not sh[1]["subject"] and not sh[2]["subject"], sh
     assert "small boat with its own lamp" in sh[1]["plate"], sh[1]["plate"]
+    pg = make.parse_brief("character: a king penguin\n- Wide: The penguin stands on the ice.\n- Medium: It waves its flipper.\n")["shots"]
+    assert all(x["subject"] for x in pg), pg   # an animal named by a role word keeps "It"
+    fox = make.setting_of("The fox waves its tail by the river.", "a small red fox")
+    assert "its tail" not in fox, fox
 
 
 if __name__ == "__main__":
