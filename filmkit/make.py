@@ -355,6 +355,8 @@ def check_plan(p):
             e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
         if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
+        if any(x.get("name") in ("subj", "fg", "plate", "cast", "clip") for x in s.get("props") or []):
+            e.append(f"{i}: a prop (or character id) cannot be named subj, fg, plate, cast or clip: its art would share a layer's file name")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
     cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))

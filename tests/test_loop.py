@@ -186,7 +186,9 @@ class TestLoop(unittest.TestCase):
         self.assertEqual((f["pass"], f["fixable"]), (False, False))   # fails closed, and no redo: nothing names a fault
         f = loop.parse_findings('{"findings": {"s1": {"pass": false, "issues": ["s1_fg is right (pass)", "no moon"]}}}', ["s1"])["s1"]
         self.assertEqual((f["issues"], f["fixable"]), (["no moon"], True))
-        self.assertEqual(estimate.image_model({"keys": {"models": {"shot_1": "m"}}}, "shot_1_plate"), "m")   # old plans: per-shot model, ids with "_"
+        self.assertEqual(estimate.image_model({"keys": {"models": {"shot_1": "m"}}}, "shot_1_plate"), "m")
+        p = make.parse_brief(BRIEF); p["shots"][0]["props"] = [{"name": "fg", "prompt": "x"}]
+        self.assertTrue(any("cannot be named subj" in e for e in make.check_plan(p)))   # old plans: per-shot model, ids with "_"
     def test_next_image_skips_unrated_and_wraps(self):
         from filmkit.gen import route
         self.assertEqual(route.next_image("gpt-image-2"), "wan2.7-image-pro")
