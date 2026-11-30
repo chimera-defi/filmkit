@@ -14,7 +14,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 | `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 95 |
 | `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 229 |
 | `filmkit/canvas/fx.js` | water ripple (row strips), `blurred` (offscreen group blur), `castShadow` (alpha silhouette) | 43 |
-| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips | 119 |
+| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips, follow | 131 |
 | `filmkit/canvas/render.js` | Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` chunk | 101 |
 | `filmkit/canvas/page.html` | canvas + core script tags | 3 |
 | `filmkit/canvas/render.sh` | parallel chunks (default 3 jobs), ffmpeg concat, frame-count check | 18 |
@@ -102,7 +102,9 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   dur=.2, first})` 0..1 (1 closed); `FK.rig.sway(t, {hz=.25, amp=1, seed})` -1..1 slow noise sway;
   `FK.rig.life(t, {seed})` -> {chest, headDy, headRot, sway, blink}; `FK.rig.lid(g, {x, y, rx, ry, k, skin, ink, rot})`
   eyelid overlay; `FK.rig.part(g, id, pivot: [px, py], rot, fn?)` draw a sprite rotated about a pivot (cutout limb,
-  keep |rot| < 0.09 rad).
+  keep |rot| < 0.09 rad); `FK.rig.follow(drive, t, {part: {k, lag, dead, max}})` -> {part: value}: linked parts follow
+  one driver (a number or a function of t) by a share, a lag in s, a dead zone and a cap, e.g. eyes drive the head (k .35,
+  lag .12, dead 2) and the glasses (k .6, lag .05, max 3), so a held face moves as one body.
 
 Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled by its name in the manifest `"helpers"` list; every one pure in its arguments):
 - `FK.LIGHT = {day, dusk, dawn}`: `{light: [lx, ly] (toward the light), c, a, k (shadow px at scale 1)}`, plain data; pass your own.

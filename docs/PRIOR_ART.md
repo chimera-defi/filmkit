@@ -33,6 +33,7 @@ Licences marked here are from each project's repository; check one again before 
 | [The Last Page](https://github.com/ChetasLua/the-last-page) (ChetasLua, 2026-11-24, commit c41fef3) | **no LICENSE file: all rights reserved** | read for ideas only: form-following stroke repaint with label-clipped edges, per-beat time ranges and a colour script in the brief, a "must not look like" list, a per-frame CPU budget | `filmkit/paint/strokes.py`, `parse_brief`; [LESSONS.md](LESSONS.md) |
 | Hertzmann, "Painterly Rendering with Curved Brush Strokes of Multiple Sizes" (SIGGRAPH 1998) | published paper | coarse-to-fine curved strokes placed where the canvas differs from the guide | `filmkit/paint/strokes.py` |
 | Vox-style map explainer prompt (a public post, author unnamed) | none stated | the brief behind the vox-map style pack | `filmkit/styles/vox_map`; the post is summarised in our words in [styles/vox-map/SOURCE.md](styles/vox-map/SOURCE.md) (its link was not recorded) |
+| [agentiquette.dev](https://www.agentiquette.dev/) (read 2026-11-30) | none found | read for ideas only: beats as feelings, marked keyframes, a dead-zone follow rig, restraint | [notes/agentiquette.md](notes/agentiquette.md), `FK.rig.follow` |
 | [sand3d](https://github.com/Sandflow-ai/sand3d) | Apache-2.0 | optional 3D props, imported at run time only, never bundled | `filmkit/model3d.py` |
 
 The Last Page and the fofr.ai article are the same technique family, so one implementation (`filmkit.paint`) serves both.

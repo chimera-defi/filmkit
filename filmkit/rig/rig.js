@@ -115,5 +115,17 @@
     return Math.sin(TAU * 1.6 * u) * (1 - u) ** 1.2;
   };
   const crank = (t, rps, fps = 12) => { const v = FK.onTwos(t, fps) * rps; return v - Math.floor(v); };
-  FK.rig = { breath, blink, sway, life, lid, part, walk, strips, cut, nod, flick, crank };
+  // follow: linked parts track one driver to lesser degrees (eyes look, head and glasses follow), so a held face reads
+  // as one body. drive: a number or a function of t (then each part reads it `lag` s late); per part k (share), lag,
+  // dead (no move until |drive| passes it, then it grows from 0, so no jump), max (cap). -> {name: value}. Pure in t.
+  const follow = (drive, t, parts) => {
+    const out = {};
+    for (const [n, p] of Object.entries(parts)) {
+      const v = typeof drive === 'function' ? drive(t - (p.lag || 0)) : drive, d = p.dead || 0;
+      const w = (Math.abs(v) <= d ? 0 : Math.sign(v) * (Math.abs(v) - d)) * (p.k ?? 1);
+      out[n] = p.max != null ? FK.clamp(w, -p.max, p.max) : w;
+    }
+    return out;
+  };
+  FK.rig = { breath, blink, sway, life, lid, part, walk, strips, cut, nod, flick, crank, follow };
 })();

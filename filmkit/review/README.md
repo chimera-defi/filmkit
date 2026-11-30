@@ -25,6 +25,14 @@ Evidence set per render (one film used all of it; the film-specific scripts were
 - Full-resolution stills of each hard beat.
 Name files `TAG_*.jpg` per round so a reviewer never reads last round's image.
 
+## Marked stills: point, don't describe
+- A reviewer gives each finding as a frame number, a box `x,y,w,h` and at most eight words. The lead draws the box
+  and the words in one high-contrast colour (red, or blue on red art) on that frame's still, then gives the builder
+  the marked stills with the finding list. The builder then knows where the problem is without searching for it.
+- For linked motion (eyes and head, a hat on a nod), mark two frames: the driver's pose and the follower that lags or
+  doesn't follow. The fix is usually `FK.rig.follow`, not a new prompt.
+- Draw with Pillow (`ImageDraw.rectangle`, `ImageDraw.text`). It becomes a kit tool only after two films use it.
+
 ## Blind ranking of several cuts
 - `blind.py` packs are the whole evidence: reviewers read only their pack folder; `KEY.json` stays with the lead.
 - Beat strips at 4 fps hide in-betweens: a take that was fixed from stepped to smooth looks the same as before. Give

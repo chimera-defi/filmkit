@@ -35,6 +35,8 @@ At most 3 full renders per round; partial `--still` and `--sheet` renders are ch
 7. Build the blind pack with the twin yourself before calling the film done.
 
 ## 4. Rules that decide the gate
+- **One feeling per beat.** Name it in PLAN.md (rising, peak, settling, dread). Reviewers judge each beat against it, not only for faults.
+- **Restraint.** A beat adds at most one new moving element; every overlay (label, caption, credit, card) must serve the beat, and two must not share a corner or the last frame.
 - **Staging per beat.** Say where the subject is, at what size, in what light and time of day. Write "dusk" into the plate prompt, not only the grade.
 - **One character per cast id.** One `character:` line per person; one reused sprite put the wrong figure in the wrong scale in run 1. Only the first character per shot gets a gait cycle; the rest stay static.
 - **Clip length fits the model.** veo3.1-fast takes only 8 s; a 4 s call was refused in run 1. Plan each clip for a legal length and trim in code. Never trust `--dry` for a call the API cannot accept.

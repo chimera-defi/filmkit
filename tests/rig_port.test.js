@@ -36,3 +36,11 @@ test('fold step: the pop squash holds on 4 steps (o.step) or interpolates', () =
   assert.strictEqual(sy(0.6, true), sy(0.61, true)); assert.notStrictEqual(sy(0.6, false), sy(0.61, false));
   assert.ok(Math.abs(sy(0.6, true) - 0.8 * 1.2) < 1e-9);
 });
+
+test('rig.follow: share, dead zone without a jump, cap, lag', () => {
+  const P = { head: { k: 0.4, dead: 2 }, specs: { k: 1, max: 3 }, hat: { k: 0.5, lag: 0.25 } };
+  const at = v => FK.rig.follow(v, 0, P);
+  assert.strictEqual(at(1.5).head, 0); assert.ok(Math.abs(at(2.01).head) < 0.01); assert.ok(Math.abs(at(-7).head + 2) < 1e-9);
+  assert.strictEqual(at(10).specs, 3); assert.strictEqual(at(-10).specs, -3);
+  const r = FK.rig.follow(t => t * 4, 1, P); assert.ok(Math.abs(r.hat - 1.5) < 1e-9); assert.ok(Math.abs(r.specs - 3) < 1e-9);
+});

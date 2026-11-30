@@ -4,6 +4,8 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+Study of agentiquette.dev (ideas only, [note](docs/notes/agentiquette.md)): `FK.rig.follow` (linked parts follow one driver with a share, a lag, a dead zone and a cap; test in `tests/rig_port.test.js`); director brief rules for one feeling per beat and restraint; marked-still feedback recipe in `filmkit/review/README.md`.
+
 vox-map extras (opt-in, `FK.vox({ extras: true })`; a bare `FK.vox()` and old story files render and build byte-for-byte as before):
 - Drawing: `flip`, typed `captions`, `credit`, standing `label`, `endcard`, arrow `dashed: "nohead"`, element `label`, `cross_scale`; film-local piece kinds (`FK.vox_.pieces`) and hooks (`FK.vox_.elements`, `FK.vox_.pieceFx`). `docs/styles/vox-map/EXTRAS.md`, `MIGRATING.md`.
 - Build: story `pace`, `hold`, `tail`, `lang: "es"`, cue `"word#2+6"`, `cue_fields`; `vox_map/translate.py` for a story in another language. `filmkit new --style vox-map` writes a `shots/vox.js` that opts in.
