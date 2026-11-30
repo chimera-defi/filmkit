@@ -18,6 +18,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 | a film dir made before v0.2 that bakes a kit path | edit the path in its scripts by hand; `repoint` is a no-op now (new film scripts find the kit at run time) |
 | reuse art from another film | `python3 -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]` (engine `ax, ay` to `fx, fy`; `--shots` takes the ids the shot files name; `--keep` refuses to replace art that differs) |
 | code shared by the shots of one film | manifest `"libs": ["lib/film.js"]` (film-local, loaded after helpers, before shots) |
+| a real-time shader study (marbled paper, ice, fur, gears, ...) as a layer or shot | `python3 -m filmkit glsl fetch \| list \| add FILM STUDY`, helper `glsl` (`FK.glsl(url).draw(g, t, o)`); [docs/GLSL_STUDIES.md](docs/GLSL_STUDIES.md), `examples/glsl_study` |
 | see every layer of a shot built from code alone | `examples/code_only` (18 s, no art: sky, hills, lake, meadow, train, bird, particles, light, grade) |
 | the order of work for a whole film | [recipes/method.md](recipes/method.md); the agent skill `skills/code-animation` |
 | camera, cuts, focus, depth and colour rules | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md); the agent skill `skills/cinematic-grammar` |
@@ -76,7 +77,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | motion on an interactive web page, not a film | `skills/code-animation/live-web-page.md` |
 
 Helpers are opt-in, by name in the film's `manifest.json`: `"helpers": ["look", "rail", "fold", "face", "particles",
-"flight", "clipfx", "water", "rigid", "wheel", "puppet"]`. Film-only code goes in `"libs": ["lib/x.js"]`.
+"flight", "clipfx", "water", "rigid", "wheel", "puppet", "glsl"]`. Film-only code goes in `"libs": ["lib/x.js"]`.
 A small complete film that is 100 % code and switches its layers on one by one: `examples/code_only`.
 
 ## Render, sound, finish

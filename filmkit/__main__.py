@@ -6,6 +6,7 @@ python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (her
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
 python -m filmkit image gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
+python -m filmkit glsl fetch|list|add FILM STUDY: shader studies from glsl-studies (docs/GLSL_STUDIES.md).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
 import argparse, json, pathlib, sys
@@ -77,6 +78,9 @@ def main(a=None):
         rows = env.doctor()
         for n, ok, det in rows: print(f"{'ok  ' if ok else 'MISS'} {n:11s} {det}")
         return 0 if all(ok for _, ok, _ in rows) else 1
+    if a[:1] == ["glsl"]:
+        from . import glsl_studies
+        return glsl_studies.main(a[1:])
     if a[:1] == ["pw"]:
         from . import env
         p = env.playwright(); print(p or ""); return 0 if p else 1
