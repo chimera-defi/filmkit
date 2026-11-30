@@ -53,7 +53,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
     (d / "script.txt").write_text("\n".join(sents) + "\n")
     (d / "manifest.json").write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
                                                   "cycles": {}, "clips": {}}, indent=1) + "\n")
-    (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json\nFK.vox();\n")
+    (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
     (d / "art").mkdir(exist_ok=True); paper().save(d / "art/paper.png")
     kit = pathlib.Path(__file__).resolve().parents[3]; d = d.resolve()
     (d / "README.txt").write_text(f"""vox-map film. Edit story.json (script, map, camera, elements); script.txt is the narration.

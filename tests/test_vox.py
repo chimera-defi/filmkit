@@ -1,5 +1,5 @@
 """vox-map python side: cue resolution, timing paths, sfx merge, audio kinds, scaffold + build."""
-import json, math, pathlib, struct, subprocess, sys, tempfile, unittest, wave
+import json, math, os, pathlib, struct, subprocess, sys, tempfile, unittest, wave
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from filmkit.cut import audio
 from filmkit.styles.vox_map import build as B, story as example
@@ -129,6 +129,98 @@ class Scaffold(unittest.TestCase):
                 self.assertTrue((d / f).is_file(), f)
             from filmkit import timeline; self.assertEqual(timeline.validate(json.loads((d / "timeline.json").read_text()), d), [])
             self.assertEqual(json.loads((d / "timing.json").read_text())["source"], "model")
+
+class Extras(unittest.TestCase):
+    """story fields for the no-voice model, the "word#N+K" cue, translate, cue_fields; absent fields change nothing"""
+    SC = ["Hello, wide world. Again now.", "Second beat."]
+
+    def test_pace_pauses_and_hold(self):
+        w = {(x["beat"], x["i"]): x for x in B.paced_timing(self.SC, {"pace": {"syl": .27}, "hold": {"0": 2.0}})}
+        self.assertEqual((w[0, 0]["t0"], w[0, 0]["t1"]), (0, .54)); self.assertEqual(w[0, 1]["t0"], .74)            # comma +.2
+        self.assertEqual(w[0, 3]["t0"], round(w[0, 2]["t1"] + .5, 3))                                              # stop inside a beat +.5
+        self.assertEqual(w[1, 0]["t0"], round(w[0, 4]["t1"] + 2.0, 3))                                             # hold replaces the .9 gap
+        d = {(x["beat"], x["i"]): x for x in B.paced_timing(self.SC, {"pace": .27})}; self.assertEqual(d[1, 0]["t0"], round(d[0, 4]["t1"] + .9, 3))
+        k = {(x["beat"], x["i"]): x for x in B.paced_timing(self.SC, {"pace": {"syl": .27, "comma": .3, "stop": .1, "beat": 1.5}})}
+        self.assertEqual(k[0, 1]["t0"], .84); self.assertEqual(k[1, 0]["t0"], round(k[0, 4]["t1"] + 1.5, 3))
+
+    def test_spanish(self):
+        self.assertEqual([B.syl_es(x) for x in ("país", "más", "ciudad", "2026")], [2, 1, 2, 4])
+        w = B.paced_timing(["país"], {"lang": "es"}); self.assertEqual(w[0]["t1"], .43)                              # .215 s/syllable
+        self.assertEqual(B.paced_timing(["país"], {"lang": "es", "pace": .3})[0]["t1"], .6)
+
+    def test_absent_fields_change_nothing_and_patched_model_wins(self):
+        self.assertEqual(B.timing(SCRIPT), (B.model_timing(SCRIPT), "model")); self.assertEqual(B.timing(SCRIPT, None, {"title": "x"}), B.timing(SCRIPT))
+        self.assertEqual(B.timing(SCRIPT, None, {"pace": .3})[0], B.paced_timing(SCRIPT, {"pace": .3}))
+        from unittest import mock
+        with mock.patch.object(B, "model_timing", lambda sc: B._MODEL(sc[:1])):
+            self.assertEqual(B.timing(SCRIPT, None, {"pace": .3}), (B._MODEL(SCRIPT[:1]), "model"))                # a film's own model is kept
+        s = example(SCRIPT); w = B.model_timing(SCRIPT); base = B.resolve(s, w)
+        old = {"hold": {"0": 3}, "tail": 5, "lang": "es"}                                                            # no "pace": main's output, whatever else is there
+        self.assertEqual(B.timing(SCRIPT, None, old), B.timing(SCRIPT)); self.assertEqual(B.resolve({**s, **old}, w), {**base, **old})
+        self.assertEqual(B.resolve({**s, "tail": 2.6, "pace": .3}, w)["frames"], B.Cues(w, 30).fr(w[-1]["t1"]) + math.ceil(2.6 * 30))
+        self.assertEqual(B.resolve({**s, "tail": 2.6, "pace": .3}, w, "silencedetect")["frames"], base["frames"])    # a voice that was heard: no tail field
+
+    def test_word_occurrence_plus_frames(self):
+        c = cues(); self.assertEqual(c("Seville#2+6"), c("Seville#2") + 6); self.assertEqual(c("seville#2-3"), c("Seville#2") - 3)
+        with self.assertRaisesRegex(ValueError, "occurs only"): c("Seville#3+1")
+
+    def test_translate(self):
+        from filmkit.styles.vox_map.translate import translate
+        st = {"title": "Hi", "credit": "C", "script": ["a b"], "elements": [{"type": "title", "lines": ["One", "Two"], "at": "go#2+5", "end": "beat:2"},
+              {"type": "tag", "text": "T", "at": 1.5}, {"type": "x", "tag": "X", "at": "go"}]}
+        o = translate(st, ["c d"], {"Hi": "Hola", "C": "Cr", "One": "Uno", "Two": "Dos", "T": "Te", "X": "Equis"}, {"go": "ve", "go#2": "ve#2"})
+        self.assertEqual(o["script"], ["c d"]); self.assertEqual((o["title"], o["credit"]), ("Hola", "Cr"))
+        self.assertEqual(o["elements"][0], {"type": "title", "lines": ["Uno", "Dos"], "at": "ve#2+5", "end": "beat:2"})
+        self.assertEqual(o["elements"][1]["at"], 1.5); self.assertEqual(o["elements"][2], {"type": "x", "tag": "Equis", "at": "ve"})
+        with self.assertRaises(KeyError): translate(st, [], {}, {})
+
+    def test_cue_fields(self):
+        s = example(SCRIPT); w = B.model_timing(SCRIPT); c = cues()
+        s["elements"] += [{"type": "piece", "kind": "ship", "lon": 0, "lat": 0, "at": "Seville", "sink": "Seville#2+6", "swap": ["king", "ship"], "steps": [["Seville", 3], ["beat:1", 4]]}]
+        r = B.resolve({**s, "cue_fields": ["sink", "swap", "steps"]}, w)["elements"][-1]
+        self.assertEqual(r["sink"], c("Seville#2") + 6); self.assertEqual(r["swap"], [c("king"), "ship"]); self.assertEqual(r["steps"], [[c("Seville"), 3], [c.beats[1], 4]])
+        for bad in ("at", "end", "swap_sad"):
+            with self.assertRaisesRegex(ValueError, bad): B.resolve({**s, "cue_fields": [bad]}, w)
+        from filmkit.styles.vox_map.translate import translate
+        t = translate({"cue_fields": ["sink", "steps"], "elements": [{"type": "x", "at": "a", "sink": "a#2+6", "steps": [["a", 3], ["b+2", 4]]}]}, [], {}, {"a": "A", "a#2": "A#2", "b": "B"})["elements"][0]
+        self.assertEqual((t["sink"], t["steps"]), ("A#2+6", [["A", 3], ["B+2", 4]]))
+        self.assertEqual(B.resolve(s, w)["elements"][-1]["sink"], "Seville#2+6")                                     # no cue_fields: left as written
+
+    def test_scaffold_opts_in(self):
+        with tempfile.TemporaryDirectory() as t:
+            from filmkit.styles import vox_map; (pathlib.Path(t) / "shots").mkdir(); (pathlib.Path(t) / "art").mkdir()
+            vox_map.scaffold(t); self.assertIn("FK.vox({ extras: true })", (pathlib.Path(t) / "shots/vox.js").read_text())
+
+try: from pwskip import no_pw
+except ImportError: no_pw = lambda: "no pwskip"
+
+@unittest.skipIf(no_pw(), "playwright not resolvable (set PW)")
+class Hooks(unittest.TestCase):
+    """browser: a film's element type, pieceFx, a registered kind as an arrow mover; bare FK.vox() ignores all of them"""
+    HOOKS = """FK.vox_.elements.blob = (g, e, f, c) => { const [x, y] = c.s(e.lon, e.lat); g.fillStyle = '#ff0000'; g.fillRect(x - 60, y - 60, 120, 120); };
+FK.vox_.pieceFx = (g, e, f, draw) => { draw(); g.fillStyle = '#00ff00'; g.fillRect(40, 40, 60, 60); };
+FK.vox_.pieces.slab = [300, 300, 150, 150, g => { g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, 300, 300); }];
+FK.vox(%s);"""
+
+    def still(self, vox, extra):
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t) / "f"; subprocess.run([sys.executable, "-m", "filmkit", "new", str(d), "--style", "vox-map"], cwd=ROOT, check=True, capture_output=True)
+            s = json.loads((d / "story.json").read_text()); s["elements"] += extra; (d / "story.json").write_text(json.dumps(s))
+            (d / "shots/vox.js").write_text(vox)
+            subprocess.run([sys.executable, "-m", "filmkit.styles.vox_map.build", str(d)], cwd=ROOT, check=True, capture_output=True)
+            r = json.loads((d / "story_resolved.json").read_text()); t0 = (r["beats"][0] + 80) / r["fps"]
+            subprocess.run(["node", str(ROOT / "filmkit/canvas/render.js"), "--project", str(d), "--still", str(d / "o.png"), "--t", str(t0)], check=True, capture_output=True, env=os.environ)
+            from PIL import Image; import numpy as np
+            return np.asarray(Image.open(d / "o.png").convert("RGB"), int)
+
+    def test_hooks_only_with_extras(self):
+        ex = [{"type": "blob", "lon": -6, "lat": 38, "at": "beat:0+20", "end": "beat:3"}, {"type": "piece", "kind": "slab", "lon": -30, "lat": 20, "at": "beat:0+20", "end": "beat:3"}]
+        red = lambda a: int(((a[..., 0] > 150) & (a[..., 1] < 90) & (a[..., 2] < 90)).sum()); green = lambda a: int(((a[..., 1] > 150) & (a[..., 0] < 90) & (a[..., 2] < 90)).sum())
+        on, off = self.still(self.HOOKS % "{ extras: true }", ex), self.still(self.HOOKS % "", ex)
+        self.assertGreater(red(on), 8000); self.assertGreater(green(on), 2500); self.assertEqual((red(off), green(off)), (0, 0))
+        mv = [{"type": "arrow", "pts": [[-6, 38], [-30, 20]], "at": "beat:0+10", "end": "beat:3", "mover": "slab"}]
+        dark = lambda a: int((a.sum(2) < 90).sum())
+        self.assertGreater(dark(self.still(self.HOOKS % "{ extras: true }", mv)) - dark(self.still(self.HOOKS % "{ extras: true }", [])), 3000)   # a registered kind rides a mover
 
 if __name__ == "__main__":
     unittest.main()

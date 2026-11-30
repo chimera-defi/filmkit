@@ -4,6 +4,11 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+vox-map extras (opt-in, `FK.vox({ extras: true })`; a bare `FK.vox()` and old story files render and build byte-for-byte as before):
+- Drawing: `flip`, typed `captions`, `credit`, standing `label`, `endcard`, arrow `dashed: "nohead"`, element `label`, `cross_scale`; film-local piece kinds (`FK.vox_.pieces`) and hooks (`FK.vox_.elements`, `FK.vox_.pieceFx`). `docs/styles/vox-map/EXTRAS.md`, `MIGRATING.md`.
+- Build: story `pace`, `hold`, `tail`, `lang: "es"`, cue `"word#2+6"`, `cue_fields`; `vox_map/translate.py` for a story in another language. `filmkit new --style vox-map` writes a `shots/vox.js` that opts in.
+- Tests: `tests/test_vox.py` (`Extras`, `Hooks`), `tests/vox.test.js`.
+
 Fixes for the 2026-11-29 papercut faults (offline tests named):
 - Interior beat ("climbs the stairs inside the lighthouse") gets a plate of that interior, with the light named in words, no "same place as" the exterior anchor, no building in must_show, no outdoor foreground, and never the anchor for later plates; only `inside <building>` or `in the <room>` counts (`test_interior_plate_shapes_and_real_prompt`, `test_outdoor_inside_phrases_unchanged_vs_main`): `make.OpenFaults.test_interior_beat_plate_is_the_interior`; outdoor plates are byte-equal to main 408907e: `test_outdoor_plates_unchanged_vs_main`.
 - "At dawn / sunrise" sets `light: "dawn"` (was "day"); the next beat without a time word inherits it; `auto.js` and `look.js` draw dawn: `test_dawn_light_not_day_and_inherited`.
