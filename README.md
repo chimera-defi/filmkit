@@ -9,6 +9,8 @@ sound and reviews the result. One agent, a few turns, under a dollar of generati
 *The Lantern Keeper*: 24 s, made from a 9-line brief by a fresh agent that had only this repo. 25 turns, 11 minutes,
 $0.28 of image and video generation, one render.
 
+**Agents:** load [`BOOT.md`](BOOT.md) (Iris, the kit's director persona) before making a film.
+
 **Contents:** [Make your first film](#make-your-first-film) · [How it works](#how-it-works) · [How good is it](#how-good-is-it) ·
 [What else is in the box](#what-else-is-in-the-box) · [Docs map](#docs-map)
 

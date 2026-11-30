@@ -10,6 +10,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 
 | problem | use |
 |---|---|
+| an agent that directs films with this kit (taste, operator rules, the work loop) | load [BOOT.md](BOOT.md) (Iris) first |
 | a new film dir that renders at once | `python3 -m filmkit new NAME [--brief brief.md] [--seconds S] [--size 1920x1080] [--fps 30]` (template in `filmkit/template/`) |
 | a whole film from a brief, with caps and a report | `python3 -m filmkit new NAME --brief brief.md`, then `python3 -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]` (`filmkit/make.py`; stages plan, keys, clips, sheet, render, audio, review, report; `examples/brief.md`) |
 | a map-and-collage explainer timed to narration | `python3 -m filmkit new NAME --style vox-map --script script.txt`; edit `story.json`, then follow the film's `README.txt` ([notes](docs/styles/vox-map/NOTES.md)) |
