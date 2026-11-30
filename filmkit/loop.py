@@ -50,9 +50,11 @@ def shot_checklist(plan, shot_ids=None):
             items.append(f"cast keyframe: {cd}{sc} (*_cast.png full-scene clip start frame WITH character, NOT a transparent cutout)")
         elif has_char: items.append("subject: none (*_plate.png empty background)")
         if s.get("scale") is not None and not subj and not clip.get("cast"): items.append(f"scale: {s['scale']}")
+        for x in s.get("props") or []: items.append(f"prop {x['name']}: {x.get('prompt', '')} (*_{x['name']}.png cutout on grey)")   # other cast, drawn as prop sprites
         items.append(f"time of day: {s.get('lighting') or s.get('light') or 'day'}")
         if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')} (*_fg.png cutout on grey)")
-        if clip: items.append(f"clip: {clip.get('prompt', '')}")
+        if clip.get("cast"): items.append(f"clip (what the video will animate AFTER this keyframe; judge only that the start pose and setting are set up for it, never fail the keyframe because this action or its result is not yet visible): {clip.get('prompt', '')}")
+        elif clip: items.append(f"clip: {clip.get('prompt', '')}")
         out[sid] = items
     return out
 
@@ -64,10 +66,10 @@ def reader_prompt(stage, images, checklist, extra=""):
         "\nAsset types (judge each file strictly by its role):\n"
         "- *_plate.png: full-scene background plate with NO characters and without the shot's cut-out subject; its must_show items belong in it.\n"
         "- *_cast.png: full-scene opaque clip keyframe WITH the character in the scene (NEVER expect a transparent cutout for *_cast.png).\n"
-        "- *_subj.png / *_fg.png: keyed cutouts (subject sprite or foreground framing element), shown on flat grey: the grey is the transparent area, so never flag the grey or transparency.\n"
+        "- *_subj.png / *_fg.png / prop cutouts (*_<name>.png named in a shot's `prop` line): keyed cutouts (subject sprite, foreground framing element or other character), shown on flat grey: the grey is the transparent area, so never flag the grey or transparency.\n"
     ) if stage == "keys" else ""
     return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{legend}{note}\nPer-shot checklist:\n{shots}\n\n"
-            "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout. Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"
+            "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout, nor for not yet showing its clip's action or outcome (a start frame). Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"
             'Reply with JSON only: {"findings": {"<shot_id>": {"pass": true/false, "issues": ["..."], "fixable": true/false}}}')
 
 NOTE = re.compile(r"\((?:pass|ok|correct|fine)\)\s*\.?\s*$", re.I)   # a reader note on what is right, not a fault
@@ -258,7 +260,8 @@ def _stage_keys(film, plan, reader):
         ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
         uses = {s["id"]: {"cast", "plate"} | {k for k, f in (("subj", "subject"), ("fg", "fg")) if s.get(f)} for s in plan["shots"]}
-        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "fg") if sfx in uses[sid]
+        for s in plan["shots"]: uses[s["id"]] |= {x["name"] for x in s.get("props") or []}   # prop cutouts are layers too
+        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "fg", *sorted(uses[sid] - {"cast", "plate", "subj", "fg"})) if sfx in uses[sid]
                         for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]   # only layers the plan uses: a re-plan leaves old sprites on disk
         def redo(rids, issues=None):
             for sid in rids:

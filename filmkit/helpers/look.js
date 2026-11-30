@@ -3,6 +3,7 @@
   const FK = window.FK, rgba = (c, a) => `rgba(${FK.rgb(c)},${a})`, cache = new Map(), lay = {};
   FK.LIGHT = { // light = direction toward the light; k = shadow width in px at scale 1
     day: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 }, dusk: { light: [-1, -0.2], c: '#5a3a80', a: 0.42, k: 22 },
+    dawn: { light: [1, -0.2], c: '#7a5a8a', a: 0.4, k: 22 },
   };
   const form = (key, el, [dx, dy], k, c, a) => { // alpha minus alpha shifted k px toward the light, softened, tinted
     const kk = [key, dx, dy, k, c, a].join('|');

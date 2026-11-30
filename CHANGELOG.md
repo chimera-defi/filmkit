@@ -2,6 +2,16 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
+## v0.9.3 Open-fault fixes (2026-11-30)
+
+Fixes for the faults of the 2026-11-29 papercut look test (each has an offline test).
+- Interior beat ("climbs the stairs inside the lighthouse") gets a plate of that interior, with no "same place as" the exterior anchor: `make.OpenFaults.test_interior_beat_plate_is_the_interior`; outdoor plates are byte-equal to main 408907e: `test_outdoor_plates_unchanged_vs_main`.
+- "At dawn / sunrise" sets `light: "dawn"` (was "day"); the next beat without a time word inherits it; `auto.js` and `look.js` draw dawn: `test_dawn_light_not_day_and_inherited`.
+- The keys reader gets each prop (other cast) in the checklist, its `*_<name>.png` file, and the legend: `test_loop.TestChecklistFaults.test_prop_in_checklist_and_legend`, `test_prop_file_goes_to_the_reader`.
+- A `(act: ...)` keyframe is judged only on its start pose and setting; the clip action is labelled "after this frame": `test_act_clip_is_not_judged_on_the_start_frame`.
+- A character id or head noun left in an empty plate (several-character brief) was reproduced (`Mira walks ...` in a plate; a first beat naming only characters fell back to the raw beat) and fixed in `setting_of(names=)` and `scrub`: `test_no_character_id_in_any_empty_plate` (20 brief shapes).
+- `cells.build` / `grid_ok` read the grid from the key-colour gutters and refuse a mismatch ("sheet looks 2x2, sliced as 4x1"); no clear gutters = no check: `test_cells_grid.GridCheck`.
+
 ## Unreleased
 
 - GLSL studies: `filmkit glsl fetch|list|add` pulls [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) at a
@@ -16,14 +26,9 @@ Newest first. One entry per landing on main; details in `git log --merges`.
   alpha and failed correctly keyed PNGs as "magenta", and only layer kinds the plan uses (a plate is always sent).
 - `make keys` drops manifest entries for kit layers (plate, cast, subj, fg) a re-plan removed (any `sN_plate|cast|subj|fg` entry not in the run's jobs, hand-added ones too; other names stay).
 - Video: `MiniMax-Hailuo-*` requests also send `first_frame_image` (APIMart answered HTTP 400 without it, 2026-11-29).
-- Open kit faults found by the 2026-11-29 papercut look test (not fixed): a beat inside a building ("climbs the stairs
-  inside the lighthouse") still gets the exterior plate of the first shot; the reader failed the `(act: ...)` cast
-  keyframe on every pass (palette, the action not yet visible in a start frame); a shot "at dawn" gets the `light` field "day"
-  (the plate text keeps the dawn clause); props are never shown to the keys reader; in a
-  several-character brief a character's name stayed in an empty plate's text once (not reproduced by a later probe).
 
 - Removed run-history docs (see git history): `docs/coldstart/` (briefs moved to `tests/fixtures/coldstart_brief*.md`), `docs/parity/`, `NEON_VS_SONNET`, `FRICTION_STATUS`, `PUBLIC_READINESS`, `REVIEWS`, `ANIME_PLUGIN_ASSESSMENT`, `SAND3D_ASSESSMENT`, `LEARNINGS_LAST_PAGE`, `docs/img/sand3d_*.jpg`. Still-useful rules moved to LESSONS and IMAGE_TOOLS.
-  Still open from those docs: before any public flip, one history rewrite (local paths and host names in old commits, author email) and the vox-map post's link (old PUBLIC_READINESS rows 4, 6, 8, 14; read it with `git show 56efe27~1:docs/PUBLIC_READINESS.md`); a 2x2 sheet can be sliced as 4x1 with no automatic grid check; per-shot depth planning; `docs/img/finish_before_after.jpg` shows plates that follow a reference storyboard (swap in a neutral image before a public flip). The old-engine test env var is now `FILMKIT_OLD_ENGINE_DIR` (the old name still works).
+  Still open from those docs: before any public flip, one history rewrite (local paths and host names in old commits, author email) and the vox-map post's link (old PUBLIC_READINESS rows 4, 6, 8, 14; read it with `git show 56efe27~1:docs/PUBLIC_READINESS.md`); per-shot depth planning; `docs/img/finish_before_after.jpg` shows plates that follow a reference storyboard (swap in a neutral image before a public flip). The old-engine test env var is now `FILMKIT_OLD_ENGINE_DIR` (the old name still works).
 - `filmkit/gen/google.py`: direct Google Gemini image provider (`Gemini(Provider)` via `generateContent` with `inlineData` refs, `imageConfig.aspectRatio`, and `$0.04` `estimate` cost logging), provider routing in `filmkit/gen/gen.py` (`GEN_PROVIDER=gemini` or `gemini-`/`nano-banana` model prefix; default stays `apimart`), 5 unmeasured `quality: null` rows in `filmkit/gen/models.json`, offline tests in `tests/test_google.py`, and docs in `docs/IMAGE_TOOLS.md`.
 
 - Docs: `docs/DIRECTOR_BRIEF.md` (merged director brief, brief syntax checked against `parse_brief`) and `docs/NEON_VS_SONNET.md` (lane comparison, n=1 per task).

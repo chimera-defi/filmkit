@@ -406,3 +406,23 @@ class TestLoop(unittest.TestCase):
         win = self._sheet("8 6 6", "8 6 7", "8 6 6", "7 7 7")
         rc, res, _ = self._gate(lambda *a: win, reviewers="agy:gemini-4-neon-medium,agy:claude-opus-5-5-medium,agy:claude-sonnet-5-5")
         self.assertEqual((rc, res["PANEL"], res["passed"], res["total"]), (0, "PASS", 3, 3))
+
+
+class TestChecklistFaults(unittest.TestCase):
+    PLAN = {"characters": {"mira": "a girl", "tom": "a fisherman"}, "shots": [
+        {"id": "s1", "beat": "Mira and Tom", "cast": ["mira", "tom"], "subject": {"prompt": "a girl, full body"}, "props": [{"name": "tom", "prompt": "a fisherman, full body"}]},
+        {"id": "s2", "beat": "Tom lights the lamp", "cast": ["tom"], "clip": {"prompt": "he strikes a match and the lamp flares", "cast": True}}]}
+    def test_prop_in_checklist_and_legend(self):
+        cl = loop.shot_checklist(self.PLAN); self.assertIn("prop tom: a fisherman, full body (*_tom.png cutout on grey)", cl["s1"])
+        self.assertIn("prop cutouts", loop.reader_prompt("keys", [], cl))
+    def test_prop_file_goes_to_the_reader(self):
+        with tempfile.TemporaryDirectory() as d:
+            film = pathlib.Path(d); (film / "art").mkdir(); seen = []
+            for n in ("s1_plate", "s1_subj", "s1_tom", "s2_cast"): Image.new("RGB", (8, 8)).save(film / "art" / f"{n}.png")
+            with mock.patch.object(make, "s_keys", return_value=(True, "")), mock.patch.object(loop, "_review_and_redo", side_effect=lambda f, p, st, ids, imgs, *a: (seen.extend(map(str, imgs())), (True, 1, "ok"))[1]):
+                loop._stage_keys(film, json.loads(json.dumps(self.PLAN)), None)
+            self.assertTrue(any(x.endswith("s1_tom.png") for x in seen), seen)
+    def test_act_clip_is_not_judged_on_the_start_frame(self):
+        cl = loop.shot_checklist(self.PLAN)["s2"]; line = next(x for x in cl if x.startswith("clip"))
+        self.assertIn("AFTER this keyframe", line); self.assertIn("never fail the keyframe", line)
+        self.assertIn("not yet showing its clip's action", loop.reader_prompt("keys", [], {"s2": cl}))

@@ -1,5 +1,5 @@
 """filmkit make: brief -> plan, plan stage, keys (mocked Gen), caps, in-flight marker, pops --tiles. No paid calls."""
-import argparse, io, json, os, pathlib, subprocess, sys, tempfile, unittest
+import argparse, io, json, os, pathlib, re, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 import numpy as np
@@ -603,6 +603,37 @@ def test_its_does_not_put_a_person_in_the_shot():
     assert all(x["subject"] for x in pg), pg   # an animal named by a role word keeps "It"
     fox = make.setting_of("The fox waves its tail by the river.", "a small red fox")
     assert "its tail" not in fox, fox
+
+PAPER = ("title: Paper\nseconds: 20\ncharacter: keeper = an old lighthouse keeper with a short white beard, a navy knit cap and a yellow raincoat\n"
+         "- Wide: A small red and white lighthouse on a rocky island at dusk, layered paper waves around it.\n"
+         "- Medium: The keeper climbs the spiral stairs inside the lighthouse holding a lantern. (who: keeper)\n"
+         "- Wide: At night the lighthouse beam sweeps across the dark paper sea. (who: none)\n")
+TWO = ("title: Two\nseconds: 20\ncharacter: mira = a girl in a green coat\ncharacter: tom = an old fisherman with a grey beard\ncharacter: pip = a small brown dog\n")
+
+class OpenFaults(unittest.TestCase):
+    """The 2026-11-29 papercut look faults (CHANGELOG v0.9.3), offline."""
+    def test_interior_beat_plate_is_the_interior(self):
+        sh = make.parse_brief(PAPER)["shots"]; p = sh[1]["plate"]
+        self.assertIn("stairs", p); self.assertIn("inside of the lighthouse", p); self.assertNotIn("same place", p); self.assertNotIn("rocky island", p)
+        self.assertIn("rocky island", sh[0]["plate"]); self.assertIn("same place", sh[2]["plate"])
+    def test_outdoor_plates_unchanged_vs_main(self):
+        want = json.loads((ROOT / "tests/fixtures/plates_main_408907e.json").read_text())   # plate+light of KITE and BRIEF on main 408907e
+        got = [[s["plate"], s["light"]] for b in (KITE, BRIEF) for s in make.parse_brief(b)["shots"]]
+        self.assertEqual(got, want)
+    def test_dawn_light_not_day_and_inherited(self):
+        sh = make.parse_brief("title: D\nseconds: 12\ncharacter: a fox\n- Wide: At dawn a misty meadow.\n- Medium: The fox trots along the fence.\n- Wide: At noon the meadow shines.\n")["shots"]
+        self.assertEqual([s["light"] for s in sh], ["dawn", "dawn", "day"]); self.assertIn("dawn", sh[0]["plate"])
+    def test_no_character_id_in_any_empty_plate(self):
+        beats = ["Mira walks along the quay past the boats.", "Mira's lantern swings on the quay as Tom waves from the boat.", "mira and tom and pip sit on the pier.",
+                 "the harbour wall where Tom mends nets near Pip.", "Pip barks at the gulls over the harbour. (who: pip)", "Mira and Tom row out across the bay. (who: mira)",
+                 "Tom, Mira and Pip stand at the Mira Point lighthouse.", "at Tom's Landing the boats rest. (who: mira, tom)", "the fisherman and the dog by the lighthouse.",
+                 "She smiles at the water by the old pier."]
+        for pre in ("", "- Wide: a quiet harbour town at dawn.\n- Medium: Mira walks past the boats.\n"):
+            for b in beats:
+                for s in make.parse_brief(TWO + pre + "- Medium: " + b + "\n")["shots"]:
+                    if not s["plate"].startswith("empty background"): continue
+                    with self.subTest(beat=b, pre=bool(pre), shot=s["id"]):
+                        self.assertIsNone(re.search(r"(?i)\b(?:mira|tom|pip|girl|fisherman|dog)\b", s["plate"].split("added later): ", 1)[1]), s["plate"])
 
 
 if __name__ == "__main__":
