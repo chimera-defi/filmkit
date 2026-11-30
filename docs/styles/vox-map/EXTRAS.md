@@ -4,6 +4,8 @@
 (sizes, offsets, text); they scale by `min(W/1920, H/1080)`, widths and x positions by `W/1920`, and are exact at 1920x1080.
 Defaults live in `tokens.json` under `extras`, story fields override them. When both `label` and `credit` are set and would overlap, the credit sits just below the label.
 
+![The scaffold film with captions, label, credit and end card at 1920x1080 (top), 1280x720 (middle) and 390 wide (bottom)](../../img/vox_extras_sheet.jpg)
+
 | Story field | What it does | Default |
 |---|---|---|
 | `flip: true` on a piece or mover element | mirror it about its anchor | off |
