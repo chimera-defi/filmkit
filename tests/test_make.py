@@ -661,6 +661,14 @@ class OpenFaults(unittest.TestCase):
                         self.assertIsNone(re.search(r"(?i)\b(?:mira|tom|pip|girl|fisherman|dog)\b", t), t)
                         self.assertNotIn(re.findall(r"[A-Za-z]+", t)[-1].lower(), FWS, t)      # no orphaned determiner or conjunction at the end
                         self.assertTrue(any(len(w) >= 3 and w.lower() not in FWS for w in re.findall(r"[A-Za-z]+", t)), t)
+    def test_scrub_leaves_no_verb_fragment(self):
+        ch = {"mira": "a woman in a coat", "tom": "an old man"}
+        for t, want in (("the harbour wall where Mira mends nets", "the harbour wall"), ("Tom and Mira stand at Point lighthouse", "at Point lighthouse"),
+                        ("at the window Mira sees", ""), ("Mira runs", ""), ("close view: Mira wave", "")):   # "" = too few content words: the caller falls back to the base place
+            with self.subTest(t=t): self.assertEqual(make.scrub(t, ch), want)
+        self.assertEqual(make.scrub("Mira and Tom", ch), ""); self.assertEqual(make.scrub("the old Tom's landing stage", ch), "the old landing stage")
+        sh = make.parse_brief("title: T\nseconds: 10\ncharacter: mira = a woman in a coat\ncharacter: tom = an old man\n- Wide: a harbour town at noon.\n- Medium: Mira runs. (who: mira)\n")["shots"]
+        self.assertIn("a harbour town at noon", sh[1]["plate"]); self.assertNotRegex(sh[1]["plate"], r"(?i)\bruns\b|mira")
     def test_act_keyframe_and_head_nouns_survive_scrub(self):
         two = "title: T\nseconds: 10\ncharacter: girl = a girl about ten years old\ncharacter: boy = a small boy made of tin\n- Wide: a bay.\n- Close: The girl and the boy wave on the pier of the bay. (act: they wave)\n"
         pl = make.parse_brief(two)["shots"][1]["plate"]; self.assertIn("the pier of the bay", pl); self.assertNotIn("The and", pl)   # act keyframe: nothing scrubbed

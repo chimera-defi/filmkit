@@ -89,7 +89,10 @@ def grid_mismatch(sheet, cols=4, rows=2, tol=70):
                                      ("rows", wr, rows, [fm[max(0, k * ch - 2):k * ch + 2].sum() for k in range(1, rows)], not fm.any(1).all())):
         if gut and any(e > 6 for e in edge): why.append(f"a {name[:-1]} cut crosses a figure")
         elif 2 <= len(ws) <= 8 and len(ws) % req == 0 and len(ws) >= 2 * req and max(ws) <= 1.5 * min(ws): why.append(f"{len(ws)} {name} of figures, {req} requested")
-    return f"sheet looks {len(wc) if len(wc) > 1 else '?'}x{len(wr) if len(wr) > 1 else '?'}, sliced as {cols}x{rows} ({'; '.join(why)})" if why else ""
+    if not why: return ""
+    dc, dr = len(wc) if len(wc) > 1 else "?", len(wr) if len(wr) > 1 else "?"
+    if (dc, dr) in ((cols, rows), ("?", "?")): return f"a figure crosses a {cols}x{rows} cut line ({'; '.join(why)})"   # nothing says the grid is wrong
+    return f"sheet looks {dc}x{dr}, sliced as {cols}x{rows} ({'; '.join(why)})"
 
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
@@ -136,4 +139,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
     print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
                            float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
-                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0))), indent=1))
+                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))

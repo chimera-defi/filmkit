@@ -68,3 +68,14 @@ class Blocking(unittest.TestCase):
         self.assertFalse(ok); self.assertIn("s1:", msg); self.assertIn("nothing is drawn in front", msg)
 
 if __name__ == "__main__": unittest.main()
+
+class InteriorLightTail(unittest.TestCase):
+    def test_dusk_in_a_real_setting_still_counts_as_one_scene(self):
+        P = make.parse_brief("character: a small girl in a raincoat\n- Wide: a valley at dusk\n- The girl walks left along the bridge\n- Wide: she runs across the field\n"
+                             "- Close: she lifts the lantern (act: lifts the lantern, hair moves)\n")
+        self.assertTrue(any("180-degree rule" in w for w in lint(P)[1]))
+    def test_two_interiors_are_two_scenes(self):
+        from filmkit.blocking import same_scene
+        sh = make.parse_brief("title: T\nseconds: 10\ncharacter: a keeper\n- Wide: a rocky island at dusk.\n- Medium: The keeper climbs stairs inside the lighthouse.\n"
+                              "- Medium: Inside the mill the keeper finds a ladder.\n")["shots"]
+        self.assertIn("dusk light through the windows", sh[1]["plate"]); self.assertFalse(same_scene(sh[1], sh[2]))

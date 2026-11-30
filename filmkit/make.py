@@ -58,7 +58,8 @@ def must_show(beat, held=""):
     return [o for o in out if not any(o != x and o in x for x in out) and o.split()[-1] not in own][:5]
 BLD = "lighthouse|house|cottage|hut|cabin|mill|church|chapel|temple|shop|store|station|tower|barn|castle|palace|school|library|inn|tavern|cafe|theatre|museum|hall|room|kitchen|workshop|attic|cellar"
 DET = r"(?:the|a|an|her|his|their)"
-INSIDE = re.compile(rf"(?i)\binside\s+(?P<a>{DET}\s+(?:[a-z]+\s+)?(?:{BLD}))\b(?!\s+(?:of|across|garden))|\b(?P<b>in\s+{DET}\s+(?:[a-z]+\s+)?(?:room|hall|kitchen|cabin|stairwell|corridor|attic|cellar|bedroom|library|workshop))\b(?!\s+(?:of|across|garden))|\bindoors\b")
+AFTER = (r"(?=\s*(?:[,.;:!?)\u2014-]|$)|\s+(?:the|a|an|she|he|they|it|and|as|while|where|with|at|by|to|for|from|holding|looking|when|then|until|beside|near|on|in|his|her|their|who|that|but|or|under|over|into|toward|towards|after|before|so)\b)")   # a building noun ends the phrase; "castle walls", "cabin cruiser" name outdoor things
+INSIDE = re.compile(rf"(?i)\binside\s+(?P<a>{DET}\s+(?:[a-z]+\s+)?(?:{BLD}))\b{AFTER}|\b(?P<b>in\s+{DET}\s+(?:[a-z]+\s+)?(?:room|hall|kitchen|cabin|stairwell|corridor|attic|cellar|bedroom|library|workshop))\b{AFTER}|\bindoors\b")
 INNER = re.compile(r"(?i)\b(?:(?:the|a|an)\s+)?(?:(?:spiral|winding|wooden|stone|narrow|steep|iron|old|dark|great|long|small|big|tall|lamp|grand|round)\s+)?(?:stairs|staircase|stairwell|steps|ladder|room|hall|kitchen|cabin|corridor|desk|window)\b")
 def interior_of(b0, m):
     """A beat set inside a building: the plate paints that interior (its stairs, room), never the first shot's exterior."""
@@ -151,17 +152,28 @@ def _obj_nouns(c):
 
 PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
 FW = set("the a an and or of in on at by to with into across from as out his her their its near past over under along through beside while where who that then he she they it up down".split())
+VERBS_BARE = set("stand stands sit sits walk walks run runs wave waves wait waits look looks watch watches hold holds carry carries mend mends fish fishes sail sails row rows climb climbs see sees stands lean leans".split())
+PREP = set("in on at by near under over across along beside through into past from to of with behind above below inside outside around toward towards".split())
+FRAME_W = set("close wide medium long view shot up establishing".split())
 def scrub(text, chars):
-    """Last resort for an empty plate: no character id (or head noun) survives, with its determiner or conjunction ("Tom's Landing" -> "Landing");
-    '' when no content word is left (the caller falls back to the base place)."""
+    """Last resort for an empty plate: no character id (or head noun) survives, with its determiner or conjunction ("Tom's Landing Stage" -> "Landing Stage");
+    '' when under two content words are left (the caller falls back to the base place). A verb or "where" clause orphaned by the removal goes too."""
     cut = r"\b(?:about|of|made|who|in|with|holding|wearing|carrying)\b|,"
     ws = {c.lower() for c in chars} | {(re.findall(r"[a-z]{3,}", re.split(cut, d.lower())[0]) or [""])[-1] for d in chars.values()} - {"", "small", "little", "young", "old"}
-    t = re.sub(rf"(?i)(?:\b(?:the|a|an|his|her|their)\s+)?\b(?:{'|'.join(map(re.escape, ws))})(?:['’]s)?\b", " ", text)
-    w = t.split()
-    while w and w[0].lower().strip(",;.") in {"and", "or", "who", "that", "while", "then", "of"}: w.pop(0)   # a leading conjunction is orphaned; "along the path" is not
-    while w and w[-1].lower().strip(",;.") in FW: w.pop()
-    t = re.sub(r"\s+([,;.])", r"\1", " ".join(w)); t = re.sub(r"(?i)\b(?:and|or)\s+(?=\b(?:and|or)\b)", "", t); t = re.sub(r"(?i)([,;])\s*(?:and|or)\b", r"\1", t).strip(" ,;")
-    return t if any(len(x) >= 3 and x.lower() not in FW for x in re.findall(r"[A-Za-z]+", t)) else ""
+    t = re.sub(rf"(?i)(?:\b(?:the|a|an|his|her|their)\s+)?\b(?:{'|'.join(map(re.escape, ws))})(['’]s)?\b", lambda m: " " if m[1] else " \x00 ", text)   # \x00 marks a removed subject; a possessive leaves no gap
+    t = re.sub(r"(?i)\b(?:where|who|that)\s+\x00.*$", "", t)   # "the wall where Mira mends nets": the clause lost its subject, cut it
+    w, o, i = t.split(), [], 0
+    while i < len(w):
+        if w[i] != "\x00": o.append(w[i]); i += 1; continue
+        i += 1
+        if i < len(w) and w[i].lower().strip(",;.:") not in FW and (w[i].lower().strip(",;.:") in VERBS_BARE or re.search(r"(?i)[a-z](?:s|ed|ing)$", w[i].strip(",;.:"))):   # a bare verb left behind the subject: drop it and its object up to the next preposition
+            i += 1
+            while i < len(w) and w[i].lower().strip(",;.:") not in PREP: i += 1
+    w = o
+    while w and w[0].lower().strip(",;.:") in {"and", "or", "who", "that", "while", "then", "of"}: w.pop(0)   # a leading conjunction is orphaned; "along the path" is not
+    while w and (w[-1].lower().strip(",;.:") in FW or w[-1].endswith(":")): w.pop()
+    t = re.sub(r"\s+([,;.])", r"\1", " ".join(w)); t = re.sub(r"(?i)\b(?:and|or)\s+(?=\b(?:and|or)\b)", "", t); t = re.sub(r"(?i)([,;])\s*(?:and|or)\b", r"\1", t).strip(" ,;:")
+    return t if sum(1 for x in re.findall(r"[A-Za-z]+", t) if len(x) >= 3 and x.lower() not in FW | FRAME_W) >= 2 else ""   # under two content words is a fragment: the caller falls back to the base place
 def setting_of(beat, char, lt="", names=()):
     """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."

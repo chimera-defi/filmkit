@@ -47,3 +47,25 @@ class GridCheck2(unittest.TestCase):
             self.assertEqual(cells.grid_mismatch(sheet(os.path.join(d, "n.png"), 2, 2, gutters=False), 4, 1), "")      # no gutters: inconclusive
 
 if __name__ == "__main__": unittest.main()
+
+class GridMessageAndCli(unittest.TestCase):
+    def crossing(self, path):   # 4x2 sheet, one figure straddling the line between cells 0 and 1
+        im = Image.new("RGB", (800, 400), (255, 0, 255)); g = ImageDraw.Draw(im)
+        for i in range(8): x, y = i % 4 * 200 + 100, i // 4 * 200 + 100; g.ellipse([x - 40 - (70 if i == 1 else 0), y - 60, x + 40, y + 70], fill=(60, 40, 40))
+        im.save(path); return path
+    def test_same_or_unknown_grid_names_the_cut_line_not_a_sheet_grid(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.crossing(os.path.join(d, "x.png")); m = cells.grid_mismatch(p, 4, 2)
+            self.assertRegex(m, r"^a figure crosses a 4x2 cut line \(a column cut crosses a figure\)"); self.assertNotIn("sheet looks", m)
+            with self.assertRaisesRegex(ValueError, "a figure crosses a 4x2 cut line"): cells.build(p, d, "w", 4, 2)
+            self.assertEqual(len(cells.build(p, d, "w", 4, 2, check=False)["frames"]), 8)
+    def test_different_grid_keeps_sheet_looks(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("sheet looks 2x2, sliced as 4x1", cells.grid_mismatch(sheet(os.path.join(d, "b.png"), 2, 2), 4, 1))
+    def test_cli_check_0_skips_the_grid_check(self):
+        import subprocess, sys, json, pathlib
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            p = self.crossing(os.path.join(d, "x.png")); run = lambda *x: subprocess.run([sys.executable, "-m", "filmkit.cut.cells", p, d, "w", *x], cwd=root, capture_output=True, text=True)
+            r = run(); self.assertNotEqual(r.returncode, 0); self.assertIn("cut line", r.stderr)
+            r = run("--check", "0"); self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(len(json.loads(r.stdout)["frames"]), 8)
