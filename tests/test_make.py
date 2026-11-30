@@ -623,17 +623,48 @@ class OpenFaults(unittest.TestCase):
     def test_dawn_light_not_day_and_inherited(self):
         sh = make.parse_brief("title: D\nseconds: 12\ncharacter: a fox\n- Wide: At dawn a misty meadow.\n- Medium: The fox trots along the fence.\n- Wide: At noon the meadow shines.\n")["shots"]
         self.assertEqual([s["light"] for s in sh], ["dawn", "dawn", "day"]); self.assertIn("dawn", sh[0]["plate"])
+    def test_outdoor_inside_phrases_unchanged_vs_main(self):
+        want = json.loads((ROOT / "tests/fixtures/plates_outdoor_phrases_408907e.json").read_text())   # plates of 12 outdoor beats on main 408907e
+        for beat, plates in want.items():
+            with self.subTest(beat=beat):
+                got = [s["plate"] for s in make.parse_brief("title: T\nseconds: 10\ncharacter: a girl in a red coat\n- Wide: a harbour town at noon.\n- Medium: " + beat + "\n")["shots"]]
+                self.assertEqual(got, plates)
+    def test_interior_plate_shapes_and_real_prompt(self):
+        from filmkit import estimate
+        for beat, ok in (("The keeper climbs stairs inside the lighthouse.", "the inside of the lighthouse, stairs"), ("Inside the lighthouse the keeper climbs the stairs.", "the inside of the lighthouse, the stairs"),
+                         ("Inside the mill she finds a ladder.", "the inside of the mill, a ladder")):
+            with self.subTest(beat=beat):
+                p = make.parse_brief(PAPER.split("- Medium")[0] + "- Medium: " + beat + " (who: keeper)\n")["shots"][1]["plate"]
+                self.assertIn(ok, p); self.assertNotRegex(p, r"(?i)keeper|\bshe\b|rocky island")
+        P = make.parse_brief(PAPER); s2 = P["shots"][1]; jobs = {t: pr for t, pr, *_ in estimate.key_jobs(P, {"s2"})}
+        self.assertEqual(list(jobs), ["s2_plate", "s2_subj"]); self.assertIsNone(s2["fg"]); self.assertNotIn("must_show", s2)   # no outdoor foreground, no "lighthouse" scenery
+        self.assertIn("dusk light through the windows", jobs["s2_plate"]); self.assertNotIn("establishing", jobs["s2_plate"])
+    def test_interior_first_beat_is_not_the_anchor(self):
+        sh = make.parse_brief("title: T\nseconds: 10\ncharacter: a girl in a red coat\n- Medium: The girl sits inside the cottage by the fire.\n- Wide: a green hill above the sea.\n")["shots"]
+        self.assertNotIn("inside", sh[1]["plate"]); self.assertIn("inside", sh[0]["plate"])
+    def test_dawn_word_not_a_character_id_and_beat_beats_style(self):
+        sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\ncharacter: dawn = a girl in a red coat\ncharacter: tom = a man\n- Wide: a hill.\n- Medium: Dawn walks along the path. (who: dawn)\n")["shots"]
+        self.assertEqual(sh[1]["light"], "dusk")      # the style line says night; "Dawn" is a name, not a time
+        sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\n- Wide: A hill at sunrise.\n")["shots"]; self.assertEqual(sh[0]["light"], "dawn")
     def test_no_character_id_in_any_empty_plate(self):
         beats = ["Mira walks along the quay past the boats.", "Mira's lantern swings on the quay as Tom waves from the boat.", "mira and tom and pip sit on the pier.",
                  "the harbour wall where Tom mends nets near Pip.", "Pip barks at the gulls over the harbour. (who: pip)", "Mira and Tom row out across the bay. (who: mira)",
                  "Tom, Mira and Pip stand at the Mira Point lighthouse.", "at Tom's Landing the boats rest. (who: mira, tom)", "the fisherman and the dog by the lighthouse.",
-                 "She smiles at the water by the old pier."]
+                 "She smiles at the water by the old pier.", "Mira and Tom.", "Tom and Pip row out across the bay.", "Mira, Tom and Pip."]
+        FWS = set("the a an and or of in on at by to with into across from as out his her their its near past over under along through beside while where who that then".split())
         for pre in ("", "- Wide: a quiet harbour town at dawn.\n- Medium: Mira walks past the boats.\n"):
             for b in beats:
                 for s in make.parse_brief(TWO + pre + "- Medium: " + b + "\n")["shots"]:
                     if not s["plate"].startswith("empty background"): continue
+                    t = s["plate"].split("added later): ", 1)[1]
                     with self.subTest(beat=b, pre=bool(pre), shot=s["id"]):
-                        self.assertIsNone(re.search(r"(?i)\b(?:mira|tom|pip|girl|fisherman|dog)\b", s["plate"].split("added later): ", 1)[1]), s["plate"])
+                        self.assertIsNone(re.search(r"(?i)\b(?:mira|tom|pip|girl|fisherman|dog)\b", t), t)
+                        self.assertNotIn(re.findall(r"[A-Za-z]+", t)[-1].lower(), FWS, t)      # no orphaned determiner or conjunction at the end
+                        self.assertTrue(any(len(w) >= 3 and w.lower() not in FWS for w in re.findall(r"[A-Za-z]+", t)), t)
+    def test_act_keyframe_and_head_nouns_survive_scrub(self):
+        two = "title: T\nseconds: 10\ncharacter: girl = a girl about ten years old\ncharacter: boy = a small boy made of tin\n- Wide: a bay.\n- Close: The girl and the boy wave on the pier of the bay. (act: they wave)\n"
+        pl = make.parse_brief(two)["shots"][1]["plate"]; self.assertIn("the pier of the bay", pl); self.assertNotIn("The and", pl)   # act keyframe: nothing scrubbed
+        self.assertEqual(make.scrub("a pier of the bay made of tin", {"girl": "a girl about ten years old", "boy": "a small boy made of tin"}), "a pier of the bay made of tin")
 
 
 if __name__ == "__main__":

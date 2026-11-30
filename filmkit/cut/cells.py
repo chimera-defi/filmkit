@@ -71,23 +71,25 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
-def _runs(v, gap):   # count of True runs of a 1-D bool array after merging runs less than `gap` apart; runs under 1 % of the length are noise
+def _runs(v, gap):   # widths of the True runs of a 1-D bool array after merging runs less than `gap` apart; runs under 1 % of the length are noise
     idx = np.where(v)[0]
-    if not len(idx): return 0
+    if not len(idx): return []
     cuts = np.where(np.diff(idx) > gap)[0]; starts, ends = np.r_[idx[0], idx[cuts + 1]], np.r_[idx[cuts], idx[-1]]
-    return int(((ends - starts + 1) >= max(2, .01 * len(v))).sum())
-
-def grid_of(fig):
-    """(cols, rows) the sheet's key-colour gutters show; an axis with no gutter (1) or too many figure pieces (> 8) is 0 = inconclusive."""
-    c, r = _runs(fig.any(0), .03 * fig.shape[1]), _runs(fig.any(1), .03 * fig.shape[0])
-    return tuple(n if 2 <= n <= 8 else 0 for n in (c, r))
+    return [int(e - s + 1) for s, e in zip(starts, ends) if e - s + 1 >= max(2, .01 * len(v))]
 
 def grid_mismatch(sheet, cols=4, rows=2, tol=70):
-    """'' when the requested grid agrees with the gutters (or they say nothing), else why not: a 2x2 sheet sliced as 4x1 cuts figures in half."""
-    fig = np.sqrt(((np.array(K.flat(sheet), float) - [255, 0, 255]) ** 2).sum(2)) > tol; dc, dr = grid_of(fig)
-    if (dc and dc != cols) or (dr and dr != rows):
-        return f"sheet looks {dc or '?'}x{dr or '?'}, sliced as {cols}x{rows}"
-    return ""
+    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
+    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
+    than requested, an axis with no key-colour gutter, or noise never refuse."""
+    fm = np.sqrt(((np.array(K.flat(sheet), float) - [255, 0, 255]) ** 2).sum(2)) > tol; H, W = fm.shape; cw, ch = W // cols, H // rows
+    for r in range(rows):
+        for c in range(cols): sub = fm[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; sub[ground_rows(sub)] = False   # ground lines are not figures
+    wc, wr = _runs(fm.any(0), .03 * W), _runs(fm.any(1), .03 * H); why = []
+    for name, ws, req, edge, gut in (("columns", wc, cols, [fm[:, max(0, k * cw - 2):k * cw + 2].sum() for k in range(1, cols)], not fm.any(0).all()),
+                                     ("rows", wr, rows, [fm[max(0, k * ch - 2):k * ch + 2].sum() for k in range(1, rows)], not fm.any(1).all())):
+        if gut and any(e > 6 for e in edge): why.append(f"a {name[:-1]} cut crosses a figure")
+        elif 2 <= len(ws) <= 8 and len(ws) % req == 0 and len(ws) >= 2 * req and max(ws) <= 1.5 * min(ws): why.append(f"{len(ws)} {name} of figures, {req} requested")
+    return f"sheet looks {len(wc) or '?'}x{len(wr) or '?'}, sliced as {cols}x{rows} ({'; '.join(why)})" if why else ""
 
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
@@ -107,8 +109,8 @@ def grid_ok(sheet, cols=4, rows=2, tol=70):
     return out + [f"cell {i}: height {h} vs median {med:.0f}" for i, h in enumerate(hs) if h and abs(h - med) > .25 * med]
 
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
-          spill=0):
-    if keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
+          spill=0, check=True):
+    if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
     for r in range(rows):
         for c in range(cols):

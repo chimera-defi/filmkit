@@ -105,7 +105,7 @@ Page (`engine.js`, `fx.js`, `rig.js`), all inside `draw(g, t, u, FK)`; logical c
   keep |rot| < 0.09 rad).
 
 Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled by its name in the manifest `"helpers"` list; every one pure in its arguments):
-- `FK.LIGHT = {day, dusk}`: `{light: [lx, ly] (toward the light), c, a, k (shadow px at scale 1)}`, plain data; pass your own.
+- `FK.LIGHT = {day, dusk, dawn}`: `{light: [lx, ly] (toward the light), c, a, k (shadow px at scale 1)}`, plain data; pass your own.
 - `FK.formShade(g, id, x, y, spriteOpts, light = FK.LIGHT.day)`: `FK.sprite` then a multiply form shadow clipped to the
   sprite's alpha (cached per id, frame, light, k). Follows `flip`, `rot`, scale; skips `op` and near-zero `a`. Returns
   the sprite's `{ax, ay, w, h}`. Which sprites get it is the caller's choice (no name tables).

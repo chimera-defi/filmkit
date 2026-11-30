@@ -2,17 +2,15 @@
 
 Newest first. One entry per landing on main; details in `git log --merges`.
 
-## v0.9.3 Open-fault fixes (2026-11-30)
+## Unreleased
 
-Fixes for the faults of the 2026-11-29 papercut look test (each has an offline test).
-- Interior beat ("climbs the stairs inside the lighthouse") gets a plate of that interior, with no "same place as" the exterior anchor: `make.OpenFaults.test_interior_beat_plate_is_the_interior`; outdoor plates are byte-equal to main 408907e: `test_outdoor_plates_unchanged_vs_main`.
+Fixes for the 2026-11-29 papercut faults (offline tests named):
+- Interior beat ("climbs the stairs inside the lighthouse") gets a plate of that interior, with the light named in words, no "same place as" the exterior anchor, no building in must_show, no outdoor foreground, and never the anchor for later plates; only `inside <building>` or `in the <room>` counts (`test_interior_plate_shapes_and_real_prompt`, `test_outdoor_inside_phrases_unchanged_vs_main`): `make.OpenFaults.test_interior_beat_plate_is_the_interior`; outdoor plates are byte-equal to main 408907e: `test_outdoor_plates_unchanged_vs_main`.
 - "At dawn / sunrise" sets `light: "dawn"` (was "day"); the next beat without a time word inherits it; `auto.js` and `look.js` draw dawn: `test_dawn_light_not_day_and_inherited`.
 - The keys reader gets each prop (other cast) in the checklist, its `*_<name>.png` file, and the legend: `test_loop.TestChecklistFaults.test_prop_in_checklist_and_legend`, `test_prop_file_goes_to_the_reader`.
 - A `(act: ...)` keyframe is judged only on its start pose and setting; the clip action is labelled "after this frame": `test_act_clip_is_not_judged_on_the_start_frame`.
-- A character id or head noun left in an empty plate (several-character brief) was reproduced (`Mira walks ...` in a plate; a first beat naming only characters fell back to the raw beat) and fixed in `setting_of(names=)` and `scrub`: `test_no_character_id_in_any_empty_plate` (20 brief shapes).
-- `cells.build` / `grid_ok` read the grid from the key-colour gutters and refuse a mismatch ("sheet looks 2x2, sliced as 4x1"); no clear gutters = no check: `test_cells_grid.GridCheck`.
-
-## Unreleased
+- A character id or head noun left in an empty plate (several-character brief) was reproduced (`Mira walks ...` in a plate; a first beat naming only characters fell back to the raw beat) and fixed in `setting_of(names=)` and `scrub`: `test_no_character_id_in_any_empty_plate` (13 beat shapes, with and without a preceding beat).
+- `cells.build` / `grid_ok` read the grid from the key-colour gutters and refuse a mismatch ("sheet looks 2x2, sliced as 4x1"); no clear gutters = no check: `test_cells_grid.GridCheck2; refuses only when a cut crosses a figure or the gutters show a whole multiple of similar runs, never on fewer runs; `build(check=False)` skips it`.
 
 - GLSL studies: `filmkit glsl fetch|list|add` pulls [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) at a
   pinned commit into a cache and copies one standalone study into a film with its MIT notice. The new helper `glsl`

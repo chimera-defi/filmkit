@@ -13,7 +13,7 @@ SUPPORT_MOTION = ("still", "drift-left", "drift-right")
 SCENE_OVERLAP = .5                        # plates sharing this share of setting words are one scene
 FOCAL_RATIO = 2.0
 PLATE_BOILER = set("empty background plate view the setting only people animals or characters character added later "
-                   "same place and light as wide medium close and of in with".split())
+                   "same place and light as wide medium close and of in with inside indoors no exterior view time day dusk dawn daylight through windows establishing shot".split())
 
 def asserted(text): return NEG.sub("", text or "")
 
