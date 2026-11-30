@@ -157,7 +157,7 @@ PREP = set("in on at by near under over across along beside through into past fr
 FRAME_W = set("close wide medium long view shot up establishing".split())
 def scrub(text, chars):
     """Last resort for an empty plate: no character id (or head noun) survives, with its determiner or conjunction ("Tom's Landing Stage" -> "Landing Stage");
-    '' when under two content words are left (the caller falls back to the base place). A verb or "where" clause orphaned by the removal goes too."""
+    '' when only a bare word is left, not a phrase like "a bay" (the caller falls back to the base place). A verb or "where" clause orphaned by the removal goes too."""
     cut = r"\b(?:about|of|made|who|in|with|holding|wearing|carrying)\b|,"
     ws = {c.lower() for c in chars} | {(re.findall(r"[a-z]{3,}", re.split(cut, d.lower())[0]) or [""])[-1] for d in chars.values()} - {"", "small", "little", "young", "old"}
     t = re.sub(rf"(?i)(?:\b(?:the|a|an|his|her|their)\s+)?\b(?:{'|'.join(map(re.escape, ws))})(['’]s)?\b", lambda m: " " if m[1] else " \x00 ", text)   # \x00 marks a removed subject; a possessive leaves no gap
@@ -173,7 +173,8 @@ def scrub(text, chars):
     while w and w[0].lower().strip(",;.:") in {"and", "or", "who", "that", "while", "then", "of"}: w.pop(0)   # a leading conjunction is orphaned; "along the path" is not
     while w and (w[-1].lower().strip(",;.:") in FW or w[-1].endswith(":")): w.pop()
     t = re.sub(r"\s+([,;.])", r"\1", " ".join(w)); t = re.sub(r"(?i)\b(?:and|or)\s+(?=\b(?:and|or)\b)", "", t); t = re.sub(r"(?i)([,;])\s*(?:and|or)\b", r"\1", t).strip(" ,;:")
-    return t if sum(1 for x in re.findall(r"[A-Za-z]+", t) if len(x) >= 3 and x.lower() not in FW | FRAME_W) >= 2 else ""   # under two content words is a fragment: the caller falls back to the base place
+    n = sum(1 for x in re.findall(r"[A-Za-z]+", t) if len(x) >= 3 and x.lower() not in FW | FRAME_W)
+    return t if n >= 2 or (n == 1 and t.split()[0].lower() in FW | PREP) else ""   # one bare word is a fragment ("runs"); "a bay", "by the lighthouse" are places
 def setting_of(beat, char, lt="", names=()):
     """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
