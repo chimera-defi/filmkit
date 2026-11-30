@@ -1,4 +1,4 @@
-// filmkit rig: pure-in-t life (breath, blink, sway, life, lid, part, cut, nod, flick, crank). Needs engine.js.
+// filmkit rig: pure-in-t life (breath, blink, sway, life, lid, part, cut, nod, flick, crank, follow). Needs engine.js.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
   const breath = (t, o = {}) => Math.sin(TAU * ((o.hz ?? 0.38) * t + (o.ph || 0))) * (o.amp ?? 0.007);
@@ -116,7 +116,7 @@
   };
   const crank = (t, rps, fps = 12) => { const v = FK.onTwos(t, fps) * rps; return v - Math.floor(v); };
   // follow: linked parts track one driver to lesser degrees (eyes look, head and glasses follow), so a held face reads
-  // as one body. drive: a number or a function of t (then each part reads it `lag` s late); per part k (share), lag,
+  // as one body. drive: a function of t (each part reads it `lag` s late) or a number (lag ignored); per part k (share), lag,
   // dead (no move until |drive| passes it, then it grows from 0, so no jump), max (cap). -> {name: value}. Pure in t.
   const follow = (drive, t, parts) => {
     const out = {};
