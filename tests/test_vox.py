@@ -155,8 +155,10 @@ class Extras(unittest.TestCase):
         with mock.patch.object(B, "model_timing", lambda sc: B._MODEL(sc[:1])):
             self.assertEqual(B.timing(SCRIPT, None, {"pace": .3}), (B._MODEL(SCRIPT[:1]), "model"))                # a film's own model is kept
         s = example(SCRIPT); w = B.model_timing(SCRIPT); base = B.resolve(s, w)
-        self.assertEqual(B.resolve({**s, "tail": 1.3}, w)["frames"], base["frames"])
-        self.assertEqual(B.resolve({**s, "tail": 2.6}, w)["frames"], B.Cues(w, 30).fr(w[-1]["t1"]) + math.ceil(2.6 * 30))
+        old = {"hold": {"0": 3}, "tail": 5, "lang": "es"}                                                            # no "pace": main's output, whatever else is there
+        self.assertEqual(B.timing(SCRIPT, None, old), B.timing(SCRIPT)); self.assertEqual(B.resolve({**s, **old}, w), {**base, **old})
+        self.assertEqual(B.resolve({**s, "tail": 2.6, "pace": .3}, w)["frames"], B.Cues(w, 30).fr(w[-1]["t1"]) + math.ceil(2.6 * 30))
+        self.assertEqual(B.resolve({**s, "tail": 2.6, "pace": .3}, w, "silencedetect")["frames"], base["frames"])    # a voice that was heard: no tail field
 
     def test_word_occurrence_plus_frames(self):
         c = cues(); self.assertEqual(c("Seville#2+6"), c("Seville#2") + 6); self.assertEqual(c("seville#2-3"), c("Seville#2") - 3)
@@ -177,6 +179,11 @@ class Extras(unittest.TestCase):
         s["elements"] += [{"type": "piece", "kind": "ship", "lon": 0, "lat": 0, "at": "Seville", "sink": "Seville#2+6", "swap": ["king", "ship"], "steps": [["Seville", 3], ["beat:1", 4]]}]
         r = B.resolve({**s, "cue_fields": ["sink", "swap", "steps"]}, w)["elements"][-1]
         self.assertEqual(r["sink"], c("Seville#2") + 6); self.assertEqual(r["swap"], [c("king"), "ship"]); self.assertEqual(r["steps"], [[c("Seville"), 3], [c.beats[1], 4]])
+        for bad in ("at", "end", "swap_sad"):
+            with self.assertRaisesRegex(ValueError, bad): B.resolve({**s, "cue_fields": [bad]}, w)
+        from filmkit.styles.vox_map.translate import translate
+        t = translate({"cue_fields": ["sink", "steps"], "elements": [{"type": "x", "at": "a", "sink": "a#2+6", "steps": [["a", 3], ["b+2", 4]]}]}, [], {}, {"a": "A", "a#2": "A#2", "b": "B"})["elements"][0]
+        self.assertEqual((t["sink"], t["steps"]), ("A#2+6", [["A", 3], ["B+2", 4]]))
         self.assertEqual(B.resolve(s, w)["elements"][-1]["sink"], "Seville#2+6")                                     # no cue_fields: left as written
 
     def test_scaffold_opts_in(self):

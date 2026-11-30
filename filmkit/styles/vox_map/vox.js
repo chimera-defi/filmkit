@@ -93,23 +93,27 @@
       for (let i = 0; i < 28; i++) { g.beginPath(); g.ellipse(FK.hash(i, ds * 3) * W, FK.hash(i + 99, ds * 3 + 1) * H, 0.8 + FK.hash(i, ds) * 2, 0.6 + FK.hash(i + 5, ds) * 1.4, FK.hash(i, 7) * 3, 0, 7); g.fill(); }
       g.restore();
     };
-    // extras, drawn over the finished frame: typed captions, standing label, end card, typed credit
-    const strip = (g, text, shown, cx, cy, size, bg, seed, left) => { // left >= 0: at least that margin on the left (a longer strip grows rightwards); < 0: that margin from the right edge
-      g.save(); g.font = `${size}px "${T.fonts.type}"`; g.letterSpacing = '1px';
-      let s = size; const full = g.measureText(text).width, fit = XT.fit * sw; if (full > fit) { s = Math.floor((size * fit) / full); g.font = `${s}px "${T.fonts.type}"`; }
-      const w = g.measureText(text).width + XT.strip_pad[0], h = s + XT.strip_pad[1];
+    // extras, drawn over the finished frame: typed captions, standing label, end card, typed credit.
+    // Sizes and offsets scale by kk = min(W/1920, H/1080), widths and x positions by sw = W/1920 (exact at 1920x1080).
+    const kk = Math.min(sw, H / 1080), fonts = T.fonts;
+    const strip = (g, text, shown, cx, cy, size, bg, seed, left, avoid) => { // left >= 0: at least that margin on the left (a longer strip grows rightwards); < 0: that margin from the right edge; avoid: a box to sit below
+      g.save(); g.font = `${size}px "${fonts.type}"`; g.letterSpacing = kk + 'px';
+      let s = size; const full = g.measureText(text).width, fit = XT.fit * sw; if (full > fit) { s = Math.floor((size * fit) / full); g.font = `${s}px "${fonts.type}"`; }
+      const pad = XT.strip_pad, w = g.measureText(text).width + pad[0] * kk, h = s + pad[1] * kk;
       if (left < 0) cx = W + left - w / 2; else if (left != null) cx = Math.max(cx, w / 2 + left);
+      if (avoid && cx - w / 2 < avoid.x1 && cx + w / 2 > avoid.x0 && cy - h / 2 < avoid.y1 && cy + h / 2 > avoid.y0) cy = avoid.y1 + h / 2 + 8 * kk; // two strips never overlap
       g.translate(cx, cy); g.rotate(((FK.hash(seed, 3) - 0.5) * XT.strip_rot * Math.PI) / 180);
-      g.shadowColor = 'rgba(29,28,32,0.32)'; g.shadowOffsetX = 5; g.shadowOffsetY = 7; g.shadowBlur = 6;
+      g.shadowColor = 'rgba(29,28,32,0.32)'; g.shadowOffsetX = 5 * kk; g.shadowOffsetY = 7 * kk; g.shadowBlur = 6 * kk;
       g.fillStyle = bg; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
-      g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, -w / 2 + XT.strip_pad[0] / 2, 3); g.restore();
+      g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, -w / 2 + pad[0] * kk / 2, 3 * kk); g.restore();
+      return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
     };
     const card = (g, lines, k) => { // a bold first line, then plain lines, shrunk to fit
-      const q = XT.endcard, w = q.w * sw, h = 130 + lines.length * q.step, sc = A.slap[Math.min(2, k >> 1)];
-      g.save(); g.translate(W / 2, q.y); g.rotate(-0.008); g.scale(sc, sc);
-      g.shadowColor = 'rgba(29,28,32,0.32)'; g.shadowOffsetX = 5; g.shadowOffsetY = 7; g.shadowBlur = 6; g.fillStyle = C.sheet; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
-      g.strokeStyle = C.ink; g.lineWidth = 2; g.strokeRect(-w / 2 + 14, -h / 2 + 14, w - 28, h - 28); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-      lines.forEach((l, i) => { const s = q.sizes[i ? 1 : 0], fn = z => `${i ? '' : 'bold '}${z}px "${T.fonts.serif}"`; g.font = fn(s); const m = g.measureText(l).width; if (m > w - 130) g.font = fn(Math.floor((s * (w - 130)) / m)); g.fillText(l, 0, -h / 2 + 118 + i * q.step); });
+      const q = XT.endcard, w = q.w * sw, st = q.step * kk, h = (130 + lines.length * q.step) * kk, sc = A.slap[Math.min(2, k >> 1)], m2 = 130 * kk;
+      g.save(); g.translate(W / 2, q.y * kk); g.rotate(-0.008); g.scale(sc, sc);
+      g.shadowColor = 'rgba(29,28,32,0.32)'; g.shadowOffsetX = 5 * kk; g.shadowOffsetY = 7 * kk; g.shadowBlur = 6 * kk; g.fillStyle = C.sheet; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
+      g.strokeStyle = C.ink; g.lineWidth = 2 * kk; g.strokeRect(-w / 2 + 14 * kk, -h / 2 + 14 * kk, w - 28 * kk, h - 28 * kk); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+      lines.forEach((l, i) => { const z0 = q.sizes[i ? 1 : 0] * kk, fn = z => `${i ? '' : 'bold '}${z}px "${fonts.serif}"`; g.font = fn(z0); const m = g.measureText(l).width; if (m > w - m2) g.font = fn(Math.floor((z0 * (w - m2)) / m)); g.fillText(l, 0, -h / 2 + 118 * kk + i * st); });
       g.restore();
     };
     const words = tm ? tm.words.map(w => ({ ...w, f: (tm.voice_start_frame || 0) + Math.round(w.t0 * fps) })) : [], beats = S.beats;
@@ -120,13 +124,13 @@
         if (b >= 0) {
           const ws = words.filter(w => w.beat === b), n = ws.filter(w => f >= w.f - A.twos).length;
           const sheet = E.some(e => e.type === 'sheet' && e.at >= beats[b] && e.at < (beats[b + 1] || 1e9)); // the whole beat, so the strip does not jump mid-sentence
-          if (n) strip(g, ws.map(w => w.w).join(' '), ws.slice(0, n).map(w => w.w).join(' '), W / 2, sheet ? q.sheet_y : H - q.bottom, q.size, C.sheet, b + 50);
+          if (n) strip(g, ws.map(w => w.w).join(' '), ws.slice(0, n).map(w => w.w).join(' '), W / 2, H - (sheet ? q.sheet_up : q.bottom * kk), q.size * kk, C.sheet, b + 50);
         }
       }
-      if (S.label) strip(g, S.label, S.label, 0, XT.label.y, num(S.label_size, XT.label.size), C.sheet, 5, -XT.label.margin);
+      const lab = S.label ? strip(g, S.label, S.label, 0, XT.label.y * kk, num(S.label_size, XT.label.size) * kk, C.sheet, 5, -XT.label.margin * kk) : null;
       if (S.endcard && f >= S.frames - S.endcard.frames) card(g, S.endcard.lines, f - (S.frames - S.endcard.frames));
       const q = XT.credit, c0 = beats[beats.length - 1] + q.wait; // after the pull-out settles
-      if (S.credit && f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, S.credit.slice(0, Math.floor((f - c0) * q.rate) + 1), at[0], at[1], q.size, C[bg] || bg, 7, q.left); }
+      if (S.credit && f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, S.credit.slice(0, Math.floor((f - c0) * q.rate) + 1), at[0] * sw, at[1] * kk, q.size * kk, C[bg] || bg, 7, q.left * kk, lab); }
     };
     const full = X ? (g, t) => { draw(g, t); extra(g, t); } : draw;
     FK.shot({ id: 'vox', assets: man.images && man.images.paper ? ['paper'] : [], draw: (g, t) => full(g, t) });

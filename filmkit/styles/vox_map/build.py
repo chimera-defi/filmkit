@@ -1,7 +1,7 @@
 """python -m filmkit.styles.vox_map.build FILM [--voice voice.wav]: story.json -> timing.json, story_resolved.json,
 timeline.json, audio/events.json (+ out/track.wav), review/sheet.jpg. Pure data; JS (vox.js) only reads story_resolved.json.
 Timing: faster-whisper word stamps, else ffmpeg silencedetect spans, else a syllable duration model (timing.json "source").
-Optional story fields for the no-voice model: "pace" (s per syllable, or {syl, comma, stop, beat}), "hold" {beat: s}, "tail" (s), "lang": "es"."""
+Optional story fields, read only when the story has "pace" (s per syllable, or {syl, comma, stop, beat}): "hold" {beat: s}, "tail" (s), "lang": "es"."""
 import json, math, pathlib, re, subprocess, sys
 from ...cut import audio
 from .earth import earth
@@ -32,7 +32,7 @@ ES_V, ES_S, ES_W = "aeiouáéíóúü", "aeoáéó", "íú"         # Spanish: v
 syl_es = lambda w: len(key(w)) if key(w).isdigit() else max(1, len(re.findall(f"[{ES_V}]+", key(w))) + len(re.findall(f"[{ES_S}](?=[{ES_S}{ES_W}])|[{ES_W}](?=[{ES_S}])", key(w))))
 
 def paced_timing(script, story):
-    """story "pace" (s/syllable, or {syl, comma, stop, beat} seconds), "hold" {beat: s after that beat}, "lang": "es".
+    """the model for a story with "pace" (s/syllable, or {syl, comma, stop, beat} seconds), "hold" {beat: s after that beat}, "lang": "es".
     Pauses: end of beat (hold, else pace.beat .9), else comma .2, else a sentence end inside a beat .5. Spanish defaults to .215 s/syllable."""
     p = story.get("pace"); p = p if isinstance(p, dict) else {"syl": p}; es = story.get("lang") == "es"
     per, sy = p.get("syl") or (.215 if es else .27), syl_es if es else syl
@@ -82,13 +82,14 @@ def whisper_timing(voice, script):
     return [dict(w=k["w"], beat=k["beat"], i=k["i"], t0=round(w.start, 3), t1=round(w.end, 3)) for k, w in zip(toks, ws)]
 
 def timing(script, voice=None, story=None):
-    if story and not voice and model_timing is _MODEL and any(k in story for k in ("pace", "hold", "lang")): return paced_timing(script, story), "model"
+    paced = story and "pace" in story and model_timing is _MODEL         # without "pace" (or with a voice that is heard) nothing below changes
+    if paced and not voice: return paced_timing(script, story), "model"
     if voice:
         ws = whisper_timing(voice, script)
         if ws: return ws, "faster-whisper"
         sp = speech_spans(voice)
         if sp: return span_timing(script, sp), "silencedetect"
-    return model_timing(script), "model"
+    return (paced_timing(script, story) if paced else model_timing(script)), "model"
 
 class Cues:
     def __init__(self, words, fps):
@@ -115,10 +116,10 @@ class Cues:
     def next_beat(self, f):
         return next((b for b in self.beats if b > f), self.frames)
 
-def resolve(story, words):
+def resolve(story, words, src="model"):
     """every cue string -> integer frame; missing `end` -> start of the next beat after `at`"""
     c = Cues(words, story.get("fps", 30)); r = json.loads(json.dumps(story)); r["fps"] = c.fps; r["frames"] = c.frames
-    if "tail" in story: c.frames = c.fr(words[-1]["t1"]) + math.ceil(story["tail"] * c.fps); r["frames"] = c.frames   # story "tail" (s) replaces TAIL
+    if "pace" in story and "tail" in story and src == "model": c.frames = c.fr(words[-1]["t1"]) + math.ceil(story["tail"] * c.fps); r["frames"] = c.frames   # story "tail" (s) replaces TAIL
     earth(r["map"])
     for k in r.get("camera", []): k["at"] = c(k["at"])
     for i, e in enumerate(r["elements"]):
@@ -126,6 +127,8 @@ def resolve(story, words):
             if f in e: e[f] = c(e[f])
         e.setdefault("end", c.next_beat(e["at"]))
         if e["end"] <= e["at"]: raise ValueError(f"element {i} ({e['type']}): end {e['end']} is not after at {e['at']}")
+    bad = [k for k in story.get("cue_fields", []) if k in ("at", "end", "swap_sad")]
+    if bad: raise ValueError(f"cue_fields: {bad[0]!r} is already a cue field")
     for key_ in story.get("cue_fields", []):      # extra cue-valued element fields: "word#2", ["cue", ...], or [["cue", ...], ...]
         for e in r["elements"]:
             v = e.get(key_)
@@ -213,7 +216,7 @@ def main(a=None):
     if voice and not pathlib.Path(voice).is_absolute(): voice = film / voice if (film / voice).exists() else voice
     story = json.loads((film / "story.json").read_text())
     try:
-        words, src = timing(story["script"], voice, story); r = resolve(story, words)
+        words, src = timing(story["script"], voice, story); r = resolve(story, words, src)
     except ValueError as e: sys.exit(f"build: {e}")
     j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
     j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
