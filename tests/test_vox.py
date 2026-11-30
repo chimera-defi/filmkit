@@ -40,6 +40,14 @@ class Timing(unittest.TestCase):
         self.assertEqual(c.beats[1], 4 + round([x for x in w if x["beat"] == 1][0]["t0"] * 30) - 6)
         self.assertEqual(B.timing(SCRIPT)[1], "model")
 
+    def test_match_keeps_beats_and_length(self):
+        es = ["La flota salió de Sevilla rumbo al oeste.", "Sevilla era el puerto, y el rey pagaba todo.", "Un solo barco volvió."]
+        en, w = B.model_timing(SCRIPT), B.match_timing(B.model_timing(es), B.model_timing(SCRIPT))
+        first = lambda ws: [next(x["t0"] for x in ws if x["beat"] == b) for b in range(3)]
+        self.assertEqual(first(w), first(en)); self.assertAlmostEqual(w[-1]["t1"], en[-1]["t1"], places=2)
+        flat = [t for x in w for t in (x["t0"], x["t1"])]; self.assertEqual(flat, sorted(flat))
+        with self.assertRaises(ValueError): B.match_timing(B.model_timing(es[:2]), en)
+
     def test_silencedetect_spans(self):
         tmp = pathlib.Path(tempfile.mkdtemp()); p = tmp / "v.wav"; sr = 44100; buf = []
         for burst, gap in ((1.0, .5), (.8, .5), (1.2, .3)):          # three tone bursts with gaps
