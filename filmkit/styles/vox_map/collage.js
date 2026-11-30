@@ -87,6 +87,22 @@
       g.lineWidth = 8; g.strokeStyle = gray(45); g.beginPath(); g.moveTo(86, 76); g.quadraticCurveTo(120, 90, 154, 76); g.stroke(); g.lineWidth = 1.8; g.strokeStyle = gray(60);
       g.beginPath(); for (const x of [60, 100, 140, 180]) { g.moveTo(x, 150); g.quadraticCurveTo(x + 12, 200, x - 6, 262); } g.stroke();
     };
+    const cut = (w, h, ax, ay, draw) => { // a film-local piece (V.pieces): grey art, 45 deg dot screen, white scissor edge, offset shadow; no grain, so it is deterministic
+      const pad = 30, c0 = FK.mk(w, h), g0 = c0.getContext('2d'); draw(g0);
+      const d = g0.getImageData(0, 0, w, h), a = d.data, q = P.halftone;
+      for (let i = 0, p = 0; i < a.length; i += 4, p++) {
+        if (!a[i + 3]) continue;
+        const x = (p % w) + 0.5, y = ((p / w) | 0) + 0.5, l = FK.clamp((a[i] / 255 - 0.5) * P.contrast + 0.5), u = (x + y) * 0.7071, v = (y - x) * 0.7071;
+        const dd = Math.hypot(((u % q) + q) % q - q / 2, ((v % q) + q) % q - q / 2);
+        a[i] = a[i + 1] = a[i + 2] = (1 - P.ht_mix) * l * 255 + P.ht_mix * (dd < q * 0.564 * Math.sqrt(1 - l) ? 0 : 255);
+      }
+      g0.putImageData(d, 0, 0);
+      const e = FK.mk(w + 2 * pad, h + 2 * pad), ge = e.getContext('2d'), wh = tint(c0, C.white);
+      for (let i = 0; i < 40; i++) ge.drawImage(wh, pad + Math.cos(i * 0.157) * P.scissor, pad + Math.sin(i * 0.157) * P.scissor);
+      const c = FK.mk(e.width, e.height), g = c.getContext('2d');
+      g.save(); g.globalAlpha = P.shadow_a; g.filter = `blur(${P.shadow_blur}px)`; g.drawImage(tint(e, C.ink), P.shadow[0], P.shadow[1]); g.restore();
+      g.drawImage(e, 0, 0); g.drawImage(c0, pad, pad); return { c, ax: ax + pad, ay: ay + pad };
+    };
     const KIND = { king: [300, 430, 150, 420], sailor: [300, 430, 150, 420], merchant: [300, 430, 150, 420], ship: [470, 390, 235, 300], document: [300, 380, 150, 190], coins: [260, 240, 130, 232], sack: [240, 300, 120, 285] };
     const sprite = (kind, sad) => {
       const k = kind + (sad ? '_sad' : ''), [w, h, ax, ay] = KIND[kind] || (() => { throw new Error('unknown piece ' + kind); })();
@@ -119,6 +135,9 @@
     };
     return {
       piece(g, kind, sad, x, y, k, seed, f, s = 1) {
+        const R = V.pieces && V.pieces[kind]; // registered by the film: no splash
+        if (R) { const p = SP['~' + kind] || (SP['~' + kind] = cut(...R)); const sd = Math.floor(f / A.boil_every) % A.boil_seeds, r = n => hash(seed * 7 + n, sd) - 0.5, sl = s * slap(k); // same boil as the pack's, in radians (T.extras.boil_rad)
+          g.save(); g.translate(x + r(1) * A.boil_px * 2, y + r(2) * A.boil_px * 2); g.rotate(r(3) * T.extras.boil_rad + (hash(seed, 5) - 0.5) * 0.06); g.scale(sl, sl); g.drawImage(p.c, -p.ax, -p.ay); g.restore(); return; }
         const p = sprite(kind, sad); g.save(); place(g, x, y, k, seed, f, (hash(seed, 5) - 0.5) * 0.06, s); g.drawImage(p.c, -p.ax, -p.ay); g.restore();
         if (kind !== 'ship') splash(g, x, y - 80 * s, k, seed);
       },

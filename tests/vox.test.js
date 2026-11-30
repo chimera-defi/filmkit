@@ -27,3 +27,41 @@ test('fixture: frames numeric, every element has a start', () => {
   for (const e of S.elements) assert.strictEqual(typeof e.at, 'number', e.type);
   for (const k of S.camera) assert.strictEqual(typeof k.at, 'number');
 });
+
+// extras: opt-in only. A logging ctx records every call; the story below adds each extra to the fixture.
+const os = require('os'), path = require('path'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vox-'));
+const base = JSON.parse(fs.readFileSync(files['/story_resolved.json'], 'utf8'));
+const ext = { ...base, beats: [0, 60, 120], captions: true, label: 'LBL', label_size: 33, credit: 'CRED', endcard: { lines: ['CARDA', 'CARDB'], frames: 60 },
+  elements: [...base.elements, { type: 'blob', lon: -6, lat: 38, at: 0, end: 240 }, { type: 'label', text: 'LATE', lon: -6, lat: 38, at: 10, end: 240 },
+    { type: 'x', lon: -6, lat: 38, at: 10, end: 240 }, { type: 'piece', kind: 'slab', lon: -6, lat: 38, at: 0, end: 240, flip: true },
+    { type: 'arrow', pts: [[-6, 38], [-30, 20]], at: 0, end: 240, mover: 'slab', dashed: 'nohead' }] };
+fs.writeFileSync(path.join(tmp, 's.json'), JSON.stringify(ext));
+fs.writeFileSync(path.join(tmp, 't.json'), JSON.stringify({ voice_start_frame: 4, words: [{ w: 'Hello', beat: 0, i: 0, t0: 0.1, t1: 0.4 }, { w: 'world', beat: 0, i: 1, t0: 0.5, t1: 0.9 }] }));
+const rec = () => { const log = []; const q = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+  : k.startsWith('create') ? () => q : (...a) => { log.push([k, a]); return q; }), set: () => true }); return { q, log }; };
+const run = (opts, frame) => {
+  Object.assign(files, { '/story_resolved.json': path.join(tmp, 's.json'), '/timing.json': path.join(tmp, 't.json') });
+  const V = FK.vox_, seen = { el: [], fx: 0, slab: 0 };
+  V.elements.blob = (g, e, f, c) => seen.el.push([e.type, f, typeof c.s, typeof c.z]);
+  V.pieceFx = (g, e, f, draw) => { seen.fx++; draw(); };
+  V.pieces.slab = [40, 40, 20, 20, g => { seen.slab++; }];
+  FK.vox(opts); const { q, log } = rec(); FK.shots.vox.draw(q, frame / 30);
+  files['/story_resolved.json'] = 'tests/fixtures/vox_story_resolved.json'; delete V.pieceFx; delete V.elements.blob; delete V.pieces.slab;
+  return { seen, log, text: log.filter(l => l[0] === 'fillText').map(l => l[1][0]), scales: log.filter(l => l[0] === 'scale').map(l => l[1].join(',')) };
+};
+test('extras on: element hook, pieceFx, registered mover, flip, label, cross, captions, standing label', () => {
+  const r = run({ extras: true }, 20);
+  assert.deepStrictEqual(r.seen.el[0], ['blob', 20, 'function', 'number']); assert.ok(r.seen.fx >= 2, 'pieceFx for the piece and the mover'); assert.ok(r.seen.slab >= 1, 'registered kind drawn');
+  for (const t of ['LATE', 'LBL', 'Hello world']) assert.ok(r.text.includes(t), t);
+  assert.ok(r.scales.includes('-1,1'), 'flip'); assert.ok(r.scales.includes('2.4,2.4'), 'cross scale');
+});
+test('extras on: end card and credit come after the frame', () => {
+  const r = run({ extras: true }, 220);
+  for (const t of ['CARDA', 'CARDB']) assert.ok(r.text.includes(t), t); assert.ok(r.text.some(x => x && 'CRED'.startsWith(x)), 'credit typed');
+});
+test('bare FK.vox() ignores every extra', () => {
+  const r = run(undefined, 20);
+  assert.strictEqual(r.seen.el.length, 0); assert.strictEqual(r.seen.fx, 0); assert.ok(!r.text.includes('LBL') && !r.text.includes('LATE'));
+  assert.ok(!r.scales.includes('-1,1') && !r.scales.includes('2.4,2.4')); assert.ok(r.seen.slab >= 1, 'a registered kind still draws (it was asked for by name)');
+});
+test('cleanup', () => fs.rmSync(tmp, { recursive: true, force: true }));

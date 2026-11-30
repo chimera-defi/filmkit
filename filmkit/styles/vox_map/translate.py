@@ -1,0 +1,25 @@
+"""The same film in another language: translate(story, script, text, cue) swaps the script, every shown text and the word in each cue.
+CLI: python -m filmkit.styles.vox_map.translate story.json tr.json OUT.json, tr.json = {"script": [...], "text": {shown: shown}, "cue": {word: word}, "lang": "es"}
+`text` maps every string the film shows (title, date, line, word, credit, label, tag, text, each of `lines`) and `cue` every cued word; a miss raises KeyError."""
+import json, re, sys
+
+def translate(story, script, text, cue):
+    def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
+        if not isinstance(v, str) or v.startswith("beat:"): return v
+        m = re.fullmatch(r"(.*?)([+-]\d+)?", v); return cue[m[1]] + (m[2] or "")
+    def walk(o):
+        if isinstance(o, list): return [walk(x) for x in o]
+        if not isinstance(o, dict): return o
+        return {k: c(v) if k in ("at", "end", "swap_sad") else [text[x] for x in v] if k == "lines" else
+                   text[v] if k in ("text", "date", "line", "word", "title", "credit", "label", "tag") else walk(v) for k, v in o.items()}
+    return {**walk(story), "script": script}
+
+def main(a=None):
+    a = sys.argv[1:] if a is None else list(a)
+    if len(a) != 3: sys.exit(__doc__)
+    tr = json.load(open(a[1])); out = translate(json.load(open(a[0])), tr["script"], tr["text"], tr["cue"])
+    if tr.get("lang"): out["lang"] = tr["lang"]
+    open(a[2], "w").write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+
+if __name__ == "__main__":
+    main()
