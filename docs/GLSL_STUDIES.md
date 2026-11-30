@@ -38,6 +38,8 @@ A uniform the shader does not declare is skipped. A shader that does not compile
 log. The example is `examples/glsl_study`: a 6 s shot of the marbling study with its bands sweeping (`uOpen` 0 to 1),
 a slow push-in and a credit line. Render it with `bash filmkit/canvas/render.sh examples/glsl_study out.mp4 2`.
 
+![Frames 15, 90 and 165 of the example render](img/glsl_study_sheet.jpg)
+
 ## Which studies work
 
 - **Standalone, one call:** mechanical, construction, textiles, wear, liquids, ice, plants, animal, minerals, print,
@@ -66,7 +68,7 @@ a slow push-in and a credit line. Render it with `bash filmkit/canvas/render.sh 
 - `credit.md` credits each study's references. Linked photographs and papers keep their own terms, but none is copied
   into a shader.
 - No study's code is under more restrictive terms (checked 2026-11-30 at the pinned commit).
-- `add` writes `NOTICE.md` next to the shader with the source link at the pinned commit, the study's credit entry, the
+- `add` refuses a cache that is not at the pinned commit, and a study with no credit entry. It writes `NOTICE.md` next to the shader with the source link at the pinned commit, the study's credit entry, the
   MIT licence and the full third-party notices. Keep it with the shader.
 - A film that shows a study on screen should credit it, for example "Shader: <study name>, glsl-studies (MIT)", as the
   example does.

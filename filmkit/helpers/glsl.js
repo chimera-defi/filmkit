@@ -30,7 +30,7 @@
   FK.glsl = (url, src = read(url)) => { // compiles on first draw, so an error surfaces through the render call
     let cv, gl, U;
     const build = () => {
-      cv = FK.mk(1, 1); gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
+      cv = FK.mk(1, 1); const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
       if (!gl) throw new Error('glsl: no WebGL2 in this browser');
       const pr = gl.createProgram();
       gl.attachShader(pr, compile(gl, gl.VERTEX_SHADER, VS, 'vertex'));
@@ -42,12 +42,13 @@
         U[name] = { info, loc: gl.getUniformLocation(pr, name) };
       }
       gl.useProgram(pr); gl.bindVertexArray(gl.createVertexArray());
+      return gl; // assigned only after a clean build, so a retried draw rebuilds and throws again
     };
     return {
       // o: {x, y, w, h} in the frame's logical px (default full frame); res: shader buffer scale (0.5 = half res,
       // cheaper on a software GPU); time: uTime override; u: extra uniforms; alpha: draw opacity
       draw(g, t, o = {}) {
-        if (!gl) build();
+        if (!gl) gl = build();
         const w = o.w ?? FK.W, h = o.h ?? FK.H, k = (o.res ?? 1) * (FK.scale || 1);
         const bw = Math.max(1, Math.round(w * k)), bh = Math.max(1, Math.round(h * k));
         if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }

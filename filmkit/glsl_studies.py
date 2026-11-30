@@ -36,12 +36,16 @@ def fetch():
     return d
 
 
-def tree():
+def tree(strict=False):  # strict (add): a checkout at another commit would copy code the NOTICE misattributes
     d = root()
     if not (d / "LICENSE").exists():
         sys.exit(f"no glsl-studies checkout at {d}: run `filmkit glsl fetch` first")
-    if head(d) not in ("", SHA):
-        print(f"warning: {d} is not at the pinned commit {SHA[:12]}", file=sys.stderr)
+    h = head(d)
+    if h not in ("", SHA):
+        msg = f"{d} is at {h[:12]}, not the pinned commit {SHA[:12]}"
+        if strict:
+            sys.exit(msg + "; remove it and run `filmkit glsl fetch`")
+        print("warning: " + msg, file=sys.stderr)
     return d
 
 
@@ -69,31 +73,30 @@ def find(d, study):
 
 def credit(d, src):  # this study's entry in credit.md, found through the link in its header
     m = re.search(r"credit\.md#shader-([\w-]+)", src)
-    if not m:
-        return "", ""
-    text = (d / "credit.md").read_text()
-    s = re.search(r"^#### Shader `" + re.escape(m.group(1)) + "`\n(.*?)(?=^#{2,4} |\\Z)", text, re.M | re.S)
-    return f"{REPO}/blob/{SHA}/credit.md#shader-{m.group(1)}", (s.group(1).strip() if s else "")
+    s = m and re.search(r"^#### Shader `" + re.escape(m.group(1)) + "`\n(.*?)(?=^#{2,4} |\\Z)",
+                        (d / "credit.md").read_text(), re.M | re.S)
+    if not s:  # every standalone study at the pin has one; refuse rather than copy without its credit
+        sys.exit("no credit.md entry for this study; not copying it without attribution")
+    return f"{REPO}/blob/{SHA}/credit.md#shader-{m.group(1)}", s.group(1).strip()
 
 
 def absolute(md, page):  # the copied markdown keeps working links: relative paths and anchors point at the pinned commit
     base = f"{REPO}/blob/{SHA}/"
-    return re.sub(r"\]\((?!https?:)([^)]*)\)",
+    return re.sub(r"\]\((?!https?:|mailto:)([^)]*)\)",
                   lambda m: f"]({base}{page if m.group(1).startswith('#') else ''}{m.group(1)})", md)
 
 
 def add(film, study):
-    d = tree(); coll, f = find(d, study); src = f.read_text()
+    d = tree(strict=True); coll, f = find(d, study); src = f.read_text()
+    url, entry = credit(d, src)  # before writing anything
     out = pathlib.Path(film) / "glsl"; out.mkdir(parents=True, exist_ok=True)
     name = f"{coll}_{f.stem}"
     (out / f"{name}.glsl").write_text(src)
-    url, entry = credit(d, src)
     rel = f"{coll}/lib/{f.name}"
     note = [f"# {name}.glsl", "",
             f"From [gokayfem/glsl-studies]({REPO}), file `{rel}` at commit `{SHA}`:", f"{REPO}/blob/{SHA}/{rel}", "",
             "MIT licence (below). Keep this file next to the shader; it carries the attribution the project asks for.", "",
-            f"## Credit entry ([credit.md]({url}))" if url else "## Credit entry", "",
-            absolute(entry, "credit.md") or "(no entry found; see credit.md in the source)", "",
+            f"## Credit entry ([credit.md]({url}))", "", absolute(entry, "credit.md"), "",
             "## Licence", "", "```text", (d / "LICENSE").read_text().strip(), "```", "",
             "## Third-party notices (the whole file; the notices that apply to this shader are among them)", "",
             absolute((d / "THIRD_PARTY_NOTICES.md").read_text().strip(), "THIRD_PARTY_NOTICES.md"), ""]

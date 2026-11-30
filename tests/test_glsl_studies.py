@@ -23,7 +23,7 @@ def fake_tree(d):
     (d / "LICENSE").write_text("MIT License\n\nCopyright (c) 2026 Test Author\n")
     (d / "THIRD_PARTY_NOTICES.md").write_text("# Notices\n\nSee [credit.md](credit.md).\n")
     (d / "credit.md").write_text("# Credits\n\n#### Shader `print-lib-07-fake-wash`\n\n- **Study** [Fake](print/lib/07_fake_wash.glsl)"
-                                 " · [formula](#distance-formulas)\n\n#### Shader `print-lib-08-other`\n\n- other\n")
+                                 " · [formula](#distance-formulas) · [mail](mailto:a@b.c)\n\n#### Shader `print-lib-08-other`\n\n- other\n")
 
 
 class Cli(unittest.TestCase):
@@ -48,6 +48,7 @@ class Cli(unittest.TestCase):
         self.assertIn(f"blob/{G.SHA}/print/lib/07_fake_wash.glsl", n)             # relative link made absolute
         self.assertIn(f"blob/{G.SHA}/credit.md#distance-formulas", n)
         self.assertIn(f"blob/{G.SHA}/credit.md)", n)                               # notices' own link too
+        self.assertIn("](mailto:a@b.c)", n)
         self.assertNotIn("print-lib-08-other", n)                                  # only this study's credit entry
         self.run_cli("add", self.film, "print/07_fake_wash")                       # same study again: one entry
         self.assertEqual((g / "NOTICE.md").read_text().count("# print_07_fake_wash.glsl\n"), 1)
@@ -55,6 +56,18 @@ class Cli(unittest.TestCase):
     def test_add_refuses_modules_and_unknown(self):
         self.assertIn("not a standalone", self.run_cli("add", self.film, "sculpt/1").stderr)
         self.assertIn("0 matches", self.run_cli("add", self.film, "print/99").stderr)
+
+    def test_add_refuses_a_checkout_off_the_pin(self):  # it would copy code the NOTICE attributes to SHA
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(self.src), *c], check=True)
+        r = self.run_cli("add", self.film, "print/7")
+        self.assertNotEqual(r.returncode, 0); self.assertIn("not the pinned commit", r.stderr)
+        self.assertFalse((self.film / "glsl").exists())
+
+    def test_add_refuses_a_study_without_credit(self):
+        f = self.src / "print/lib/07_fake_wash.glsl"; f.write_text(FRAG.replace("credit.md#shader-", "x#"))
+        r = self.run_cli("add", self.film, "print/7")
+        self.assertIn("without attribution", r.stderr); self.assertFalse((self.film / "glsl").exists())
 
     def test_missing_tree_says_fetch(self):
         self.env["FILMKIT_GLSL_STUDIES"] = str(self.d / "none")
