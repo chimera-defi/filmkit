@@ -126,8 +126,13 @@ From the third Claude v Neon map film (146 s EN, 181 s ES; 12 boats, 10 cannon s
   run about 25 % longer). Keep lines short, or draw two-line captions yourself: a film-local element type
   (`FK.vox_.elements`, EXTRAS.md "Film extensions") listed last in `elements`, so nothing covers it.
 - **Draw order is list order.** Elements later in the list paint over earlier ones: put captions and the counter last.
-- **Screen sizes for effects.** Shells, smoke and splashes need roughly 17 px, 50 px and 150 px at 1920 to read at
-  zoom 0.6. Half those sizes read as specks on a contact sheet.
+- **Size for a phone, not a monitor.** Watched at 390 px wide, these were the smallest that read: captions 62 px,
+  tags 34-36 px, the counter 58 px, shells 24 px, splashes 150 px (all at 1920). Smaller passed on a desktop check and
+  failed the phone review.
+- **Translations keep the original's timing.** Spanish ran 181 s against 146 s in English until the story got
+  `"match": "../en/timing.json"`: each beat is refitted onto the English beat, so lengths, shots and camera moves line up.
+- **AAC overshoots.** A mix peaking at -3 dBFS came back at 0 dB after AAC because of the booms' top end. A double
+  14 kHz lowpass in the mux (`-af lowpass=f=14000,lowpass=f=14000`) kept it at -2.8 dB.
 - **Stamps fade.** Leaving BANNED stamps up until the end turned the flotilla into clutter. About 3 s each is enough.
 - **Check at the real cue times.** A builder checked stills at times from before a script edit and saw only aftermath.
   Read the cue frames from `story_resolved.json` each time.

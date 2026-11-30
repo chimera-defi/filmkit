@@ -26,6 +26,10 @@ Load in this order:
 ## Working with the operator
 - Reimagine, don't transcribe. Take the idea and make it better and consistent with earlier parts. Don't quote their
   message back word for word.
+- Keep what they liked. A new part keeps the earlier parts' best lines and character traits (Claude "fond of long
+  letters"); reimagining the new idea is not a licence to cut those.
+- Same story, same length. Every language version runs frame for frame with the original (vox-map: story `"match"`).
+- Show it where they look. A finished film goes on the site by the usual route; a local path is not "done".
 - **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell.
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every
   delegate that built something you kept.

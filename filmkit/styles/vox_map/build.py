@@ -1,7 +1,9 @@
 """python -m filmkit.styles.vox_map.build FILM [--voice voice.wav]: story.json -> timing.json, story_resolved.json,
 timeline.json, audio/events.json (+ out/track.wav), review/sheet.jpg. Pure data; JS (vox.js) only reads story_resolved.json.
 Timing: faster-whisper word stamps, else ffmpeg silencedetect spans, else a syllable duration model (timing.json "source").
-Optional story fields, read only when the story has "pace" (s per syllable, or {syl, comma, stop, beat}): "hold" {beat: s}, "tail" (s), "lang": "es"."""
+Optional story fields, read only when the story has "pace" (s per syllable, or {syl, comma, stop, beat}): "hold" {beat: s}, "tail" (s), "lang": "es".
+"match": path to the original film's timing.json (relative to FILM): each beat is refitted onto the same beat there, so a
+translation runs frame for frame with the original (same length, same cues on the same beats)."""
 import json, math, pathlib, re, subprocess, sys
 from ...cut import audio
 from .earth import earth
@@ -90,6 +92,22 @@ def timing(script, voice=None, story=None):
         sp = speech_spans(voice)
         if sp: return span_timing(script, sp), "silencedetect"
     return (paced_timing(script, story) if paced else model_timing(script)), "model"
+
+def match_timing(words, ref):
+    """each beat's span (its first word to the next beat's first word) mapped linearly onto the same beat's span in ref"""
+    def starts(ws):
+        st = {}
+        for w in ws: st.setdefault(w["beat"], w["t0"])
+        return st
+    a, r = starts(words), starts(ref)
+    if sorted(a) != sorted(r): raise ValueError(f"match: {len(a)} beats here, {len(r)} in the original")
+    nb = sorted(a)
+    span = lambda st, b, end: (st[b], st[nb[nb.index(b) + 1]] if b != nb[-1] else end)
+    out = []
+    for w in words:
+        (a0, a1), (r0, r1) = span(a, w["beat"], words[-1]["t1"]), span(r, w["beat"], ref[-1]["t1"]); k = (r1 - r0) / (a1 - a0)
+        out.append({**w, "t0": round(r0 + (w["t0"] - a0) * k, 3), "t1": round(r0 + (w["t1"] - a0) * k, 3)})
+    return out
 
 class Cues:
     def __init__(self, words, fps):
@@ -216,7 +234,9 @@ def main(a=None):
     if voice and not pathlib.Path(voice).is_absolute(): voice = film / voice if (film / voice).exists() else voice
     story = json.loads((film / "story.json").read_text())
     try:
-        words, src = timing(story["script"], voice, story); r = resolve(story, words, src)
+        words, src = timing(story["script"], voice, story)
+        if "match" in story: words = match_timing(words, json.loads((film / story["match"]).read_text())["words"])
+        r = resolve(story, words, src)
     except ValueError as e: sys.exit(f"build: {e}")
     j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
     j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
