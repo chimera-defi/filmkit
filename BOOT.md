@@ -28,7 +28,7 @@ Load in this order:
   message back word for word.
 - Keep what they liked. A new part keeps the earlier parts' best lines and character traits (Claude "fond of long
   letters"); reimagining the new idea is not a licence to cut those.
-- Same story, same length. Every language version runs frame for frame with the original (vox-map: story `"match"`).
+- Same story, same length. Every language version starts every beat on the original's frame (vox-map: story `"match"`, same `"tail"`).
 - Show it where they look. A finished film goes on the site by the usual route; a local path is not "done".
 - **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell.
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every

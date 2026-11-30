@@ -2,8 +2,9 @@
 timeline.json, audio/events.json (+ out/track.wav), review/sheet.jpg. Pure data; JS (vox.js) only reads story_resolved.json.
 Timing: faster-whisper word stamps, else ffmpeg silencedetect spans, else a syllable duration model (timing.json "source").
 Optional story fields, read only when the story has "pace" (s per syllable, or {syl, comma, stop, beat}): "hold" {beat: s}, "tail" (s), "lang": "es".
-"match": path to the original film's timing.json (relative to FILM): each beat is refitted onto the same beat there, so a
-translation runs frame for frame with the original (same length, same cues on the same beats)."""
+Any story, model timing only (no voice): "match": the original film's timing.json, relative to FILM. Each beat is refitted
+linearly onto the same beat there, so a translation starts every beat on the original's frame; with the same "tail" it
+also has the same length."""
 import json, math, pathlib, re, subprocess, sys
 from ...cut import audio
 from .earth import earth
@@ -105,7 +106,9 @@ def match_timing(words, ref):
     span = lambda st, b, end: (st[b], st[nb[nb.index(b) + 1]] if b != nb[-1] else end)
     out = []
     for w in words:
-        (a0, a1), (r0, r1) = span(a, w["beat"], words[-1]["t1"]), span(r, w["beat"], ref[-1]["t1"]); k = (r1 - r0) / (a1 - a0)
+        (a0, a1), (r0, r1) = span(a, w["beat"], words[-1]["t1"]), span(r, w["beat"], ref[-1]["t1"])
+        if a1 <= a0 or r1 <= r0: raise ValueError(f"match: beat {w['beat']} has no length")
+        k = (r1 - r0) / (a1 - a0)
         out.append({**w, "t0": round(r0 + (w["t0"] - a0) * k, 3), "t1": round(r0 + (w["t1"] - a0) * k, 3)})
     return out
 
@@ -235,6 +238,7 @@ def main(a=None):
     story = json.loads((film / "story.json").read_text())
     try:
         words, src = timing(story["script"], voice, story)
+        if "match" in story and src != "model": raise ValueError(f"match: needs model timing, not {src} (a voice is not retimed)")
         if "match" in story: words = match_timing(words, json.loads((film / story["match"]).read_text())["words"])
         r = resolve(story, words, src)
     except ValueError as e: sys.exit(f"build: {e}")
