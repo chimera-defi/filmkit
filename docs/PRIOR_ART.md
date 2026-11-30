@@ -1,7 +1,8 @@
 # Prior art: what we reuse, wrap or keep
 
 **Nothing else does brief to painted layers to capped generation to review for this look, so the kit keeps its own
-small pieces and borrows ideas, never code, from the sources credited at the end.**
+small pieces and borrows ideas, never code, from the sources credited at the end. One exception: films may opt in to
+running MIT shader studies from glsl-studies, fetched at a pinned commit (last section).**
 
 Surveyed 2026-11-24 against common agent skills for video and well-known open-source projects. The question for each
 part was whether something else is a drop-in. Rule: add no dependency we do not need.
@@ -126,3 +127,10 @@ fill these rows into the `{CHECKLIST}` slot of `review_tmpl.txt`.
 - Let voice line timing decide shot length, and end each line at least half a second before a cut.
 - Lower the bed or music by 6-8 dB while a voice speaks, with 0.15 s of padding either side and 0.2 s ramps.
 - Trim and fade a supplied music wav to the film's length, and scan its per-second RMS for nearly silent stretches.
+
+## Shader studies used as material (code reused, MIT, 2026-11-30)
+
+- [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT, © 2026 Gökay Aydoğan; third-party helper
+  notices in its `THIRD_PARTY_NOTICES.md`). It is the one source here whose code a film may run. It is not vendored:
+  `filmkit glsl` fetches a pinned commit, and `add` copies a single study into a film with its licence and credit in
+  `glsl/NOTICE.md`. See [GLSL_STUDIES.md](GLSL_STUDIES.md).

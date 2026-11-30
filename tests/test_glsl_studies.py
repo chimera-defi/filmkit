@@ -1,0 +1,97 @@
+"""filmkit glsl list/add on a fake glsl-studies tree (no network), and the "glsl" helper in the browser."""
+import json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+from PIL import Image
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
+from filmkit import glsl_studies as G
+
+FRAG = """#version 300 es
+// Fake study
+// Credits: https://github.com/gokayfem/glsl-studies/blob/main/credit.md#shader-print-lib-07-fake-wash
+precision highp float;
+uniform vec2 uResolution;
+uniform float uOpen, uTime;
+out vec4 fragColor;
+void main(){ vec2 p = gl_FragCoord.xy / uResolution; fragColor = vec4(p.x, uOpen, 0.25, 1.); }
+"""
+
+
+def fake_tree(d):
+    (d / "print/lib").mkdir(parents=True); (d / "sculpt/lib").mkdir(parents=True); (d / "previews/print").mkdir(parents=True)
+    (d / "print/lib/07_fake_wash.glsl").write_text(FRAG)
+    (d / "sculpt/lib/01_module.glsl").write_text("float f(){return 1.;}\n")
+    (d / "LICENSE").write_text("MIT License\n\nCopyright (c) 2026 Test Author\n")
+    (d / "THIRD_PARTY_NOTICES.md").write_text("# Notices\n\nSee [credit.md](credit.md).\n")
+    (d / "credit.md").write_text("# Credits\n\n#### Shader `print-lib-07-fake-wash`\n\n- **Study** [Fake](print/lib/07_fake_wash.glsl)"
+                                 " · [formula](#distance-formulas)\n\n#### Shader `print-lib-08-other`\n\n- other\n")
+
+
+class Cli(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.d = pathlib.Path(self.t.name)
+        self.src = self.d / "studies"; fake_tree(self.src); self.film = self.d / "film"
+        self.env = {**os.environ, "FILMKIT_GLSL_STUDIES": str(self.src)}
+    def tearDown(self): self.t.cleanup()
+    def run_cli(self, *a):
+        return subprocess.run([sys.executable, "-m", "filmkit", "glsl", *map(str, a)], cwd=ROOT, env=self.env,
+                              capture_output=True, text=True)
+
+    def test_list_shows_standalone_with_uniforms(self):
+        r = self.run_cli("list"); self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("print/07_fake_wash\tuOpen uTime", r.stdout); self.assertNotIn("sculpt", r.stdout)
+
+    def test_add_copies_shader_and_notice_with_pinned_links(self):
+        r = self.run_cli("add", self.film, "print/7"); self.assertEqual(r.returncode, 0, r.stderr)
+        g = self.film / "glsl"; self.assertEqual((g / "print_07_fake_wash.glsl").read_text(), FRAG)
+        n = (g / "NOTICE.md").read_text()
+        self.assertIn("Copyright (c) 2026 Test Author", n); self.assertIn("# Notices", n)
+        self.assertIn(f"blob/{G.SHA}/print/lib/07_fake_wash.glsl", n)             # relative link made absolute
+        self.assertIn(f"blob/{G.SHA}/credit.md#distance-formulas", n)
+        self.assertIn(f"blob/{G.SHA}/credit.md)", n)                               # notices' own link too
+        self.assertNotIn("print-lib-08-other", n)                                  # only this study's credit entry
+        self.run_cli("add", self.film, "print/07_fake_wash")                       # same study again: one entry
+        self.assertEqual((g / "NOTICE.md").read_text().count("# print_07_fake_wash.glsl\n"), 1)
+
+    def test_add_refuses_modules_and_unknown(self):
+        self.assertIn("not a standalone", self.run_cli("add", self.film, "sculpt/1").stderr)
+        self.assertIn("0 matches", self.run_cli("add", self.film, "print/99").stderr)
+
+    def test_missing_tree_says_fetch(self):
+        self.env["FILMKIT_GLSL_STUDIES"] = str(self.d / "none")
+        self.assertIn("filmkit glsl fetch", self.run_cli("list").stderr)
+
+
+class Helper(unittest.TestCase):  # FK.glsl draws a shader into the frame, passes uniforms, and fails loudly
+    def setUp(self):
+        from pwskip import no_pw
+        why = no_pw()
+        if why: self.skipTest(why)
+        self.t = tempfile.TemporaryDirectory(); self.p = pathlib.Path(self.t.name)
+        (self.p / "glsl").mkdir(); (self.p / "shots").mkdir()
+        (self.p / "glsl/a.glsl").write_text(FRAG)
+        (self.p / "manifest.json").write_text(json.dumps({"helpers": ["glsl"]}))
+        (self.p / "timeline.json").write_text(json.dumps({"fps": 30, "w": 64, "h": 32, "duration": 1,
+            "shots": [{"id": "s", "start": 0, "end": 1, "draw": "shots/s.js", "in": {"type": "cut"}}]}))
+    def tearDown(self): self.t.cleanup()
+    def still(self, shader):
+        (self.p / "shots/s.js").write_text(
+            f"(() => {{ const S = FK.glsl('glsl/{shader}'); FK.shot({{id: 's', assets: [], draw(g, t) {{"
+            " S.draw(g, t, {u: {uOpen: 1}}); }}); })();")
+        out = self.p / "o.png"
+        r = subprocess.run(["node", str(ROOT / "filmkit/canvas/render.js"), "--project", str(self.p), "--still", str(out),
+                            "--t", "0.5"], capture_output=True, text=True, timeout=120)
+        return r, out
+
+    def test_draws_with_uniforms(self):
+        r, out = self.still("a.glsl"); self.assertEqual(r.returncode, 0, r.stderr)
+        im = Image.open(out).convert("RGB"); left, right = im.getpixel((2, 16)), im.getpixel((61, 16))
+        self.assertGreater(left[1], 230); self.assertGreater(right[0] - left[0], 180)  # uOpen=1 in green, x ramp in red
+
+    def test_bad_shader_fails_the_render(self):
+        (self.p / "glsl/bad.glsl").write_text(FRAG.replace("fragColor = ", "fragColor = nope + "))
+        r, out = self.still("bad.glsl"); self.assertNotEqual(r.returncode, 0)
+        self.assertIn("does not compile", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

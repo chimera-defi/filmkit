@@ -4,6 +4,10 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+- GLSL studies: `filmkit glsl fetch|list|add` pulls [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) at a
+  pinned commit into a cache and copies one standalone study into a film with its MIT notice. The new helper `glsl`
+  (`FK.glsl`) draws it as a layer or shot in the canvas renderer. Example `examples/glsl_study`; guide
+  [docs/GLSL_STUDIES.md](docs/GLSL_STUDIES.md).
 - Plate text (`make.parse_brief`, `setting_of`): only the head noun of a character, and of what it holds or has "with",
   marks a clause as the character's ("an old lighthouse keeper with a white beard" no longer cuts "white lighthouse" from
   a plate). A beat with no time word keeps the previous shot's light. "its" never puts the lone character in a shot,
