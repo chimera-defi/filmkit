@@ -4,6 +4,16 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
 
+Fixes for the 2026-11-29 papercut faults (offline tests named):
+- Interior beat ("climbs the stairs inside the lighthouse") gets a plate of that interior, with the light named in words, no "same place as" the exterior anchor, no building in must_show, no outdoor foreground, and never the anchor for later plates; only `inside <building>` or `in the <room>` counts (`test_interior_plate_shapes_and_real_prompt`, `test_outdoor_inside_phrases_unchanged_vs_main`): `make.OpenFaults.test_interior_beat_plate_is_the_interior`; outdoor plates are byte-equal to main 408907e: `test_outdoor_plates_unchanged_vs_main`.
+- "At dawn / sunrise" sets `light: "dawn"` (was "day"); the next beat without a time word inherits it; `auto.js` and `look.js` draw dawn: `test_dawn_light_not_day_and_inherited`.
+- The keys reader gets each prop (other cast) in the checklist, its `*_<name>.png` file, and the legend: `test_loop.TestChecklistFaults.test_prop_in_checklist_and_legend`, `test_prop_file_goes_to_the_reader`.
+- A `(act: ...)` keyframe is judged only on its start pose and setting; the clip action is labelled "after this frame": `test_act_clip_is_not_judged_on_the_start_frame`.
+- A character id or head noun left in an empty plate (several-character brief) was reproduced (`Mira walks ...` in a plate; a first beat naming only characters fell back to the raw beat) and fixed in `setting_of(names=)` and `scrub`: `test_no_character_id_in_any_empty_plate` (13 beat shapes, with and without a preceding beat).
+- `cells.build` / `grid_ok` read the grid from the key-colour gutters and refuse a mismatch ("sheet looks 2x2, sliced as 4x1"); no clear gutters = no check: `test_cells_grid.GridCheck2`; refuses only when a cut crosses a figure or the gutters show a whole multiple of similar runs, never on fewer runs; `build(check=False)` and `--check 0` on the CLI skip it. When the detected grid equals the requested one (or is unknown), the message is "a figure crosses a CxR cut line", not "sheet looks AxB" (`test_cells_grid.GridMessageAndCli`).
+- `INSIDE` needs the building noun to end the phrase (punctuation, or a function word after it): "inside the castle walls", "in the cabin cruiser", "in the hall above the quay" stay outdoors; blocking `_words` strips the interior light tail instead of dropping time words from every plate, so the 180-degree warning fires again for "a valley at dusk"; `scrub` cuts a subject-less "where/who/that" clause and a verb left behind a removed id, and falls back to the base place under two content words.
+- Known, not fixed: a character id that is also a scenery word (bay, river, dawn) is stripped from scenery; "inside Mira's cabin", bakery and cave still get the exterior plate; a cellar gets "light through the windows".
+
 - GLSL studies: `filmkit glsl fetch|list|add` pulls [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) at a
   pinned commit into a cache and copies one standalone study into a film with its MIT notice. The new helper `glsl`
   (`FK.glsl`) draws it as a layer or shot in the canvas renderer. Example `examples/glsl_study`; guide
@@ -16,14 +26,9 @@ Newest first. One entry per landing on main; details in `git log --merges`.
   alpha and failed correctly keyed PNGs as "magenta", and only layer kinds the plan uses (a plate is always sent).
 - `make keys` drops manifest entries for kit layers (plate, cast, subj, fg) a re-plan removed (any `sN_plate|cast|subj|fg` entry not in the run's jobs, hand-added ones too; other names stay).
 - Video: `MiniMax-Hailuo-*` requests also send `first_frame_image` (APIMart answered HTTP 400 without it, 2026-11-29).
-- Open kit faults found by the 2026-11-29 papercut look test (not fixed): a beat inside a building ("climbs the stairs
-  inside the lighthouse") still gets the exterior plate of the first shot; the reader failed the `(act: ...)` cast
-  keyframe on every pass (palette, the action not yet visible in a start frame); a shot "at dawn" gets the `light` field "day"
-  (the plate text keeps the dawn clause); props are never shown to the keys reader; in a
-  several-character brief a character's name stayed in an empty plate's text once (not reproduced by a later probe).
 
 - Removed run-history docs (see git history): `docs/coldstart/` (briefs moved to `tests/fixtures/coldstart_brief*.md`), `docs/parity/`, `NEON_VS_SONNET`, `FRICTION_STATUS`, `PUBLIC_READINESS`, `REVIEWS`, `ANIME_PLUGIN_ASSESSMENT`, `SAND3D_ASSESSMENT`, `LEARNINGS_LAST_PAGE`, `docs/img/sand3d_*.jpg`. Still-useful rules moved to LESSONS and IMAGE_TOOLS.
-  Still open from those docs: before any public flip, one history rewrite (local paths and host names in old commits, author email) and the vox-map post's link (old PUBLIC_READINESS rows 4, 6, 8, 14; read it with `git show 56efe27~1:docs/PUBLIC_READINESS.md`); a 2x2 sheet can be sliced as 4x1 with no automatic grid check; per-shot depth planning; `docs/img/finish_before_after.jpg` shows plates that follow a reference storyboard (swap in a neutral image before a public flip). The old-engine test env var is now `FILMKIT_OLD_ENGINE_DIR` (the old name still works).
+  Still open from those docs: before any public flip, one history rewrite (local paths and host names in old commits, author email) and the vox-map post's link (old PUBLIC_READINESS rows 4, 6, 8, 14; read it with `git show 56efe27~1:docs/PUBLIC_READINESS.md`); per-shot depth planning; `docs/img/finish_before_after.jpg` shows plates that follow a reference storyboard (swap in a neutral image before a public flip). The old-engine test env var is now `FILMKIT_OLD_ENGINE_DIR` (the old name still works).
 - `filmkit/gen/google.py`: direct Google Gemini image provider (`Gemini(Provider)` via `generateContent` with `inlineData` refs, `imageConfig.aspectRatio`, and `$0.04` `estimate` cost logging), provider routing in `filmkit/gen/gen.py` (`GEN_PROVIDER=gemini` or `gemini-`/`nano-banana` model prefix; default stays `apimart`), 5 unmeasured `quality: null` rows in `filmkit/gen/models.json`, offline tests in `tests/test_google.py`, and docs in `docs/IMAGE_TOOLS.md`.
 
 - Docs: `docs/DIRECTOR_BRIEF.md` (merged director brief, brief syntax checked against `parse_brief`) and `docs/NEON_VS_SONNET.md` (lane comparison, n=1 per task).

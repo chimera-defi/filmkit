@@ -71,10 +71,34 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
+def _runs(v, gap):   # widths of the True runs of a 1-D bool array after merging runs less than `gap` apart; runs under 1 % of the length are noise
+    idx = np.where(v)[0]
+    if not len(idx): return []
+    cuts = np.where(np.diff(idx) > gap)[0]; starts, ends = np.r_[idx[0], idx[cuts + 1]], np.r_[idx[cuts], idx[-1]]
+    return [int(e - s + 1) for s, e in zip(starts, ends) if e - s + 1 >= max(2, .01 * len(v))]
+
+def grid_mismatch(sheet, cols=4, rows=2, tol=70):
+    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
+    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
+    than requested, an axis with no key-colour gutter, or noise never refuse."""
+    fm = np.sqrt(((np.array(K.flat(sheet), float) - [255, 0, 255]) ** 2).sum(2)) > tol; H, W = fm.shape; cw, ch = W // cols, H // rows
+    for r in range(rows):
+        for c in range(cols): sub = fm[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; sub[ground_rows(sub)] = False   # ground lines are not figures
+    wc, wr = _runs(fm.any(0), .03 * W), _runs(fm.any(1), .03 * H); why = []
+    for name, ws, req, edge, gut in (("columns", wc, cols, [fm[:, max(0, k * cw - 2):k * cw + 2].sum() for k in range(1, cols)], not fm.any(0).all()),
+                                     ("rows", wr, rows, [fm[max(0, k * ch - 2):k * ch + 2].sum() for k in range(1, rows)], not fm.any(1).all())):
+        if gut and any(e > 6 for e in edge): why.append(f"a {name[:-1]} cut crosses a figure")
+        elif 2 <= len(ws) <= 8 and len(ws) % req == 0 and len(ws) >= 2 * req and max(ws) <= 1.5 * min(ws): why.append(f"{len(ws)} {name} of figures, {req} requested")
+    if not why: return ""
+    dc, dr = len(wc) if len(wc) > 1 else "?", len(wr) if len(wr) > 1 else "?"
+    if (dc, dr) in ((cols, rows), ("?", "?")): return f"a figure crosses a {cols}x{rows} cut line ({'; '.join(why)})"   # nothing says the grid is wrong
+    return f"sheet looks {dc}x{dr}, sliced as {cols}x{rows} ({'; '.join(why)})"
+
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
     empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
     im = np.array(K.flat(sheet), float); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
+    if (g := grid_mismatch(sheet, cols, rows, tol)): out.append(g)
     fig = np.sqrt(((im - [255, 0, 255]) ** 2).sum(2)) > tol
     for r in range(rows):
         for c in range(cols):
@@ -88,7 +112,8 @@ def grid_ok(sheet, cols=4, rows=2, tol=70):
     return out + [f"cell {i}: height {h} vs median {med:.0f}" for i, h in enumerate(hs) if h and abs(h - med) > .25 * med]
 
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
-          spill=0):
+          spill=0, check=True):
+    if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
     for r in range(rows):
         for c in range(cols):
@@ -114,4 +139,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
     print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
                            float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
-                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0))), indent=1))
+                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))

@@ -56,6 +56,15 @@ def must_show(beat, held=""):
         if w not in out and not any(w != o and w in o for o in out): out.append(w)
     own = set(re.findall(r"[a-z]{3,}", held.lower()))   # what the characters wear or carry is theirs, not scenery
     return [o for o in out if not any(o != x and o in x for x in out) and o.split()[-1] not in own][:5]
+BLD = "lighthouse|house|cottage|hut|cabin|mill|church|chapel|temple|shop|store|station|tower|barn|castle|palace|school|library|inn|tavern|cafe|theatre|museum|hall|room|kitchen|workshop|attic|cellar"
+DET = r"(?:the|a|an|her|his|their)"
+AFTER = (r"(?=\s*(?:[,.;:!?)\u2014-]|$)|\s+(?:the|a|an|she|he|they|it|and|as|while|where|with|at|by|to|for|from|holding|looking|when|then|until|beside|near|on|in|his|her|their|who|that|but|or|under|over|into|toward|towards|after|before|so)\b)")   # a building noun ends the phrase; "castle walls", "cabin cruiser" name outdoor things
+INSIDE = re.compile(rf"(?i)\binside\s+(?P<a>{DET}\s+(?:[a-z]+\s+)?(?:{BLD}))\b{AFTER}|\b(?P<b>in\s+{DET}\s+(?:[a-z]+\s+)?(?:room|hall|kitchen|cabin|stairwell|corridor|attic|cellar|bedroom|library|workshop))\b{AFTER}|\bindoors\b")
+INNER = re.compile(r"(?i)\b(?:(?:the|a|an)\s+)?(?:(?:spiral|winding|wooden|stone|narrow|steep|iron|old|dark|great|long|small|big|tall|lamp|grand|round)\s+)?(?:stairs|staircase|stairwell|steps|ladder|room|hall|kitchen|cabin|corridor|desk|window)\b")
+def interior_of(b0, m):
+    """A beat set inside a building: the plate paints that interior (its stairs, room), never the first shot's exterior."""
+    place = re.sub(r"(?i)^in\s+", "", m["a"] or m["b"] or "the building"); inner = next((x[0] for x in INNER.finditer(b0) if x[0].lower() not in place.lower()), "")
+    return f"the inside of {place}" + (f", {inner}" if inner else "") + ", indoors, no exterior view"
 def lighting(beat):
     """The time-of-day clause a plate prompt needs ('At dusk ...' painted in noon light was a one-shot test failure), or ''."""
     m = re.search(r"(?i)\b(" + "|".join(TIMES) + r")\b", beat); return "lighting: " + TIMES[m[1].lower()] if m else ""
@@ -142,12 +151,36 @@ def _obj_nouns(c):
     return {ws[-1]} if ws else set()
 
 PRON = {"he", "she", "they", "him", "her", "his", "hers", "their", "it", "its"}
-def setting_of(beat, char, lt=""):
+FW = set("the a an and or of in on at by to with into across from as out his her their its near past over under along through beside while where who that then he she they it up down".split())
+VERBS_BARE = set("stand stands sit sits walk walks run runs wave waves wait waits look looks watch watches hold holds carry carries mend mends fish fishes sail sails row rows climb climbs see sees stands lean leans".split())
+PREP = set("in on at by near under over across along beside through into past from to of with behind above below inside outside around toward towards".split())
+FRAME_W = set("close wide medium long view shot up establishing".split())
+def scrub(text, chars):
+    """Last resort for an empty plate: no character id (or head noun) survives, with its determiner or conjunction ("Tom's Landing Stage" -> "Landing Stage");
+    '' when only a bare word is left, not a phrase like "a bay" (the caller falls back to the base place). A verb or "where" clause orphaned by the removal goes too."""
+    cut = r"\b(?:about|of|made|who|in|with|holding|wearing|carrying)\b|,"
+    ws = {c.lower() for c in chars} | {(re.findall(r"[a-z]{3,}", re.split(cut, d.lower())[0]) or [""])[-1] for d in chars.values()} - {"", "small", "little", "young", "old"}
+    t = re.sub(rf"(?i)(?:\b(?:the|a|an|his|her|their)\s+)?\b(?:{'|'.join(map(re.escape, ws))})(['’]s)?\b", lambda m: " " if m[1] else " \x00 ", text)   # \x00 marks a removed subject; a possessive leaves no gap
+    t = re.sub(r"(?i)\b(?:where|who|that)\s+\x00.*$", "", t)   # "the wall where Mira mends nets": the clause lost its subject, cut it
+    w, o, i = t.split(), [], 0
+    while i < len(w):
+        if w[i] != "\x00": o.append(w[i]); i += 1; continue
+        i += 1
+        if i < len(w) and w[i].lower().strip(",;.:") not in FW and (w[i].lower().strip(",;.:") in VERBS_BARE or re.search(r"(?i)[a-z](?:s|ed|ing)$", w[i].strip(",;.:"))):   # a bare verb left behind the subject: drop it and its object up to the next preposition
+            i += 1
+            while i < len(w) and w[i].lower().strip(",;.:") not in PREP: i += 1
+    w = o
+    while w and w[0].lower().strip(",;.:") in {"and", "or", "who", "that", "while", "then", "of"}: w.pop(0)   # a leading conjunction is orphaned; "along the path" is not
+    while w and (w[-1].lower().strip(",;.:") in FW or w[-1].endswith(":")): w.pop()
+    t = re.sub(r"\s+([,;.])", r"\1", " ".join(w)); t = re.sub(r"(?i)\b(?:and|or)\s+(?=\b(?:and|or)\b)", "", t); t = re.sub(r"(?i)([,;])\s*(?:and|or)\b", r"\1", t).strip(" ,;:")
+    n = sum(1 for x in re.findall(r"[A-Za-z]+", t) if len(x) >= 3 and x.lower() not in FW | FRAME_W)
+    return t if n >= 2 or (n == 1 and t.split()[0].lower() in FW | PREP) else ""   # one bare word is a fragment ("runs"); "a bay", "by the lighthouse" are places
+def setting_of(beat, char, lt="", names=()):
     """The beat without its character clauses, ridden/held object clauses, or conflicting time-of-day clauses."""
     head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]   # "a small girl" of "a small girl in ..."
     held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for y in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()) for x in re.split(r"\band\b", y))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
     hw = re.findall(r"[a-z]{3,}", head)   # only the head noun names the figure: "lighthouse" in "an old lighthouse keeper" is the setting
-    who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"}
+    who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"} | {n.lower() for n in names}   # names: the ids of a several-character brief ("Mira walks...")
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
     raw_chunks = [x.strip() for x in re.split(r",|;", beat) if x.strip()]
     obj_nouns = set()
@@ -277,11 +310,14 @@ def parse_brief(text):
         prev = cast or prev
         cdesc = chars[cast[0]] if cast else char
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(b0); where = setting_of(b0, cdesc, lt); pose = pose_of(b0, cdesc)
-        for c in cast[1:]: where = setting_of(where, chars[c], lt) or where   # every cast member leaves the empty plate
+        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(b0); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
+        for c in (chars if len(chars) > 1 else ()):   # every character, cast or only named ("who:" subset, a name in the setting), leaves the empty plate
+            if c != (cast or [None])[0]: where = setting_of(where, chars[c], lt, chars) or where
         cid = cast[0] if cast else hn
         act = bool(cm and char and (cm[1].lower() == "act" or (cid and re.search(rf"(?i)\b{cid}\b", b0) and re.search(rf"(?i)\b{cid}\b|\b(?:he|she|they|his|her)\b", cm[2]))))   # she must be the beat's actor   # a clip that shows the character is a cast clip: keyframe with her, no sprite
         who = bool(char) and (not act) and ((len(chars) > 1 and bool(cast)) or (len(chars) <= 1 and (not named_somewhere or bool(re.search(rf"(?i)\b{hn}\b", b0)) or (bool(re.search(rf"(?i)\b(?:{'|'.join(PRON - {'its'} - ({'it'} if human else set()))})\b", b0)) and not re.search(rf"(?i)\b{PEOPLE}\b", b0)))))   # several characters: a shot naming none has no figure; "its own lamp" is the boat's: "its" never casts the figure, "it" only a non-human one
+        if len(chars) > 1 and not act: where = scrub(where, chars)   # an act keyframe holds the character: nothing to scrub
+        if inn: where = interior_of(b0, inn)   # after the character clauses are gone
         lead = not cast or cast[0] == next(iter(chars), None)   # gait cycle sheets exist for the default character only
         verb = next((v for v, rx in (("ride", RIDE), ("run", RUN), ("walk", WALK), ("wave", WAVE), ("hold", HOLD), ("look", LOOKV)) if rx.search(pose)), None)
         gait = verb if who and verb in PACE and lead else None
@@ -289,14 +325,21 @@ def parse_brief(text):
         d = -1 if mot and (gait or verb == "ride") and LEFT.search(b0) else 1
         if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"\d*\.?\d+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
-        base = base or where or b0                        # the first beat's setting anchors every plate: one place, one light
-        bref = strip_time(base, lt) if lt else base       # drop conflicting time-of-day (e.g. "at noon") from base on a dusk shot
+        ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""; bt = re.sub(rf"(?i)\b(?:{ids})\b", " ", beat) if ids else beat   # a character id "Dawn" is no time word
+        light = ("dusk" if re.search("dusk|sunset|evening|twilight|night", bt, re.I) else "dawn" if re.search(r"\b(?:dawn|sunrise)\b", bt, re.I)   # the beat beats the style line
+                 else "dusk" if re.search("dusk|sunset|evening|twilight|night", kv.get("style") or kv.get("look") or "", re.I)
+                 else shots[-1]["light"] if shots and not lt and not DAYW.search(beat) else "day")   # no time word: the plate is "same place and light as" the shot before
+        if not inn: base = base or where or (scrub(b0, chars) if len(chars) > 1 else b0) or "the setting of the story"   # the first beat's setting anchors every plate (never an interior): one place, one light
+        bref = (strip_time(base, lt) if lt else base) or ""   # drop conflicting time-of-day (e.g. "at noon") from base on a dusk shot
+        lw = lt[10:].split(":")[0] if lt else light   # the interior's light, named: "dusk light through the windows"
+        tail = f"; same place{'' if lt else ' and light'} as: {bref}" if not inn else f"; {'daylight' if lw == 'day' else lw + ' light'} through the windows"   # an interior never claims the exterior's place
         ms = must_show(b0, " ".join(chars.values()) or char or "")
+        if inn: ms = [x for x in ms if not re.search(rf"\b(?:{BLD})\b", x)]   # the building is the setting, not scenery to add
         plate = (f"empty background plate, {fr} view, the setting only (no people, animals or characters; added later): "
-                 + (f"{where}; same place{'' if lt else ' and light'} as: {bref}" if where and where != bref else bref)
+                 + (f"{where}{tail}" if where and where != bref else bref)
 )   # must_show and lighting join the prompt in estimate.key_jobs
         cw = "" if len(set(where.lower().split()) & set(pose.lower().split())) > len(where.split()) / 2 else where   # where = the action, not a place
-        if act: plate = f"{fr} view: {cw or bref}; {cdesc}, {pose}; same place{'' if lt else ' and light'} as: {bref}"   # a keyframe WITH the character
+        if act: plate = f"{fr} view: {cw or bref}; {cdesc}, {pose}{tail}"   # a keyframe WITH the character
         elif cm: plate = plate.replace("no people, animals or characters", "no people or main character") + \
             f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
         occ = None if cm else blocking._near(blocking.asserted(b0))
@@ -311,12 +354,11 @@ def parse_brief(text):
             "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c])}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
                        "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1) if not act],   # a cast clip animates the keyframe: no sprites on top
             "fg": {"prompt": f"{fg_what} framing the {side} edge, soft, no characters", "side": side}   # depth on every
-            if (fr != "close" and not act) or occ else None,   # non-close shot (run-3 gate); occluder beats name the occluder
+            if ((fr != "close" and not act) and not inn) or occ else None,   # an interior has no outdoor foreground   # non-close shot (run-3 gate); occluder beats name the occluder
             "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
                                          "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
             "fx": list(fx0) + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
-            "light": "dusk" if re.search("dusk|sunset|evening|twilight|night", beat + (kv.get("style") or kv.get("look") or ""), re.I)   # the beat or style line, not the palette: it names dusk for the end only
-                     else shots[-1]["light"] if shots and not lt and not DAYW.search(beat) else "day",   # no time word: the plate is "same place and light as" the shot before
+            "light": light,   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
     return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),

@@ -13,7 +13,7 @@ SUPPORT_MOTION = ("still", "drift-left", "drift-right")
 SCENE_OVERLAP = .5                        # plates sharing this share of setting words are one scene
 FOCAL_RATIO = 2.0
 PLATE_BOILER = set("empty background plate view the setting only people animals or characters character added later "
-                   "same place and light as wide medium close and of in with".split())
+                   "same place and light as wide medium close and of in with inside indoors no exterior view daylight through windows establishing shot".split())
 
 def asserted(text): return NEG.sub("", text or "")
 
@@ -75,7 +75,8 @@ def dead(s):
     return [] if moving else [f"{s['id']}: dead shot, nothing changes with the sound off (add a camera move, motion, fx or clip)"]
 
 def _words(plate):
-    t = re.sub(r"\([^)]*\)", " ", plate or "")
+    t = re.sub(r";\s*\w+ ?light through the windows", "", plate or "")   # the interior's light tail is boilerplate; "dusk"/"day" in a real setting is not
+    t = re.sub(r"\([^)]*\)", " ", t)
     return {w for w in re.findall(r"[a-z]{3,}", t.lower()) if w not in PLATE_BOILER}
 
 def same_scene(a, b):

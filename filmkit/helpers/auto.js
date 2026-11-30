@@ -23,9 +23,9 @@
   };
   const MAXPAN = { 'pan-left': [160, 0], 'pan-right': [160, 0], rise: [0, 120], drift: [40, 0] }; // [x, y] px x amount
   const GRADE = { day: [{ mode: 'soft-light', c: '#ffd9a0', a: 0.3 }],
-    dusk: [{ mode: 'multiply', c: '#ffb878', a: 0.4 }] };
-  const SKY = { day: ['#bcd8ea', '#f3e6c8'], dusk: ['#5d4a7a', '#f0a070'] };
-  const HILL = { day: ['#9db78b', '#6f9a6a', '#4f7d55'], dusk: ['#7a5a78', '#5a3f66', '#3a2c4f'] };
+    dusk: [{ mode: 'multiply', c: '#ffb878', a: 0.4 }], dawn: [{ mode: 'soft-light', c: '#ffc8c0', a: 0.35 }] };
+  const SKY = { day: ['#bcd8ea', '#f3e6c8'], dusk: ['#5d4a7a', '#f0a070'], dawn: ['#8fa0c8', '#f6c0a8'] };
+  const HILL = { day: ['#9db78b', '#6f9a6a', '#4f7d55'], dusk: ['#7a5a78', '#5a3f66', '#3a2c4f'], dawn: ['#8a8aa0', '#6a7490', '#4a5878'] };
 
   function placeholderPlate(g, light, seed) { // sky gradient + 3 noise hills, wider than the frame (camera moves)
     const W = FK.W, H = FK.H, sk = g.createLinearGradient(0, 0, 0, H * 0.75);
