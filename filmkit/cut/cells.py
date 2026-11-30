@@ -89,7 +89,7 @@ def grid_mismatch(sheet, cols=4, rows=2, tol=70):
                                      ("rows", wr, rows, [fm[max(0, k * ch - 2):k * ch + 2].sum() for k in range(1, rows)], not fm.any(1).all())):
         if gut and any(e > 6 for e in edge): why.append(f"a {name[:-1]} cut crosses a figure")
         elif 2 <= len(ws) <= 8 and len(ws) % req == 0 and len(ws) >= 2 * req and max(ws) <= 1.5 * min(ws): why.append(f"{len(ws)} {name} of figures, {req} requested")
-    return f"sheet looks {len(wc) or '?'}x{len(wr) or '?'}, sliced as {cols}x{rows} ({'; '.join(why)})" if why else ""
+    return f"sheet looks {len(wc) if len(wc) > 1 else '?'}x{len(wr) if len(wr) > 1 else '?'}, sliced as {cols}x{rows} ({'; '.join(why)})" if why else ""
 
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
