@@ -6,7 +6,7 @@ and polish but still lose to the hand-built reference film on depth.
 
 **Contents:** [Six rules](#six-rules) · [The hand-built film](#the-hand-built-film) ·
 [Cold starts](#cold-starts-a-fresh-agent-with-only-the-kit) · [Two leads on one film](#two-leads-on-one-film) ·
-[Outside sources](#outside-sources) · [Still open](#still-open)
+[Outside sources](#outside-sources) · [Still open](#still-open) · [Map films](#map-films-vox-map-2026-11-30)
 
 ## Six rules
 
@@ -115,3 +115,24 @@ foreground, a camera move that shows the parallax), not more cycles.
 - Read the plate prompts in `plan.json` before paying for keys: a parser slip ("A small red, on a rocky island") made every plate
   miss the subject, and three paid rounds faulted the art for it. After a re-plan, `make --only keys --redo` re-buys only the
   frames whose prompts changed; the loop then reviews them. If the loop stops at keys, `make --from clips` still finishes the film.
+
+## Map films (vox-map, 2026-11-30)
+From the third Claude v Neon map film (146 s EN, 181 s ES; 12 boats, 10 cannon shots, a counter, all on the extras hooks).
+- **Tie effects to the cause.** Cue a sink at the shot's cue plus its flight time (a `plus(cue, 20)` helper), not at a
+  separate beat offset. Separate offsets drifted, and boats sank before the shell landed.
+- **Cue hits on the word.** Fire on `"fired"` or `"barrage"`, not on `beat:N+2`, so the shot lands with the caption and
+  survives translation (the cue table maps the word).
+- **Long captions shrink.** The pack fits each beat on one strip, so a 60+ character line comes out small (Spanish lines
+  run about 25 % longer). Keep lines short, or draw captions on two strips as a film element added last in `elements`, so
+  nothing covers them (v3's `captions2`).
+- **Draw order is list order.** Elements later in the list paint over earlier ones: put captions and the counter last.
+- **Screen sizes for effects.** Shells, smoke and splashes need roughly 17 px, 50 px and 150 px at 1920 to read at
+  zoom 0.6. Half those sizes read as specks on a contact sheet.
+- **Stamps fade.** Leaving BANNED stamps up until the end turned the flotilla into clutter. About 3 s each is enough.
+- **Check at the real cue times.** A builder checked stills at times from before a script edit and saw only aftermath.
+  Read the frames from `story_resolved.json` each time.
+- **Audio:** a boom about 10 dB over the music, with the music ducked about 8 dB for about 1 s. Measure the windows; don't
+  guess.
+- **No labels or caveats** (operator ruling): no "made-up"/"AI-made" corner strip. Credit models and delegates on the
+  end card.
+
