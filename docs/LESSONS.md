@@ -117,7 +117,7 @@ foreground, a camera move that shows the parallax), not more cycles.
   frames whose prompts changed; the loop then reviews them. If the loop stops at keys, `make --from clips` still finishes the film.
 
 ## Map films (vox-map, 2026-11-30)
-From the third Claude v Neon map film (146 s EN, 181 s ES; 12 boats, 10 cannon shots, a counter, all on the extras hooks).
+From the third Claude v Neon map film (157 s in English and Spanish; 12 boats, 10 cannon shots, a counter, all on the extras hooks).
 - **Tie effects to the cause.** Cue a sink at the shot's cue plus its flight time (`"fired+20"`), not at a separate beat
   offset. Separate offsets drifted, and boats sank before the shell landed.
 - **Cue hits on the word.** Fire on `"fired"` or `"barrage"`, not on `beat:N+2`, so the shot lands with the caption and
