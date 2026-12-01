@@ -3,8 +3,7 @@
 Problem: a code-drawn prop (a train, a cart, a person) must go into an opening painted on a still plate. If you
 slide a flat sprite along a hand-measured line and fade its nose out across a hand-drawn polygon, it has no depth
 relation to the opening. It keeps one size, fades on the stone beside the arch, and reads as passing *behind* the
-tunnel. Ghibli cut 14 `ticket` did exactly this, and the operator caught it. Cut 15 fixed it with the steps below,
-at $0 and with no new art.
+tunnel. A reviewer catches it at once. The steps below fix it at $0, with no new art.
 
 ## Steps
 
@@ -18,7 +17,7 @@ at $0 and with no new art.
    - Also write an "over" image: the plate's own pixels, with alpha set to everything that must stay in front of
      the prop. That is the stone ring (pale, unsaturated pixels within about 18 px of the opening) and near
      foliage keyed by hue.
-   - Film example: `tools/portalmatte.py` (about 50 lines, numpy + scipy).
+   - This is about 50 lines of numpy + scipy in the film's own `tools/`.
    - Check the matte as an overlay at 2-3x out to the plate edge before using it. Hue keys catch hedges behind the
      track too.
 2. **Put the prop on the plate's perspective, measured from the plate.**
@@ -53,31 +52,31 @@ at $0 and with no new art.
      inside layer is multiplied by the matte; check it with a frame diff against a prop-free frame.
    - Run `python3 -m filmkit.review.align` on the contact, with the wheel box against the coping box and
      `normal` 90. Slip should be under 1.5 px. Caveat: align.py loses a fast prop crossing a periodic texture.
-     Cut 15's moving train read 43-83 px. For a moving prop, accept on construction instead (clipped at the
+     One moving train read 43-83 px. For a moving prop, accept on construction instead (clipped at the
      measured line, on a kink-free chord) and use align.py only on held or slow contacts.
-   - Check the over-matte covers every occluder the prop passes, not only those near the opening. Cut 15
-     redrew the wisteria at the portal but left the far wisteria under the train's rear cars.
+   - Check the over-matte covers every occluder the prop passes, not only those near the opening. One film
+     redrew the foliage at the portal but left the far foliage under the train's rear cars.
 6. **Strip review.** Render every frame for 2 s around the entry at full size, before and after, and keep both
    sheets.
 
-## Outcome
-Cut 15 did NOT ship. The full-size blind A/B found it better at the entry, but whole-film sheet judges could not
-tell it from the control. At sheet size, the train going into the mouth read as the train vanishing. Gate a local
+## What the blind gate showed
+The first film to use this did not ship. The full-size blind A/B found it better at the entry, but whole-film sheet
+judges could not tell it from the control. At sheet size, the train going into the mouth read as the train vanishing. Gate a local
 fix with sheets dense on its moment.
 
 Round 2, with native-size crop sheets in the gate, still FAILED (Haiku and Sonnet scored it below the hidden twin):
 - A darker remade mouth interior, pasted only through the segmented opening so nothing measured outside changes, was
   the one change a judge credited. Another judge read the same in-tunnel cars as "see-through shapes": cars inside a
   dark mouth must recede in perspective, not sit as a flat dark row.
-- At 1:1, judges catch matte gaps that sheets hide. A car joint against the wisteria showed a dark gap or a pale line.
+- At 1:1, judges catch matte gaps that sheets hide. A car joint against the foliage showed a dark gap or a pale line.
   The cause was not diagnosed: a seam between per-column car strips, or a hole-filled foliage matte pasting plate
   pixels over the train. Check your own 1:1 crops for seams before judging.
 
 ## What it replaced
 
-| cut 14 | cut 15 |
+| before | this recipe |
 |---|---|
 | hand polygon `open` and `ring` | segmented `open.png` and `over.png` |
 | constant sprite scale, rotated to the local rail slope | per-column perspective scale and spacing |
 | alpha fade over 34 px beside the arch | inside layer, matte-clipped and shade-ramped |
-| tail faded in by 6 alpha strips behind wisteria | wisteria keyed by hue and redrawn over the train |
+| tail faded in by 6 alpha strips behind foliage | foliage keyed by hue and redrawn over the train |
