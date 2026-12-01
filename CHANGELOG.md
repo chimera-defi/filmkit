@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- README rewritten (short, pictures, three paths, links to the films and benches); gate scores moved to `docs/SCORES.md`; long vox-map captions wrap onto two strips instead of shrinking; STORY.md notes from a second cold run (sample story, `natural_earth` adds to `land`, title card corner, a small-region zoom example); render says `ok: N frames`.
 - vox-map tooling: `filmkit.cut.music` (code-made bed, effects ducking, `--mux`), cue `"beat:end"`, `docs/styles/vox-map/STORY.md`, template captions on and PYTHONPATH hints.
 - docs/LESSONS.md: two gate lessons from cut 18 (large packs can go unread; one name per render).
 

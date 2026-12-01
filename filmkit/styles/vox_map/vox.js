@@ -124,7 +124,17 @@
         if (b >= 0) {
           const ws = words.filter(w => w.beat === b), n = ws.filter(w => f >= w.f - A.twos).length;
           const sheet = E.some(e => e.type === 'sheet' && e.at >= beats[b] && e.at < (beats[b + 1] || 1e9)); // the whole beat, so the strip does not jump mid-sentence
-          if (n) strip(g, ws.map(w => w.w).join(' '), ws.slice(0, n).map(w => w.w).join(' '), W / 2, H - (sheet ? q.sheet_up : q.bottom * kk), q.size * kk, C.sheet, b + 50);
+          if (n) {
+            const all = ws.map(w => w.w), y = H - (sheet ? q.sheet_up : q.bottom * kk), sz = q.size * kk;
+            g.save(); g.font = `${sz}px "${fonts.type}"`; const long = g.measureText(all.join(' ')).width > XT.fit * sw * 1.2; g.restore();
+            if (!long) strip(g, all.join(' '), all.slice(0, n).join(' '), W / 2, y, sz, C.sheet, b + 50);
+            else { // a long sentence wraps onto two strips instead of shrinking to fit one
+              let k = 1; const half = all.join(' ').length / 2; while (k < all.length - 1 && all.slice(0, k + 1).join(' ').length <= half) k++;
+              const top = all.slice(0, k), bot = all.slice(k), lh = sz + XT.strip_pad[1] * kk + 12 * kk;
+              strip(g, top.join(' '), top.slice(0, n).join(' '), W / 2, y - lh, sz, C.sheet, b + 50);
+              if (n > k) strip(g, bot.join(' '), bot.slice(0, n - k).join(' '), W / 2, y, sz, C.sheet, b + 51);
+            }
+          }
         }
       }
       const lab = S.label ? strip(g, S.label, S.label, 0, XT.label.y * kk, num(S.label_size, XT.label.size) * kk, C.sheet, 5, -XT.label.margin * kk) : null;

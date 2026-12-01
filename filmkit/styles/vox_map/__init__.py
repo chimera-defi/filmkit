@@ -56,7 +56,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
     (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
     (d / "art").mkdir(exist_ok=True); paper().save(d / "art/paper.png")
     kit = pathlib.Path(__file__).resolve().parents[3]; d = d.resolve()
-    (d / "README.txt").write_text(f"""vox-map film. Edit story.json (script, map, camera, elements); script.txt is the narration.
+    (d / "README.txt").write_text(f"""vox-map film. story.json holds a sample story: replace its title, map, labels, camera and elements with yours; script.txt is the narration.
  1. PYTHONPATH={kit} python3 -m filmkit.styles.vox_map.build {d} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio + out/track.wav, review/sheet.jpg
  2. bash {d}/render.sh                                            out/film.mp4 (parallel chunks)
  3. bash {d}/review/strip.sh                                      timestamped strip

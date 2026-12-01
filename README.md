@@ -1,50 +1,77 @@
 # film-kit
 
-**Turn a ten-line brief into a short, hand-painted-looking animated film.** Image models paint the keyframes, code moves
-the camera and the characters, a video model is used only where a shot needs real motion, and the kit renders, adds
-sound and reviews the result. One agent, a few turns, under a dollar of generation.
+**Make short animated films in code: a hand-painted story film from a ten-line brief, or a map-and-collage explainer from a
+script.** Image models paint keyframes, code moves the camera and the characters, a video model is used only where a shot
+needs real motion, and the kit renders, adds sound and checks the result. One agent, a few turns, under a dollar of generation (map films: $0).
+
+```bash
+git clone https://github.com/chimera-defi/film-kit.git && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
+```
 
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
 
-*The Lantern Keeper*: 24 s, made from a 9-line brief by a fresh agent that had only this repo. 25 turns, 11 minutes,
+*The Lantern Keeper*: 24 s, from a 9-line brief, by a fresh agent that had only this repo. 25 turns, 11 minutes,
 $0.28 of image and video generation, one render.
+
+![A map explainer made by a fresh agent from the repo alone: two island kingdoms, a trade route, captions, code-made music, $0](docs/img/vox_cold.jpg)
+
+*A map explainer*: 13 s, made by a fresh agent from the repo alone, with no paid calls.
+
+**Contents:** [Films and pages made with it](#films-and-pages-made-with-it) · [Pick a path](#pick-a-path) ·
+[Map explainers](#map-explainers-vox-map) · [How it works](#how-it-works) · [What else is in the box](#what-else-is-in-the-box) ·
+[Docs map](#docs-map) · [Working on the kit](#working-on-the-kit)
 
 **Agents:** load [`BOOT.md`](BOOT.md) (Iris, the kit's director persona) before making a film.
 
-**Contents:** [Make your first film](#make-your-first-film) · [How it works](#how-it-works) · [How good is it](#how-good-is-it) ·
-[What else is in the box](#what-else-is-in-the-box) · [Docs map](#docs-map)
+## Films and pages made with it
 
-## Make your first film
+| page | what it is |
+|---|---|
+| [Ghibli Claude](https://chimericlabs.xyz/research/ghibli-claude/) | a Ghibli-style short film rebuilt in code, with a giant white wolf, and how it was built |
+| [Claude v Neon](https://chimericlabs.xyz/research/claude-v-neon-film/) | a three-part map explainer film, all on one page, in English and Spanish |
+| [Image model bench](https://chimericlabs.xyz/research/image-model-bench/) | 25 image models on one gateway, 17 scored on faces, plates and cut-out props: which ones the kit uses |
+| [Video model bench](https://chimericlabs.xyz/research/video-model-bench/) | 15 image-to-video models, and where code motion is enough |
 
-You need Python 3.10+ (with Pillow, numpy, requests), ffmpeg, Node 18+ with Playwright, and a Chrome or Chromium.
-No install step: the `bin/filmkit` script runs from any folder.
+## Pick a path
 
-```bash
-git clone https://github.com/chimera-defi/film-kit.git
-FK=$PWD/film-kit/bin/filmkit
-$FK doctor                                               # says what is missing; never prints a key
-```
-
-Then pick a path:
+You need Python 3.10+ (Pillow, numpy, requests), ffmpeg, Node 18+ with Playwright, and Chrome or Chromium. No install:
+`bin/filmkit` runs from any folder. Set `FK=$PWD/film-kit/bin/filmkit` after the clone.
 
 | path | cost | time | you get |
 |---|---|---|---|
-| **A. Free, no key** | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
-| **B. Real film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
+| **A. Free story film** | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
+| **B. Real story film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
+| **C. Map explainer** | $0 | about 5 min | a map-and-collage film from a script, with captions and music ([below](#map-explainers-vox-map)) |
 
-**A. Free, no key** (run from the folder you cloned into)
+**A. Free story film** (run from the folder you cloned into)
 1. `$FK new fox --brief film-kit/examples/brief.md`
-2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot)
-3. `FILMKIT_HOME=$PWD/film-kit bash fox/render.sh` renders 660 frames with placeholder art. The film is `fox/out/film.mp4`.
+2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot).
+3. `FILMKIT_HOME=$PWD/film-kit bash fox/render.sh` renders 660 frames. The film is `fox/out/film.mp4`.
 
-**B. Real film:** set an APIMart key in `GEN_API_KEY` (or save it in `~/secrets/apimart_api_key`,
-mode 600), then follow [QUICKSTART.md](QUICKSTART.md). Two commands do it all (`$FK new`, `$FK make`); the
-quickstart adds the two look-before-you-pay checkpoints.
+**B. Real story film:** set an APIMart key in `GEN_API_KEY` (or save it in `~/secrets/apimart_api_key`, mode 600),
+then follow [QUICKSTART.md](QUICKSTART.md). Two commands do it all (`$FK new`, `$FK make`). The quickstart adds the two
+look-before-you-pay checkpoints.
 
 Spending is safe by default:
 - every paid call is capped by `caps` in `plan.json`;
 - every call is logged to the film's `cost.log`;
 - an output that already exists is never paid for twice.
+
+## Map explainers (vox-map)
+
+An engraved paper map, marker-ink routes, cut-out halftone pieces, typewriter titles and typed captions, timed to a
+script. All drawn in code, so it costs nothing.
+
+1. `$FK new strait --style vox-map --script script.txt` (one sentence per line; each line is a beat).
+2. Edit `strait/story.json`: map, labels, camera, elements. Every field: [STORY.md](docs/styles/vox-map/STORY.md).
+3. `PYTHONPATH=$PWD/film-kit python3 -m filmkit.styles.vox_map.build strait`, then open `strait/review/sheet.jpg`.
+4. `FILMKIT_HOME=$PWD/film-kit bash strait/render.sh`.
+5. `PYTHONPATH=$PWD/film-kit python3 -m filmkit.cut.music strait --mux` adds a code-made music bed under the effects:
+   `strait/out/final.mp4`.
+
+More: [extras and film hooks](docs/styles/vox-map/EXTRAS.md) (captions, credits, end card, your own pieces),
+[translations that keep the timing](docs/styles/vox-map/EXTRAS.md), [notes on the source brief](docs/styles/vox-map/NOTES.md).
+Map outlines come from Natural Earth 1:110m and are approximate, so cite your facts in the film's folder.
 
 ## How it works
 
@@ -61,31 +88,15 @@ Spending is safe by default:
 | `review` | frame count, duration, black frames, pose pops, palette jumps, spend; a strip against a reference with `--ref` | `review/strip.jpg` |
 | `report` | spend, renders and every failed check | `REPORT.md` |
 
-The rules behind the stages, learned over six hand-built cuts of one film:
+Four rules, learned over six hand-built cuts of one film:
 1. **Keyframes first, and cheap.** Look at every keyframe before paying for video.
-2. **Code owns what is rigid.** Trains, rails, walls and props are drawn in code; a video model only gets what deforms
+2. **Code owns what is rigid.** Trains, rails, walls and props are drawn in code. A video model only gets what deforms
    (faces, hands, cloth, animals).
 3. **Review strips, not the playing video.** Timestamped contact sheets, checked against a reference at every cut.
 4. **Judge blind.** New cuts are ranked against a hidden copy of the old one, so a judge who cannot tell them apart is caught.
 
-Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md).
-
-## How good is it
-
-Honest status: a fresh agent's film beats our earlier cold-start film on every judge, and still trails the hand-built film.
-
-Every gate below is blind and against **the reference film**, a 44 s film we built by hand on the same engine. Scores are out of 10.
-
-| | v0.2 (Lantern Keeper) | v0.3 (walk cycles, acting clips) | reference |
-|---|---|---|---|
-| depth | 5-7 | 6-7 | 8-9 |
-| motion | 3-5 | 5-6 (ties the reference for two judges in run 3) | 4-7 |
-| continuity, polish | 4-6 | 6-9; above the reference for every judge in the final run | 5-6 |
-| result | beat the earlier fox film, 3 of 3 judges | **failed** the reference gate | |
-
-What still loses is depth: the reference has hand-placed layers that overlap the characters (leaves crossing a face, a hand in
-front of a prop). The kit's plates are one painting with one subject and a soft foreground strip. Runs, judges and pass
-rules: git history ("docs: drop run history docs").
+Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind gate scores for each kit version:
+[docs/SCORES.md](docs/SCORES.md).
 
 ## What else is in the box
 
@@ -95,8 +106,9 @@ rules: git history ("docs: drop run history docs").
 | one frame, no model: film grain, halation, chroma in under 2 s | `filmkit image finish IN OUT` | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md) |
 | a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
+| real-time shader material (marbling, ice, fur, terrain), 210 studies | `filmkit glsl fetch` once, then `glsl list`, `glsl add FILM print/11` | [GLSL_STUDIES](docs/GLSL_STUDIES.md) |
 | a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props) |
-| a map-and-collage explainer timed to narration | `filmkit new NAME --style vox-map --script script.txt` | [vox-map notes](docs/styles/vox-map/NOTES.md) |
+| a code-made music bed under a map film's effects | `python3 -m filmkit.cut.music FILM --mux` | [STORY.md](docs/styles/vox-map/STORY.md) |
 | a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
 | the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [PRIOR_ART](docs/PRIOR_ART.md) |
 | art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [PRIOR_ART](docs/PRIOR_ART.md) |
@@ -106,9 +118,6 @@ rules: git history ("docs: drop run history docs").
 ![finish before/after](docs/img/finish_before_after.jpg)
 
 *`finish` on three generated plates: before (left) and after (right).*
-
-The vox-map pack draws an engraved paper map, marker-ink routes, cut-out halftone pieces and typewriter titles. Map
-outlines come from Natural Earth 1:110m and are approximate, so cite your facts in the film's folder.
 
 ## Docs map
 
@@ -120,6 +129,7 @@ outlines come from Natural Earth 1:110m and are approximate, so cite your facts 
 | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) | camera, depth, focus and colour rules for a shot |
 | [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
+| [docs/SCORES.md](docs/SCORES.md) | blind gate scores, kit versions against a hand-built reference |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
@@ -129,8 +139,9 @@ outlines come from Natural Earth 1:110m and are approximate, so cite your facts 
 
 1. Build in your own `git worktree`.
 2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
-3. Land with `git merge --no-ff` and add a line to [CHANGELOG.md](CHANGELOG.md).
+3. Land with a visible merge (`git merge --no-ff`, or a PR merged with `--merge`) and add a line to [CHANGELOG.md](CHANGELOG.md).
 
-Two agent skills ship in `skills/`: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus, depth, colour); link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) so agents find the kit.
+Two agent skills ship in `skills/`: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus,
+depth, colour). Link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).
