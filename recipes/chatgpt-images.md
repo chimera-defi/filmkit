@@ -11,6 +11,6 @@
 7. Composer rule: any text in the box it did not type stops the batch with `STOP composer: <exact text>`; it never clears a draft.
 8. **Output and opaque-art `HAZE` label:** output is `name -> path, size, PASS|HAZE` (or `OPAQUE (alpha n/a)` with `--opaque`, or `FAILED`), from `$CHATGPT_COLLECT` on the inbox PNG delivered after that request. The collector's `PASS|HAZE` verdict checks alpha transparency (`clear > 0.4` and `half < 0.03`) for transparent cut-out sprite sheets. **For opaque full-bleed plates and keyframes (`clear=0.0`), `HAZE` is meaningless** — pass `--opaque` on plate batches or ignore `HAZE` and judge by eye.
 9. Look at the images yourself, not page screenshots. Retry a hazy cut-out sheet or wrong image with a new line naming the fault, at most twice.
-10. Cleanup: each new-chat batch leaves a chat in operator ChatGPT and delivered copies in `$CHATGPT_INBOX`; delete temporary chats by hand when done.
+10. Cleanup: each new-chat batch leaves a chat in the signed-in ChatGPT account (the worker prints `CHAT <url>`) and delivered copies in `$CHATGPT_INBOX`; delete both when done, or reuse the chat with `--chat URL`. The worker closes every tab it opened. Rules for driving Chrome: `docs/CHROME.md`.
 11. Your own context holds the requests file and the result lines only; the worker's screenshots stay in its process.
 12. Tests: `python3 -m unittest tests.test_chatgpt` (parse, brief rules, opaque label handling, inbox matching; no browser).

@@ -95,6 +95,8 @@ Mix routes inside one film: a shot can be pure code, a shader, a painted keyfram
 | **3D props** | a rigid prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props)) | $0 |
 | **Sound** | wind, river and cue effects; a music bed made in code; -16 LUFS | built into `make`; `python3 -m filmkit.cut.music FILM --mux` | $0 |
 
+The two signed-in routes (ChatGPT, Flow) are optional and drive your own Chrome: connect it and keep the rules in [docs/CHROME.md](docs/CHROME.md).
+
 ![A GLSL study as a layer: a marbled book cover drawn by a shader in real time, $0](docs/img/glsl_study_sheet.jpg)
 
 *A shader route: one of the 210 GLSL studies drawn on a book cover, in real time, for $0.*
@@ -196,6 +198,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 | [recipes/](recipes/README.md) | walk cycles, rigid vehicles, ChatGPT and Flow batches, realistic footage, porting an old film, the full hand-built method |
 | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) | camera, depth, focus and colour rules for a shot |
 | [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
+| [docs/CHROME.md](docs/CHROME.md) | your signed-in Chrome as a route: connect, rules, cleanup |
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
 | [docs/SCORES.md](docs/SCORES.md) | blind gate scores, kit versions against a hand-built reference |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
