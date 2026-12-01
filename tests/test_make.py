@@ -51,6 +51,8 @@ class Plan(unittest.TestCase):
         self.assertEqual(make.mid_set("harbour by the old town"), make.MID_BY[0][1])
         self.assertEqual(make.mid_set("a room", "a quiet village"), make.MID_BY[1][1])
         self.assertEqual(make.mid_set("somewhere"), make.MID)
+        self.assertEqual(make.mid_set("lighthouse on the sea cliff"), make.MID_BY[0][1])   # whole words: not "house"
+        self.assertEqual(make.mid_set("a broad street of trees"), make.MID_BY[1][1])      # "street", not "tree"
 
     def test_brief_to_plan(self):
         p = make.parse_brief(BRIEF)

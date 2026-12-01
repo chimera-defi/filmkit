@@ -86,7 +86,7 @@ MID_BY = ((r"river|lake|sea|harbou?r|beach|shore|water|pier|quay|bridge|boat", (
 def mid_set(where, bref=""):
     """Mid-layer prompts for a shot: the setting named first in `where` (then the brief) wins, so a meadow above the
     sea gets meadow props, not river boulders (cold run 5)."""
-    hit = lambda t: min(((m.start(), j) for j, (rx, _) in enumerate(MID_BY) for m in [re.search(rx, t, re.I)] if m), default=None)
+    hit = lambda t: min(((m.start(), j) for j, (rx, _) in enumerate(MID_BY) for m in [re.search(rf"\b(?:{rx})s?\b", t, re.I)] if m), default=None)
     h = hit(where) or hit(bref)
     return MID_BY[h[1]][1] if h else MID
 TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
@@ -592,10 +592,10 @@ def s_keys(f, p, o):
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        key(raw, png)
+        tmp = png.with_name(f"{tag}.tmp.png"); key(raw, tmp)   # the png appears only finished: a half-made one would be adopted as fresh
         if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
-            sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(png, png, keep=("bottom", sd))
-        stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
+            sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
+        tmp.replace(png); stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
