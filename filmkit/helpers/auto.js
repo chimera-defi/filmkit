@@ -90,8 +90,9 @@
       const edge = (lg, sfx, cfg, blur, hugScale, rot) => {
         const el = FK.img(spec.id + sfx).el, w = el.naturalWidth, h = el.naturalHeight, sd = cfg.side || 'left';
         const k = sd === 'bottom' ? (W * 1.1) / w : (H * 0.95) / h, ov = (cfg.overlap || 0) * W, hug = hugScale * (sd === 'bottom' ? oy : ox);
-        const o = sd === 'left' ? { x: -W * 0.05 + ov + hug, y: H * 0.5 + (h / 2) * k, ax: 0, ay: h }
-          : sd === 'right' ? { x: W * 1.05 - ov + hug, y: H * 0.5 + (h / 2) * k, ax: w, ay: h }
+        // side layers stand below the frame (y 1.04 H): at .975 H the sprite's cut bottom edge showed as a blurred box
+        const o = sd === 'left' ? { x: -W * 0.05 + ov + hug, y: H * 1.04, ax: 0, ay: h }
+          : sd === 'right' ? { x: W * 1.05 - ov + hug, y: H * 1.04, ax: w, ay: h }
             : { x: W / 2, y: H * 1.03 + hug, ax: w / 2, ay: h };
         FK.blurred(lg, blur, g2 => FK.sprite(g2, spec.id + sfx, o.x, o.y, { s: k, ax: o.ax, ay: o.ay, rot }));
       };

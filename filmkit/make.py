@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
 from .cut import loud
-from .cut.key import key, on_key
+from .cut.key import feather, key, on_key
 from .gen import pick, route
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
@@ -82,6 +82,13 @@ MID = ("mossy tree trunk and wild shrubs", "low stone wall and ferns", "wooden f
 MID_BY = ((r"river|lake|sea|harbou?r|beach|shore|water|pier|quay|bridge|boat", ("weathered wooden post and tall reeds", "mossy river boulders and ferns", "leaning willow branch and reeds")),
           (r"station|platform|train|tracks?|village|town|street|cottage|house|castle|tower|road|path", ("low stone wall and wooden signpost", "weathered fence post and shrubs", "stone bollard and ivy")),
           (r"forest|wood|tree|pine|hill|mountain|cliff|meadow|field|valley|garden", ("mossy tree trunk and wild shrubs", "weathered boulder and ferns", "wooden fence post and wild flowers")))
+
+def mid_set(where, bref=""):
+    """Mid-layer prompts for a shot: the setting named first in `where` (then the brief) wins, so a meadow above the
+    sea gets meadow props, not river boulders (cold run 5)."""
+    hit = lambda t: min(((m.start(), j) for j, (rx, _) in enumerate(MID_BY) for m in [re.search(rx, t, re.I)] if m), default=None)
+    h = hit(where) or hit(bref)
+    return MID_BY[h[1]][1] if h else MID
 TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
@@ -349,7 +356,7 @@ def parse_brief(text):
         occ = None if cm else blocking._near(blocking.asserted(b0))
         fg_what = (f"foreground {occ[1]} mouth" if occ[1] in ("tunnel", "cave") else f"foreground {occ[1]}") if occ else FG[i % 3]
         mid_side = "right" if side == "left" else "left"
-        mid_opts = next((v for rx, v in MID_BY if re.search(rx, f"{where} {bref}", re.I)), MID)
+        mid_opts = mid_set(where, bref)
         fg_obj = ({"prompt": f"{fg_what} framing the {side} edge, soft, no characters", "side": side,
                    **({"overlap": 0.12} if who and fr in ("medium", "wide") else {})}
                   if ((fr != "close" and not act) and not inn) or occ else None)   # an interior has no outdoor foreground; occluder beats name the occluder
@@ -585,7 +592,10 @@ def s_keys(f, p, o):
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        key(raw, png); stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
+        key(raw, png)
+        if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
+            sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(png, png, keep=("bottom", sd))
+        stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
