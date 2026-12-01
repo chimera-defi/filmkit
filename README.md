@@ -1,5 +1,7 @@
 # film-kit
 
+[Films and pages](#films-and-pages-made-with-it) · [Pick a path](#pick-a-path) · [Map explainers](#map-explainers-vox-map) · [How it works](#how-it-works) · [What else](#what-else-is-in-the-box) · [Docs](#docs-map) · [Working on the kit](#working-on-the-kit)
+
 **Make short animated films in code: a hand-painted story film from a ten-line brief, or a map-and-collage explainer from a
 script.**
 
@@ -45,7 +47,7 @@ No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$P
 |---|---|---|---|
 | **A. Free story film** (no key) | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
 | **B. Real story film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
-| **C. Map explainer** | $0 | about 5 min | a map-and-collage film from a script, with captions and music ([below](#map-explainers-vox-map)) |
+| **C. Map explainer** | $0 | under a minute to render a 14 s film; a fresh agent's first film took 10 min | a map-and-collage film from a script, with captions and music ([below](#map-explainers-vox-map)) |
 
 **A. Free story film, no key** (run from the folder you cloned into)
 1. `$FK new fox --brief film-kit/examples/brief.md`

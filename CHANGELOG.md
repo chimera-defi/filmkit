@@ -3,7 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
-- README rewritten: short, pictures, three paths, links to the films and benches; it now also allows landing by a PR merged with `--merge`.
+- README rewritten: short, contents line under the title, pictures, three paths (path C time measured), links to the films and benches; it now also allows landing by a PR merged with `--merge`.
 - Gate scores moved to `docs/SCORES.md`.
 - vox-map: long captions wrap onto two strips instead of shrinking.
 - STORY.md notes from a second cold run: sample story, `natural_earth` adds to `land`, title card corner, a small-region zoom example.
