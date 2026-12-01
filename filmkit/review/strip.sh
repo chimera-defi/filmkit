@@ -7,8 +7,6 @@ IN=$1; T0=$2; T1=$3; FPS=$4; OUT=$5; COLS=${6:-6}; W=${7:-480}
 N=$(awk -v a="$T0" -v b="$T1" -v f="$FPS" 'BEGIN{n=int((b-a)*f+0.5); if(n<1)n=1; print n}')
 ROWS=$(( (N + COLS - 1) / COLS ))
 DUR=$(awk -v a="$T0" -v b="$T1" 'BEGIN{print b-a}')
-# a static ffmpeg may have no default font: name one when fontconfig can find it
-FONT=$(fc-match -f '%{file}' sans 2>/dev/null || true); FF=${FONT:+:fontfile=$FONT}
 ffmpeg -nostdin -y -loglevel error -ss "$T0" -t "$DUR" -i "$IN" \
- -vf "fps=$FPS,scale=$W:-2,drawtext=text='%{pts\:hms\:$T0}':x=6:y=6:fontsize=18:fontcolor=white$FF:box=1:boxcolor=black@0.6,tile=${COLS}x${ROWS}" \
+ -vf "fps=$FPS,scale=$W:-2,drawtext=text='%{pts\:hms\:$T0}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=${COLS}x${ROWS}" \
  -frames:v 1 -q:v 4 "$OUT"
