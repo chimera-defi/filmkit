@@ -9,14 +9,16 @@ code that draws all five shots (`FK.shot` per scene). `s2.js` to `s5.js` are one
 `make` does not regenerate them over `s1.js`.
 
 ```bash
-FK=/abs/path/to/film-kit/bin/filmkit
-cp -r examples/firefly /tmp/firefly && cd /tmp
+KIT=/abs/path/to/film-kit; FK=$KIT/bin/filmkit
+cp -r "$KIT/examples/firefly" "${TMPDIR:-/tmp}/firefly" && cd "${TMPDIR:-/tmp}"
 $FK make firefly --only plan       # cause-and-effect lint: no warnings
 $FK blocking firefly               # 0 errors, 0 warnings
 $FK make firefly --only sheet      # review/sheet.jpg (included here)
-FILMKIT_HOME=/abs/path/to/film-kit bash firefly/render.sh   # 720 frames, 1920x1080
+FILMKIT_HOME=$KIT bash firefly/render.sh   # 720 frames, 1920x1080
 $FK make firefly --only audio && $FK make firefly --only review && $FK make firefly --only report
 ```
+
+`--only review` reports `pops` FAIL on this film; that is the known rough spot below.
 
 Review on the original run: frames, duration, black frames, continuity, spend ($0) and loudness (-17.4 LUFS) PASS.
 Known rough spots, left in on purpose as a first-run baseline:

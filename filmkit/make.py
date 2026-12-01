@@ -392,7 +392,7 @@ def init_from_brief(film, brief):
     ok, message = s_plan(film, load_plan(film), None)
     if not ok:
         import shlex
-        sys.exit(f"{message} Edit {film / 'plan.json'}, then run `$FK make {shlex.quote(str(film))} --only plan` to finish here.")
+        sys.exit(f"{message} Edit {film / 'plan.json'}, then run `filmkit make {shlex.quote(str(film))} --only plan` (bin/filmkit in the kit) to finish here.")
     print(message)
 
 def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
