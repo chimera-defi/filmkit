@@ -1,4 +1,4 @@
-# Run from this folder after gen.py and the seg4 render (README). Assemble the showcase: normalise clips to 1080x1350@30, code seams, cold open, credits, captions, music, x-reach encode.
+# Run from this folder after gen.py and the seg4 render (README). Assemble the showcase: normalise clips to 1080x1350@24, code seams, cold open, credits, captions, music, x-reach encode.
 import json, os, subprocess, sys, pathlib, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from filmkit.cut import music

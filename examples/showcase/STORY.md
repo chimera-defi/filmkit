@@ -32,5 +32,5 @@ laughs, kneels, and sets it on the water among the others (release); they sit to
 Tried and not used: veo3.1-fast for 5a-5c (returned 16:9, cropping lost the fox), Hailuo for 1b (duplicated lanterns).
 
 Captions: style name at each style's first frame, 54 px, light strip, out of the bottom 150 px. No dialogue, no speech.
-Sound: code-made music bed (filmkit.cut.music) with a section per style; a whoosh per seam, a soft lake bed at the end; -16 LUFS.
+Sound: code-made music bed (filmkit.cut.music) with a section per style; a whoosh per seam, a soft lake bed at the end; -15 LUFS.
 Frame 0: the five-style split (x-reach: sells "multi-style" fastest).
