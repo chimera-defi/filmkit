@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- docs/LESSONS.md: two gate lessons from cut 18 (large packs go unread; one name per render).
 
 Study of agentiquette.dev (ideas only, [note](docs/notes/agentiquette.md)): `FK.rig.follow` (linked parts follow one driver with a share, a lag, a dead zone and a cap; test in `tests/rig_port.test.js`); director brief rules for one feeling per beat and restraint; marked-still feedback recipe in `filmkit/review/README.md`.
 
