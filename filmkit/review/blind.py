@@ -4,6 +4,7 @@ spec: {"cuts": {name: {"video","beats": {beat:[t0,t1]},"cuts":[t,...]}}, "tiles"
  "reference": {"video","fps"}}. Writes dir/<reviewer>/<label>_<beat>.jpg, _film.jpg, _cuts.jpg, ref.jpg, README.txt; the
 label->cut mapping goes only to dir/KEY.json. No times are drawn on tiles. Jpgs are written with metadata stripped."""
 import sys, json, argparse, os, random, subprocess, tempfile, math
+from fractions import Fraction
 import numpy as np
 from PIL import Image
 from filmkit.review.same import probe, frame
@@ -17,8 +18,8 @@ def tile(video, t0, t1, cfg, out):
        "-frames:v", "1", "-map_metadata", "-1", out)
 
 def pairs(video, times, w, out):
-    fps = float(eval(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                              "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip()))
+    fps = float(Fraction(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                              "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip().rstrip(",")))
     p = 1 / fps
     # ffmpeg -ss gives the first frame at or after the time asked: t - 1.5 p is the last frame of the old shot,
     # t - p / 2
