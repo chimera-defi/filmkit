@@ -32,7 +32,7 @@ class PortHelpers(unittest.TestCase):
         r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip().rstrip(",")
         self.assertEqual(int(n), 108)
 
     def test_every_helper_draws(self):

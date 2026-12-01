@@ -63,7 +63,7 @@ class Scaffold(unittest.TestCase):
         run(str(self.d / "render.sh")); run(str(self.d / "audio/make.sh")); run(str(self.d / "review/strip.sh"))
         n = subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries",
                                      "stream=nb_read_frames,width,height", "-of", "csv=p=0", self.d / "out/film.mp4"])
-        self.assertEqual(n.decode().strip(), "1280,720,60")
+        self.assertEqual(n.decode().strip().rstrip(","), "1280,720,60")
         self.assertGreater((self.d / "out/track.wav").stat().st_size, 100000)
         st = ImageStat.Stat(Image.open(self.d / "review/strip.jpg").convert("L"))
         self.assertGreater(st.mean[0], 40); self.assertGreater(st.stddev[0], 10)
