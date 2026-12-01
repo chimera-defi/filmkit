@@ -65,6 +65,9 @@ Encode:
 What it is, in three layers:
 - Object: one bird (or the bike) crosses each cut, so the cut is cause and effect. Ticket, stamp, bird, cyclist,
   bell, then the boy's smile at dusk. Every prop that moves is paid off later.
+- Cause and effect: a held object stays in the character's hands until a beat puts it down, and an event gets a
+  character's reaction in that shot or the next. `filmkit make --only plan` warns on all of these: docs/DIRECTOR_BRIEF.md,
+  "Cause and effect".
 - Storyline: the girl outside and the boy inside the train alternate five times, each cut handing the same
   object across.
 - Light: the palette shifts once about every 8 s, between shots and never inside one: midday cyan, pink

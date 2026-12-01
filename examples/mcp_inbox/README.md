@@ -2,7 +2,7 @@
 
 A small MCP server for the ChatGPT image route (`recipes/chatgpt-images.md`). It runs on your own machine:
 
-- `file_upload(name, data_base64)`: ChatGPT saves a PNG, JPEG or WebP image into `INBOX_DIR` (the kit's `CHATGPT_INBOX`).
+- `file_import(file, expected_sha256)`: ChatGPT attaches the image it made as a file parameter (the tool is tagged `openai/fileParams`), so the server receives `{download_url, file_id, file_name}` and downloads the PNG, JPEG or WebP into `INBOX_DIR` (the kit's `CHATGPT_INBOX`). The image never passes through the model as text.
 - `file_export_read(name, offset)`: ChatGPT reads a reference file from `OUTBOX_DIR` (the kit's `CHATGPT_OUTBOX`) in 48 KiB base64 chunks, with `size`, `sha256` and `complete`. The sha256 is hashed on demand; the `.sha-cache` sidecar the kit writes is ignored.
 - `file_list()`: the files in the outbox.
 
@@ -16,7 +16,7 @@ INBOX_DIR=$HOME/chatgpt-inbox OUTBOX_DIR=$HOME/chatgpt-outbox PORT=8765 PUBLIC_H
   uv run --with "mcp<2" server.py
 ```
 
-Optional: `MAX_MB` (default 20), `HOST` (default 127.0.0.1). The local endpoint is `http://127.0.0.1:8765/mcp`.
+Optional: `MAX_MB` (default 20), `HOST` (default 127.0.0.1), `FILE_HOSTS` (the hosts ChatGPT serves files from; default `oaiusercontent.com,oaisdmntprcentralus.blob.core.windows.net`; widen it if a download is refused with "download host not allowed"). The local endpoint is `http://127.0.0.1:8765/mcp`.
 `PUBLIC_HOST` is the public name your tunnel or proxy serves (see below). Without it the SDK's DNS-rebinding check answers `421 Invalid Host header` to any other Host.
 
 ## Expose over HTTPS
@@ -31,6 +31,6 @@ Settings, Connectors, Advanced, turn on Developer mode, then create a connector:
 
 - `MCP_TOKEN` is required, checked in constant time, and never logged. Treat it like a password.
 - Bind to loopback and put TLS in front; do not expose the plain port.
-- Uploads are capped by `MAX_MB` (an oversized request is refused with 413 before its body is read), must be PNG, JPEG or WebP (checked by magic bytes), are written atomically and never overwrite (a `-1`, `-2` suffix is added).
+- Downloads go only to HTTPS on port 443 at `FILE_HOSTS`, with no redirects, so the tool cannot be pointed at your own network. They are capped by `MAX_MB`, must be PNG, JPEG or WebP (checked by magic bytes), match `expected_sha256` when given, are written atomically and never overwrite (a `-1`, `-2` suffix is added). A request that declares more than 64 KiB is refused before its body is read. Proxy variables are ignored, and a download has 60 s in all.
 - The server touches one inbox folder and reads only files directly inside the outbox folder.
-- On the first fetch ChatGPT may ask "Allow file materialization?". Only the account owner can click Allow; the kit never does.
+- The first time ChatGPT attaches a file to the connector it asks "Allow file materialization?". Only the account owner can click Allow; the kit never does.
