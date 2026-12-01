@@ -7,23 +7,33 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - uses: actions/setup-node@v4
+      - uses: astral-sh/setup-uv@v6
         with:
-          node-version: "20"
+          enable-cache: true
+          cache-dependency-glob: ".github/workflows/tests.yml"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      # static ffmpeg, cached by the action; no apt-get update
+      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - uses: actions/cache@v4
+        id: pw
+        with:
+          path: ${{ runner.temp }}/pw
+          key: playwright-1.65.1
       - name: Tools
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          python -m pip install -q pillow numpy requests pytest
-          mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --silent playwright
+          uv pip install --system pillow numpy requests pytest pytest-xdist
+          [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || bun add --cwd "$RUNNER_TEMP/pw" playwright@1.65.1 --silent
           echo "PW=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Python tests (offline)
-        run: python -m pytest -q tests/
+        run: python -m pytest -q -n auto tests/
       - name: Node tests
         run: node --test tests/*.test.js

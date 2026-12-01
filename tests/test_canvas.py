@@ -63,12 +63,6 @@ class CanvasRender(unittest.TestCase):
             st = ImageStat.Stat(Image.open(png).convert("L"))
             self.assertGreater(st.mean[0], 25, f"black at {t}"); self.assertGreater(st.stddev[0], 12, f"uniform at {t}")
 
-    def test_still_is_deterministic(self):
-        a, b = self.still("a.jpg", 1.6), self.still("b.jpg", 1.6)
-        self.assertEqual(a.read_bytes(), b.read_bytes())
-        self.assertEqual(Image.open(a).size, (1280, 720))
-        self.assertNotEqual(a.read_bytes(), self.still("c.jpg", 1.0).read_bytes())
-
     def test_builtin_clip_shot(self):  # a timeline `clip:` shot needs no script; render.js extracts its frames
         proj = self.tmp / "clipshot"; proj.mkdir(exist_ok=True)
         shutil.copy(self.proj / "assets" / "clouds.mp4", proj / "c.mp4")

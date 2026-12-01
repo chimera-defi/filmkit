@@ -282,6 +282,7 @@ class Plan(unittest.TestCase):
 
 class Gen(unittest.TestCase):
     class Prov:
+        sync = True                                       # _wait skips its poll-interval sleep
         def submit_image(self, *a): return "t"
         submit_video = submit_image
         def poll(self, t): return "done", "http://x/y", 0.01
