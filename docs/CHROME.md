@@ -34,6 +34,8 @@ your own, with your sign-ins. That is why the rules below are strict.
   Tab ids from another session are stale.
 - **Close every tab you opened before your turn ends**: on success, on failure and on a stop. Then check with
   `tabs_context_mcp`. Never leave tabs for the person to close.
+  A worker that times out is killed before it can close tabs or print `CHAT`/`PROJECT`: check the tab group and the
+  account's recent chats or projects yourself after a timeout.
 - **Clean up what you made.** A new ChatGPT chat or a new Flow project stays in the account. The workers print
   `CHAT <url>` and `PROJECT <url>` for each one they start: delete those when the batch is done, unless you were told
   to keep them. Reuse one with `--chat URL` or `--project URL` instead of starting more. Delete delivered copies you
