@@ -4,7 +4,7 @@ Writes a 2x2 sheet (the character sheet, then the clip at each time) and prints 
 Score each frame against the sheet (a person or a vision reviewer, not this script): each feature 2 = same,
 1 = changed but still the same character, 0 = different or missing; out of frame scores 2 and is noted.
 "Held" = 12 or more of 14 with no 0. Report per clip: lowest frame score and the feature that moved."""
-import argparse, subprocess, sys
+import argparse, pathlib, subprocess, sys
 
 FEATURES = ("hair: shape and colour", "face: jaw, nose, eye style", "glasses or other face feature",
             "top: garment, colour, collar", "bottom and shoes", "proportions: head to body, build",
@@ -27,8 +27,14 @@ def main(argv=None):
     p.add_argument("sheet"); p.add_argument("clip"); p.add_argument("out"); p.add_argument("--times", default="1,4,7")
     a = p.parse_args(argv)
     times = [float(x) for x in a.times.split(",")]
+    if len(times) != 3: sys.exit("--times needs three times, e.g. 1,4,7")
+    d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a.clip], capture_output=True, text=True)
+    try: dur = float(d.stdout.strip().rstrip(","))
+    except ValueError: sys.exit(f"cannot read the clip's length: {d.stderr.strip()[-200:]}")
+    times = [min(t, max(0.0, dur - 0.1)) for t in times]   # a 6 s clip: 7 s becomes 5.9 s, not an empty frame
     r = subprocess.run(sheet_cmd(a.sheet, a.clip, a.out, times), capture_output=True, text=True)
     if r.returncode: sys.exit(r.stderr.strip()[-300:])
+    if not pathlib.Path(a.out).is_file(): sys.exit(f"ffmpeg wrote no {a.out}")
     print(f"{a.out}: sheet | {' | '.join(f'{t:g} s' for t in times)}")
     for i, f in enumerate(FEATURES, 1): print(f"{i}. {f}: _ _ _")
     print("held = 12+ of 14 per frame with no 0; also note extra fingers or limbs, on-screen text, speech")

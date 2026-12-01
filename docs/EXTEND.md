@@ -12,7 +12,7 @@
 | a judge for best-of-k | any command | any | `FILMKIT_JUDGE`: JSON in on stdin, JSON out |
 | a shader material | a GLSL study | one file | `filmkit glsl add FILM <study>`, `FK.glsl` |
 | a shot | a canvas script | one file | `shots/<id>.js`, `FK.*` (docs/CANVAS.md) |
-| a skill for agents | `skills/<name>/SKILL.md` | under 150 lines | frontmatter `name` and `description` |
+| a skill for agents | `skills/<name>/SKILL.md` | about 150 lines | frontmatter `name` and `description` |
 
 ## An image or video API
 ```python
@@ -29,17 +29,24 @@ class Acme(Provider):
         if r.status_code >= 400: raise Refused(f"HTTP {r.status_code}")   # Refused = provably not charged
         return r.json()["id"]
     def submit_video(self, model, prompt, image, seconds): raise NotImplementedError
-    def poll(self, task_id):            # -> (state, result_url or None, cost or None)
-        d = requests.get(f"{self.base}/tasks/{task_id}", headers=self.h, timeout=60).json()
-        return ("done", d["url"], d.get("cost")) if d["status"] == "done" else (d["status"], None, None)
+    def poll(self, task_id):            # -> (state, result_url or None, cost or None); state is exactly one of
+        d = requests.get(f"{self.base}/tasks/{task_id}", headers=self.h, timeout=60).json()   # "pending", "done", "failed"
+        if d["status"] == "done": return "done", d["url"], d.get("cost")
+        return ("failed" if d["status"] in ("failed", "error", "cancelled") else "pending"), None, None
 ```
-`GEN_PROVIDER=my_provider:Acme python3 -m filmkit make FILM`. The kit keeps the spend cap, the cost log, the
+`GEN_PROVIDER=my_provider:Acme python3 -m filmkit make FILM`.
+
+- `poll` returns exactly `"pending"`, `"done"` or `"failed"`. Any other state ends the wait, so a "running" passed
+  through would fail the job and a re-run would pay again.
+- `model` is a name from `models.json` that the router picked (for example `gpt-image-2`). Set `default_image =
+  "<your model id>"` on the class to send your own model instead, or map the router's names inside `submit_image`. The kit keeps the spend cap, the cost log, the
 in-flight marker (a re-run never pays twice), and `make` keeps its stale-art check. Shipped providers to copy: `ApiMart` in
 `filmkit/gen/gen.py`, `Gemini` in `filmkit/gen/google.py`.
 
 ## A model the router can pick
-Add a row to `filmkit/gen/models.json` with `model`, `quality` (your bench score, 1-5), `cost_per_clip` or `cost`, and
-`seconds`/`durations` for video. `route.table("video")` shows where it lands. Score it on your own frames first:
+Add a row to `filmkit/gen/models.json` with `model`, `quality` (your bench score, 1-5), `cost`, `unit` (for example
+`"per image"` or `"per second"`) and `secs` (seconds one call takes); for video also `cost_per_clip`, `seconds` and
+`durations`. The router reads all of them. `route.table("video")` shows where it lands. Score it on your own frames first:
 an unmeasured model gets `"quality": null` and is never routed to.
 
 ## A look
