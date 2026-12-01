@@ -122,6 +122,13 @@ class Plan(unittest.TestCase):
             self.assertTrue(all((d / x).is_file() and not x.startswith("/") for x in c["frames"]))
             self.assertNotIn("s2_subj_raw", [x[0] for x in FakeGen.calls]); self.assertIn("gait_walk_sheet", [x[0] for x in FakeGen.calls])
 
+    def test_only_keys_reads_plan_edits_before_paying(self):   # cold run 5: a plan error showed only after keys had paid
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", FakeGen):
+            d = film(tmp); P = json.loads((d / "plan.json").read_text()); P["shots"][0]["in"] = "wipe"
+            (d / "plan.json").write_text(json.dumps(P)); FakeGen.calls.clear(); out = io.StringIO()
+            with redirect_stdout(out): rc = make.main([str(d), "--only", "keys"])
+            self.assertEqual(rc, 1); self.assertIn("[plan] FAIL", out.getvalue()); self.assertEqual(FakeGen.calls, [])
+
     def test_gait_detection_and_plan_checks(self):
         def sh(beat):
             return make.parse_brief(f"character: a small girl\n- Wide: a valley\n- {beat}\n")["shots"][1]["subject"]
@@ -418,7 +425,7 @@ class Gen(unittest.TestCase):
         self.assertIn("up the meadow path towards the pine tree", sh[1]["plate"])
         self.assertEqual(sh[1]["subject"]["prompt"].split("pose: ")[1], "runs"); self.assertEqual(sh[6]["subject"]["prompt"].split("pose: ")[1], "standing")
 
-    def _review(self, shots, tl_in, fl, light, jl=0.9):
+    def _review(self, shots, tl_in, fl, light, jl=0.9, fps=6):
         tl = {"shots": [{"id": i, "start": k * 2.0, "end": k * 2.0 + 2, "in": {"type": t}} for k, (i, t) in enumerate(tl_in)]}
         st = lambda *a: {"luma": 0.3, "sat": 0.3, "a": 0, "b": 0, "black": 0, "white": 0}
         jump = iter([{**st(), "luma": 0.9}] * 9); segs = [st(), {**st(), "luma": jl}, st(), st()]
@@ -427,10 +434,17 @@ class Gen(unittest.TestCase):
              mock.patch.object(make.pops, "analyse", return_value={"flags": fl}), mock.patch.object(make.continuity, "seg_stats", side_effect=segs[:len(tl_in)]), \
              mock.patch.object(make, "spend", return_value=(0, 0)), mock.patch.object(make, "W"):
             r.return_value.returncode = 0; r.return_value.stderr = ""
-            p = {"fps": 6, "seconds": 2.0, "caps": {"total": 1, "video": 1}, "shots": shots}
+            p = {"fps": fps, "seconds": 2.0, "caps": {"total": 1, "video": 1}, "shots": shots}
             f = pathlib.Path(tmp); (f / "out").mkdir(); (f / "out/film.mp4").write_text("")
             out = make.s_review(f, p, argparse.Namespace(ref=None))[1]
         return out
+    def test_review_clip_moves_from_its_second_frame(self):   # cold run 5: frames 2-3 after a cut into a clip were flagged
+        sh = lambda i, **k: {"id": i, "light": "day", "subject": {"motion": "breathe"}, **k}
+        cuts = [("s1", "cut"), ("s2", "cut")]
+        self.assertIn("pops PASS", self._review([sh("s1"), sh("s2", clip={"prompt": "x"})], cuts, [{"shot": "s2", "t": 2.067}], "day", jl=0.3, fps=30))
+        walk = {"id": "s2", "light": "day", "subject": {"motion": "walk"}}
+        self.assertIn("pops FAIL", self._review([sh("s1"), walk], cuts, [{"shot": "s2", "t": 2.067}], "day", jl=0.3, fps=30))
+
     def test_review_gait_pops_and_planned_light(self):
         sh = lambda i, lt, m: {"id": i, "light": lt, "subject": {"motion": m}}
         out = self._review([sh("s1", "day", "walk"), sh("s2", "day", "breathe")], [("s1", "cut"), ("s2", "cut")], [{"shot": "s1", "t": 1.0}], "day")

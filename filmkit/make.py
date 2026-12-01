@@ -434,7 +434,7 @@ def check_plan(p):
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
     cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
-    if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}")
+    if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
 def build_timeline(p):
@@ -716,8 +716,9 @@ def s_review(f, p, o):
     tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
-    t0 = {s["id"]: s["start"] for s in tl["shots"]}
-    ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + .25) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
+    t0 = {s["id"]: s["start"] for s in tl["shots"]}   # a video clip moves from its 2nd frame (cold run 5: 2-3 frames after two cuts); a gait shot gets .25 s
+    late = {s["id"]: (1.5 / fps if s.get("clip") else .25) for s in p["shots"]}
+    ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
                 + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
     st = [continuity.seg_stats(str(film), s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
@@ -787,6 +788,8 @@ def main(argv=None):
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
         stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
+    if not o.dry and "plan" not in stages and {"keys", "clips", "sheet", "render"} & set(stages):
+        stages.insert(0, "plan"); print("make: running plan first (free) so plan.json edits and lint errors count", flush=True)
     if not (f / "plan.json").exists(): sys.exit(f"{f}/plan.json missing: python3 -m filmkit new NAME --brief brief.md")
     need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
     need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []
