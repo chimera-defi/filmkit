@@ -1,0 +1,35 @@
+# film-reach: sources and test log
+
+Read this when you need to check a rule's source, or when you log a test result.
+
+## Sources (all read 2026-12-01)
+| Grade | Claim | Source |
+|---|---|---|
+| code | Action weights: reply 5.0, copy-link share 20.0, quote 5.0, like 0.708, repost 1.0, share 2.118, click 0.274, open link 0.2, dwell 0.05, not dwelled -0.02, report -234. Video-specific weights are 0.0 | xai-org/x-algorithm HEAD 52d4598, `home-mixer/params/param.rs` (last sync 2026-11-24) |
+| code | Small-author boost: an original post (not a reply or repost) under 2 h old and under 200 impressions, author at or under 50,000 followers; it can be lifted to one slot (index 15). Only one is lifted per feed load, and only among posts already fetched for that viewer. Whether cold retrieval reaches strangers is not shown | `home-mixer/scorers/author_cold_start.rs` |
+| code | Video carousel keeps only aspect ratio < 1.0; off by default | `home-mixer/util/video_carousel.rs` |
+| code | No link penalty; open-link weight 0.2; `has_url` is a feature sent to a model whose use of it is not published | `home-mixer/models/content_features.rs`, `param.rs` |
+| code | Mute -58.8, block -31.2 (predicted, per viewer) | `param.rs` |
+| code | Out-of-network posts are multiplied by a factor below 1 (value not published); branches of one conversation are collapsed | README "Out-of-Network Discount"; `home-mixer/filters/dedup_conversation_filter.rs` |
+| code | Mutual-follow reply boost 15.0 | `home-mixer/scorers/value_model.rs` |
+| X | "Posts with video get 5x the reach and engagement, and 36% of all impressions now go to video" | @XCreators, 2026-11-20, status 2123886385828684073 |
+| X | "short videos play best vertical"; Fill, Fade or Stack when uploading | @XCreators, 2026-11-20, status 2123886393302888917 |
+| X | Thumbnail is "the first thing people see"; on-screen text works "at a glance" | @XCreators, 2026-11-20, statuses 2123886395911745683 and 2123886390685683987 |
+| X | AI video of a real armed conflict without disclosure loses creator revenue sharing for 90 days | Nikita Bier, 2026-03-03, status 2028873177028555201 |
+| third-party | Native upload limit 140 s without Premium | several third-party pages; X's Help Center returned HTTP 403 and a bot check |
+| opinion | Four rounds with the Grok CLI (a separate spawn, no chat memory), plus two notes from the account owner's own Grok chat in X | transcripts kept by the skill's author; not shipped |
+| third-party | Grok cited, not read by us: Nikita Bier 2025-10-19 (links not deboosted, just less engaged), 2026-01-10 (no crypto switch; spammy behaviour is the issue), 2025-12-21 (mention spam patched); Elon Musk 2026-11-29 (iOS dwell double-count fixed, cutting "video slop") | Grok round 4 transcript (not shipped) |
+| folklore | Link only in a reply; post at 9am; reply to everyone for an hour; tag big accounts; a new account gets a boost | no source found; the code shows no such term |
+
+## Test log
+| Date (UTC) | Account | Change tested | n | Result | Verdict |
+|---|---|---|---|---|---|
+| 2026-11-20 to 11-30 | one account, 1,409 followers, an unrelated topic (finance) | none (baseline): native 16:9, posted 23:30–02:10 UTC. The three map films opened on a blank map; the painted film did not. Mixed: 1 Spanish video, 3 quote posts, 1 link card | 5 | views 754, 73, 184, 40 (link card) and 264 (painted film); 2 likes in total. Map films read at 13–16 h old | baseline median 184 (provisional; re-read 2026-12-02 before the first new post) |
+| planned, judge 2026-12-07 | same | "4:5 recut" judged as one change: 4:5, cold open on the strongest frame, large captions. Same hour. Parts posted standalone (the baseline mixed quotes, so post shape also differs; noted) | 3 | | rule: median at least 920 (5x 184) and above 754 |
+
+## Skill checks (v1)
+- Baseline without the skill (Sonnet builder, 60 s map satire task): sensible checklist, but no evidence grades, "no link in the post" folklore, several changes in one test week, and no audience check.
+- With the skill, two runs (plain task; time pressure plus a friend's folklore plan): both graded claims, kept one change per test, checked the audience, and rejected link-in-reply, tagging and a new account. One run still put the link in a reply; the post wording was tightened.
+- Independent review: Fable, "ready with fixes"; fixes applied (grades, one-change bundle, the 754 floor, labels wording, a recut script beside the skill; FilmKit ships the skill without that script).
+- After the fixes, run C (a cooking account, a 16:9 cat film, and a friend's "9am, link in reply, tag @pixar" plan): link in the post, one named change, audience flagged as the next suspect, and all three folklore moves rejected with graded reasons.
+- Not yet installed in a harness skills folder or the agent-skills manifest; FilmKit adds the pointer.

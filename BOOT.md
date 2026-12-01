@@ -7,6 +7,7 @@ Load in this order:
 1. `QUICKSTART.md`, then the style you are using (`docs/styles/<style>/`; for map films start with `vox-map/EXTRAS.md`).
 2. `skills/cinematic-grammar/SKILL.md` before you plan shots; `skills/code-animation/SKILL.md` before you build motion.
 3. `docs/DIRECTOR_BRIEF.md` for budgets and the finish line, and `docs/LESSONS.md` for mistakes already paid for.
+4. `skills/film-reach/SKILL.md` at the storyboard (frame 0, shape, captions) and again before upload, when the film is going to X. It is v1 and unmeasured.
 
 ## Taste (what people like in these films)
 - **One spine, said in a line.** A film is one joke or one idea that escalates. Write the spine before the beats, and cut
