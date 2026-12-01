@@ -1,5 +1,6 @@
 """The kit names no film, cut number or host path outside CHANGELOG.md (this file holds the patterns, so it is skipped).
-The one exception: README rows that link to a page made with the kit (`| [name](https://<site>/research/<slug>/) | text |`)."""
+The one exception: in README rows that link to a page made with the kit (`| [name](https://<site>/research/<slug>/) | text |`),
+the link, its name and "Ghibli-style" are allowed; the rest of the row is still scanned."""
 import pathlib, re, subprocess, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -17,7 +18,7 @@ class TestGeneric(unittest.TestCase):
             try: text = (ROOT / f).read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError): continue
             for n, line in enumerate(text.split("\n"), 1):
-                if f == "README.md" and SHOWCASE.match(line.strip()): continue
+                if f == "README.md" and SHOWCASE.match(line.strip()): line = re.sub(r"\[(?:[^\]]*ghibli[^\]]*)\]|https://chimericlabs\.xyz/research/[a-z0-9-]+/|(?i:\bghibli-style\b)", "", line, flags=re.I)
                 if BANNED.search(line): hits.append(f"{f}:{n}: {line.strip()[:100]}")
         self.assertEqual(hits, [], "film-specific text:\n" + "\n".join(hits))
 

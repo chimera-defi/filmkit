@@ -126,7 +126,7 @@
           const sheet = E.some(e => e.type === 'sheet' && e.at >= beats[b] && e.at < (beats[b + 1] || 1e9)); // the whole beat, so the strip does not jump mid-sentence
           if (n) {
             const all = ws.map(w => w.w), y = H - (sheet ? q.sheet_up : q.bottom * kk), sz = q.size * kk;
-            g.save(); g.font = `${sz}px "${fonts.type}"`; const long = g.measureText(all.join(' ')).width > XT.fit * sw * 1.2; g.restore();
+            g.save(); g.font = `${sz}px "${fonts.type}"`; g.letterSpacing = kk + 'px'; const long = g.measureText(all.join(' ')).width > XT.fit * sw * 1.2; g.restore();
             if (!long) strip(g, all.join(' '), all.slice(0, n).join(' '), W / 2, y, sz, C.sheet, b + 50);
             else { // a long sentence wraps onto two strips instead of shrinking to fit one
               let k = 1; const half = all.join(' ').length / 2; while (k < all.length - 1 && all.slice(0, k + 1).join(' ').length <= half) k++;

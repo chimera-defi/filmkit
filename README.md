@@ -1,8 +1,12 @@
 # film-kit
 
 **Make short animated films in code: a hand-painted story film from a ten-line brief, or a map-and-collage explainer from a
-script.** Image models paint keyframes, code moves the camera and the characters, a video model is used only where a shot
-needs real motion, and the kit renders, adds sound and checks the result. One agent, a few turns, under a dollar of generation (map films: $0).
+script.**
+
+- Image models paint the keyframes. Code moves the camera and the characters.
+- A video model is used only where a shot needs real motion.
+- The kit renders, adds sound and checks the result.
+- One agent, a few turns, under a dollar of generation. Map films cost $0.
 
 ```bash
 git clone https://github.com/chimera-defi/film-kit.git && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
@@ -15,11 +19,7 @@ $0.28 of image and video generation, one render.
 
 ![A map explainer made by a fresh agent from the repo alone: two island kingdoms, a trade route, captions, code-made music, $0](docs/img/vox_cold.jpg)
 
-*A map explainer*: 13 s, made by a fresh agent from the repo alone, with no paid calls.
-
-**Contents:** [Films and pages made with it](#films-and-pages-made-with-it) · [Pick a path](#pick-a-path) ·
-[Map explainers](#map-explainers-vox-map) · [How it works](#how-it-works) · [What else is in the box](#what-else-is-in-the-box) ·
-[Docs map](#docs-map) · [Working on the kit](#working-on-the-kit)
+*A map explainer*: 15 s, made by a fresh agent from the repo alone, with no paid calls.
 
 **Agents:** load [`BOOT.md`](BOOT.md) (Iris, the kit's director persona) before making a film.
 
@@ -34,16 +34,20 @@ $0.28 of image and video generation, one render.
 
 ## Pick a path
 
-You need Python 3.10+ (Pillow, numpy, requests), ffmpeg, Node 18+ with Playwright, and Chrome or Chromium. No install:
-`bin/filmkit` runs from any folder. Set `FK=$PWD/film-kit/bin/filmkit` after the clone.
+You need:
+- Python 3.10+ with Pillow, numpy and requests
+- ffmpeg
+- Node 18+ with Playwright, and Chrome or Chromium
+
+No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
 
 | path | cost | time | you get |
 |---|---|---|---|
-| **A. Free story film** | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
+| **A. Free story film** (no key) | $0 | a few minutes | a 22 s film from the example brief, drawn with placeholder art |
 | **B. Real story film** | about $0.20 for the example brief | 10-20 min | the same brief with painted keyframes, sound and a review |
 | **C. Map explainer** | $0 | about 5 min | a map-and-collage film from a script, with captions and music ([below](#map-explainers-vox-map)) |
 
-**A. Free story film** (run from the folder you cloned into)
+**A. Free story film, no key** (run from the folder you cloned into)
 1. `$FK new fox --brief film-kit/examples/brief.md`
 2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot).
 3. `FILMKIT_HOME=$PWD/film-kit bash fox/render.sh` renders 660 frames. The film is `fox/out/film.mp4`.
@@ -69,9 +73,10 @@ script. All drawn in code, so it costs nothing.
 5. `PYTHONPATH=$PWD/film-kit python3 -m filmkit.cut.music strait --mux` adds a code-made music bed under the effects:
    `strait/out/final.mp4`.
 
-More: [extras and film hooks](docs/styles/vox-map/EXTRAS.md) (captions, credits, end card, your own pieces),
-[translations that keep the timing](docs/styles/vox-map/EXTRAS.md), [notes on the source brief](docs/styles/vox-map/NOTES.md).
-Map outlines come from Natural Earth 1:110m and are approximate, so cite your facts in the film's folder.
+More:
+- [EXTRAS.md](docs/styles/vox-map/EXTRAS.md): captions, credits, end card, your own pieces, and the same film in another language with the same timing.
+- [NOTES.md](docs/styles/vox-map/NOTES.md): notes on the source brief.
+- Map outlines come from Natural Earth 1:110m and are approximate, so cite your facts in the film's folder.
 
 ## How it works
 
@@ -133,6 +138,7 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
+| [skills/](skills/) | two agent skills: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus, depth, colour). Link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
 
 ## Working on the kit
@@ -140,8 +146,5 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 1. Build in your own `git worktree`.
 2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
 3. Land with a visible merge (`git merge --no-ff`, or a PR merged with `--merge`) and add a line to [CHANGELOG.md](CHANGELOG.md).
-
-Two agent skills ship in `skills/`: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus,
-depth, colour). Link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) so agents find the kit.
 
 MIT licence ([LICENSE](LICENSE)).
