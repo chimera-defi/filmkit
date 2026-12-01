@@ -29,7 +29,7 @@ disagrees.
 1. **Frame 0 is the poster.** Open on the strongest picture: a character, a conflict, a
    big card, with any title already complete. An empty map, a title typing on, black or a fade
    gives a scroller nothing. X calls the thumbnail "the first thing people see". [X; observed:
-   all three of our Neon video posts opened on a near-blank map, and none passed 754 views or 1 like, n = 3]
+   all three of our map-film posts opened on a near-blank map, and none passed 754 views or 1 like, n = 3]
 2. **The first seconds say who is against whom.** The model scores each viewer's predicted
    dwell and has a small negative weight for "not dwelled" (-0.02). The code gives no
    threshold in seconds, so "2 s" is a working rule. [code for the weights; opinion for the timing]
