@@ -17,8 +17,8 @@ Read this when you need to check a rule's source, or when you log a test result.
 | X | Thumbnail is "the first thing people see"; on-screen text works "at a glance" | @XCreators, 2026-11-20, statuses 2123886395911745683 and 2123886390685683987 |
 | X | AI video of a real armed conflict without disclosure loses creator revenue sharing for 90 days | Nikita Bier, 2026-03-03, status 2028873177028555201 |
 | third-party | Native upload limit 140 s without Premium | several third-party pages; X's Help Center returned HTTP 403 and a bot check |
-| opinion | Four rounds with the Grok CLI (a separate spawn, no chat memory), plus two notes from the account owner's own Grok chat in X | transcripts kept with the work folder, not in this skill |
-| third-party | Grok cited, not read by us: Nikita Bier 2025-10-19 (links not deboosted, just less engaged), 2026-01-10 (no crypto switch; spammy behaviour is the issue), 2025-12-21 (mention spam patched); Elon Musk 2026-11-29 (iOS dwell double-count fixed, cutting "video slop") | `grok/r4.txt` |
+| opinion | Four rounds with the Grok CLI (a separate spawn, no chat memory), plus two notes from the account owner's own Grok chat in X | transcripts kept by the skill's author; not shipped |
+| third-party | Grok cited, not read by us: Nikita Bier 2025-10-19 (links not deboosted, just less engaged), 2026-01-10 (no crypto switch; spammy behaviour is the issue), 2025-12-21 (mention spam patched); Elon Musk 2026-11-29 (iOS dwell double-count fixed, cutting "video slop") | Grok round 4 transcript (not shipped) |
 | folklore | Link only in a reply; post at 9am; reply to everyone for an hour; tag big accounts; a new account gets a boost | no source found; the code shows no such term |
 
 ## Test log
@@ -30,6 +30,6 @@ Read this when you need to check a rule's source, or when you log a test result.
 ## Skill checks (v1)
 - Baseline without the skill (Sonnet builder, 60 s map satire task): sensible checklist, but no evidence grades, "no link in the post" folklore, several changes in one test week, and no audience check.
 - With the skill, two runs (plain task; time pressure plus a friend's folklore plan): both graded claims, kept one change per test, checked the audience, and rejected link-in-reply, tagging and a new account. One run still put the link in a reply; the post wording was tightened.
-- Independent review: Fable, "ready with fixes"; fixes applied (grades, one-change bundle, the 754 floor, labels wording, script beside the skill).
+- Independent review: Fable, "ready with fixes"; fixes applied (grades, one-change bundle, the 754 floor, labels wording, a recut script beside the skill; FilmKit ships the skill without that script).
 - After the fixes, run C (a cooking account, a 16:9 cat film, and a friend's "9am, link in reply, tag @pixar" plan): link in the post, one named change, audience flagged as the next suspect, and all three folklore moves rejected with graded reasons.
 - Not yet installed in a harness skills folder or the agent-skills manifest; FilmKit adds the pointer.

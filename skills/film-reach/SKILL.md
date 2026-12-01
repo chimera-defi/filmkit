@@ -57,7 +57,7 @@ disagrees.
   [observed: the one link-card post got 40 views, n = 1]
 - Check frame 0, the cut out of the cold open and a few captions by eye, on the final file.
 - To recut an existing 16:9 film to 4:5: render it again at 1080x1350 from the same plan
-  (`w` and `h` in the timeline), or crop the centre of the master
+  (`"w": 1080, "h": 1350` in `timeline.json`), or crop the centre of the master
   (`ffmpeg -i in.mp4 -vf "scale=-2:1350,crop=1080:1350" out.mp4`) and check that nothing
   important falls outside the crop. Put the cold-open frame first and burn captions in after the crop. [tool: none ships yet]
 
