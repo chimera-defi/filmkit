@@ -1,6 +1,6 @@
 """Generic file connector for the ChatGPT image route: file_import (ChatGPT -> INBOX_DIR), file_export_read and file_list (OUTBOX_DIR -> ChatGPT).
 Run: INBOX_DIR=... OUTBOX_DIR=... MCP_TOKEN=... uv run --with "mcp<2" server.py   (see README.md; tested with mcp 1.30)"""
-import base64, hashlib, hmac, os, pathlib, re, urllib.parse, urllib.request
+import asyncio, base64, hashlib, hmac, os, pathlib, re, time, urllib.parse, urllib.request
 
 CHUNK = 49152                                   # 48 KiB, what filmkit/gen/chatgpt.py expects
 
@@ -26,8 +26,13 @@ def fetch(url, hosts, max_bytes):
     if u.scheme != "https" or u.port not in (None, 443) or u.username or u.password:
         raise ValueError("download_url must be HTTPS on port 443 without credentials")
     if not any(host == h or host.endswith("." + h) for h in hosts): raise ValueError("download host not allowed")
-    with urllib.request.build_opener(NoRedirect).open(url, timeout=60) as r:
-        data = r.read(max_bytes + 1)
+    end, data = time.monotonic() + 60, b""                    # one deadline for the whole download, not per read
+    with urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({})).open(url, timeout=20) as r:
+        while len(data) <= max_bytes:
+            if time.monotonic() > end: raise ValueError("download too slow")
+            b = r.read(1 << 16)
+            if not b: break
+            data += b
     if len(data) > max_bytes: raise ValueError("file too large")
     return data
 
@@ -83,15 +88,15 @@ def listing(outbox):
 def build(inbox, outbox, max_mb=20, public_host="", hosts=FILE_HOSTS):
     from mcp.server.fastmcp import FastMCP
     from mcp.server.transport_security import TransportSecuritySettings
-    hosts, origins = ["127.0.0.1:*", "localhost:*"], ["http://127.0.0.1:*", "http://localhost:*"]
-    if public_host: hosts.append(public_host); origins.append("https://" + public_host)
+    allowed, origins = ["127.0.0.1:*", "localhost:*"], ["http://127.0.0.1:*", "http://localhost:*"]
+    if public_host: allowed.append(public_host); origins.append("https://" + public_host)
     m = FastMCP("file-connector", stateless_http=True, json_response=True,
-                transport_security=TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins))
+                transport_security=TransportSecuritySettings(allowed_hosts=allowed, allowed_origins=origins))
     @m.tool(meta={"openai/fileParams": ["file"]})   # ChatGPT hands the file over as {download_url, file_id, file_name}
-    def file_import(file: dict, expected_sha256: str = "") -> dict:
+    async def file_import(file: dict, expected_sha256: str = "") -> dict:
         """Save the attached PNG/JPEG/WebP image into the inbox under a sanitized name; never overwrites.
         Pass the sha256 you computed in your sandbox as expected_sha256."""
-        data = fetch(str(file.get("download_url", "")), hosts, int(max_mb * 1024 * 1024))
+        data = await asyncio.to_thread(fetch, str(file.get("download_url", "")), hosts, int(max_mb * 1024 * 1024))
         return save(inbox, file.get("file_name") or file.get("file_id") or "image", data, expected_sha256)
     @m.tool()
     def file_export_read(name: str, offset: int = 0) -> dict:
@@ -103,7 +108,7 @@ def build(inbox, outbox, max_mb=20, public_host="", hosts=FILE_HOSTS):
         return listing(outbox)
     return m
 
-def guard(app, token, max_bytes):
+def guard(app, token):
     async def reply(send, status, text):
         await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"text/plain")]})
         await send({"type": "http.response.body", "body": text})
@@ -112,7 +117,9 @@ def guard(app, token, max_bytes):
             h = dict(scope["headers"])
             if not hmac.compare_digest(h.get(b"authorization", b"").decode().encode(), f"Bearer {token}".encode()):
                 return await reply(send, 401, b"unauthorized")
-            if int(h.get(b"content-length", b"0") or 0) > 65536:   # tool calls are small; the image itself is downloaded
+            try: n = int(h.get(b"content-length", b"0") or 0)
+            except ValueError: n = 1 << 30
+            if n > 65536:                                      # tool calls are small; the image itself is downloaded
                 return await reply(send, 413, b"too large")
         await app(scope, receive, send)
     return run
@@ -125,4 +132,4 @@ if __name__ == "__main__":
     cap = int(float(e.get("MAX_MB", "20")) * 1024 * 1024)
     hosts = tuple(h.strip() for h in e.get("FILE_HOSTS", ",".join(FILE_HOSTS)).split(",") if h.strip())
     m = build(e["INBOX_DIR"], e.get("OUTBOX_DIR", e["INBOX_DIR"] + "-outbox"), cap / 1048576, e.get("PUBLIC_HOST", ""), hosts)
-    uvicorn.run(guard(m.streamable_http_app(), token, cap), host=e.get("HOST", "127.0.0.1"), port=int(e.get("PORT", "8765")), log_level="warning")
+    uvicorn.run(guard(m.streamable_http_app(), token), host=e.get("HOST", "127.0.0.1"), port=int(e.get("PORT", "8765")), log_level="warning")
