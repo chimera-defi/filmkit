@@ -29,8 +29,8 @@ An object you introduce has a state and must come into play later; characters an
 `filmkit make --only plan` warns (never fails) when:
 - **Setup and payoff:** a prop or a held, carried or ridden object appears and no later shot names it again ("plants X; no later shot brings it back").
 - **State:** a beat ends an object (flies or drifts away, is lost, breaks, burns, is eaten, sinks) and a later shot names it again with no return or change word (returns, comes back, found, caught, eaten, rebuilt, pieces).
-- **Permanence:** not checked. The plan records no field that says two shots share a place, so keep a shown object in frame by hand until a beat removes it.
-- **Reaction:** a beat has an event (breaks, falls, is lost or found, eaten, burns, storm, gift, catches, wins, saves) and no character reacts (gasps, cries, laughs, smiles, looks up, reaches, hugs, sighs) in that shot or the next. Skipped when the film declares no characters.
+- **Permanence:** a character holds an object and, in the next shot of that character, neither the beat nor the cut-out prompt names it, with no beat that puts it down, gives it away or loses it. Each keyframe is drawn from its own beat, so an unnamed object vanishes. Objects in the set (not held) are not checked: keep them in frame by hand until a beat removes them.
+- **Reaction:** a beat has an event (breaks, falls off or down, is lost, found or eaten, burns, storm, gift, catches, wins, saves, and similar) and no character reacts (gasps, cries, laughs, smiles, looks up, reaches, hugs, sighs) in that shot or the next. Skipped when the film declares no characters.
 Fix the brief, or set `lint_ok: "reason"` on the shot. List every plant and payoff time in PROPS.md.
 
 ## 3. Do this first, in order

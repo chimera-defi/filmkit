@@ -46,15 +46,15 @@ def lint(p):
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
-    warn += payoff(p) + reaction(p)
+    warn += payoff(p) + permanence(p) + reaction(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
 
 
-# Setup and payoff (docs/DIRECTOR_BRIEF.md "Setup and payoff"): an object that is introduced comes back, and keeps its state. Warnings only.
-_HELD = re.compile(r"(?i)\b(?:holds?|holding|carr(?:ies|y|ying)|rides?|riding|clutch(?:es|ing)?|grips?|gripping)\s+((?:[a-z-]+\s+){0,2}?)([a-z]+)(?=\s*(?:[,.;:()]|$|\b(?:in|on|at|over|across|toward|towards|into|from|to|and|as|while|with|above|beside|near|under)\b))")
+# Setup and payoff (docs/DIRECTOR_BRIEF.md "Cause and effect"): an object that is introduced comes back, and keeps its state. Warnings only.
+_HELD = re.compile(r"(?i)\b(?:holds?|holding|carr(?:ies|y|ying)|rides?|riding|clutch(?:es|ing)?|grips?|gripping)\s+((?:[a-z-]+\s+){0,2}?)([a-z]+)(?=\s*(?:[,.;:()]|$|\b(?:in|on|at|over|across|toward|towards|into|from|to|and|as|while|with|above|beside|near|under|by|high|up|tight)\b))")
 _DET = set("a an the her his their its my this that small tiny big large old new glowing little".split())
-_NOT = set("hand hands arm arms head hair face eyes eye up it them him her breath".split())
+_NOT = set("hand hands arm arms head hair face eyes eye up it them him her breath still steady tight close back silent gaze pose position on".split())
 _GONE = re.compile(r"(?i)\b(?:fl(?:y|ies|ew|ying)|float(?:s|ed|ing)?|drift(?:s|ed|ing)?|blow(?:s|n|ing)?)\s+(?:away|off)\b|\b(?:(?:is|are|gets?|got)\s+(?:lost|eaten|gone)|breaks?|broke|burns?|burned|burnt|sinks?|sank)\b")
 _BACK = re.compile(r"(?i)\b(?:returns?|returned|comes?\s+back|came\s+back|found|lands?|landed|caught|eaten|rebuilt|rebuilds?|mended|repaired|pieces|ashes|wreck(?:age)?|remains)\b")
 def _word(n): return rf"(?i)\b{re.escape(n)}(?:s|es)?\b"
@@ -75,7 +75,7 @@ def payoff(p):
         for m in _HELD.finditer(asserted(s.get("beat"))):
             if m[2].lower() not in _DET: names.append(m[2])
         for n in names:
-            n = n.lower(); n = n[:-1] if n.endswith("s") and not n.endswith("ss") else n
+            n = n.lower(); n = n[:-1] if n.endswith("s") and not n.endswith("ss") and len(n) > 4 else n
             if len(n) >= 3 and n not in _NOT and n not in _DET and n not in ch: objs.setdefault(n, k)
     out = []
     for n, k in objs.items():
@@ -89,9 +89,25 @@ def payoff(p):
                 out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
     return out
 
-# Cause and effect with feeling: an event needs a character reaction in the same shot or the next. (Object permanence, "gone without a beat", is not
-# checked: every plate prompt repeats the first beat's place, so no field says whether two shots share a place.)
-_EVENT = re.compile(r"(?i)\b(?:breaks?|shatters?|(?<!night )(?<!rain )(?<!snow )(?<!dusk )falls?|(?:is|gets?|got)\s+(?:lost|eaten|found)|eats?|burns?|storm|gift|catches|wins?|saves?|rescues?)\b")
+# Permanence: each shot's cut-out is drawn from its own beat, so an object a character holds that the next beat of the same
+# character does not name drops out of the keyframe. Warn unless a beat puts it down, gives it away or loses it.
+_PUT = re.compile(r"(?i)\b(?:puts?|sets?|lays?|placed?s?)\s+(?:\w+\s+){0,3}?down\b|\b(?:drops?|dropped|gives?|gave|hands?\s+over|lets?\s+go|leaves?|left|pockets?|hangs?|throws?|threw|tosses?|loses?|lost)\b")
+def permanence(p):
+    """Warnings: a held object missing from the next shot of the same character, with no beat that puts it away."""
+    ss, out = [s for s in p["shots"] if isinstance(s, dict)], []
+    for a, b in zip(ss, ss[1:]):
+        if not (a.get("subject") and b.get("subject")): continue
+        ca, cb = ((x["subject"].get("char") or "the character") for x in (a, b))
+        if ca != cb or a.get("lint_ok") or b.get("lint_ok") or _PUT.search(asserted(a.get("beat"))) or _PUT.search(_stext(b)): continue
+        drawn = _stext(b) + " " + str(b["subject"].get("prompt") or "")   # the next cut-out is drawn from these words
+        for m in _HELD.finditer(asserted(a.get("beat"))):
+            n = m[2].lower()
+            if len(n) >= 3 and n not in _DET and n not in _NOT and not re.search(_word(n), drawn):
+                out.append(f'{b["id"]}: {ca} held "{n}" in {a["id"]} and this beat does not name it (name it so the keyframe keeps it, or show it put down)')
+    return out
+
+# Cause and effect with feeling: an event needs a character reaction in the same shot or the next.
+_EVENT = re.compile(r"(?i)\b(?:breaks?|shatters?|(?<!night )(?<!rain )(?<!snow )(?<!dusk )(?<!darkness )(?:falls?|fell)\s+(?:off|down|into|over|from|out)|(?:is|gets?|got)\s+(?:lost|eaten|found)|burns?|storm|gift|catches|wins?|saves?|rescues?)\b")
 _REACT = re.compile(r"(?i)\b(?:gasps?|cr(?:y|ies|ying)|laugh(?:s|ing)?|smil(?:es?|ing)|startl(?:es?|ed)|flinch(?:es)?|cheers?|frowns?|looks?\s+up|reach(?:es)?|runs?\s+to|hugs?|sighs?|grins?|stares?|freezes?|jumps?|shouts?|claps?|squints?|winces?|trembles?|turns?\s+(?:to|toward|towards)|delight|joy|fear|worr(?:y|ied)|relie(?:f|ved)|surpris(?:e|ed))\b")
 def reaction(p):
     """Warnings: an event in a beat with no character reaction in the same shot or the next. Skipped when no characters are declared."""

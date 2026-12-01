@@ -97,6 +97,30 @@ class Reaction(unittest.TestCase):
     def test_quiet_cases(self):
         self.assertEqual(self.rx("night falls over the valley", "she walks"), [])
         self.assertEqual(self.rx("no storm, the girl walks", "she walks"), [])
+        self.assertEqual(self.rx("leaves fall around her", "she eats an apple", "she walks"), [])
         self.assertEqual(self.rx("the lantern breaks", "a hill", lint_ok="deliberate"), [])
+
+class Permanence(unittest.TestCase):
+    def pm(self, *beats): 
+        p = story(*beats)
+        for s in p["shots"]: s["subject"] = {"char": "girl", "prompt": "a girl"}
+        return [w for w in lint(p)[1] if "does not name it" in w]
+
+    def test_held_object_vanishes(self):
+        w = self.pm("the girl holds a lantern by the gate", "the girl walks into the woods")
+        self.assertEqual(len(w), 1); self.assertIn('s2: girl held "lantern" in s1', w[0])
+
+    def test_named_or_put_down(self):
+        self.assertEqual(self.pm("the girl holds a lantern by the gate", "she lifts the lantern high"), [])
+        self.assertEqual(self.pm("the girl holds a lantern, then puts it down", "the girl walks on"), [])
+        self.assertEqual(self.pm("the girl holds still, watching", "the girl walks on"), [])
+        p = story("the girl holds a lantern by the gate", "the girl walks into the woods")
+        for s in p["shots"]: s["subject"] = {"prompt": "a girl holding a paper lantern"}
+        self.assertEqual([w for w in lint(p)[1] if "does not name it" in w], [])   # the cut-out prompt keeps it
+
+    def test_other_character_next(self):
+        p = story("the girl holds a lantern by the gate", "a fox runs")
+        p["shots"][0]["subject"] = {"char": "girl", "prompt": "a girl"}; p["shots"][1]["subject"] = {"char": "fox", "prompt": "a fox"}
+        self.assertEqual([w for w in lint(p)[1] if "does not name it" in w], [])
 
 if __name__ == "__main__": unittest.main()
