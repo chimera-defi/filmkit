@@ -1,5 +1,5 @@
 """The file connector sample's helpers (no network, no mcp install needed)."""
-import base64, hashlib, json, pathlib, sys, tempfile, unittest
+import base64, hashlib, os, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "examples" / "mcp_inbox"))
 import server as s
@@ -37,8 +37,7 @@ class TestInbox(unittest.TestCase):
             self.assertEqual(r["size"], len(data))
             if r["complete"]: break
         self.assertEqual(got, data); self.assertEqual(r["sha256"], hashlib.sha256(data).hexdigest())
-        side = json.loads((self.outbox / ".sha-cache" / "ref.jpg.json").read_text())
-        self.assertEqual((side["sha256"], side["size"]), (r["sha256"], len(data)))
+        self.assertFalse((self.outbox / ".sha-cache").exists())
         self.assertEqual(s.listing(self.outbox), [{"name": "ref.jpg", "size": len(data)}])
 
     def test_read_confined_to_outbox(self):
@@ -46,6 +45,20 @@ class TestInbox(unittest.TestCase):
         for n in ("../secret.txt", "/etc/passwd", ".sha-cache", "missing.jpg", str(self.d / "secret.txt")):
             with self.assertRaises(ValueError): s.read(self.outbox, n)
         with self.assertRaises(ValueError): s.read(self.outbox, "ok.jpg", 5)
+
+    def test_hidden_and_symlinks_refused(self):
+        (self.outbox / ".hid.jpg").write_bytes(b"1"); (self.d / "t.jpg").write_bytes(b"2"); (self.outbox / "ok.jpg").write_bytes(b"3")
+        os.symlink(self.d / "t.jpg", self.outbox / "link.jpg")
+        for n in (".hid.jpg", "link.jpg"):
+            with self.assertRaises(ValueError): s.read(self.outbox, n)
+        self.assertEqual([f["name"] for f in s.listing(self.outbox)], ["ok.jpg"])
+
+    def test_temp_file_removed_on_failure(self):
+        real, s.os.link = s.os.link, lambda *a: (_ for _ in ()).throw(OSError("boom"))
+        try:
+            with self.assertRaises(OSError): s.save(self.inbox, "a.png", b64(PNG), 10**6)
+        finally: s.os.link = real
+        self.assertEqual(list(self.inbox.iterdir()), [])
 
 
 if __name__ == "__main__":
