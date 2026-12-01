@@ -40,11 +40,18 @@ versions. The strict scorer said FAIL (3 of 4 criteria for only 1 of 3 counted j
 the maintainer set: no judge ranks it below the hidden twin of the previous cut, and at full size it is not below that
 cut. No judge did.
 
-Two judge traps from these rounds:
+Judge traps from these rounds:
 - Haiku as a sheet judge tends to call versions identical. Check with a pixel diff before trusting a tie (on three
   sheets the new-vs-old difference was 1.5 to 3.5, against 0.9 to 1.3 between the old cut and its twin).
 - Judges spot a twin made of identical files. Re-encode it, and for a hard control also crop, shift colour and offset
   time (rule: git history).
+- Big packs can go unread. In the cut 18 gate (2026-12-01; 75 images per judge), Opus read them all, but Haiku's image
+  reads hit a request limit after 48 and it gave no scores. Sonnet chose to stop at 28, so its scores are partial. Keep
+  a pack well under 48 images (40 is a guess from this one gate), ask each judge to say how many it read, and count a
+  judge with no score sheet as not passing, as `score_gate` and the cut 18 scorer both do.
+- Name one render per cut. Two different renders were both called "cut 18" (one on the page, a later one with new
+  takes), so later sessions could not tell which one a verdict was about. Give every render its own name and
+  record its commit and hash.
 
 ## Cold starts: a fresh agent with only the kit
 
