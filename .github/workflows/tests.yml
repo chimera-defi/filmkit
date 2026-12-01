@@ -30,6 +30,7 @@ jobs:
       - name: Tools
         run: |
           uv pip install --system pillow numpy requests pytest pytest-xdist
+          mkdir -p "$RUNNER_TEMP/pw"
           [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || bun add --cwd "$RUNNER_TEMP/pw" playwright@1.65.1 --silent
           echo "PW=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
