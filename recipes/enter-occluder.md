@@ -11,13 +11,13 @@ tunnel. A reviewer catches it at once. The steps below fix it at $0, with no new
    - Key the opening's pixels by what they are. A lit interior is warm and saturated; a dark one has low value.
      Stone, wood and foliage are not.
    - Flood-fill from a seed inside the mouth, then fill holes (lamps, specks) and close with a 5 px square.
-   - Drop any column where the region does not rise above the jamb foot. This removes the lit floor that leaks
+   - Drop any column where the region does not rise above the jamb foot (where the opening's side wall meets the ground). This removes the lit floor that leaks
      out along the deck.
    - Write an alpha matte (`open.png`).
    - Also write an "over" image: the plate's own pixels, with alpha set to everything that must stay in front of
      the prop. That is the stone ring (pale, unsaturated pixels within about 18 px of the opening) and near
      foliage keyed by hue.
-   - This is about 50 lines of numpy + scipy in the film's own `tools/`.
+   - The kit has no script for this; it is about 50 lines of numpy + scipy you write for your plate.
    - Check the matte as an overlay at 2-3x out to the plate edge before using it. Hue keys catch hedges behind the
      track too.
 2. **Put the prop on the plate's perspective, measured from the plate.**
@@ -26,8 +26,8 @@ tunnel. A reviewer catches it at once. The steps below fix it at $0, with no new
    - For a straight track through a pinhole, depth is linear in `z = 1 / (x - VX)`, where `VX` is the track's
      vanishing column.
    - Constant speed in `z` gives the true slow-down into the opening. Scale is proportional to `x - VX`.
-   - Painted plates disagree with themselves: pier spacing gave `VX` 324 and fence heights gave 567. Split the
-     difference and say so.
+   - Painted plates disagree with themselves: on one plate, pier spacing and fence heights put `VX` over 200 px
+     apart. Split the difference and say so.
    - Draw the side sprite as 4 px column strips. Each strip sits at its own depth and is placed by an affine
      transform: x from `z`, scale from the column, bottom on the car's wheel chord.
    - Each car's wheel line is the chord between its two bogies on the measured line (`FK.rail(...).yAt`), so cars
@@ -44,7 +44,7 @@ tunnel. A reviewer catches it at once. The steps below fix it at $0, with no new
    - Composite back to front: inside, outside, the "over" image (ring and near foliage), then any fence or railing
      key on top.
 4. **Choose the crossing column by rendering it.** Render a 6-frame sheet for each candidate plane column and pick
-   by eye. Time the crossing to the shot's cue: the nose crosses the plane at `tunnel_in`.
+   by eye. Time the crossing to the shot's cue: the nose crosses the plane on the beat where the prop should enter.
 5. **Accept on numbers, not on a glance.**
    - At the crossing, the prop's roof-to-wheel extent is inside the opening.
    - A real part of the prop is visible inside the opening for several consecutive frames.
@@ -59,12 +59,12 @@ tunnel. A reviewer catches it at once. The steps below fix it at $0, with no new
 6. **Strip review.** Render every frame for 2 s around the entry at full size, before and after, and keep both
    sheets.
 
-## What the blind gate showed
-The first film to use this did not ship. The full-size blind A/B found it better at the entry, but whole-film sheet
-judges could not tell it from the control. At sheet size, the train going into the mouth read as the train vanishing. Gate a local
-fix with sheets dense on its moment.
+## Lessons from blind review
+- Gate a local fix with sheets dense on its moment. A full-size blind A/B found this recipe better at the entry, but
+  whole-film sheet judges could not tell it from the control: at sheet size, a train going into the mouth reads as the
+  train vanishing.
 
-Round 2, with native-size crop sheets in the gate, still FAILED (Haiku and Sonnet scored it below the hidden twin):
+With native-size crop sheets, judges still scored the first attempt below the hidden twin. What they saw:
 - A darker remade mouth interior, pasted only through the segmented opening so nothing measured outside changes, was
   the one change a judge credited. Another judge read the same in-tunnel cars as "see-through shapes": cars inside a
   dark mouth must recede in perspective, not sit as a flat dark row.
