@@ -82,10 +82,12 @@ def payoff(p):
         later = [j for j in range(k + 1, len(ss)) if re.search(_word(n), _stext(ss[j]))]
         if k < len(ss) - 1 and not later:
             out.append(f'{ss[k]["id"]}: plants "{n}"; no later shot brings it back (pay it off, show its new state, or cut it)')
-        gone = next((j for j in range(k, len(ss)) if not ss[j].get("lint_ok") and re.search(_word(n) + r"[^.;]{0,40}?" + _GONE.pattern[4:], asserted(ss[j].get("beat")))), None)
+        gone = next((j for j in range(k, len(ss)) if not ss[j].get("lint_ok") and re.search(_word(n) + r"[^.;]{0,40}?(?:" + _GONE.pattern[4:] + ")", asserted(ss[j].get("beat")))), None)
         if gone is None: continue
         for j in later:
-            if j > gone and not ss[j].get("lint_ok") and not (_BACK.search(_stext(ss[j])) or _GONE.search(_stext(ss[j]))):
+            if j <= gone or ss[j].get("lint_ok"): continue
+            if _BACK.search(_stext(ss[j])): break                    # it came back: later shots may show it again
+            if not _GONE.search(_stext(ss[j])):
                 out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
     return out
 
@@ -95,14 +97,17 @@ _PUT = re.compile(r"(?i)\b(?:puts?|sets?|lays?|placed?s?)\s+(?:\w+\s+){0,3}?down
 def permanence(p):
     """Warnings: a held object missing from the next shot of the same character, with no beat that puts it away."""
     ss, out = [s for s in p["shots"] if isinstance(s, dict)], []
-    for a, b in zip(ss, ss[1:]):
-        if not (a.get("subject") and b.get("subject")): continue
-        ca, cb = ((x["subject"].get("char") or "the character") for x in (a, b))
-        if ca != cb or a.get("lint_ok") or b.get("lint_ok") or _PUT.search(asserted(a.get("beat"))) or _PUT.search(_stext(b)): continue
+    who = lambda x: x["subject"].get("char") or "the character"
+    for i, a in enumerate(ss):
+        if not a.get("subject"): continue
+        ca = who(a); k = next((k for k in range(i + 1, len(ss)) if ss[k].get("subject") and who(ss[k]) == ca), None)
+        if k is None: continue
+        b, between = ss[k], " ".join(_stext(x) for x in ss[i + 1:k])
+        if a.get("lint_ok") or b.get("lint_ok") or _PUT.search(asserted(a.get("beat"))) or _PUT.search(_stext(b)): continue
         drawn = _stext(b) + " " + str(b["subject"].get("prompt") or "")   # the next cut-out is drawn from these words
         for m in _HELD.finditer(asserted(a.get("beat"))):
             n = m[2].lower()
-            if len(n) >= 3 and n not in _DET and n not in _NOT and not re.search(_word(n), drawn):
+            if len(n) >= 3 and n not in _DET and n not in _NOT and not re.search(_word(n), drawn) and not re.search(_word(n), between):
                 out.append(f'{b["id"]}: {ca} held "{n}" in {a["id"]} and this beat does not name it (name it so the keyframe keeps it, or show it put down)')
     return out
 

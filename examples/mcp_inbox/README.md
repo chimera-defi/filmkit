@@ -31,6 +31,6 @@ Settings, Connectors, Advanced, turn on Developer mode, then create a connector:
 
 - `MCP_TOKEN` is required, checked in constant time, and never logged. Treat it like a password.
 - Bind to loopback and put TLS in front; do not expose the plain port.
-- Downloads go only to HTTPS on port 443 at `FILE_HOSTS`, with no redirects, so the tool cannot be pointed at your own network. They are capped by `MAX_MB`, must be PNG, JPEG or WebP (checked by magic bytes), match `expected_sha256` when given, are written atomically and never overwrite (a `-1`, `-2` suffix is added). A request that declares more than 64 KiB is refused before its body is read. Proxy variables are ignored, and a download has 60 s in all.
+- Downloads go only to HTTPS on port 443 at `FILE_HOSTS`, with no redirects, so the tool cannot be pointed at your own network. They are capped by `MAX_MB`, must be PNG, JPEG or WebP (checked by magic bytes), match `expected_sha256` when given, are written atomically and never overwrite (a `-1`, `-2` suffix is added). A request that declares more than 64 KiB is refused before its body is read. Proxy variables are ignored, and a download has 60 s in all (a stalled read can add up to its 20 s timeout).
 - The server touches one inbox folder and reads only files directly inside the outbox folder.
 - The first time ChatGPT attaches a file to the connector it asks "Allow file materialization?". Only the account owner can click Allow; the kit never does.

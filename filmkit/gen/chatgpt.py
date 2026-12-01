@@ -145,7 +145,7 @@ def main(argv=None):
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     for m in re.finditer(r"^(STOP .*|FAIL .*|CHAT .*)$", log, re.M): print(m[1])
     files = [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f))) for d, _, fs in os.walk(INBOX) for f in fs
-             if f.endswith(".png") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
+             if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
     got = assign(sent, files)
     for q in reqs:
         n = q["name"]

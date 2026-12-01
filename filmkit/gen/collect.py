@@ -17,7 +17,7 @@ def verdict(path):
     return clear, half, ("PASS" if clear > 0.4 and half < 0.03 else "HAZE")
 
 def inbox_pngs(inbox, t0=0):
-    files = glob.glob(os.path.join(inbox, "*.png")) + glob.glob(os.path.join(inbox, "*", "*.png"))
+    files = [f for e in ("png", "jpg", "jpeg", "webp") for f in glob.glob(os.path.join(inbox, "*." + e)) + glob.glob(os.path.join(inbox, "*", "*." + e))]
     return sorted((f for f in files if os.path.getmtime(f) >= t0), key=os.path.getmtime)
 
 def main(argv=None):
@@ -38,8 +38,10 @@ def main(argv=None):
     if not src: sys.exit("no inbox PNG after --since")
     os.makedirs(a.out, exist_ok=True)
     dst = os.path.abspath(os.path.join(a.out, a.name))
-    if os.path.abspath(src) != dst: shutil.copy2(src, dst)
     from PIL import Image
+    if os.path.abspath(src) != dst:
+        if open(src, "rb").read(8) == b"\x89PNG\r\n\x1a\n": shutil.copy2(src, dst)
+        else: Image.open(src).save(dst, "PNG")        # the connector may deliver JPEG or WebP; outputs are always PNG
     im = Image.open(dst); clear, half, v = verdict(dst)
     print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
     if a.preview:

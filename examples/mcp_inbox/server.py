@@ -26,7 +26,7 @@ def fetch(url, hosts, max_bytes):
     if u.scheme != "https" or u.port not in (None, 443) or u.username or u.password:
         raise ValueError("download_url must be HTTPS on port 443 without credentials")
     if not any(host == h or host.endswith("." + h) for h in hosts): raise ValueError("download host not allowed")
-    end, data = time.monotonic() + 60, b""                    # one deadline for the whole download, not per read
+    end, data = time.monotonic() + 60, b""                    # one deadline for the whole download (a stalled read can add up to its 20 s timeout)
     with urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({})).open(url, timeout=20) as r:
         while len(data) <= max_bytes:
             if time.monotonic() > end: raise ValueError("download too slow")

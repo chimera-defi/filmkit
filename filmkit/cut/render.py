@@ -15,7 +15,7 @@ def render(tl_path, out, workdir=None):
     parts = []
     for s in t["shots"]:
         n = round((s["end"] - s["start"]) * fps); part = wd / f"{s['id']}.mp4"
-        enc = ["-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
+        enc = ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
         if s.get("draw"):
             raise SystemExit(f"shot {s['id']}: draw shots need the canvas renderer (filmkit/canvas/render.sh)")
         if s.get("clip"):

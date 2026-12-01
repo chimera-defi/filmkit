@@ -112,3 +112,14 @@ class SnapEmptyClip(unittest.TestCase):
         p = {"shots": [{"id": "s1", "seconds": 4, "clip": {}}]}
         self.assertFalse(make.snap_clips(p))
         self.assertEqual(p["shots"][0]["clip"], {})
+
+
+def test_lint_review_probes():
+    """Destruction must name the object, a return clears it, and permanence checks the same character's next shot."""
+    from filmkit import lint
+    mk = lambda bs: {"shots": [{"id": f"s{i}", "beat": b, "subject": {"char": c}} for i, (c, b) in enumerate(bs)]}
+    assert lint.payoff(mk([("girl", "girl holds a lantern by the door."), ("girl", "a twig breaks."), ("girl", "girl holds the lantern.")])) == []
+    assert lint.payoff(mk([("girl", "girl holds a lantern."), ("girl", "the lantern flies away."), ("girl", "the lantern returns."),
+                           ("girl", "girl holds the lantern.")])) == []
+    assert lint.payoff(mk([("girl", "girl holds a lantern."), ("girl", "the lantern flies away."), ("girl", "girl holds the lantern.")]))
+    assert lint.permanence(mk([("girl", "girl holds a lantern."), ("fox", "fox runs."), ("girl", "girl walks home.")]))
