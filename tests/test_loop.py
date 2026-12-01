@@ -355,7 +355,7 @@ class TestLoop(unittest.TestCase):
         prompt = loop.reader_prompt("keys", ["/tmp/art/s1_plate.png", "/tmp/art/s2_cast.png"], cl)
         self.assertIn("*_plate.png", prompt)
         self.assertIn("*_cast.png", prompt)
-        self.assertIn("*_subj.png / *_fg.png", prompt)
+        self.assertIn("*_subj.png / *_mid.png / *_fg.png", prompt)
         self.assertIn("Do not flag *_cast.png", prompt)
 
     def test_agy_reader_and_gate_reviewers(self):

@@ -67,7 +67,7 @@ def reader_prompt(stage, images, checklist, extra=""):
         "\nAsset types (judge each file strictly by its role):\n"
         "- *_plate.png: full-scene background plate with NO characters and without the shot's cut-out subject; its must_show items belong in it.\n"
         "- *_cast.png: full-scene opaque clip keyframe WITH the character in the scene (NEVER expect a transparent cutout for *_cast.png).\n"
-        "- *_subj.png / *_fg.png / prop cutouts (*_<name>.png named in a shot's `prop` line): keyed cutouts (subject sprite, foreground framing element or other character), shown on flat grey: the grey is the transparent area, so never flag the grey or transparency.\n"
+        "- *_subj.png / *_mid.png / *_fg.png / prop cutouts (*_<name>.png named in a shot's `prop` line): keyed cutouts (subject sprite, mid-ground or foreground framing element, or other character), shown on flat grey: the grey is the transparent area, so never flag the grey or transparency.\n"
     ) if stage == "keys" else ""
     return (f"Review stage '{stage}'. Inspect every image below using Read.\nImages:\n{imgs}\n{legend}{note}\nPer-shot checklist:\n{shots}\n\n"
             "Check beat, must_show, subject/costume, scale, time of day, occluder. Do not flag *_cast.png for having a background or not being a transparent cutout, nor for not yet showing its clip's action or outcome (a start frame). Set fixable=false only for kit limits. List only faults in issues, never what is right; name the file (e.g. s1_fg) in each issue.\n"

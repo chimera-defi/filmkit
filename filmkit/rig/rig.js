@@ -97,7 +97,7 @@
       g.restore();
     });
     g.restore();
-    if (o.form && FK.formOverlay) FK.formOverlay(g, k0, el, x, y, ax, ay, o, o.form);
+    if (o.form && FK.formOverlay && !parts.length) FK.formOverlay(g, k0, el, x, y, ax, ay, o, o.form);   // posed parts would leave the shade on the rest pose
   };
   // --- curves stepped on twos (o.fps, 12). nod: head angle in rad, a slow drift plus a quick nod every o.period s
   // (amp in deg, 2; negative = face down); flick: damped wiggle -1..1 at hashed times; crank: pedal phase in turns 0..1

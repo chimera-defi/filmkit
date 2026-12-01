@@ -28,7 +28,9 @@ test('rig.cut: honours shadow and form options', () => {
     FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks', shadow: { w: 80, h: 20, a: 0.4 }, form: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 } }, parts);
     assert.strictEqual(shadows.length, 1);
     assert.deepStrictEqual(shadows[0].slice(1), [50, 60, 80, 20, { a: 0.4 }]);
-    assert.strictEqual(forms.length, 1);
+    assert.strictEqual(forms.length, 0);   // posed parts: no form shade (it would sit on the rest pose)
+    FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks', form: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 } }, []);
+    assert.strictEqual(forms.length, 1);   // unposed sprite: the form shade is drawn
     FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks' }, parts);
     assert.strictEqual(shadows.length, 1); assert.strictEqual(forms.length, 1); // no shadow/form when omitted
   } finally { FK.shadow = origShadow; FK.formOverlay = origForm; }
