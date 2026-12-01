@@ -10,6 +10,8 @@ and what to do when a shot is wrong. For a tool by problem, see [INDEX.md](INDEX
 
 ```bash
 FK=path/to/film-kit/bin/filmkit      # runs from any folder, no install (or: pip install -e path/to/film-kit)
+KIT=path/to/film-kit                 # use an absolute path for both KIT and FK
+export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"  # for module commands below
 $FK doctor                           # Python modules, node, ffmpeg, Playwright, Chrome, key present or missing
 ```
 
@@ -38,12 +40,14 @@ avoid: 3D render, photo, text
 | you write | what it does |
 |---|---|
 | `title`, `seconds`, `style`, `character`, `size`, `fps`, `sound` | film settings |
-| `look: papercut` (or `ink-wash`, `storybook-gouache`; default `watercolour-anime`) | the whole look from one line: scene style, cut-out and gait prompts, grade and effects; presets live in `filmkit/styles/looks.json`, add your own there |
+| `look: papercut` (or `ink-wash`, `storybook-gouache`; default `watercolour-anime`) | sets generated art prompts, grade and effects; the free placeholder route ignores it; presets live in `filmkit/styles/looks.json` |
 | `palette:` | a colour script, added to every image prompt |
 | `avoid:` | a "must not look like" list, added to every image prompt |
 | `Wide:`, `Medium:` or `Close:` at the start of a beat | framing and subject size |
 | `(0:00-0:07)` right after the framing | the beat keeps this length; untimed beats share what is left of `seconds` |
 | `character: id = a boy in a red cap` (repeat the line) | several characters, each with its own sprite sheet; a beat that names one casts it, `(who: boy, girl)` sets the cast, a beat naming none has no figure; `(scale: .5)` or `small`/`tiny` sizes the figure against the plate |
+| `character: a boy in a red cap` | without `id =`, an id is made from the description |
+| setting words in a beat | keyed subject and prop prompts must not name a setting; put it in the plate prompt instead. The word list is `SETTING` in [filmkit/lint.py](filmkit/lint.py) |
 | `(clip: what moves)` at the end | one paid video clip for this shot |
 | `(act: lifts the lantern, hair moves)` | a clip of the character herself (from a keyframe that shows her; no sprite in that shot) |
 | a walk or run verb (`The girl walks left along the bridge`) | a gait: one pose sheet becomes a cycle |
@@ -61,7 +65,7 @@ while the camera pans. `left` right after the verb turns her round.
    - Every keyframe should look right at full size before you pay for video.
    - A gait sheet must show 8 whole poses, one per cell.
 3. **Sheet (free).** `$FK make myfilm --until sheet` (it skips the paid clips), then open `myfilm/review/sheet.jpg`.
-   The film renders before any art exists, with placeholder plates, so this works at once.
+   With your own brief, the free route draws placeholder plates only, not the story's characters or action. For a free story film, write `shots/*.js` with the canvas compositor; see [examples/code_only](examples/code_only) and [docs/CANVAS.md](docs/CANVAS.md). A worked free story film: [examples/firefly](examples/firefly).
 4. **Everything else.** `$FK make myfilm` runs clips (paid, minutes), render (capped), sound, review and `REPORT.md`.
    Run it in the background so a tool timeout does not kill it:
    ```bash
@@ -69,6 +73,8 @@ while the camera pans. `left` right after the verb turns her round.
    tail -f make.log
    ```
    A killed run resumes a paid clip from the task id saved in `art/*.inflight`.
+
+`--only X` runs one stage, `--until X` runs through X, and `--from X` starts at X. After a hand-drawn render, run `$FK make myfilm --only audio`, then `--only review` and `--only report` (each with `$FK make myfilm`) for free.
 
 Write the finish line before step 1: duration, look, and for example "three reviewers PASS on the same render".
 
@@ -81,7 +87,7 @@ Write the finish line before step 1: duration, look, and for example "three revi
 | an extra sprite (a lantern, a bird) | add it to the shot's `props` in `plan.json` |
 | shot files did not follow a plan edit | only files that still carry the marker follow the plan; `FK.auto({...})` is the helper that draws them |
 | a generated take has a one-frame pose swap, or moves on threes | `python3 -m filmkit.cut.seam take.mp4 fixed.mp4 --between 59 60` (chain pairs for threes; `--hard x,y,w,h` on eyes), then check with `filmkit.review.pops` |
-| art from an earlier film | `python3 -m filmkit import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors) |
+| art from an earlier film | `$FK import ../old/manifest.json myfilm ids...` (copies files, converts engine anchors) |
 | a scene needs a stronger camera, depth or focus | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) |
 
 Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit`; no path is baked in.
@@ -122,6 +128,6 @@ For a film you build shot by shot (the hand-built method: [recipes/method.md](re
    contact sheet, `--shot ID` for one shot alone, `--lock` to hold the camera still when judging small motion.
 
 Starting points:
-- `python3 -m filmkit new myfilm --seconds 8` (no brief) makes a one-shot procedural example: `bash myfilm/render.sh`.
+- `$FK new myfilm --seconds 8` (no brief) makes a one-shot procedural example: `bash myfilm/render.sh`.
 - `examples/code_only` shows what a shot can draw from code alone, layer by layer.
 - A hand-built 43.8 s film cost $1.09 in generation. Model prices and quality: [docs/DESIGN.md](docs/DESIGN.md#model-routing).

@@ -1,10 +1,12 @@
 # Director brief: make a short film with film-kit that beats the reference cut
 
+For a $0 solo run, use **Cause and effect** and the applicable planning and craft rules; skip paid generation and the multi-reviewer blind gate.
+
 You are the lead. You plan, brief builders, verify their work and decide. Quality is the objective; dollars and renders are a budget by tier.
 Run 1 (first one-shot attempt) and the two later failed cuts are the evidence behind every rule below. Read the kit docs first.
 
 ## 1. Finish line (quote the command and output for each)
-1. `make --dry`, `make --only plan` and `python -m filmkit blocking FILM` exit 0 before any paid call.
+1. `make --dry`, `make --only plan` and `$FK blocking FILM` exit 0 before any paid call (`FK` is the absolute path to `bin/filmkit`, as in QUICKSTART).
 2. A final 1080p mp4 at the brief's length with audio near -16 LUFS, frame-count check passing.
 3. Kit reviews (`filmkit.review.pops`, `continuity`, `cues`, `camcheck`) have no FAIL you cannot explain.
 4. Blind gate (`filmkit.review.blind`): three shuffled versions: your cut, the reference cut, and a hidden re-encode of the reference

@@ -388,7 +388,12 @@ def init_from_brief(film, brief):
     t = P(brief).read_text(); (film / "brief.md").write_text(t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
-    W(film / "plan.json", {"_doc": DOC, **plan}); print(s_plan(film, load_plan(film), None)[1])
+    W(film / "plan.json", {"_doc": DOC, **plan})
+    ok, message = s_plan(film, load_plan(film), None)
+    if not ok:
+        import shlex
+        sys.exit(f"{message} Edit {film / 'plan.json'}, then run `$FK make {shlex.quote(str(film))} --only plan` to finish here.")
+    print(message)
 
 def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
@@ -719,8 +724,8 @@ def s_review(f, p, o):
     t0 = {s["id"]: s["start"] for s in tl["shots"]}   # the cut step itself is pops' cut check; after it a video clip's motion is its own
     late = {s["id"]: (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
-    chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
-                + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
+    chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}; for code-drawn shots, ease the pose switch over a few frames" if ok else "")
+                + (f"; {len(fl) - len(ok)} in planned clip or gait motion or transitions" if len(fl) > len(ok) else "")))
     st = [continuity.seg_stats(str(film), s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
           for s in tl["shots"]]
     L = continuity.LIM
