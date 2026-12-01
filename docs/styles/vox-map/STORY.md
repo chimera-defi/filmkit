@@ -6,7 +6,7 @@ Opt-in extras (captions, label, credit, endcard, flip, film hooks) are also in [
 ## Commands
 ```
 PYTHONPATH=<kit> python3 -m filmkit.styles.vox_map.build FILM [--voice voice.wav]   # story_resolved.json, timeline.json, out/track.wav
-FILMKIT_HOME=<kit> bash FILM/render.sh out/film.mp4 [SECONDS]                      # frames -> out/film.mp4
+FILMKIT_HOME=<kit> bash FILM/render.sh [OUT.mp4] [JOBS=3]                         # frames -> FILM/out/film.mp4 (an OUT is relative to where you run it)
 PYTHONPATH=<kit> python3 -m filmkit.cut.music FILM [--mux]                         # out/music.wav, out/mix.wav, out/final.mp4
 ```
 
@@ -38,16 +38,16 @@ PYTHONPATH=<kit> python3 -m filmkit.cut.music FILM [--mux]                      
 
 ## Zoom scale
 The map is `width` px wide for `lon1 - lon0` degrees, so at zoom 1 one degree of longitude is `width / (lon1 - lon0)` px, drawn 1:1
-(1 map px = 1 screen px). Latitude degrees are the same size (equirectangular, longitude scaled by cos of the mid latitude).
+(1 map px = 1 screen px). Latitude degrees are taller by 1/cos(mid latitude), so shapes keep their proportions.
 At zoom `z` a degree is `z * width / (lon1 - lon0)` px, so a 1920 px frame shows `1920 * (lon1 - lon0) / (width * z)` degrees of longitude (a 1080 px frame shows `1080 * (lon1 - lon0) * cos(mid lat) / (width * z)` degrees of latitude).
 Example: bounds `[-85, -55, 15, 62]`, width 7200: 72 px per degree, zoom 1 shows 26.7 degrees, zoom 0.5 shows 53 degrees.
-Rule of thumb: pick `z = 1920 * (lon1 - lon0) / (width * degrees_wanted)`. Zoom above ~0.9 magnifies the pre-drawn map (hatching and sea rings fatten),
+Rule of thumb: pick `z = 1920 * (lon1 - lon0) / (width * degrees_wanted)`. Zoom above 1 magnifies the pre-drawn map (hatching and sea rings fatten),
 so raise `width` instead of zooming in. Labels and polygons are drawn into the map, so label `size` is in map px and shrinks with zoom (a 40 px label at zoom 0.5 is 20 px).
 Ink, tags, notes, pieces and ransom text are screen px at every zoom; only their anchors follow the map.
 
 ## Camera
 `[{at, lon, lat, zoom, dur}, ...]`, in order. Each key moves from the previous key's pose to this one over `dur` frames starting at `at`
-(`at` is a cue; `dur` frames; the first key just sets the start pose). Position eases with smoothstep, zoom in log space. Moves over 20 frames long
+(`at` is a cue; `dur` frames; the first key just sets the start pose). Position eases with smoothstep, zoom in log space. Moves of 20 frames or more
 and under 1.8x in zoom stay silent; a faster or bigger move adds a whoosh. 16-26 frames suits a short cut-in; use 30-50 for a long pan.
 
 ## Elements
@@ -59,9 +59,9 @@ Every element has `at` (cue) and optional `end` (cue); without `end` it ends at 
 | `reveal` | `region` (a `featured` land name) | yellow sweep south to north, stays painted |
 | `title` | `lines`, `date` | beige card top left, typed; adds `FIG. 0n` |
 | `tag` | `text`, `size` (24) | yellow letter-spaced strip |
-| `piece` | `kind`, `scale` (1), `sad`, `swap_sad` (cue: turns sad then), `flip` | cut-paper figure |
+| `piece` | `kind`, `scale` (1), `sad`, `swap_sad` (cue: turns sad then), `flip` (extras only) | cut-paper figure |
 | `ransom` | `text`, `size` (96) | cut-out letters, one every 3-4 frames |
-| `arrow` | `pts` (lon/lat list), `mover` (a piece kind), `dashed` (`true`, or `"nohead"` for no head), `scale` (.8) | inked arrow; the mover rides it |
+| `arrow` | `pts` (lon/lat list), `mover` (a piece kind), `dashed` (`true`, or `"nohead"` for no head, extras only), `scale` (.8) | inked arrow; the mover rides it |
 | `trail` | `pts`, `mover`, `scale` (.8) | dashed arrow, same as `arrow` with `dashed` |
 | `note` | `text`, `size` (64) | marker handwriting |
 | `x` | `tag` (strip below it) | inked cross |
@@ -77,8 +77,10 @@ Piece kinds (also `mover`): `king`, `sailor`, `merchant`, `ship`, `document`, `c
 |---|---|
 | `"word"`, `"word#2"` | start of that word (first or nth occurrence, punctuation ignored) |
 | `"beat:3"` | start of beat 3 (beats are 0..N-1) |
-| `"beat:end"`, `"beat:end-30"` | the film's last frame |
+| `"beat:end"`, `"beat:end-30"` | one past the last frame: an `end` that runs to the close; start something on the last frame with `"beat:end-1"` |
 | `2.5` (a number) | seconds; not offset by the voice start |
-| any of the above `+N` / `-N` | shift by N frames |
+| a word or beat cue `+N` / `-N` | shift by N frames (not for numbers) |
 
-`"beat:5"` on a 5-beat script is an error; use `"beat:end"`. Beats open 6 frames before their first word.
+`"beat:5"` on a 5-beat script is an error; use `"beat:end"`. Beats open 6 frames before their first word. Word cues carry the 4-frame voice start; number cues do not.
+
+Your own element types: `FK.vox_.elements[type] = (g, e, f, c) => {}` (extras on; see [EXTRAS.md](EXTRAS.md)).

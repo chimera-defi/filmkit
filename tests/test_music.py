@@ -1,5 +1,5 @@
 """filmkit.cut.music: duration, peak ceiling, sections, determinism (offline)."""
-import json, pathlib, sys, tempfile, unittest, wave
+import json, pathlib, shutil, subprocess, sys, tempfile, unittest, wave
 import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from filmkit.cut import music as M
@@ -35,6 +35,18 @@ class Music(unittest.TestCase):
             r = lambda v: np.sqrt(np.mean(v ** 2)); mm = M.mix(y, fx)
             self.assertLess(r(mm[i:j] - fx[i:j]), r(y[i:j]) * .75)                                                      # music is ducked under the effect
             for f in ("music.wav", "mix.wav"): self.assertEqual((d / "out" / f).read_bytes(), (pathlib.Path(b) / "out" / f).read_bytes())
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_mux_takes_the_mix_and_keeps_peaks(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t); (d / "out").mkdir()
+            subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x36:r=30:d=6",
+                            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono", "-t", "6", "-shortest", str(d / "out/film.mp4")], check=True)
+            film(d, track=True); M.main([str(d), "--mux"])
+            raw = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(d / "out/final.mp4"), "-map", "0:a",
+                                  "-f", "s16le", "-ac", "1", "-"], capture_output=True, check=True).stdout
+            a = np.frombuffer(raw, "<i2") / 32767; self.assertGreater(np.abs(a).max(), .05)   # the mix, not the film's silent track
+            self.assertLessEqual(20 * np.log10(np.abs(a).max()), -1 + .3)
 
     def test_bad_section(self):
         with self.assertRaises(ValueError): M.compose({"fps": 30, "frames": 90, "beats": [0]}, {"sections": [[0, "loud"]]})

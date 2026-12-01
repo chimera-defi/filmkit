@@ -81,7 +81,10 @@ class Resolve(unittest.TestCase):
         for sc in (["One sentence only."], ["One.", "Two sentences."]):
             r = B.resolve(example(sc), B.model_timing(sc))
             for e in r["elements"]: self.assertGreater(e["end"], e["at"])
-            self.assertTrue(all(k["zoom"] <= .9 for k in r["camera"]))
+            lo0, _, lo1, _ = r["map"]["bounds"]; seen = lambda k: 1920 * (lo1 - lo0) / (r["map"]["width"] * k["zoom"])
+            self.assertGreaterEqual(min(map(seen, r["camera"])), 25)        # no key is so close that the map magnifies
+        r = B.resolve(example(SCRIPT), B.model_timing(SCRIPT))
+        self.assertGreaterEqual(max(map(seen, r["camera"])), 60)            # the template has one wide key that shows the voyage
 
     def test_hyphen_word_beats_offset(self):
         c = B.Cues(B.model_timing(["Covid-19 hit hard."]), 30)

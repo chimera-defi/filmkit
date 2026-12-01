@@ -57,10 +57,11 @@ def compose(r, music=None):
     y = out[:n]; end = beats[-1] / fps if beats else dur
     fade = np.clip((dur - np.arange(n) / SR) / max(.5, dur - end), 0, 1) if dur > end else np.ones(n)   # fade-out over the last beat
     y = y * np.minimum(1, np.arange(n) / (SR * .3)) * np.minimum(1, fade)
-    return y / np.abs(y).max() * 10 ** (-9 / 20)
+    return y / (np.abs(y).max() or 1) * 10 ** (-9 / 20)
 
 def read(p):
     with wave.open(str(p)) as w:
+        if w.getsampwidth() != 2: sys.exit(f"{p} is {8 * w.getsampwidth()}-bit, expected 16-bit")
         z = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32767
         return (z.reshape(-1, w.getnchannels()).mean(1) if w.getnchannels() > 1 else z), w.getframerate()
 
@@ -86,7 +87,7 @@ def main(a):
         write(d / "out/mix.wav", mix(y, fx)); final = d / "out/mix.wav"
     print(f"{final.relative_to(d)} {len(y) / SR:.2f}s")
     if "--mux" in a:
-        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-c:v", "copy",
+        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                "-af", "lowpass=f=14000,lowpass=f=14000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(d / "out/final.mp4")]
         subprocess.run(cmd, check=True); print("out/final.mp4")
 
