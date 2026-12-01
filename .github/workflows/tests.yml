@@ -24,7 +24,7 @@ jobs:
         id: pw
         with:
           path: ${{ runner.temp }}/pw
-          key: playwright-1.65.1
+          key: playwright-${{ runner.os }}-1.65.1
       - name: Tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
