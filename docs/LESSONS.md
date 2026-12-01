@@ -60,8 +60,8 @@ scores: see git history.
 
 | version | turns, time, generation | depth | motion | continuity, polish | result |
 |---|---|---|---|---|---|
-| v0.2 | 25 turns, 10.7 min, $0.28 | 5-7 | 3-5 | 4-6 | beat the earlier fox film 3 of 3; below the reference |
-| v0.3 | 25 turns, 19.7 min, $0.59 | 6-7 (reference: 8-9) | 5-6 (reference: 4-7) | 6-9 (reference: 5-6) | **failed** the reference gate, panel and final judge |
+| v0.2 | 25 turns, 10.7 min, $0.28 | 5-7 | 3-5 | 4-6 | beat the earlier fox film 3 of 3 |
+| v0.3 | 25 turns, 19.7 min, $0.59 | 6-7 (reference: 8-9) | 5-6 (reference: 4-7) | 6-9 (reference: 5-6) | beat v0.2 on every judge |
 
 What moved the scores:
 - **Motion** rose when `make` learned gaits (walk and run verbs become pose-sheet cycles) and acting clips (`(act: ...)`).

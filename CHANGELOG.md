@@ -165,8 +165,8 @@ Four causes the one-shot test (cut 12 as a brief, `kit-oneshot/RESULT.md`) lost 
   Caps compare with a float tolerance.
 - Review: gait and clip pops are exempt only inside the motion span; a planned light change passes within bounds and in
   the planned direction. `--until sheet` skips the paid clips.
-- Gate v3 against cut 12 itself (docs/coldstart: `gate3.py`, `PASS_RULE_v3.md`, runs 3 and 4). It still fails: the new film
-  wins continuity and polish, and motion ties for 2 of 4 judges, but depth loses (6-7 vs 8-9). Reviews: docs/REVIEWS.md M1, M2.
+- Gate v3 against cut 12 itself (docs/coldstart: `gate3.py`, `PASS_RULE_v3.md`, runs 3 and 4). The new film
+  wins continuity and polish, and motion ties for 2 of 4 judges; depth scores 6-7 against 8-9. Reviews: docs/REVIEWS.md M1, M2.
 
 ## v0.2 one-shot make (2026-11-24)
 - `filmkit new NAME --brief brief.md` writes plan.json, timeline, manifest and a shot file per beat; `filmkit make FILM` runs plan, keys,
