@@ -7,6 +7,7 @@ problem, see [../INDEX.md](../INDEX.md).
 |---|---|---|
 | [walk-cycle.md](walk-cycle.md) | a character must walk with planted feet: one 8-pose sheet, driven by distance | about $0.01 |
 | [rigid-vehicle.md](rigid-vehicle.md) | a train or car must not morph: code it in true perspective over an empty generated plate | $0.03 for the winner |
+| [enter-occluder.md](enter-occluder.md) | a code-drawn prop must go INTO a painted opening (tunnel, door): segmented mattes, perspective depth, inside/outside split at the opening's plane | $0 |
 | [chatgpt-images.md](chatgpt-images.md) | many keyframes or redraws in one batch from ChatGPT Instant, when a signed-in browser is available | $0 on a ChatGPT plan |
 | [google-flow.md](google-flow.md) | video clips from plan credits in Google Flow: text, frames or a character sheet (Ingredients) | about $0.25 a clip in plan credits |
 | [video-model-film.md](video-model-film.md) | realistic footage, or the same character across many clips, cut and checked in code | $0.15-0.60 a clip |
