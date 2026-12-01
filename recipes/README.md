@@ -8,6 +8,8 @@ problem, see [../INDEX.md](../INDEX.md).
 | [walk-cycle.md](walk-cycle.md) | a character must walk with planted feet: one 8-pose sheet, driven by distance | about $0.01 |
 | [rigid-vehicle.md](rigid-vehicle.md) | a train or car must not morph: code it in true perspective over an empty generated plate | $0.03 for the winner |
 | [chatgpt-images.md](chatgpt-images.md) | many keyframes or redraws in one batch from ChatGPT Instant, when a signed-in browser is available | $0 on a ChatGPT plan |
+| [google-flow.md](google-flow.md) | video clips from plan credits in Google Flow: text, frames or a character sheet (Ingredients) | about $0.25 a clip in plan credits |
+| [video-model-film.md](video-model-film.md) | realistic footage, or the same character across many clips, cut and checked in code | $0.15-0.60 a clip |
 | [port-old-film.md](port-old-film.md) | a film on its own engine moves onto the kit, proven unchanged first | $0 |
 | [shot-tiers.md](shot-tiers.md) | a short brief must become a cheap film that does not read as a slideshow | $0 (rules only) |
 | [method.md](method.md) | the whole hand-built method: reference strip, defects table, keyframes first, per-shot motion, three-reviewer loop | $1.09 (reference film) |
