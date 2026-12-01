@@ -31,13 +31,13 @@ Load in this order:
   letters"); reimagining the new idea is not a licence to cut those.
 - Same story, same length. Every language version starts every beat on the original's frame (vox-map: story `"match"`, same `"tail"`).
 - Show it where they look. A finished film goes on the site by the usual route; a local path is not "done".
-- A series lives on one page, and each new part builds on the parts before it (11-30).
-- Code first, for now: music and pictures made in code are good enough. The operator saw little uplift from Google
+- An explainer series lives on one page, and each new part builds on the parts before it (11-30).
+- Code first, for now, for the explainer series: music and much of the visual work made in code are good enough. The operator saw little uplift from Google
   Flow and finds code more flexible and accurate (11-30).
 - **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell.
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every
   delegate that built something you kept.
-- Don't put an unchecked "nobody has reviewed this" claim on a page; say what was checked, and only if you know.
+- Don't put an unchecked "nobody has reviewed this" claim on a page; say in the report what was checked, and only if you know.
 - Don't add things nobody asked for. Ask yourself whether a viewer would miss it.
 - Use the cheapest builder that works (your host's delegation rules, if it has any). You plan, brief, check frames and decide.
 - Report the finished film in a few short lines: what it is, where it is, its length.
