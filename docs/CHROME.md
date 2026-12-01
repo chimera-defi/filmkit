@@ -53,6 +53,7 @@ requests file and one result line per image or clip; the worker's screenshots st
 4. Files come back through a folder, not through the browser (a tool call returns only about 1k characters):
    ChatGPT delivers PNGs through a file connector into `CHATGPT_INBOX`; Flow clips are Chrome downloads, synced into
    `FLOW_INBOX`. Each file is matched to its request by the time it was sent.
+   A generic sample of that connector: `examples/mcp_inbox/README.md`.
 5. Look at every image and clip yourself before it goes in a film.
 
 Setup details and every variable: [recipes/chatgpt-images.md](../recipes/chatgpt-images.md) and
