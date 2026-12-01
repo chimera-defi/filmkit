@@ -19,4 +19,14 @@ class Drift(unittest.TestCase):
             from PIL import Image
             self.assertEqual(Image.open(out).size, (1280, 720))
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_short_clip_still_writes(self):   # a 6 s clip with the default 1,4,7: the 7 s frame clamps to the end
+        with tempfile.TemporaryDirectory() as d:
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x480", "-frames:v", "1", sheet], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=6:r=10", "-pix_fmt", "yuv420p", clip], check=True)
+            drift.main([sheet, clip, out])
+            self.assertTrue(os.path.isfile(out))
+            with self.assertRaises(SystemExit): drift.main([sheet, clip, out, "--times", "1,3"])
+
 if __name__ == "__main__": unittest.main()

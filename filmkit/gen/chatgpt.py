@@ -12,7 +12,7 @@ import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
 # Script: --src FILE --name N --out DIR -> line containing size=(W, H) and PASS|HAZE (alpha check for transparent cut-outs; meaningless for opaque plates).
-COLLECT = os.environ.get("CHATGPT_COLLECT", str(pathlib.Path(__file__).with_name("collect.py")))   # default: filmkit/gen/collect.py
+COLLECT = os.environ.get("CHATGPT_COLLECT") or str(pathlib.Path(__file__).with_name("collect.py"))   # default: filmkit/gen/collect.py
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
 REDELIVER = os.environ.get("CHATGPT_REDELIVER", "Please deliver that PNG through the file connector now.")
