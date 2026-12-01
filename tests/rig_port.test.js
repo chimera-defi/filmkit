@@ -18,6 +18,23 @@ test('rig.cut: base + one cut per part, children use the parent matrix, cut cach
   assert.strictEqual(count('drawImage', draw), 3); assert.strictEqual(count('setTransform', draw), 1);
   assert.throws(() => FK.rig.cut(g, 'nope', 0, 0, {}, []));
 });
+test('rig.cut: honours shadow and form options', () => {
+  const shadows = [], forms = [];
+  const origShadow = FK.shadow, origForm = FK.formOverlay;
+  FK.shadow = (...a) => shadows.push(a);
+  FK.formOverlay = (...a) => forms.push(a);
+  try {
+    const parts = [{ poly: [[0, 0], [40, 0], [40, 40]], pivot: [10, 10], rot: 0.04 }];
+    FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks', shadow: { w: 80, h: 20, a: 0.4 }, form: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 } }, parts);
+    assert.strictEqual(shadows.length, 1);
+    assert.deepStrictEqual(shadows[0].slice(1), [50, 60, 80, 20, { a: 0.4 }]);
+    assert.strictEqual(forms.length, 0);   // posed parts: no form shade (it would sit on the rest pose)
+    FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks', form: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 } }, []);
+    assert.strictEqual(forms.length, 1);   // unposed sprite: the form shade is drawn
+    FK.rig.cut(g, 's', 50, 60, { fx: 0.5, fy: 1, key: 'ks' }, parts);
+    assert.strictEqual(shadows.length, 1); assert.strictEqual(forms.length, 1); // no shadow/form when omitted
+  } finally { FK.shadow = origShadow; FK.formOverlay = origForm; }
+});
 test('rig nod / flick / crank: stepped on twos, bounded, deterministic', () => {
   const { nod, flick, crank } = FK.rig;
   assert.strictEqual(nod(1.01, { seed: 2 }), nod(1.04, { seed: 2 })); assert.strictEqual(Math.abs(nod(3, { amp: 0, seed: 2 })), 0);

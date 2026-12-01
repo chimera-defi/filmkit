@@ -51,7 +51,7 @@ class Plan(unittest.TestCase):
         self.assertEqual([s["id"] for s in p["shots"]], ["s1", "s2", "s3", "s4"])
         self.assertEqual([s["seconds"] for s in p["shots"]], [5.5] * 4); self.assertEqual(p["size"], "1920x1080")
         self.assertEqual((p["fps"], p["sound"]["bed"], p["caps"]["renders"]), (30, "river", 2))
-        self.assertEqual([s["camera"]["move"] for s in p["shots"]], ["push", "pan-right", "rise", "pull"])
+        self.assertEqual([s["camera"]["move"] for s in p["shots"]], ["pan-right", "drift", "pan-left", "pan-left"])
         self.assertEqual([s["in"] for s in p["shots"]], ["fade", "cut", "cut", "cut"])
         self.assertEqual([bool(s["fg"]) for s in p["shots"]], [True] * 4)   # no close or act shot in BRIEF
         self.assertTrue(all(s["subject"] and "small red fox" in s["subject"]["prompt"] for s in p["shots"]))
@@ -209,7 +209,7 @@ class Plan(unittest.TestCase):
             d = film(tmp); FakeGen.calls.clear()
             with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
             m = json.loads((d / "manifest.json").read_text())["images"]
-            self.assertEqual(len(m), 4 + 4 + 4); self.assertEqual(m["s1_subj"]["fy"], 1)   # plates, subjects, fg
+            self.assertEqual(len(m), 4 + 4 + 4 + 4); self.assertEqual(m["s1_subj"]["fy"], 1)   # plates, subjects, mid, fg
             self.assertTrue((d / "review/keys.jpg").is_file()); self.assertTrue((d / "art/s1_subj.png").is_file())
             with Image.open(d / "art/s1_subj.png") as im: self.assertEqual(im.mode, "RGBA")
             subj = [c for c in FakeGen.calls if c[0] == "s1_subj_raw"][0]
@@ -675,6 +675,24 @@ class OpenFaults(unittest.TestCase):
         two = "title: T\nseconds: 10\ncharacter: girl = a girl about ten years old\ncharacter: boy = a small boy made of tin\n- Wide: a bay.\n- Close: The girl and the boy wave on the pier of the bay. (act: they wave)\n"
         pl = make.parse_brief(two)["shots"][1]["plate"]; self.assertIn("the pier of the bay", pl); self.assertNotIn("The and", pl)   # act keyframe: nothing scrubbed
         self.assertEqual(make.scrub("a pier of the bay made of tin", {"girl": "a girl about ten years old", "boy": "a small boy made of tin"}), "a pier of the bay made of tin")
+
+    def test_depth_mid_overlap_lateral_and_close_look(self):
+        from filmkit import estimate
+        b = ("title: T\nseconds: 15\ncharacter: a small red fox\n"
+             "- Medium: The fox stands by the river bank.\n"
+             "- Close: The fox blinks in the sun.\n"
+             "- Medium: The fox rests inside the cottage.\n")
+        p = make.parse_brief(b); s1, s2, s3 = p["shots"]
+        self.assertTrue(s1["mid"] and s1["mid"]["side"] != s1["fg"]["side"])
+        self.assertIn("isolated on a plain background, no characters", s1["mid"]["prompt"])
+        self.assertEqual(s1["fg"]["overlap"], 0.12)
+        self.assertIn(s1["camera"]["move"], ("pan-left", "pan-right", "drift"))
+        self.assertIn(("s1_mid", "16:9", True), [(t, sz, k) for t, _, sz, k in estimate.key_jobs(p, {"s1"})])
+        self.assertIsNone(s2["fg"]); self.assertIsNone(s2["mid"]); self.assertEqual(s2["subject"]["motion"], "look")
+        self.assertIsNone(s3["mid"]); self.assertIsNone(s3["fg"])
+        self.assertEqual(make.check_plan(p), [])
+        s1["props"] = [{"name": "mid", "prompt": "a stone", "x": .5, "y": .9, "h": .2, "motion": "still"}]
+        self.assertTrue(any("mid" in e for e in make.check_plan(p)))
 
 
 if __name__ == "__main__":

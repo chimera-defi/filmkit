@@ -1,6 +1,6 @@
 // filmkit helper auto (needs helpers particles + look): FK.auto(spec) registers one shot from a plan.json shot
-// ({id, camera, subject, props, fg, fx, light, clip}). Art missing from manifest.json is drawn as a placeholder.
-// Layers by depth .35 plate, .6 mist, 1 subject, 1.5 foreground (parallax 1 : 2 : 4). Pure in t.
+// ({id, camera, subject, props, mid, fg, fx, light, clip}). Art missing from manifest.json is drawn as a placeholder.
+// Layers by depth .35 plate, .6 mist, .8 mid, 1 subject, 1.5 foreground. Pure in t.
 (() => {
   const FK = window.FK;
   let man;
@@ -46,6 +46,14 @@
     g.beginPath(); g.arc(x, y - r, r, 0, 7); g.fill(); g.restore();
   }
 
+  // Pure wind sway for held-shot mid/fg layers: angle in rad (|rot| <= 0.6 deg), period 3..5 s, seeded by shot id + layer.
+  // Non-zero at t=0 by design so wind is already moving at shot start.
+  const windSway = (t, seed, layer = 0) => {
+    const amp = (0.35 + 0.25 * FK.hash(seed, 1 + layer)) * Math.PI / 180;
+    const period = 3 + 2 * FK.hash(seed, 3 + layer), phase = (FK.hash(seed, 7 + layer) + layer * 0.37) * Math.PI * 2;
+    return amp * Math.sin(Math.PI * 2 * t / period + phase);
+  };
+
   FK.auto = spec => {
     if (spec.scale && spec.subject) spec = { ...spec, subject: { ...spec.subject, h: spec.subject.h * spec.scale } }; // shot scale: figure size relative to the plate
     const m = manifest(), has = k => !!(m.images || {})[spec.id + k], light = spec.light || 'day';
@@ -53,8 +61,9 @@
     const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
     const props = (spec.props || []).filter(p => has('_' + p.name));   // extra keyed sprites, art/<id>_<name>.png
     const gait = spec.subject && ['walk', 'run'].includes(spec.subject.motion) ? spec.subject.motion : null;
+    const held = !!(spec.subject && !gait && !hasClip && !spec.clip && spec.subject.motion === 'breathe');
     const gid = 'gait_' + gait, cyc = gait && (m.cycles || {})[gid];   // cycle art (manifest cycles.gait_walk|gait_run); without it a placeholder travels
-    const assets = ['_plate', '_cast', '_subj', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
+    const assets = ['_plate', '_cast', '_subj', '_mid', '_fg'].concat(props.map(p => '_' + p.name)).filter(has).map(k => spec.id + k)
       .concat(hasClip ? [spec.id + '_clip'] : []).concat(cyc ? [gid] : []);
     const c = spec.camera || { move: 'push', amount: 1 }, a = c.amount ?? 1, mv = MOVES[c.move] || MOVES.push, trk = c.move === 'track';
     const castShot = !!(spec.clip && spec.clip.cast), pk = castShot && has('_cast') ? '_cast' : has('_plate') ? '_plate' : null; // cast keyframe shows the character
@@ -78,6 +87,14 @@
         else if (pk) FK.plate(g, spec.id + pk, { cover });
         else placeholderPlate(g, light, seed);
       });
+      const edge = (lg, sfx, cfg, blur, hugScale, rot) => {
+        const el = FK.img(spec.id + sfx).el, w = el.naturalWidth, h = el.naturalHeight, sd = cfg.side || 'left';
+        const k = sd === 'bottom' ? (W * 1.1) / w : (H * 0.95) / h, ov = (cfg.overlap || 0) * W, hug = hugScale * (sd === 'bottom' ? oy : ox);
+        const o = sd === 'left' ? { x: -W * 0.05 + ov + hug, y: H * 0.5 + (h / 2) * k, ax: 0, ay: h }
+          : sd === 'right' ? { x: W * 1.05 - ov + hug, y: H * 0.5 + (h / 2) * k, ax: w, ay: h }
+            : { x: W / 2, y: H * 1.03 + hug, ax: w / 2, ay: h };
+        FK.blurred(lg, blur, g2 => FK.sprite(g2, spec.id + sfx, o.x, o.y, { s: k, ax: o.ax, ay: o.ay, rot }));
+      };
       if (fxs.includes('mist')) { // twice the frame wide: a pan at depth .6 must not show the band's edge
         const mm = W / 2; // a pan of 160 px at depth .6 stays inside the doubled band
         cam.layer(0.6, g => {
@@ -85,6 +102,7 @@
           FK.haze(g, { y: H * 0.64, h: H * 0.16, a: 0.16, t }); g.restore();
         });
       }
+      if (spec.mid && has('_mid')) cam.layer(0.8, g => edge(g, '_mid', spec.mid, 2, 0, held ? windSway(t, seed, 0) : 0));
       cam.layer(1, g => {
         const s = spec.subject;
         if (s && gait) {
@@ -121,15 +139,9 @@
         if (fxs.includes('petals')) FK.petals(g, t, { n: 16, seed, rect: [-200 + tx, -100, W + 400, H + 100] });
       });
       if (fxs.includes('shafts')) FK.shafts(g, t, { n: 2, seed });
-      if (spec.fg && has('_fg')) cam.layer(1.5, g => {
-        const el = FK.img(spec.id + '_fg').el, w = el.naturalWidth, h = el.naturalHeight, sd = spec.fg.side || 'left';
-        const k = sd === 'bottom' ? (W * 1.1) / w : (H * 0.95) / h, hug = 1.2 * (sd === 'bottom' ? oy : ox);
-        const o = sd === 'left' ? { x: -W * 0.05 + hug, y: H * 0.5, ax: 0, ay: h / 2 }
-          : sd === 'right' ? { x: W * 1.05 + hug, y: H * 0.5, ax: w, ay: h / 2 }
-            : { x: W / 2, y: H * 1.03 + hug, ax: w / 2, ay: h };
-        FK.blurred(g, 6, g2 => FK.sprite(g2, spec.id + '_fg', o.x, o.y, { s: k, ax: o.ax, ay: o.ay }));
-      });
+      if (spec.fg && has('_fg')) cam.layer(1.5, g => edge(g, '_fg', spec.fg, 6, 1.2, held ? windSway(t, seed, 1) : 0));
       FK.grade(g, GRADE[light] || GRADE.day); FK.vignette(g, 0.3);
     } });
   };
+  FK.auto.sway = windSway;
 })();

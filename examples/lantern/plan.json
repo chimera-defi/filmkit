@@ -34,8 +34,12 @@
         "prompt": "leafy foreground branches framing the left edge, soft, no characters",
         "side": "left"
       },
+      "mid": {
+        "prompt": "weathered wooden post and tall reeds, isolated on a plain background, no characters",
+        "side": "right"
+      },
       "camera": {
-        "move": "push",
+        "move": "pan-right",
         "amount": 1.0
       },
       "fx": [
@@ -66,7 +70,12 @@
       "props": [],
       "fg": {
         "prompt": "tall reed blades and wild flowers framing the right edge, soft, no characters",
-        "side": "right"
+        "side": "right",
+        "overlap": 0.12
+      },
+      "mid": {
+        "prompt": "mossy river boulders and ferns, isolated on a plain background, no characters",
+        "side": "left"
       },
       "camera": {
         "move": "track",
@@ -98,6 +107,7 @@
       },
       "props": [],
       "fg": null,
+      "mid": null,
       "camera": {
         "move": "rise",
         "amount": 1.0
@@ -128,8 +138,12 @@
         "prompt": "leafy foreground branches framing the right edge, soft, no characters",
         "side": "right"
       },
+      "mid": {
+        "prompt": "weathered wooden post and tall reeds, isolated on a plain background, no characters",
+        "side": "left"
+      },
       "camera": {
-        "move": "pull",
+        "move": "pan-left",
         "amount": 1.0
       },
       "fx": [
