@@ -24,6 +24,13 @@ Unit prices are being re-measured: key $<KEY_PRICE>, pose sheet $<CELL_PRICE>, c
 At most 3 full renders per round; partial `--still` and `--sheet` renders are checks. Max 2 seeds per asset. Raise a failing shot with
 `filmkit tier FILM --escalate <id>`. On a balance error, stop and report its exact text.
 
+## Setup and payoff
+An object you introduce has a state, and it must come into play later. Characters and objects stay consistent from shot to shot. A bug flies off in the opening; at the end a wolf eats it. The bug was planted, kept its state (gone) and was paid off.
+`filmkit make --only plan` warns (never fails) when:
+- a prop or a held, carried or ridden object appears in a shot and no later shot names it again ("plants X; no later shot brings it back");
+- a beat ends an object (flies or drifts away, is lost, breaks, burns, is eaten, sinks) and a later shot names it again with no return or change word (returns, comes back, found, lands, caught, eaten, rebuilt, pieces).
+Fix the brief, or set `lint_ok: "reason"` on the shot. List every plant and payoff time in PROPS.md.
+
 ## 3. Do this first, in order
 1. Read INDEX.md, QUICKSTART.md, `examples/lantern` (brief.md and plan.json), docs/CANVAS.md, docs/CINEMATIC_GRAMMAR.md, docs/LESSONS.md. Work in a fresh `git worktree`.
 2. Write PLAN.md before any generation: per beat, who stands where, scale against a known object, light and time of day, the named camera move, the tier, what crosses each cut.

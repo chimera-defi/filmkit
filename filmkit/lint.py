@@ -46,5 +46,45 @@ def lint(p):
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
+    warn += payoff(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
+
+
+# Setup and payoff (docs/DIRECTOR_BRIEF.md "Setup and payoff"): an object that is introduced comes back, and keeps its state. Warnings only.
+_HELD = re.compile(r"(?i)\b(?:holds?|holding|carr(?:ies|y|ying)|rides?|riding|clutch(?:es|ing)?|grips?|gripping)\s+((?:[a-z-]+\s+){0,2}?)([a-z]+)(?=\s*(?:[,.;:()]|$|\b(?:in|on|at|over|across|toward|towards|into|from|to|and|as|while|with|above|beside|near|under)\b))")
+_DET = set("a an the her his their its my this that small tiny big large old new glowing little".split())
+_NOT = set("hand hands arm arms head hair face eyes eye up it them him her breath".split())
+_GONE = re.compile(r"(?i)\b(?:fl(?:y|ies|ew|ying)|float(?:s|ed|ing)?|drift(?:s|ed|ing)?|blow(?:s|n|ing)?)\s+(?:away|off)\b|\b(?:(?:is|are|gets?|got)\s+(?:lost|eaten|gone)|breaks?|broke|burns?|burned|burnt|sinks?|sank)\b")
+_BACK = re.compile(r"(?i)\b(?:returns?|returned|comes?\s+back|came\s+back|found|lands?|landed|caught|eaten|rebuilt|rebuilds?|mended|repaired|pieces|ashes|wreck(?:age)?|remains)\b")
+def _word(n): return rf"(?i)\b{re.escape(n)}(?:s|es)?\b"
+def _stext(s):
+    c = s.get("clip"); c = c if isinstance(c, str) else " ".join(str(v) for v in c.values()) if isinstance(c, dict) else ""
+    return asserted(" ".join([s.get("beat") or ""] + [f"{x.get('name', '')} {x.get('prompt', '')}" for x in s.get("props") or []] + [c]))
+def payoff(p):
+    """Warnings: an object planted and never mentioned again; an object that leaves or ends and then returns unchanged."""
+    ch = set(p["characters"]) if isinstance(p.get("characters"), dict) else set()
+    ch |= {(s.get("subject") or {}).get("char") for s in p["shots"]}
+    ch = {str(c).lower() for c in ch if c}
+    ss = [s for s in p["shots"] if isinstance(s, dict)]
+    objs = {}   # head noun -> first shot index that names it as a prop or a held object
+    for k, s in enumerate(ss):
+        if s.get("lint_ok"): continue
+        names = [str(x.get("name") or "").split()[-1:] for x in s.get("props") or []]
+        names = [n[0] for n in names if n]
+        for m in _HELD.finditer(asserted(s.get("beat"))):
+            if m[2].lower() not in _DET: names.append(m[2])
+        for n in names:
+            n = n.lower(); n = n[:-1] if n.endswith("s") and not n.endswith("ss") else n
+            if len(n) >= 3 and n not in _NOT and n not in _DET and n not in ch: objs.setdefault(n, k)
+    out = []
+    for n, k in objs.items():
+        later = [j for j in range(k + 1, len(ss)) if re.search(_word(n), _stext(ss[j]))]
+        if k < len(ss) - 1 and not later:
+            out.append(f'{ss[k]["id"]}: plants "{n}"; no later shot brings it back (pay it off, show its new state, or cut it)')
+        gone = next((j for j in range(k, len(ss)) if not ss[j].get("lint_ok") and re.search(_word(n) + r"[^.;]{0,40}?" + _GONE.pattern[4:], asserted(ss[j].get("beat")))), None)
+        if gone is None: continue
+        for j in later:
+            if j > gone and not ss[j].get("lint_ok") and not (_BACK.search(_stext(ss[j])) or _GONE.search(_stext(ss[j]))):
+                out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
+    return out

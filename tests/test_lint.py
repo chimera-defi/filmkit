@@ -39,4 +39,43 @@ class Lint(unittest.TestCase):
             ok, msg = make.s_plan(pathlib.Path(d), p, None)
         self.assertFalse(ok); self.assertIn("names a setting", msg); g.assert_not_called()
 
+def story(*beats, props=None, **kw):
+    """A minimal plan whose shots carry only beats (and optional per-shot props)."""
+    sh = [{"id": f"s{i + 1}", "beat": b, "props": (props or {}).get(i, [])} for i, b in enumerate(beats)]
+    sh[0].update(kw); return {"characters": {"girl": {}}, "shots": sh}
+def pay(p): return [w for w in lint(p)[1] if "plants" in w or "unchanged" in w]
+KITE = {0: [{"name": "kite", "prompt": "a red kite"}]}
+
+class Payoff(unittest.TestCase):
+    def test_planted_and_paid_off(self):
+        self.assertEqual(pay(story("a kite rises over the hill", "the girl smiles", "the kite snags in a tree", props=KITE)), [])
+
+    def test_planted_and_dropped(self):
+        w = pay(story("a kite rises over the hill", "the girl smiles", "she walks home", props=KITE))
+        self.assertEqual(len(w), 1); self.assertIn('s1: plants "kite"', w[0])
+
+    def test_held_object_dropped(self):
+        self.assertEqual(len(pay(story("the girl carries a basket to the gate", "she walks on"))), 1)
+
+    def test_flies_away_then_back_unchanged(self):
+        w = pay(story("a bug flies away", "the girl waits", "the bug sits on the gate", props={0: [{"name": "bug", "prompt": "a bug"}]}))
+        self.assertEqual(len(w), 1); self.assertIn('s3: "bug" is back unchanged', w[0])
+
+    def test_flies_away_then_eaten(self):
+        p = story("a bug flies away", "the girl waits", "a wolf eats the bug, eaten whole", props={0: [{"name": "bug", "prompt": "a bug"}]})
+        self.assertEqual(pay(p), [])
+        self.assertEqual(pay(story("a bug flies away", "the girl waits", "the bug returns to the gate", props={0: [{"name": "bug", "prompt": "a bug"}]})), [])
+
+    def test_negated_is_not_a_plant(self):
+        self.assertEqual(pay(story("the girl stands, no kite in the sky", "she walks home")), [])
+
+    def test_characters_not_tracked(self):
+        self.assertEqual(pay(story("the girl waves", "a hill", props={0: [{"name": "girl", "prompt": "a girl"}]})), [])
+
+    def test_lint_ok_skips(self):
+        self.assertEqual(pay(story("a kite rises", "she walks home", props=KITE, lint_ok="the kite is cut on purpose")), [])
+
+    def test_lantern_example_clean(self):
+        self.assertEqual(pay(plan("examples/lantern/brief.md")), [])
+
 if __name__ == "__main__": unittest.main()
