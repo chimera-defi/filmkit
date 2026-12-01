@@ -8,6 +8,7 @@ Newest first. One entry per landing on main; details in `git log --merges`.
 - [recipes/video-model-film.md](recipes/video-model-film.md): realistic footage and recurring characters with video models, cut and checked in code.
 - ChatGPT images: the collector ships in the kit (`filmkit/gen/collect.py`, the default `CHATGPT_COLLECT`).
 - Skills: `chatgpt-images`, `google-flow` and `map-explainer` join `code-animation` and `cinematic-grammar` ([skills/README.md](skills/README.md)).
+- README: badges, a numbered contents list, "Make films any way you like" (every generation route with its command and cost), agent skills, Extend it, Credits.
 - README rewritten: short, contents line under the title, pictures, three paths (path C time measured), links to the films and benches; it now also allows landing by a PR merged with `--merge`.
 - Gate scores moved to `docs/SCORES.md`.
 - vox-map: long captions wrap onto two strips instead of shrinking.
