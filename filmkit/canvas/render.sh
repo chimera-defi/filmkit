@@ -16,4 +16,4 @@ for p in "${pids[@]}"; do wait "$p" || { echo "chunk failed"; exit 1; }; done
 ffmpeg -y -loglevel error -f concat -safe 0 -i "$TMP/list" -c copy "$OUT"
 N=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$OUT")
 [[ "$N" == "$TOTAL" ]] || { echo "FRAME COUNT MISMATCH: expected $TOTAL, got $N"; exit 1; }
-echo "expected $TOTAL frames, got $N"
+echo "ok: $N frames, as expected"
