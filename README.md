@@ -56,6 +56,7 @@ You need:
 - Node 18+ with Playwright, and Chrome or Chromium
 
 No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
+For module commands below, also set `KIT=$PWD/film-kit` and `export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"` before changing folders.
 
 | path | cost | time | you get |
 |---|---|---|---|
@@ -67,6 +68,10 @@ No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$P
 1. `$FK new fox --brief film-kit/examples/brief.md`
 2. `$FK make fox --only sheet`, then open `fox/review/sheet.jpg` (a contact sheet of every shot).
 3. `FILMKIT_HOME=$PWD/film-kit bash fox/render.sh` renders 660 frames. The film is `fox/out/film.mp4`.
+
+With your own brief, this free route draws placeholder plates only, not the story's characters or action.
+For a free story film, write `shots/*.js` with the canvas compositor: see [examples/code_only](examples/code_only) and [docs/CANVAS.md](docs/CANVAS.md). A worked free story film: [examples/firefly](examples/firefly).
+After rendering, run `$FK make fox --only audio`, then `--only review` and `--only report` (each with `$FK make fox`).
 
 **B. Real story film:** set an APIMart key in `GEN_API_KEY` (or save it in `~/secrets/apimart_api_key`, mode 600),
 then follow [QUICKSTART.md](QUICKSTART.md). Two commands do it all (`$FK new`, `$FK make`). The quickstart adds the two
@@ -108,9 +113,9 @@ script. All drawn in code, so it costs nothing.
 
 1. `$FK new strait --style vox-map --script script.txt` (one sentence per line; each line is a beat).
 2. Edit `strait/story.json`: map, labels, camera, elements. Every field: [STORY.md](docs/styles/vox-map/STORY.md).
-3. `PYTHONPATH=$PWD/film-kit python3 -m filmkit.styles.vox_map.build strait`, then open `strait/review/sheet.jpg`.
+3. `python3 -m filmkit.styles.vox_map.build strait`, then open `strait/review/sheet.jpg`.
 4. `FILMKIT_HOME=$PWD/film-kit bash strait/render.sh`.
-5. `PYTHONPATH=$PWD/film-kit python3 -m filmkit.cut.music strait --mux` adds a code-made music bed under the effects:
+5. `python3 -m filmkit.cut.music strait --mux` adds a code-made music bed under the effects:
    `strait/out/final.mp4`.
 
 More:

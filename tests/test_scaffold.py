@@ -1,5 +1,5 @@
 """python -m filmkit new: the film dir is complete, validates, and (with Playwright) renders, sounds and strips."""
-import os, pathlib, subprocess, sys, tempfile, unittest
+import json, os, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image, ImageStat
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -56,6 +56,24 @@ class Scaffold(unittest.TestCase):
     def test_refuses_non_empty_dir(self):
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(self.d)], cwd=ROOT, capture_output=True)
         self.assertNotEqual(r.returncode, 0)
+
+    def test_invalid_brief_can_be_fixed_in_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            film = pathlib.Path(tmp) / "film"
+            brief = pathlib.Path(tmp) / "brief.md"
+            brief.write_text("seconds: 2\ncharacter: a small fox in grass\n- The fox creeps.\n")
+            r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(film), "--brief", str(brief)],
+                               cwd=ROOT, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("--only plan", r.stdout + r.stderr)
+            plan_file = film / "plan.json"
+            plan = json.loads(plan_file.read_text())
+            plan["shots"][0]["subject"]["prompt"] = "a small fox"
+            plan_file.write_text(json.dumps(plan))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "make", str(film), "--only", "plan"],
+                               cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue((film / "shots/s1.js").is_file())
 
     @unittest.skipIf(_no_pw(), "playwright not resolvable (set PW)")
     def test_render_sound_strip(self):
