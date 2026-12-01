@@ -165,7 +165,7 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 
 ## Agent skills
 
-Five skills ship in [`skills/`](skills/README.md). Link one into your agent's skills folder
+Six skills ship in [`skills/`](skills/README.md). Link one into your agent's skills folder
 (Claude Code: `ln -s $PWD/film-kit/skills/<name> ~/.claude/skills/<name>`).
 
 | skill | use it for |
@@ -175,6 +175,7 @@ Five skills ship in [`skills/`](skills/README.md). Link one into your agent's sk
 | [chatgpt-images](skills/chatgpt-images/SKILL.md) | $0 keyframes and cut-out sheets from ChatGPT Instant |
 | [google-flow](skills/google-flow/SKILL.md) | Veo clips from Flow plan credits, with a credit cap |
 | [map-explainer](skills/map-explainer/SKILL.md) | a map-and-collage explainer from a script, in any language |
+| [film-reach](skills/film-reach/SKILL.md) | frame 0, shape, captions and the post, for films going to X (v1, unmeasured) |
 
 ## Extend it
 
