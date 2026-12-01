@@ -25,7 +25,7 @@ Read this when you need to check a rule's source, or when you log a test result.
 | Date (UTC) | Account | Change tested | n | Result | Verdict |
 |---|---|---|---|---|---|
 | 2026-11-20 to 11-30 | one account, 1,409 followers, an unrelated topic (finance) | none (baseline): native 16:9, posted 23:30–02:10 UTC. The three map films opened on a blank map; the painted film did not. Mixed: 1 Spanish video, 3 quote posts, 1 link card | 5 | views 754, 73, 184, 40 (link card) and 264 (painted film); 2 likes in total. Map films read at 13–16 h old | baseline median 184 (provisional; re-read 2026-12-02 before the first new post) |
-| planned, judge 2026-12-07 | same | "4:5 recut" judged as one change: 4:5, cold open on the strongest frame, large captions. Same hour. Parts posted standalone (the baseline mixed quotes, so post shape also differs; noted) | 3 | | rule: median at least 920 (5x 184) and above 754 |
+| planned, judge 2026-12-07 | same | "4:5 recut" judged as one change: 4:5, cold open on the strongest frame, large captions. Hour also changed (to 17:00 UTC, the owner's call), so format and hour are confounded in this run. Parts posted standalone (the baseline mixed quotes, so post shape also differs; noted) | 3 | | rule: median at least 920 (5x 184) and above 754 |
 
 ## Skill checks (v1)
 - Baseline without the skill (Sonnet builder, 60 s map satire task): sensible checklist, but no evidence grades, "no link in the post" folklore, several changes in one test week, and no audience check.
