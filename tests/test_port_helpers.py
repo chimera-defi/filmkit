@@ -36,14 +36,15 @@ class PortHelpers(unittest.TestCase):
         self.assertEqual(int(n), 108)
 
     def test_every_helper_draws(self):
+        S = {}; still = lambda t: S[t] if t in S else S.setdefault(t, self.still(t))   # one render per time (the stills are deterministic, asserted below)
         for t in (0.6, 1.6, 2.4):
-            st = ImageStat.Stat(self.still(t).convert("L")); self.assertGreater(st.stddev[0], 20, f"uniform at {t}")
-        a, b = self.still(0.1), self.still(0.45)
+            st = ImageStat.Stat(still(t).convert("L")); self.assertGreater(st.stddev[0], 20, f"uniform at {t}")
+        a, b = still(0.1), still(0.45)
         self.assertGreater(self.moved(a, b, (380, 360, 860, 420)), 0.5, "breathe: the animal's back did not move")
-        im = self.still(0.4)  # ball at source frame 9 -> clip px (112, 120) -> screen (224, 240); the red ring (r 34) passes (258, 240)
+        im = still(0.4)  # ball at source frame 9 -> clip px (112, 120) -> screen (224, 240); the red ring (r 34) passes (258, 240)
         self.assertTrue(any(r > 200 and g < 110 and bl < 90 for r, g, bl in (im.getpixel((x, 240)) for x in range(254, 263))),
                         "clipfx.track: no red ring at the tracked ball")
-        a, b = self.still(1.6), self.still(2.4)
+        a, b = still(1.6), still(2.4)
         for name, box in {"rigid train": (680, 280, 880, 420), "surf (ring, crown, wake, floater)": (780, 420, 1280, 700),
                           "wheel: cycle + spokes": (100, 540, 520, 720), "warp reed": (1150, 360, 1260, 710),
                           "flight: bird": (0, 20, 960, 200), "dust and scraps": (0, 440, 520, 720)}.items():

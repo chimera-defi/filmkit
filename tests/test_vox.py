@@ -1,4 +1,5 @@
 """vox-map python side: cue resolution, timing paths, sfx merge, audio kinds, scaffold + build."""
+from concurrent.futures import ThreadPoolExecutor
 import json, math, os, pathlib, struct, subprocess, sys, tempfile, unittest, wave
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from filmkit.cut import audio
@@ -231,11 +232,13 @@ FK.vox(%s);"""
     def test_hooks_only_with_extras(self):
         ex = [{"type": "blob", "lon": -6, "lat": 38, "at": "beat:0+20", "end": "beat:3"}, {"type": "piece", "kind": "slab", "lon": -30, "lat": 20, "at": "beat:0+20", "end": "beat:3"}]
         red = lambda a: int(((a[..., 0] > 150) & (a[..., 1] < 90) & (a[..., 2] < 90)).sum()); green = lambda a: int(((a[..., 1] > 150) & (a[..., 0] < 90) & (a[..., 2] < 90)).sum())
-        on, off = self.still(self.HOOKS % "{ extras: true }", ex), self.still(self.HOOKS % "", ex)
-        self.assertGreater(red(on), 8000); self.assertGreater(green(on), 2500); self.assertEqual((red(off), green(off)), (0, 0))
         mv = [{"type": "arrow", "pts": [[-6, 38], [-30, 20]], "at": "beat:0+10", "end": "beat:3", "mover": "slab"}]
+        X = self.HOOKS % "{ extras: true }"
+        with ThreadPoolExecutor(4) as pool:   # four independent ~9 s renders, run side by side
+            on, off, withmv, nomv = [f.result() for f in [pool.submit(self.still, *a) for a in ((X, ex), (self.HOOKS % "", ex), (X, mv), (X, []))]]
+        self.assertGreater(red(on), 8000); self.assertGreater(green(on), 2500); self.assertEqual((red(off), green(off)), (0, 0))
         dark = lambda a: int((a.sum(2) < 90).sum())
-        self.assertGreater(dark(self.still(self.HOOKS % "{ extras: true }", mv)) - dark(self.still(self.HOOKS % "{ extras: true }", [])), 3000)   # a registered kind rides a mover
+        self.assertGreater(dark(withmv) - dark(nomv), 3000)   # a registered kind rides a mover
 
 if __name__ == "__main__":
     unittest.main()
