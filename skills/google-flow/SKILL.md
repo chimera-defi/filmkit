@@ -13,7 +13,8 @@ Use it when plan credits are there and gentle motion is enough.
 
 ## Run it
 1. Requests file: line 1 is the style and camera header for every clip. Then `name: prompt` (text to video),
-   `name: prompt [frame /abs/start.png]` or `name: prompt [frame /abs/start.png /abs/end.png]` (frames to video).
+   `name: prompt [frame /abs/start.png]` or `name: prompt [frame /abs/start.png /abs/end.png]` (frames to video), or
+   `name: prompt [ingredients /abs/sheet.png ...]` (up to 3 images Flow keeps on model: a character sheet, a prop).
 2. Check the brief, free: `python3 -m filmkit.gen.flow clips.txt --out art/flow --credit-cap 30 --dry`
 3. Run: `FLOW_INBOX=/where/downloads/land python3 -m filmkit.gen.flow clips.txt --out art/flow --credit-cap 30`
 4. Each clip lands as `art/flow/<name>.mp4`. The worker log is `art/flow/flow_worker.log`.
@@ -25,7 +26,7 @@ Full setup and every variable: `recipes/google-flow.md`.
 - One output per prompt (Flow can default to 2, which doubles the spend). It stops if it cannot confirm 1.
 - Reads the credit balance before and after each clip; stops at `--credit-cap`.
 - Never clears a prompt it did not type, never types credentials, never passes a login or CAPTCHA wall.
-- Frames for frames-to-video must exist on the machine that runs Chrome.
+- Frames and ingredients must exist on the machine that runs Chrome.
 
 ## When not to use it
 - A still with a camera move reads fine: use a keyframe and code motion (`skills/code-animation`), $0 extra.
