@@ -46,6 +46,14 @@ def film(tmp, brief=BRIEF):
     return d
 
 class Plan(unittest.TestCase):
+    def test_mid_set_takes_the_setting_named_first(self):   # cold run 5: "meadow above the sea" got river boulders
+        self.assertEqual(make.mid_set("clifftop meadow above the sea"), make.MID_BY[2][1])
+        self.assertEqual(make.mid_set("harbour by the old town"), make.MID_BY[0][1])
+        self.assertEqual(make.mid_set("a room", "a quiet village"), make.MID_BY[1][1])
+        self.assertEqual(make.mid_set("somewhere"), make.MID)
+        self.assertEqual(make.mid_set("lighthouse on the sea cliff"), make.MID_BY[0][1])   # whole words: not "house"
+        self.assertEqual(make.mid_set("a broad street of trees"), make.MID_BY[1][1])      # "street", not "tree"
+
     def test_brief_to_plan(self):
         p = make.parse_brief(BRIEF)
         self.assertEqual([s["id"] for s in p["shots"]], ["s1", "s2", "s3", "s4"])

@@ -46,6 +46,19 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))
     im.save(dst); return im.size
 
+def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
+    """Fade a sprite's alpha to 0 at each border where its content was cut (mean alpha over `cut`), except the borders
+    in `keep` (the ones that sit off-screen). A foreground plant cut flat at the image edge otherwise shows a hard line."""
+    im = Image.open(src).convert("RGBA"); w, h = im.size; a = im.getchannel("A"); ap = a.load(); n = max(2, int(frac * min(w, h)))
+    edge = {"top": [ap[x, 0] for x in range(w)], "bottom": [ap[x, h - 1] for x in range(w)],
+            "left": [ap[0, y] for y in range(h)], "right": [ap[w - 1, y] for y in range(h)]}
+    cuts = [s for s, v in edge.items() if s not in keep and sum(v) / len(v) > cut]
+    for y in range(h):
+        for x in range(w):
+            d = min([{"top": y, "bottom": h - 1 - y, "left": x, "right": w - 1 - x}[s] for s in cuts] or [n])
+            if d < n: ap[x, y] = int(ap[x, y] * d / n)
+    im.putalpha(a); im.save(dst); return cuts
+
 if __name__ == "__main__":
     a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[2::2], a[3::2])}
     if "tol" in kw: kw["tol"] = float(kw["tol"])

@@ -36,6 +36,15 @@ class Cells(unittest.TestCase):
         r = subprocess.run([sys.executable, "-m", "filmkit.review.strip"], capture_output=True, text=True, cwd=pathlib.Path(__file__).parents[1])
         self.assertIn("Usage", r.stderr); self.assertNotIn("Traceback", r.stderr)
 
+    def test_feather_fades_cut_edges_but_not_kept_ones(self):   # a plant cut at the image edge showed a hard line in frame
+        d = pathlib.Path(tempfile.mkdtemp()); im = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        im.paste((40, 160, 60, 255), (0, 0, 100, 100)); im.save(d / "a.png")
+        cuts = key.feather(d / "a.png", d / "b.png", keep=("bottom", "right")); out = Image.open(d / "b.png")
+        self.assertEqual(sorted(cuts), ["left", "top"])
+        self.assertEqual(out.getpixel((0, 50))[3], 0); self.assertEqual(out.getpixel((50, 0))[3], 0)        # cut sides fade to 0
+        self.assertEqual(out.getpixel((99, 50))[3], 255); self.assertEqual(out.getpixel((50, 99))[3], 255)  # off-screen sides stay
+        self.assertEqual(out.getpixel((50, 50))[3], 255)
+
     def test_ref_registration_and_key_edge(self):
         from filmkit.cut import cells, key
         d = pathlib.Path(tempfile.mkdtemp())
