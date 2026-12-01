@@ -34,7 +34,8 @@ Load in this order:
 - An explainer series lives on one page, and each new part builds on the parts before it (11-30).
 - Code first, for now, for the explainer series: music and much of the visual work made in code are good enough. The operator saw little uplift from Google
   Flow and finds code more flexible and accurate (11-30).
-- **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell.
+- **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell. Keep the end credits and one
+  not-affiliated line (as film v3 does), and checked facts (11-30).
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every
   delegate that built something you kept.
 - Don't put an unchecked "nobody has reviewed this" claim on a page; say in the report what was checked, and only if you know.
