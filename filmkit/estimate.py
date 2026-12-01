@@ -28,7 +28,7 @@ def _dont(layer):
     return layer["prompt"] + (f". Do not: {'; '.join(av)}" if (av := layer.get("avoid")) else "")
 
 def key_jobs(p, shots=None):
-    """[(tag, prompt, size, keyed)] for plates, sprites, props and fg; only the shots in `shots` (a set of ids) when given."""
+    """[(tag, prompt, size, keyed)] for plates, sprites, props, mid and fg; only the shots in `shots` (a set of ids) when given."""
     pace, jobs = _make().PACE, []
     for s in p["shots"]:
         if shots and s["id"] not in shots: continue
@@ -36,6 +36,7 @@ def key_jobs(p, shots=None):
         jobs.append((f"{s['id']}_{'cast' if cast else 'plate'}", frame_prompt(s), "16:9", False))
         if s.get("subject") and s["subject"].get("motion") not in pace: jobs.append((f"{s['id']}_subj", _dont(s["subject"]), "1:1", True))
         for x in s.get("props") or []: jobs.append((f"{s['id']}_{x['name']}", _dont(x), "1:1", True))
+        if s.get("mid"): jobs.append((f"{s['id']}_mid", _dont(s["mid"]), "16:9", True))
         if s.get("fg"): jobs.append((f"{s['id']}_fg", _dont(s["fg"]), "16:9", True))
     return jobs
 

@@ -23,7 +23,7 @@ def questions_for(tag, shot=None, plan=None):
     scale (when shot.scale is set), plus the shot's optional plan `check: [..]` (soft)."""
     base = tag[:-4] if tag.endswith("_raw") else tag
     kind = base.rsplit("_", 1)[-1]
-    q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else FG if kind == "fg" else PROP)
+    q = list(PLATE if kind == "plate" else PLATE[1:] if kind == "cast" else SUBJECT if kind == "subj" else FG if kind in ("fg", "mid") else PROP)
     sh = shot or {}
     chars = (plan or {}).get("characters") if isinstance((plan or {}).get("characters"), dict) else {}
     chk = sh.get("check") or []

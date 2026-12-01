@@ -52,6 +52,7 @@ def shot_checklist(plan, shot_ids=None):
         if s.get("scale") is not None and not subj and not clip.get("cast"): items.append(f"scale: {s['scale']}")
         for x in s.get("props") or []: items.append(f"prop {x['name']}: {x.get('prompt', '')} (*_{x['name']}.png cutout on grey)")   # other cast, drawn as prop sprites
         items.append(f"time of day: {s.get('lighting') or s.get('light') or 'day'}")
+        if s.get("mid"): items.append(f"midground: {s['mid'].get('prompt', '')} (*_mid.png cutout on grey)")
         if s.get("fg"): items.append(f"occluder/fg: {s['fg'].get('prompt', '')} (*_fg.png cutout on grey)")
         if clip.get("cast"): items.append(f"clip (what the video will animate AFTER this keyframe; judge only that the start pose and setting are set up for it, never fail the keyframe because this action or its result is not yet visible): {clip.get('prompt', '')}")
         elif clip: items.append(f"clip: {clip.get('prompt', '')}")
@@ -217,7 +218,7 @@ def _redo_tags(film, plan, sid, issues):
         for pl in (disk, plan):
             sh = next(s for s in pl["shots"] if s["id"] == sid); part = tag[len(sid) + 1:]
             if not keyed[tag]: pl.setdefault("keys", {}).setdefault("models", {})[tag] = new; layer = sh
-            else: layer = sh["subject"] if part == "subj" else sh["fg"] if part == "fg" else next(x for x in sh.get("props") or [] if x["name"] == part)
+            else: layer = sh["subject"] if part == "subj" else sh["fg"] if part == "fg" else sh["mid"] if part == "mid" else next(x for x in sh.get("props") or [] if x["name"] == part)
             layer["avoid"] = list(dict.fromkeys(list(layer.get("avoid") or []) + iss))
     make.W(film / "plan.json", disk); return list(ti)
 
@@ -259,9 +260,9 @@ def _stage_keys(film, plan, reader):
     with _with_judge():
         ok, msg = make.s_keys(film, plan, argparse.Namespace(shots=None, redo=False, pick=None))
         if not ok: log_ledger(film, "keys", _delta_spend(film, s0), 1, f"fail: {msg}"); return False
-        uses = {s["id"]: {"cast", "plate"} | {k for k, f in (("subj", "subject"), ("fg", "fg")) if s.get(f)} for s in plan["shots"]}
+        uses = {s["id"]: {"cast", "plate"} | {k for k, f in (("subj", "subject"), ("mid", "mid"), ("fg", "fg")) if s.get(f)} for s in plan["shots"]}
         for s in plan["shots"]: uses[s["id"]] |= {x["name"] for x in s.get("props") or []}   # prop cutouts are layers too
-        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "fg", *sorted(uses[sid] - {"cast", "plate", "subj", "fg"})) if sfx in uses[sid]
+        imgs = lambda: [_flat(film, p) for sid in ids for sfx in ("cast", "plate", "subj", "mid", "fg", *sorted(uses[sid] - {"cast", "plate", "subj", "mid", "fg"})) if sfx in uses[sid]
                         for p in [film / "art" / f"{sid}_{sfx}.png"] if p.exists()]   # only layers the plan uses: a re-plan leaves old sprites on disk
         def redo(rids, issues=None):
             for sid in rids:

@@ -17,19 +17,23 @@
     }
     return cache.get(kk);
   };
-  // FK.sprite + a multiply form shadow clipped to its alpha; lt = {light: [lx, ly] (toward the light), c, a, k px}
-  FK.formShade = (g, id, x, y, so = {}, lt = FK.LIGHT.day) => {
-    const r = FK.sprite(g, id, x, y, so), A = FK.A[id], f = so.frame || 0, el = A.frames ? A.frames[f] : A.el;
-    if (so.op || (so.a != null && so.a < 0.05)) return r;
+  // Multiply form shadow clipped to `el`'s alpha; shared by FK.formShade (sprite) and FK.rig.cut
+  FK.formOverlay = (g, key, el, x, y, ax, ay, so = {}, lt = FK.LIGHT.day) => {
+    if (so.op || (so.a != null && so.a < 0.05)) return;
     const q = Math.round((so.rot || 0) * 5) / 5, co = Math.cos(-q), si = Math.sin(-q), sx = so.sx ?? so.s ?? 1;
     const [wx, wy] = lt.light;
     let [lx, ly] = [wx * co - wy * si, wx * si + wy * co]; // world light -> sprite space
     if (so.flip) lx = -lx;
     const n = Math.hypot(lx, ly) || 1, kw = Math.min(1.5, 1 / Math.max(0.3, Math.abs(sx)));
     const k = Math.max(3, Math.round((lt.k ?? 22) * kw));
-    const sh = form(id + '#' + f, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, lt.c, lt.a);
+    const sh = form(key, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, lt.c, lt.a);
     g.save(); FK.place(g, x, y, so); if (so.blur > 0.3) g.filter = `blur(${so.blur}px)`;
-    g.globalCompositeOperation = 'multiply'; g.globalAlpha = so.a ?? 1; g.drawImage(sh, -r.ax, -r.ay); g.restore();
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = so.a ?? 1; g.drawImage(sh, -ax, -ay); g.restore();
+  };
+  // FK.sprite + a multiply form shadow clipped to its alpha; lt = {light: [lx, ly] (toward the light), c, a, k px}
+  FK.formShade = (g, id, x, y, so = {}, lt = FK.LIGHT.day) => {
+    const r = FK.sprite(g, id, x, y, so), A = FK.A[id], f = so.frame || 0, el = A.frames ? A.frames[f] : A.el;
+    FK.formOverlay(g, id + '#' + f, el, x, y, r.ax, r.ay, so, lt);
     return r;
   };
   // any FK.sprite call (and helpers that draw through it: FK.bird, FK.cycle) takes `form: FK.LIGHT.day` (or any light) for the same shadow

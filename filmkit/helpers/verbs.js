@@ -16,7 +16,6 @@
     const el = FK.img(id).el, w = el.naturalWidth, h = el.naturalHeight, p = POSE[o.motion](t, { ...o, h: o.h ?? h * o.k }), k = o.k;
     const base = { sx: o.dir * k, sy: k * (p.sy || 1) * (1 + FK.rig.breath(t)), rot: p.rot, form: o.form, shadow: o.shadow, fx: 0.5, fy: 1 };
     const X = x + p.dx, Y = y + p.dy;
-    if (p.arm != null || p.head != null) FK.shadow(g, X, Y, w * k * 0.6, 26, { a: 0.4 }); // rig.cut takes no shadow option
     if (p.arm != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.58, 0.18, 1, 0.5]), pivot: [0.62 * w, 0.3 * h], rot: p.arm }]);
     else if (p.head != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.25, 0, 0.75, 0.24]), pivot: [0.5 * w, 0.22 * h], rot: p.head }]);
     else FK.sprite(g, id, X, Y, base);

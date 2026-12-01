@@ -146,7 +146,7 @@ class TestLoop(unittest.TestCase):
         self.assertEqual(run(d, stage="keys", reader=reader), 0)
         self.assertEqual(len(reads), 2)
         self.assertTrue(all(p.endswith(".png") and ("/art/s" in p or "/review/reader/s" in p) for p in reads[0]) and any(p.endswith("s2_fg.png") for p in reads[0]))
-        self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 4)  # s1 runs k=2 on pass 1 (2 plate + 2 fg) and is never redone
+        self.assertEqual(len([t for t in FakeGen.calls if t.startswith("s1_")]), 6)  # s1 runs k=2 on pass 1 (2 plate + 2 mid + 2 fg) and is never redone
         self.assertTrue(list((d / "art/rejected").glob("s2_plate_*.png")) and not list((d / "art/rejected").glob("s1_plate_*.png")))
         self.assertFalse((d / "KIT_FAULTS.md").exists())
         self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t")[2:], ["2", "pass"])

@@ -24,3 +24,19 @@ test('wide (non-track) gait shot: the walker stays inside .45 W however high pac
   assert.ok(run('w1', 'drift', 3) <= .45 * 1920 + 1e-6); assert.ok(run('w2', 'drift', .9) <= .45 * 1920 + 1e-6);
   assert.ok(Math.abs(run('w3', 'drift', .1) - .1 * 5 * 300 * 2.16) < 1e-6);   // a slow pace is left alone
 });
+
+test('auto.sway: deterministic, bounded <= 0.6 deg, distinct layer phase, continuous (non-zero at t=0 allowed)', () => {
+  const maxRad = 0.6 * Math.PI / 180;
+  for (const seed of [1, 7, 42, 999]) {
+    for (const layer of [0, 1]) {
+      for (let t = 0; t <= 10; t += 0.25) {
+        const a = FK.auto.sway(t, seed, layer), b = FK.auto.sway(t, seed, layer);
+        assert.strictEqual(a, b);
+        assert.ok(Math.abs(a) <= maxRad + 1e-12, `sway ${a} exceeds 0.6 deg`);
+      }
+    }
+    assert.notStrictEqual(FK.auto.sway(0, seed, 0), FK.auto.sway(0, seed, 1)); // different phase per layer
+  }
+  // non-zero at t=0 is intentional (continuous wind already in motion at shot start)
+  assert.ok([1, 7, 42, 999].some(s => Math.abs(FK.auto.sway(0, s, 0)) > 1e-6));
+});

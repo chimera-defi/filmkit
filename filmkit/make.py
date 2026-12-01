@@ -78,6 +78,10 @@ WHAT = {"walk": "walking stride cycle (contact, down, passing, up, then the othe
         "run": "running stride, both feet off the ground in the flight poses"}
 SIZE = {"wide": (.28, .88), "close": (.62, .97)}   # framing -> subject height and foot line (fractions of H)
 FG = ("leafy foreground branches", "tall reed blades and wild flowers", "out-of-focus leaves and twigs")
+MID = ("mossy tree trunk and wild shrubs", "low stone wall and ferns", "wooden fence post and tall reeds")
+MID_BY = ((r"river|lake|sea|harbou?r|beach|shore|water|pier|quay|bridge|boat", ("weathered wooden post and tall reeds", "mossy river boulders and ferns", "leaning willow branch and reeds")),
+          (r"station|platform|train|tracks?|village|town|street|cottage|house|castle|tower|road|path", ("low stone wall and wooden signpost", "weathered fence post and shrubs", "stone bollard and ivy")),
+          (r"forest|wood|tree|pine|hill|mountain|cliff|meadow|field|valley|garden", ("mossy tree trunk and wild shrubs", "weathered boulder and ferns", "wooden fence post and wild flowers")))
 TRACK = {"medium": (.95, 1.27), "close": (1.2, 1.5)}   # tracked gaits, thighs-up, feet below the frame: no planted foot to slide (auto.js track)
 MARK = "// made from plan.json by make: edit plan.json, or delete this line to keep hand edits (make then leaves the file alone)\n"
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
@@ -344,19 +348,27 @@ def parse_brief(text):
             f". The clip starts from this frame, so paint its subject in place: {cm[2].strip()}"
         occ = None if cm else blocking._near(blocking.asserted(b0))
         fg_what = (f"foreground {occ[1]} mouth" if occ[1] in ("tunnel", "cave") else f"foreground {occ[1]}") if occ else FG[i % 3]
+        mid_side = "right" if side == "left" else "left"
+        mid_opts = next((v for rx, v in MID_BY if re.search(rx, f"{where} {bref}", re.I)), MID)
+        fg_obj = ({"prompt": f"{fg_what} framing the {side} edge, soft, no characters", "side": side,
+                   **({"overlap": 0.12} if who and fr in ("medium", "wide") else {})}
+                  if ((fr != "close" and not act) and not inn) or occ else None)   # an interior has no outdoor foreground; occluder beats name the occluder
+        mid_obj = ({"prompt": f"{mid_opts[i % len(mid_opts)]}, isolated on a plain background, no characters", "side": mid_side}
+                   if fr != "close" and not act and not inn else None)
+        cam_move = (("track" if fr != "wide" else "drift") if gait else
+                    ("drift" if i % 3 == 1 else ("pan-right" if side == "left" else "pan-left")) if (fg_obj or mid_obj) else CYCLE[i % 4])
+        if shots and {cam_move, shots[-1]["camera"]["move"]} == {"pan-left", "pan-right"}: cam_move = "drift"   # never reverse pan across consecutive shots
         shots.append({"id": f"s{i + 1}", "seconds": s, "beat": beat, "in": "fade" if i == 0 else "cut",   # dissolves between different scenes read as double exposures (cold-start judges)
             "plate": plate,
             **({"cast": cast} if len(chars) > 1 else {}), **({"scale": sc} if sc else {}), **({"must_show": ms} if ms else {}), **({"lighting": lt[10:]} if lt else {}),
             "subject": None if not who else {"prompt": f"{cdesc}, full body, " + ("side profile facing right, the whole bicycle in frame with both wheels, " if mot == "ride" else "") + f"pose: {pose}", "h": h, "y": y,
-                "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": mot or "breathe",   # x: room ahead of the walker
+                "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": mot or ("look" if fr == "close" else "breathe"),   # x: room ahead of the walker
                 **({"char": cast[0]} if cast else {}),
                 **({"dir": d, "pace": PACE[gait]} if gait else {"dir": d, "wheels": WHEELS} if mot == "ride" else {})},
             "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c])}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
                        "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1) if not act],   # a cast clip animates the keyframe: no sprites on top
-            "fg": {"prompt": f"{fg_what} framing the {side} edge, soft, no characters", "side": side}   # depth on every
-            if ((fr != "close" and not act) and not inn) or occ else None,   # an interior has no outdoor foreground   # non-close shot (run-3 gate); occluder beats name the occluder
-            "camera": {"move": ("track" if fr != "wide" else "drift") if gait else CYCLE[i % 4],   # wide: the walker crosses a near-still frame
-                                         "amount": .5 if gait and fr == "wide" else 1.0},  # (a pan slides the ground under planted feet)
+            "fg": fg_obj, "mid": mid_obj,
+            "camera": {"move": cam_move, "amount": .5 if gait and fr == "wide" else 1.0},  # wide gait: near-still; layered shots pan away from fg for parallax
             "fx": list(fx0) + (["petals"] if re.search(r"petal|blossom", beat, re.I) else []),
             "light": light,   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
@@ -372,7 +384,7 @@ def init_from_brief(film, brief):
     W(film / "plan.json", {"_doc": DOC, **plan}); print(s_plan(film, load_plan(film), None)[1])
 
 def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
-LAYER_NAMES = ("subj", "fg", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
+LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
 def check_plan(p):
     e, sh = [], p["shots"]
@@ -380,7 +392,7 @@ def check_plan(p):
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
-    if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, plate, cast or clip: its art would share a layer's file name")
+    if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
         if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
@@ -407,7 +419,11 @@ def check_plan(p):
         if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
         if any(x.get("name") in LAYER_NAMES for x in s.get("props") or []):
-            e.append(f"{i}: a prop cannot be named subj, fg, plate, cast or clip: its art would share a layer's file name")
+            e.append(f"{i}: a prop cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
+        if s.get("fg") and s["fg"].get("overlap") is not None and not (num(s["fg"]["overlap"]) and 0 <= s["fg"]["overlap"] <= 0.5):
+            e.append(f"{i}: fg.overlap must be a number in [0, 0.5]")
+        if s.get("mid") is not None and not isinstance(s["mid"], dict):
+            e.append(f"{i}: mid must be an object {{prompt, side}}")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
     cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
@@ -578,10 +594,10 @@ def s_keys(f, p, o):
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
             sub = tag.endswith("_subj") or tag.partition("_")[2] in {k for k, _, _ in estimate.chars(p)}   # a character prop stands on its foot line
-            prop = not sub and not re.search(r"_(plate|cast|fg)$", tag)
+            prop = not sub and not re.search(r"_(plate|cast|fg|mid)$", tag)
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     jt, cover = {j[0] for j in jobs}, set(shots or (s["id"] for s in p["shots"]))
-    for t in [t for t in m["images"] if t.partition("_")[0] in cover and t.partition("_")[2] in ("plate", "cast", "subj", "fg") and t not in jt]:
+    for t in [t for t in m["images"] if t.partition("_")[0] in cover and t.partition("_")[2] in ("plate", "cast", "subj", "fg", "mid") and t not in jt]:
         del m["images"][t]   # a re-plan drops a kit layer: the render must not load it (other names, e.g. s1_sky, stay)
     W(f / "manifest.json", m); sheet_keys(f); pick.contact_sheet(art, f / "review/picks.jpg")
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."

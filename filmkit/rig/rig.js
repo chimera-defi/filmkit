@@ -81,6 +81,7 @@
     const b = cache.get(key), w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, m = (a && a.m) || {};
     const ax = o.ax ?? (o.fx != null ? o.fx * w : m.ax ?? 0), T = [];
     const ay = o.ay ?? (o.fy != null ? o.fy * h : m.ay ?? 0);
+    if (o.shadow) FK.shadow(g, x, y, o.shadow.w, o.shadow.h, { a: o.shadow.a });
     g.save(); g.translate(x, y); if (o.rot) g.rotate(o.rot);
     g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
     if (o.a != null) g.globalAlpha = o.a;
@@ -96,6 +97,7 @@
       g.restore();
     });
     g.restore();
+    if (o.form && FK.formOverlay) FK.formOverlay(g, k0, el, x, y, ax, ay, o, o.form);
   };
   // --- curves stepped on twos (o.fps, 12). nod: head angle in rad, a slow drift plus a quick nod every o.period s
   // (amp in deg, 2; negative = face down); flick: damped wiggle -1..1 at hashed times; crank: pedal phase in turns 0..1
