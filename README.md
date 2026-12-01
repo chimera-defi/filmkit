@@ -1,14 +1,28 @@
 # film-kit
 
-[Films and pages](#films-and-pages-made-with-it) · [Pick a path](#pick-a-path) · [Map explainers](#map-explainers-vox-map) · [How it works](#how-it-works) · [What else](#what-else-is-in-the-box) · [Docs](#docs-map) · [Working on the kit](#working-on-the-kit)
+[![tests](https://github.com/chimera-defi/film-kit/actions/workflows/tests.yml/badge.svg)](https://github.com/chimera-defi/film-kit/actions/workflows/tests.yml) [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](#pick-a-path) [![Node 18+](https://img.shields.io/badge/node-18%2B-green.svg)](#pick-a-path) [![generation from $0](https://img.shields.io/badge/generation-from%20%240-brightgreen.svg)](#make-films-any-way-you-like)
 
-**Make short animated films in code: a hand-painted story film from a ten-line brief, or a map-and-collage explainer from a
-script.**
+**Contents**
+1. [Films and pages made with it](#films-and-pages-made-with-it)
+2. [Pick a path](#pick-a-path)
+3. [Make films any way you like](#make-films-any-way-you-like): code, shaders, image models, video models, ChatGPT, Google Flow, realistic footage
+4. [Map explainers](#map-explainers-vox-map)
+5. [How it works](#how-it-works)
+6. [What else is in the box](#what-else-is-in-the-box)
+7. [Agent skills](#agent-skills)
+8. [Extend it](#extend-it)
+9. [Docs map](#docs-map)
+10. [Credits](#credits)
+11. [Working on the kit](#working-on-the-kit)
+
+**Make short films with an agent: a hand-painted story film from a ten-line brief, a map-and-collage explainer from a
+script, or realistic footage from video models, all cut, mixed and checked in code.**
 
 - Image models paint the keyframes. Code moves the camera and the characters.
 - A video model is used only where a shot needs real motion.
 - The kit renders, adds sound and checks the result.
 - One agent, a few turns, under a dollar of generation. Map films cost $0.
+- Every route is a plug-in: code, shaders, image and video APIs, ChatGPT and Google Flow in your browser.
 
 ```bash
 git clone https://github.com/chimera-defi/film-kit.git && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
@@ -63,6 +77,28 @@ Spending is safe by default:
 - every call is logged to the film's `cost.log`;
 - an output that already exists is never paid for twice.
 
+## Make films any way you like
+
+Mix routes inside one film: a shot can be pure code, a shader, a painted keyframe with a code camera, or a video clip.
+
+| route | what you get | run | cost |
+|---|---|---|---|
+| **Code** | painted plates, characters, camera, water, particles, rigs | the canvas compositor (`FK.*`, [CANVAS](docs/CANVAS.md)); `filmkit image paint-scene`, `repaint` | $0 |
+| **Shaders** | 210 real-time materials: marbling, ice, fur, terrain, liquids | `filmkit glsl fetch`, then `glsl add FILM print/11` ([GLSL_STUDIES](docs/GLSL_STUDIES.md)) | $0 |
+| **Map explainer** | engraved map, ink routes, cut-out pieces, captions, music | `filmkit new NAME --style vox-map` ([below](#map-explainers-vox-map)) | $0 |
+| **Image models (API)** | keyframes, plates, cut-outs; the router picks the cheapest model that passes a quality floor | `filmkit image gen PROMPT OUT [--route flare]` (APIMart) | $0.0085 an image (gpt-image-2) to about $0.10 (flare) |
+| **Gemini images** | Nano Banana and Gemini image models, direct | `GEN_PROVIDER=gemini` ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#google-gemini-direct-api)) | about $0.04 an image |
+| **ChatGPT Instant** | many keyframes or cut-out sheets in one batch, in your signed-in Chrome | `python3 -m filmkit.gen.chatgpt req.txt --out art/in` ([skill](skills/chatgpt-images/SKILL.md)) | $0 on a ChatGPT plan |
+| **Video models (API)** | a clip only where a shot needs real motion; the router picks the cheapest that passes | `Gen().video(...)`, cheapest by `route.video_plan` ([DESIGN](docs/DESIGN.md#model-routing)) | $0.15 (6 s) to $0.60 (8 s) a clip |
+| **Google Flow** | Veo clips from text, frames, or a character sheet that keeps the character | `python3 -m filmkit.gen.flow clips.txt --out art/flow --credit-cap 30` ([skill](skills/google-flow/SKILL.md)) | about $0.25 a clip in plan credits |
+| **Realistic footage** | live-action looks and recurring characters, checked for drift, cut in code | [recipes/video-model-film.md](recipes/video-model-film.md) | as the video route |
+| **3D props** | a rigid prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props)) | $0 |
+| **Sound** | wind, river and cue effects; a music bed made in code; -16 LUFS | built into `make`; `python3 -m filmkit.cut.music FILM --mux` | $0 |
+
+![A GLSL study as a layer: a marbled book cover drawn by a shader in real time, $0](docs/img/glsl_study_sheet.jpg)
+
+*A shader route: one of the 210 GLSL studies drawn on a book cover, in real time, for $0.*
+
 ## Map explainers (vox-map)
 
 An engraved paper map, marker-ink routes, cut-out halftone pieces, typewriter titles and typed captions, timed to a
@@ -116,6 +152,7 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 | real-time shader material (marbling, ice, fur, terrain), 210 studies | `filmkit glsl fetch` once, then `glsl list`, `glsl add FILM print/11` | [GLSL_STUDIES](docs/GLSL_STUDIES.md) |
 | a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props) |
 | a code-made music bed under a map film's effects | `python3 -m filmkit.cut.music FILM --mux` | [STORY.md](docs/styles/vox-map/STORY.md) |
+| a check that a generated clip keeps its character | `python3 -m filmkit.review.drift SHEET CLIP OUT.jpg` | [video-model-film](recipes/video-model-film.md) |
 | a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
 | the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [PRIOR_ART](docs/PRIOR_ART.md) |
 | art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [PRIOR_ART](docs/PRIOR_ART.md) |
@@ -126,13 +163,36 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 
 *`finish` on three generated plates: before (left) and after (right).*
 
+## Agent skills
+
+Five skills ship in [`skills/`](skills/README.md). Link one into your agent's skills folder
+(Claude Code: `ln -s $PWD/film-kit/skills/<name> ~/.claude/skills/<name>`).
+
+| skill | use it for |
+|---|---|
+| [code-animation](skills/code-animation/SKILL.md) | the build method: keyframes, clips only where needed, the compositor, review |
+| [cinematic-grammar](skills/cinematic-grammar/SKILL.md) | camera, cuts, focus, depth and colour |
+| [chatgpt-images](skills/chatgpt-images/SKILL.md) | $0 keyframes and cut-out sheets from ChatGPT Instant |
+| [google-flow](skills/google-flow/SKILL.md) | Veo clips from Flow plan credits, with a credit cap |
+| [map-explainer](skills/map-explainer/SKILL.md) | a map-and-collage explainer from a script, in any language |
+
+## Extend it
+
+Each route has one seam, so adding yours changes nothing else. Details: [docs/EXTEND.md](docs/EXTEND.md).
+- **An image or video API:** subclass `Provider` (about 30 lines), then `GEN_PROVIDER=your_module:YourClass`.
+- **A model the router can pick:** one row in `filmkit/gen/models.json`.
+- **A look:** one entry in `filmkit/styles/looks.json`, then `look: <name>` in a brief.
+- **A style pack:** a folder in `filmkit/styles/`, like `vox_map`.
+- **A judge for best-of-k:** any command that reads JSON and prints JSON (`FILMKIT_JUDGE`).
+- **A shader:** any study from glsl-studies (`filmkit glsl add`).
+
 ## Docs map
 
 | read | when |
 |---|---|
 | [QUICKSTART.md](QUICKSTART.md) | making a film from a brief, step by step |
 | [INDEX.md](INDEX.md) | you have a problem and want the tool for it |
-| [recipes/](recipes/README.md) | walk cycles, rigid vehicles, porting an old film, the full hand-built method |
+| [recipes/](recipes/README.md) | walk cycles, rigid vehicles, ChatGPT and Flow batches, realistic footage, porting an old film, the full hand-built method |
 | [docs/CINEMATIC_GRAMMAR.md](docs/CINEMATIC_GRAMMAR.md) | camera, depth, focus and colour rules for a shot |
 | [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
@@ -140,13 +200,46 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
-| [skills/](skills/) | two agent skills: `code-animation` (the build method) and `cinematic-grammar` (camera, cuts, focus, depth, colour). Link them into your agent's skills folder (for Claude Code, `~/.claude/skills/<name>`) |
+| [skills/](skills/README.md) | five agent skills ([above](#agent-skills)) |
+| [docs/EXTEND.md](docs/EXTEND.md) | add a provider, model, look, style pack, judge or skill |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
+
+## Credits
+
+Ideas and code we build on. Licences are from each project's repository; full notes in
+[docs/PRIOR_ART.md](docs/PRIOR_ART.md) and [docs/TOOLS.md](docs/TOOLS.md).
+
+**Pulled in at run time (not bundled)**
+- [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT): the shader studies, fetched at a pinned commit; each copied study keeps its notice.
+- [sand3d](https://github.com/Sandflow-ai/sand3d) (Apache-2.0): optional 3D props.
+- [Playwright](https://github.com/microsoft/playwright) (Apache-2.0) and Chrome or Chromium: frame capture.
+- [FFmpeg](https://ffmpeg.org/) (LGPL-2.1+): encode, cut, grade and mix.
+- [Pillow](https://python-pillow.org/), [NumPy](https://numpy.org/), [Requests](https://requests.readthedocs.io/): image work and API calls.
+
+**Shipped in the repo**
+- [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain): map outlines.
+- Fonts: [Anton](https://github.com/googlefonts/AntonFont) and [Libre Caslon](https://github.com/thundernixon/Libre-Caslon) (SIL OFL 1.1), Permanent Marker and Special Elite (Apache-2.0); licence files sit beside them in `filmkit/styles/vox_map/fonts/`.
+
+**Generation services (your own account)**
+- [APIMart](https://apimart.ai/): image and video models through one API (default provider).
+- [Google Gemini API](https://ai.google.dev/): Gemini and Nano Banana images.
+- [ChatGPT](https://chatgpt.com/) Instant images and [Google Flow](https://labs.google/fx/tools/flow) (Veo) clips, driven in your signed-in browser by Claude in Chrome.
+
+**Ideas only (no code or text copied)**
+- fofr.ai, "Painting 1990s anime scenes in Python": flat planes, one camera, one sun.
+- Hertzmann, "Painterly Rendering with Curved Brush Strokes of Multiple Sizes" (SIGGRAPH 1998): the repaint strokes.
+- [The Last Page](https://github.com/ChetasLua/the-last-page) (ChetasLua): form-following strokes, read for ideas only.
+- [claude-make-an-anime](https://github.com/makevoid/claude-make-an-anime) (makevoid, MIT): stale-art keys, pre-spend table, loudness, plan lint.
+- [ViMax](https://github.com/HKUDS/ViMax) (HKUDS, MIT): best-of-k with a vision judge. PhyDetEx: yes/no defect checklists.
+- [ai-filmmaking-pipeline](https://github.com/JBORRAi/ai-filmmaking-pipeline) (JBORRAi): blocking first, one-camera rule.
+- [agentiquette.dev](https://www.agentiquette.dev/): beats as feelings, a dead-zone follow rig, restraint.
+- A public Vox-style map explainer prompt (author unnamed): the brief behind the map pack.
 
 ## Working on the kit
 
 1. Build in your own `git worktree`.
 2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
+   CI runs both on every PR ([tests.yml](.github/workflows/tests.yml)).
 3. Land with a visible merge (`git merge --no-ff`, or a PR merged with `--merge`) and add a line to [CHANGELOG.md](CHANGELOG.md).
 
 MIT licence ([LICENSE](LICENSE)).
