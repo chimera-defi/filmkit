@@ -36,6 +36,8 @@ Video bench: 15 image-to-video models compared, in the README's pages table.
 - Keep the whole character in frame. Extreme close-ups and distant walk-ins drifted (hair tint, build, age).
 - Two characters: "they never cross, overlap or pass each other". The first two-shot redo without it overlapped.
 - Ask for a plain set. "No on-screen text" alone still gave gibberish lettering on background screens.
+- No similes with objects. "Hands apart and together like playing an accordion" drew an accordion. Describe the motion itself.
+- Say "no dialogue, no speech" in every prompt when the film has no voice; the clip audio is dropped in the cut anyway.
 - One output per prompt and no retries by default: a redo is a new data point, not a replacement.
 
 ## What this route is not for
