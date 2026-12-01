@@ -89,7 +89,7 @@ def W(p, o):  # only touch the file when the content changes: a re-run must not 
 def run(cmd, f): return subprocess.run([str(c) for c in cmd], cwd=f, env=env.env(), capture_output=True, text=True)
 def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
-               ".").stdout.strip()
+               ".").stdout.strip().rstrip(",")   # some ffprobe builds print a trailing comma
 
 CLOTHES = {"dress", "boots", "jeans", "glasses", "pants", "shorts", "trousers", "socks", "shoes", "gloves", "pajamas", "clothes", "overalls", "slippers", "sandals", "leggings", "tights", "dungarees"}
 def strip_dress(c, who):

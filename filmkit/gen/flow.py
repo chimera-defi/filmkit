@@ -82,7 +82,8 @@ For each request below, in order:
 a. Check the prompt box is empty (read only). If non-empty, print 'STOP composer: <exact text>' and end.
 b. Read the current Flow credit balance (before). Check mode: if frames is not none, select Frames to Video and upload the start frame
    (and second path as end frame if given); if mode is ingredients-to-video, select Ingredients to Video and add each ingredients path
-   as an ingredient (only those; remove any ingredient left from an earlier clip). Upload via file_upload on the hidden file input
+   as an ingredient (only those; remove any ingredient left from an earlier clip). In text or frames mode, remove any
+   ingredient left from an earlier clip first. Upload via file_upload on the hidden file input
    (never click an OS file picker). If file_upload fails (e.g. remote host path missing on the Chrome machine), print
    'FAIL <name> upload: <exact error>' and go on.
 c. Run Bash `date '+%F %T'`, print 'SENT <name> <that output>'. Type TEXT into the prompt box and click Generate.
@@ -136,7 +137,7 @@ def main(argv=None):
     if a.dry:
         print(b); return 0
     t0 = time.time()
-    dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["frames"]})
+    dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["frames"] + q["ingredients"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low",
            *[x for d in dirs for x in ("--add-dir", d)],
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]

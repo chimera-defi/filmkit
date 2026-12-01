@@ -55,7 +55,7 @@ class CanvasRender(unittest.TestCase):
         r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip().rstrip(",")
         self.assertEqual(int(n), 90)
         for t in (0.8, 1.6, 2.4):  # frames of the video are neither black nor uniform
             png = self.tmp / f"f{t}.png"
@@ -131,7 +131,7 @@ class FilmHelpers(unittest.TestCase):
         r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         n = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+                            "stream=nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip().rstrip(",")
         self.assertEqual(int(n), 90)
         self.assertEqual(len(list((self.proj / ".fk_cache" / "blur").glob("scene_b*.jpg"))), 2)  # copies from --prep
         for t in (0.5, 1.5, 2.5):
@@ -152,7 +152,7 @@ class FilmHelpers(unittest.TestCase):
         r = subprocess.run([str(CANVAS / "render.sh"), str(self.proj), str(mp4), "3", "0.75"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         pr = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                             "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip()
+                             "stream=width,height,nb_read_frames", "-of", "csv=p=0", str(mp4)], capture_output=True, text=True).stdout.strip().rstrip(",")
         self.assertEqual(pr, "960,540,90")
         small, full = self.tmp / "t075.jpg", self.still("t1.jpg", 1.8)
         r = subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj), "--still", str(small), "--t", "1.8", "--scale", "0.75"],
