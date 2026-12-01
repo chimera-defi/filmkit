@@ -46,7 +46,7 @@ def lint(p):
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
-    warn += payoff(p)
+    warn += payoff(p) + reaction(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
 
@@ -87,4 +87,21 @@ def payoff(p):
         for j in later:
             if j > gone and not ss[j].get("lint_ok") and not (_BACK.search(_stext(ss[j])) or _GONE.search(_stext(ss[j]))):
                 out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
+    return out
+
+# Cause and effect with feeling: an event needs a character reaction in the same shot or the next. (Object permanence, "gone without a beat", is not
+# checked: every plate prompt repeats the first beat's place, so no field says whether two shots share a place.)
+_EVENT = re.compile(r"(?i)\b(?:breaks?|shatters?|(?<!night )(?<!rain )(?<!snow )(?<!dusk )falls?|(?:is|gets?|got)\s+(?:lost|eaten|found)|eats?|burns?|storm|gift|catches|wins?|saves?|rescues?)\b")
+_REACT = re.compile(r"(?i)\b(?:gasps?|cr(?:y|ies|ying)|laugh(?:s|ing)?|smil(?:es?|ing)|startl(?:es?|ed)|flinch(?:es)?|cheers?|frowns?|looks?\s+up|reach(?:es)?|runs?\s+to|hugs?|sighs?|grins?|stares?|freezes?|jumps?|shouts?|claps?|squints?|winces?|trembles?|turns?\s+(?:to|toward|towards)|delight|joy|fear|worr(?:y|ied)|relie(?:f|ved)|surpris(?:e|ed))\b")
+def reaction(p):
+    """Warnings: an event in a beat with no character reaction in the same shot or the next. Skipped when no characters are declared."""
+    if not (isinstance(p.get("characters"), dict) and p["characters"]): return []
+    ss, out = [s for s in p["shots"] if isinstance(s, dict)], []
+    for k, s in enumerate(ss):
+        m = None if s.get("lint_ok") else _EVENT.search(asserted(s.get("beat")))
+        if not m: continue
+        near = ss[k:k + 2]
+        if not any(_REACT.search(_stext(x)) for x in near):
+            a = " ".join(asserted(s["beat"])[:m.end()].split()[-3:])
+            out.append(f'{s["id"]}: "{a}" and no one reacts in {near[0]["id"]}-{near[-1]["id"]} (give a character a reaction)')
     return out

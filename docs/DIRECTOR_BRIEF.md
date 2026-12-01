@@ -24,11 +24,13 @@ Unit prices are being re-measured: key $<KEY_PRICE>, pose sheet $<CELL_PRICE>, c
 At most 3 full renders per round; partial `--still` and `--sheet` renders are checks. Max 2 seeds per asset. Raise a failing shot with
 `filmkit tier FILM --escalate <id>`. On a balance error, stop and report its exact text.
 
-## Setup and payoff
-An object you introduce has a state, and it must come into play later. Characters and objects stay consistent from shot to shot. A bug flies off in the opening; at the end a wolf eats it. The bug was planted, kept its state (gone) and was paid off.
+## Cause and effect: setup, payoff, permanence, reaction
+An object you introduce has a state and must come into play later; characters and objects stay consistent from shot to shot. A bug flies off in the opening; at the end a wolf eats it. The bug was planted, kept its state (gone) and was paid off. Something good or bad that happens should touch a character.
 `filmkit make --only plan` warns (never fails) when:
-- a prop or a held, carried or ridden object appears in a shot and no later shot names it again ("plants X; no later shot brings it back");
-- a beat ends an object (flies or drifts away, is lost, breaks, burns, is eaten, sinks) and a later shot names it again with no return or change word (returns, comes back, found, lands, caught, eaten, rebuilt, pieces).
+- **Setup and payoff:** a prop or a held, carried or ridden object appears and no later shot names it again ("plants X; no later shot brings it back").
+- **State:** a beat ends an object (flies or drifts away, is lost, breaks, burns, is eaten, sinks) and a later shot names it again with no return or change word (returns, comes back, found, caught, eaten, rebuilt, pieces).
+- **Permanence:** not checked. The plan records no field that says two shots share a place, so keep a shown object in frame by hand until a beat removes it.
+- **Reaction:** a beat has an event (breaks, falls, is lost or found, eaten, burns, storm, gift, catches, wins, saves) and no character reacts (gasps, cries, laughs, smiles, looks up, reaches, hugs, sighs) in that shot or the next. Skipped when the film declares no characters.
 Fix the brief, or set `lint_ok: "reason"` on the shot. List every plant and payoff time in PROPS.md.
 
 ## 3. Do this first, in order

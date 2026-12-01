@@ -78,4 +78,25 @@ class Payoff(unittest.TestCase):
     def test_lantern_example_clean(self):
         self.assertEqual(pay(plan("examples/lantern/brief.md")), [])
 
+class Reaction(unittest.TestCase):
+    def rx(self, *beats, **kw): return [w for w in lint(story(*beats, **kw))[1] if "reacts" in w]
+
+    def test_event_without_reaction(self):
+        w = self.rx("the lantern breaks on the stones", "the girl walks home", "night comes")
+        self.assertEqual(len(w), 1); self.assertIn('s1: "the lantern breaks" and no one reacts in s1-s2', w[0])
+
+    def test_reaction_same_or_next_shot(self):
+        self.assertEqual(self.rx("the lantern breaks and the girl gasps", "she walks"), [])
+        self.assertEqual(self.rx("the lantern breaks", "the girl cries", "she walks"), [])
+
+    def test_reaction_too_late_and_no_characters(self):
+        self.assertEqual(len(self.rx("the lantern breaks", "a hill", "the girl cries")), 1)
+        p = story("the lantern breaks", "a hill"); p["characters"] = {}
+        self.assertEqual([w for w in lint(p)[1] if "reacts" in w], [])
+
+    def test_quiet_cases(self):
+        self.assertEqual(self.rx("night falls over the valley", "she walks"), [])
+        self.assertEqual(self.rx("no storm, the girl walks", "she walks"), [])
+        self.assertEqual(self.rx("the lantern breaks", "a hill", lint_ok="deliberate"), [])
+
 if __name__ == "__main__": unittest.main()
