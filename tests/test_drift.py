@@ -1,0 +1,32 @@
+import os, shutil, subprocess, tempfile, unittest
+from filmkit.review import drift
+
+class Drift(unittest.TestCase):
+    def test_held_rule(self):
+        self.assertEqual(drift.held([2] * 7), (14, True))
+        self.assertEqual(drift.held([2, 2, 2, 2, 2, 1, 1]), (12, True))
+        self.assertEqual(drift.held([2, 2, 2, 2, 2, 2, 0]), (12, False))
+        self.assertEqual(drift.held([2, 2, 2, 2, 1, 1, 1]), (11, False))
+        with self.assertRaises(ValueError): drift.held([2] * 6)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_sheet_is_2x2(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x480", "-frames:v", "1", sheet], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=8:r=10", "-pix_fmt", "yuv420p", clip], check=True)
+            drift.main([sheet, clip, out])
+            from PIL import Image
+            self.assertEqual(Image.open(out).size, (1280, 720))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_short_clip_still_writes(self):   # a 6 s clip with the default 1,4,7: the 7 s frame clamps to the end
+        with tempfile.TemporaryDirectory() as d:
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x480", "-frames:v", "1", sheet], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=6:r=10", "-pix_fmt", "yuv420p", clip], check=True)
+            drift.main([sheet, clip, out])
+            self.assertTrue(os.path.isfile(out))
+            with self.assertRaises(SystemExit): drift.main([sheet, clip, out, "--times", "1,3"])
+
+if __name__ == "__main__": unittest.main()

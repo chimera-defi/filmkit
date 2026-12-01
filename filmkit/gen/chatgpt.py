@@ -12,7 +12,7 @@ import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
 # Script: --src FILE --name N --out DIR -> line containing size=(W, H) and PASS|HAZE (alpha check for transparent cut-outs; meaningless for opaque plates).
-COLLECT = os.environ.get("CHATGPT_COLLECT", "")
+COLLECT = os.environ.get("CHATGPT_COLLECT") or str(pathlib.Path(__file__).with_name("collect.py"))   # default: filmkit/gen/collect.py
 INBOX = os.environ.get("CHATGPT_INBOX", "")       # directory where the delivered PNGs land
 DELIVER = os.environ.get("CHATGPT_DELIVER", "Deliver the PNG to me through the file connector.")
 REDELIVER = os.environ.get("CHATGPT_REDELIVER", "Please deliver that PNG through the file connector now.")
@@ -129,7 +129,7 @@ def main(argv=None):
     a.add_argument("--chat"); a.add_argument("--opaque", action="store_true", help="opaque plates/keyframes: suppress meaningless alpha HAZE label")
     a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
     head, reqs = parse(pathlib.Path(a.requests).read_text())
-    if not a.dry and (not INBOX or not COLLECT): sys.exit("set CHATGPT_INBOX (where delivered PNGs land) and CHATGPT_COLLECT (the collect script); see recipes/chatgpt-images.md")
+    if not a.dry and not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land); see recipes/chatgpt-images.md")
     try: stage(reqs, write=not a.dry)
     except (OSError, ValueError) as e: sys.exit(f"outbox export failed: {e}")
     b = brief(head, reqs, a.chat)

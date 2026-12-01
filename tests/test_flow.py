@@ -18,6 +18,19 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(r[1]["frames"], ["/tmp/a.png", "/tmp/b.png"])
         self.assertEqual(r[2]["frames"], [])
 
+    def test_parse_ingredients(self):
+        h, r = F.parse("Flat cartoon, 16:9.\nwave: waves at the camera [ingredients /tmp/s1.png]\n"
+                       "meet: the two shake hands [ingredients /tmp/s1.png /tmp/s2.png]\n")
+        self.assertEqual(r[0]["ingredients"], ["/tmp/s1.png"]); self.assertEqual(r[0]["frames"], [])
+        self.assertEqual(r[1]["ingredients"], ["/tmp/s1.png", "/tmp/s2.png"])
+        b = F.brief(h, r, credit_cap=20)
+        self.assertIn("mode=ingredients-to-video ingredients=/tmp/s1.png /tmp/s2.png", b)
+        self.assertIn("Ingredients to Video", b)
+        with self.assertRaises(ValueError):
+            F.parse("H\na: x [ingredients /1.png /2.png /3.png /4.png]\n")
+        with self.assertRaises(ValueError):
+            F.parse("H\na: x [ingredients /1.png] [frame /2.png]\n")
+
     def test_parse_errors(self):
         for bad in [
             "only header\n",
