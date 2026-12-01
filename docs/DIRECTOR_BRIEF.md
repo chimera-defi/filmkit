@@ -24,6 +24,15 @@ Unit prices are being re-measured: key $<KEY_PRICE>, pose sheet $<CELL_PRICE>, c
 At most 3 full renders per round; partial `--still` and `--sheet` renders are checks. Max 2 seeds per asset. Raise a failing shot with
 `filmkit tier FILM --escalate <id>`. On a balance error, stop and report its exact text.
 
+## Cause and effect: setup, payoff, permanence, reaction
+An object you introduce has a state and must come into play later; characters and objects stay consistent from shot to shot. A bug flies off in the opening; at the end a wolf eats it. The bug was planted, kept its state (gone) and was paid off. Something good or bad that happens should touch a character.
+`filmkit make --only plan` warns (never fails) when:
+- **Setup and payoff:** a prop or a held, carried or ridden object appears and no later shot names it again ("plants X; no later shot brings it back").
+- **State:** a beat ends an object (flies or drifts away, is lost, breaks, burns, is eaten, sinks) and a later shot names it again with no return or change word (returns, comes back, found, caught, eaten, rebuilt, pieces).
+- **Permanence:** a character holds an object and, in the next shot of that character, neither the beat nor the cut-out prompt names it, with no beat that puts it down, gives it away or loses it. Each keyframe is drawn from its own beat, so an unnamed object vanishes. Objects in the set (not held) are not checked: keep them in frame by hand until a beat removes them.
+- **Reaction:** a beat has an event (breaks, falls off or down, is lost, found or eaten, burns, storm, gift, catches, wins, saves, and similar) and no character reacts (gasps, cries, laughs, smiles, looks up, reaches, hugs, sighs) in that shot or the next. Skipped when the film declares no characters.
+Fix the brief, or set `lint_ok: "reason"` on the shot. List every plant and payoff time in PROPS.md.
+
 ## 3. Do this first, in order
 1. Read INDEX.md, QUICKSTART.md, `examples/lantern` (brief.md and plan.json), docs/CANVAS.md, docs/CINEMATIC_GRAMMAR.md, docs/LESSONS.md. Work in a fresh `git worktree`.
 2. Write PLAN.md before any generation: per beat, who stands where, scale against a known object, light and time of day, the named camera move, the tier, what crosses each cut.

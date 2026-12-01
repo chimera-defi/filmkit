@@ -46,5 +46,78 @@ def lint(p):
         a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
         if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
+    warn += payoff(p) + permanence(p) + reaction(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
+
+
+# Setup and payoff (docs/DIRECTOR_BRIEF.md "Cause and effect"): an object that is introduced comes back, and keeps its state. Warnings only.
+_HELD = re.compile(r"(?i)\b(?:holds?|holding|carr(?:ies|y|ying)|rides?|riding|clutch(?:es|ing)?|grips?|gripping)\s+((?:[a-z-]+\s+){0,2}?)([a-z]+)(?=\s*(?:[,.;:()]|$|\b(?:in|on|at|over|across|toward|towards|into|from|to|and|as|while|with|above|beside|near|under|by|high|up|tight)\b))")
+_DET = set("a an the her his their its my this that small tiny big large old new glowing little".split())
+_NOT = set("hand hands arm arms head hair face eyes eye up it them him her breath still steady tight close back silent gaze pose position on".split())
+_GONE = re.compile(r"(?i)\b(?:fl(?:y|ies|ew|ying)|float(?:s|ed|ing)?|drift(?:s|ed|ing)?|blow(?:s|n|ing)?)\s+(?:away|off)\b|\b(?:(?:is|are|gets?|got)\s+(?:lost|eaten|gone)|breaks?|broke|burns?|burned|burnt|sinks?|sank)\b")
+_BACK = re.compile(r"(?i)\b(?:returns?|returned|comes?\s+back|came\s+back|found|lands?|landed|caught|eaten|rebuilt|rebuilds?|mended|repaired|pieces|ashes|wreck(?:age)?|remains)\b")
+def _word(n): return rf"(?i)\b{re.escape(n)}(?:s|es)?\b"
+def _stext(s):
+    c = s.get("clip"); c = c if isinstance(c, str) else " ".join(str(v) for v in c.values()) if isinstance(c, dict) else ""
+    return asserted(" ".join([s.get("beat") or ""] + [f"{x.get('name', '')} {x.get('prompt', '')}" for x in s.get("props") or []] + [c]))
+def payoff(p):
+    """Warnings: an object planted and never mentioned again; an object that leaves or ends and then returns unchanged."""
+    ch = set(p["characters"]) if isinstance(p.get("characters"), dict) else set()
+    ch |= {(s.get("subject") or {}).get("char") for s in p["shots"]}
+    ch = {str(c).lower() for c in ch if c}
+    ss = [s for s in p["shots"] if isinstance(s, dict)]
+    objs = {}   # head noun -> first shot index that names it as a prop or a held object
+    for k, s in enumerate(ss):
+        if s.get("lint_ok"): continue
+        names = [str(x.get("name") or "").split()[-1:] for x in s.get("props") or []]
+        names = [n[0] for n in names if n]
+        for m in _HELD.finditer(asserted(s.get("beat"))):
+            if m[2].lower() not in _DET: names.append(m[2])
+        for n in names:
+            n = n.lower(); n = n[:-1] if n.endswith("s") and not n.endswith("ss") and len(n) > 4 else n
+            if len(n) >= 3 and n not in _NOT and n not in _DET and n not in ch: objs.setdefault(n, k)
+    out = []
+    for n, k in objs.items():
+        later = [j for j in range(k + 1, len(ss)) if re.search(_word(n), _stext(ss[j]))]
+        if k < len(ss) - 1 and not later:
+            out.append(f'{ss[k]["id"]}: plants "{n}"; no later shot brings it back (pay it off, show its new state, or cut it)')
+        gone = next((j for j in range(k, len(ss)) if not ss[j].get("lint_ok") and re.search(_word(n) + r"[^.;]{0,40}?" + _GONE.pattern[4:], asserted(ss[j].get("beat")))), None)
+        if gone is None: continue
+        for j in later:
+            if j > gone and not ss[j].get("lint_ok") and not (_BACK.search(_stext(ss[j])) or _GONE.search(_stext(ss[j]))):
+                out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
+    return out
+
+# Permanence: each shot's cut-out is drawn from its own beat, so an object a character holds that the next beat of the same
+# character does not name drops out of the keyframe. Warn unless a beat puts it down, gives it away or loses it.
+_PUT = re.compile(r"(?i)\b(?:puts?|sets?|lays?|placed?s?)\s+(?:\w+\s+){0,3}?down\b|\b(?:drops?|dropped|gives?|gave|hands?\s+over|lets?\s+go|leaves?|left|pockets?|hangs?|throws?|threw|tosses?|loses?|lost)\b")
+def permanence(p):
+    """Warnings: a held object missing from the next shot of the same character, with no beat that puts it away."""
+    ss, out = [s for s in p["shots"] if isinstance(s, dict)], []
+    for a, b in zip(ss, ss[1:]):
+        if not (a.get("subject") and b.get("subject")): continue
+        ca, cb = ((x["subject"].get("char") or "the character") for x in (a, b))
+        if ca != cb or a.get("lint_ok") or b.get("lint_ok") or _PUT.search(asserted(a.get("beat"))) or _PUT.search(_stext(b)): continue
+        drawn = _stext(b) + " " + str(b["subject"].get("prompt") or "")   # the next cut-out is drawn from these words
+        for m in _HELD.finditer(asserted(a.get("beat"))):
+            n = m[2].lower()
+            if len(n) >= 3 and n not in _DET and n not in _NOT and not re.search(_word(n), drawn):
+                out.append(f'{b["id"]}: {ca} held "{n}" in {a["id"]} and this beat does not name it (name it so the keyframe keeps it, or show it put down)')
+    return out
+
+# Cause and effect with feeling: an event needs a character reaction in the same shot or the next.
+_EVENT = re.compile(r"(?i)\b(?:breaks?|shatters?|(?<!night )(?<!rain )(?<!snow )(?<!dusk )(?<!darkness )(?:falls?|fell)\s+(?:off|down|into|over|from|out)|(?:is|gets?|got)\s+(?:lost|eaten|found)|burns?|storm|gift|catches|wins?|saves?|rescues?)\b")
+_REACT = re.compile(r"(?i)\b(?:gasps?|cr(?:y|ies|ying)|laugh(?:s|ing)?|smil(?:es?|ing)|startl(?:es?|ed)|flinch(?:es)?|cheers?|frowns?|looks?\s+up|reach(?:es)?|runs?\s+to|hugs?|sighs?|grins?|stares?|freezes?|jumps?|shouts?|claps?|squints?|winces?|trembles?|turns?\s+(?:to|toward|towards)|delight|joy|fear|worr(?:y|ied)|relie(?:f|ved)|surpris(?:e|ed))\b")
+def reaction(p):
+    """Warnings: an event in a beat with no character reaction in the same shot or the next. Skipped when no characters are declared."""
+    if not (isinstance(p.get("characters"), dict) and p["characters"]): return []
+    ss, out = [s for s in p["shots"] if isinstance(s, dict)], []
+    for k, s in enumerate(ss):
+        m = None if s.get("lint_ok") else _EVENT.search(asserted(s.get("beat")))
+        if not m: continue
+        near = ss[k:k + 2]
+        if not any(_REACT.search(_stext(x)) for x in near):
+            a = " ".join(asserted(s["beat"])[:m.end()].split()[-3:])
+            out.append(f'{s["id"]}: "{a}" and no one reacts in {near[0]["id"]}-{near[-1]["id"]} (give a character a reaction)')
+    return out
