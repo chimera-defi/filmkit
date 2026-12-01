@@ -30,7 +30,7 @@ def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
 
 def fps_of(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
-                        "-of", "csv=p=0", p], capture_output=True, text=True, check=True).stdout.strip()
+                        "-of", "csv=p=0", p], capture_output=True, text=True, check=True).stdout.strip().rstrip(",")   # some ffprobe builds add ","
     n, d = r.split("/"); return float(n) / float(d)
 
 def inbetween(fr, A, B, tmp):
