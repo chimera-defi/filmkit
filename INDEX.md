@@ -33,6 +33,9 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 | the cheapest image or video model that passes our bench | `filmkit.gen.route.pick(kind, min_quality)`, `route.table(kind)`; data `filmkit/gen/models.json`; table in [docs/DESIGN.md](docs/DESIGN.md#model-routing) |
 | keyframes and video clips, cost-logged, never paid twice | `filmkit.gen.Gen` (`image`, `video`) |
 | a still or cut-out from ChatGPT Instant (free on a plan) in one cheap batch | [recipes/chatgpt-images.md](recipes/chatgpt-images.md) (`filmkit.gen.chatgpt`) |
+| video clips from Google Flow plan credits, or the same character across clips | [recipes/google-flow.md](recipes/google-flow.md) (`filmkit.gen.flow`, `[ingredients sheet.png]`) |
+| realistic footage, or a recurring character, with video models | [recipes/video-model-film.md](recipes/video-model-film.md); drift check `python3 -m filmkit.review.drift` |
+| your own image or video API, look, style pack or judge | [docs/EXTEND.md](docs/EXTEND.md) |
 | a sprite on flat magenta to RGBA; a plate top fade to open a farther layer | `filmkit.cut.key` (`key`, `fade_alpha`; `--spill 40` for a pink fringe) |
 | a pose sheet to cells cut at a common scale and foot line | `python3 -m filmkit.cut.cells` (`--ref`, `--scale`, `--align`, `--tol`, `--spill`) |
 
