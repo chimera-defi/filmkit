@@ -45,9 +45,10 @@ Judge traps from these rounds:
   sheets the new-vs-old difference was 1.5 to 3.5, against 0.9 to 1.3 between the old cut and its twin).
 - Judges spot a twin made of identical files. Re-encode it, and for a hard control also crop, shift colour and offset
   time (rule: git history).
-- Big packs go unread. In the cut 18 gate (2026-12-01; 75 images per judge), Haiku's image reads hit a request limit
-  after 48 and it gave no scores, and Sonnet scored after reading 28. Keep a pack to about 40 images, ask each judge to
-  say how many it read, and count a judge with no score sheet as not passing.
+- Big packs can go unread. In the cut 18 gate (2026-12-01; 75 images per judge), Opus read them all, but Haiku's image
+  reads hit a request limit after 48 and it gave no scores. Sonnet chose to stop at 28, so its scores are partial. Keep
+  a pack well under 48 images (40 is a guess from this one gate), ask each judge to say how many it read, and count a
+  judge with no score sheet as not passing, as `score_gate` and the cut 18 scorer both do.
 - Name one render per cut. Two different renders were both called "cut 18" (one on the page, a later one with new
   takes), so later sessions could not tell which one a verdict was about. Give every render its own name and
   record its commit and hash.
