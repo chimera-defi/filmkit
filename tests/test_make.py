@@ -441,7 +441,8 @@ class Gen(unittest.TestCase):
     def test_review_clip_moves_from_its_second_frame(self):   # cold run 5: frames 2-3 after a cut into a clip were flagged
         sh = lambda i, **k: {"id": i, "light": "day", "subject": {"motion": "breathe"}, **k}
         cuts = [("s1", "cut"), ("s2", "cut")]
-        self.assertIn("pops PASS", self._review([sh("s1"), sh("s2", clip={"prompt": "x"})], cuts, [{"shot": "s2", "t": 2.067}], "day", jl=0.3, fps=30))
+        for t in (2.033, 2.067):   # the 1st and 2nd steps after the cut
+            self.assertIn("pops PASS", self._review([sh("s1"), sh("s2", clip={"prompt": "x"})], cuts, [{"shot": "s2", "t": t}], "day", jl=0.3, fps=30))
         walk = {"id": "s2", "light": "day", "subject": {"motion": "walk"}}
         self.assertIn("pops FAIL", self._review([sh("s1"), walk], cuts, [{"shot": "s2", "t": 2.067}], "day", jl=0.3, fps=30))
 

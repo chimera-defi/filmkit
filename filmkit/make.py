@@ -716,8 +716,8 @@ def s_review(f, p, o):
     tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
-    t0 = {s["id"]: s["start"] for s in tl["shots"]}   # a video clip moves from its 2nd frame (cold run 5: 2-3 frames after two cuts); a gait shot gets .25 s
-    late = {s["id"]: (1.5 / fps if s.get("clip") else .25) for s in p["shots"]}
+    t0 = {s["id"]: s["start"] for s in tl["shots"]}   # the cut step itself is pops' cut check; after it a video clip's motion is its own
+    late = {s["id"]: (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}" if ok else "")
                 + (f"; {len(fl) - len(ok)} inside clips or transitions (expected)" if len(fl) > len(ok) else "")))
