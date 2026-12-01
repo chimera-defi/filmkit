@@ -1,0 +1,11 @@
+{
+ "helpers": [
+  "particles",
+  "look",
+  "auto",
+  "verbs"
+ ],
+ "images": {},
+ "cycles": {},
+ "clips": {}
+}

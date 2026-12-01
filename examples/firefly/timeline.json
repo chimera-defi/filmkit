@@ -1,0 +1,61 @@
+{
+ "fps": 30,
+ "w": 1920,
+ "h": 1080,
+ "duration": 24.0,
+ "cues": {
+  "start": 0.0
+ },
+ "shots": [
+  {
+   "id": "s1",
+   "start": 0.0,
+   "end": 4.8,
+   "draw": "shots/s1.js",
+   "in": {
+    "type": "fade",
+    "dur": 0.6
+   }
+  },
+  {
+   "id": "s2",
+   "start": 4.8,
+   "end": 9.6,
+   "draw": "shots/s2.js",
+   "in": {
+    "type": "cut"
+   }
+  },
+  {
+   "id": "s3",
+   "start": 9.6,
+   "end": 14.4,
+   "draw": "shots/s3.js",
+   "in": {
+    "type": "cut"
+   }
+  },
+  {
+   "id": "s4",
+   "start": 14.4,
+   "end": 19.2,
+   "draw": "shots/s4.js",
+   "in": {
+    "type": "cut"
+   }
+  },
+  {
+   "id": "s5",
+   "start": 19.2,
+   "end": 24.0,
+   "draw": "shots/s5.js",
+   "in": {
+    "type": "cut"
+   }
+  }
+ ],
+ "end_fade": {
+  "start": 23.2,
+  "dur": 0.8
+ }
+}

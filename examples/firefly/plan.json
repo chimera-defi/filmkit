@@ -1,0 +1,225 @@
+{
+ "_doc": {
+  "title": "film name",
+  "seconds": "film length; the shot seconds must add up to it (+-0.05)",
+  "size": "WxH of the render",
+  "fps": "frames per second",
+  "style": "appended to every image prompt",
+  "look": "optional: a named look from filmkit/styles/looks.json (watercolour-anime default, papercut, ink-wash, storybook-gouache): its sprite sentence goes in cut-out and gait prompts, its grade in finish.sh, its fx on new shots; brief `look: <name>` (style: still overrides the scene text; an unknown name is used as the style text only)",
+  "character": "optional: art/char.png is made once and passed as a reference for every subject; `characters` {id: description} (several `character: id = text` lines in the brief) gives each its own art/char_<id>.png, the first is the default",
+  "caps": "total and video are USD ceilings on cost.log; renders is the number of full renders allowed",
+  "keys": "k (best-of candidates), model (image model for every key, char and gait sheet), models {shot id: model} (the loop sets one when it redoes a shot with a different model; the model is part of the stale key and is written on line 2 of art/<png>.key)",
+  "clips": "optional: model (pin video model for every clip, e.g. veo3.1-fast, kling-v3 (std), seedance-2.5), min_motion (optional motion floor, e.g. 3.5 to exclude low-motion models on action clips)",
+  "sound": "bed wind|river|none, cues [{t, kind chime|thud|noise}]; no cues -> a chime at every dissolve",
+  "shots": "id, seconds, beat, in cut|dissolve|fade, plate, refs [optional external PNG paths passed as plate/cast refs, hashed in stale keys and disclosed under External art], subject {prompt x y h motion; motion ride|hold|wave|look are cell-free procedural verbs (helpers/verbs.js: ride = pedal bob, wheel turn, bell flick; hold = lift; wave = arm; look = head turn; ride takes dir), motion walk|run adds dir -1|1 and pace (cycles per second): a pose sheet becomes a cycle in the manifest and the subject crosses the frame}, props [{name prompt x y h motion}] (extra keyed sprites, art/<id>_<name>.png; motion also rise), fg {prompt side overlap}, mid {prompt side}, camera {move amount; move track: the walking subject holds its screen place (y > 1 hides the feet) while the camera pans}, fx, tier hero|simple|still (set by make plan from the beat, clip and motion; yours wins; delete it to re-derive), tier_why (why spend rose; written by escalate), avoid [reader findings the loop adds; rendered as a `Do not:` line in the plate prompt], k (key candidates; 2 on hero), light day|dusk|dawn, cast [character ids] (plan `characters`: who is on screen; subject = first, the rest are props; empty = no figure), scale (multiplies subject.h: figure size relative to the plate; brief `(scale: .5|small|tiny)`), must_show [scenery nouns the plate must hold: also hard questions in the pick checklist], clip null|{prompt, seconds, model, min_motion, cast} (a video clip from the plate; model pins this shot's video model over plan clips.model; min_motion sets a motion floor; requested length is the shortest the model accepts that covers `seconds` (default: the shot's), models.json `durations`; cast true: the plate shows the character(s) using all cast character sheets as refs and the clip animates them, subject null)"
+ },
+ "title": "The Firefly Jar",
+ "seconds": 24.0,
+ "size": "1920x1080",
+ "fps": 30,
+ "style": "layered cut-paper diorama, flat matte coloured paper sheets with scissor-cut and torn edges, soft drop shadows between the paper layers, visible paper fibre texture, no outlines, no text",
+ "look": "papercut",
+ "character": "a small boy in a red scarf holding a glass jar, side view",
+ "characters": {
+  "boy": "a small boy in a red scarf holding a glass jar, side view",
+  "fox": "a young fox with a white-tipped tail, side view"
+ },
+ "caps": {
+  "total": 2.0,
+  "video": 1.8,
+  "renders": 2
+ },
+ "sound": {
+  "bed": "wind",
+  "cues": []
+ },
+ "shots": [
+  {
+   "id": "s1",
+   "seconds": 4.8,
+   "beat": "Wide: a meadow at dusk, tall grass, a crooked fence, the boy sits on a stump holding the jar with one firefly inside",
+   "in": "fade",
+   "plate": "empty background plate, wide view, the setting only (no people, animals or characters; added later): a meadow at dusk, a crooked fence",
+   "cast": [
+    "boy"
+   ],
+   "must_show": [
+    "meadow"
+   ],
+   "lighting": "dusk: low violet and orange light",
+   "subject": {
+    "prompt": "a small boy in a red scarf holding a glass jar, side view, full body, pose: sits",
+    "h": 0.28,
+    "y": 0.88,
+    "x": 0.5,
+    "motion": "breathe",
+    "char": "boy"
+   },
+   "props": [],
+   "fg": {
+    "prompt": "leafy foreground branches framing the left edge, soft, no characters",
+    "side": "left",
+    "overlap": 0.12
+   },
+   "mid": {
+    "prompt": "mossy tree trunk and wild shrubs, isolated on a plain background, no characters",
+    "side": "right"
+   },
+   "camera": {
+    "move": "pan-right",
+    "amount": 1.0
+   },
+   "fx": [],
+   "light": "dusk",
+   "clip": null,
+   "tier": "still"
+  },
+  {
+   "id": "s2",
+   "seconds": 4.8,
+   "beat": "The boy opens the jar and the firefly drifts out over the grass; the boy smiles",
+   "in": "cut",
+   "plate": "empty background plate, medium view, the setting only (no people, animals or characters; added later): the firefly drifts out over the grass; same place and light as: a meadow at dusk, a crooked fence",
+   "cast": [
+    "boy"
+   ],
+   "subject": {
+    "prompt": "a small boy in a red scarf holding a glass jar, side view, full body, pose: opens jar",
+    "h": 0.4,
+    "y": 0.9,
+    "x": 0.5,
+    "motion": "breathe",
+    "char": "boy"
+   },
+   "props": [],
+   "fg": {
+    "prompt": "tall reed blades and wild flowers framing the right edge, soft, no characters",
+    "side": "right",
+    "overlap": 0.12
+   },
+   "mid": {
+    "prompt": "weathered boulder and ferns, isolated on a plain background, no characters",
+    "side": "left"
+   },
+   "camera": {
+    "move": "drift",
+    "amount": 1.0
+   },
+   "fx": [],
+   "light": "dusk",
+   "clip": null,
+   "tier": "still"
+  },
+  {
+   "id": "s3",
+   "seconds": 4.8,
+   "beat": "The fox creeps in low and slow from the right, eyes on the firefly",
+   "in": "cut",
+   "plate": "empty background plate, medium view, the setting only (no people, animals or characters; added later): slow from the right, eyes on the firefly; same place and light as: a meadow at dusk, a crooked fence",
+   "cast": [
+    "fox"
+   ],
+   "subject": {
+    "prompt": "a young fox with a white-tipped tail, side view, full body, pose: creeps",
+    "h": 0.4,
+    "y": 0.9,
+    "x": 0.5,
+    "motion": "breathe",
+    "char": "fox"
+   },
+   "props": [],
+   "fg": {
+    "prompt": "out-of-focus leaves and twigs framing the right edge, soft, no characters",
+    "side": "right",
+    "overlap": 0.12
+   },
+   "mid": {
+    "prompt": "wooden fence post and wild flowers, isolated on a plain background, no characters",
+    "side": "left"
+   },
+   "camera": {
+    "move": "pan-left",
+    "amount": 1.0
+   },
+   "fx": [],
+   "light": "dusk",
+   "clip": null,
+   "tier": "still"
+  },
+  {
+   "id": "s4",
+   "seconds": 4.8,
+   "beat": "Close: the fox pounces at the firefly and misses; the fox looks startled, ears flat",
+   "in": "cut",
+   "plate": "empty background plate, close view, the setting only (no people, animals or characters; added later): at the firefly; same place and light as: a meadow at dusk, a crooked fence",
+   "cast": [
+    "fox"
+   ],
+   "subject": {
+    "prompt": "a young fox with a white-tipped tail, side view, full body, pose: pounces",
+    "h": 0.62,
+    "y": 0.97,
+    "x": 0.5,
+    "motion": "look",
+    "char": "fox"
+   },
+   "props": [],
+   "fg": null,
+   "mid": null,
+   "camera": {
+    "move": "pull",
+    "amount": 1.0
+   },
+   "fx": [],
+   "light": "dusk",
+   "clip": null,
+   "tier": "simple"
+  },
+  {
+   "id": "s5",
+   "seconds": 4.8,
+   "beat": "Wide: the firefly lands on the boy's empty jar; the boy laughs and the fox sits down beside him",
+   "in": "cut",
+   "plate": "empty background plate, wide view, the setting only (no people, animals or characters; added later): a meadow at dusk, a crooked fence",
+   "cast": [
+    "boy",
+    "fox"
+   ],
+   "subject": {
+    "prompt": "a small boy in a red scarf holding a glass jar, side view, full body, pose: lands",
+    "h": 0.28,
+    "y": 0.88,
+    "x": 0.5,
+    "motion": "breathe",
+    "char": "boy"
+   },
+   "props": [
+    {
+     "name": "fox",
+     "prompt": "a young fox with a white-tipped tail, side view, full body, pose: sits",
+     "x": 0.74,
+     "y": 0.88,
+     "h": 0.25,
+     "motion": "breathe"
+    }
+   ],
+   "fg": {
+    "prompt": "tall reed blades and wild flowers framing the right edge, soft, no characters",
+    "side": "right",
+    "overlap": 0.12
+   },
+   "mid": {
+    "prompt": "weathered boulder and ferns, isolated on a plain background, no characters",
+    "side": "left"
+   },
+   "camera": {
+    "move": "drift",
+    "amount": 1.0
+   },
+   "fx": [],
+   "light": "dusk",
+   "clip": null,
+   "tier": "simple"
+  }
+ ]
+}
