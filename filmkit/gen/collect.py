@@ -41,7 +41,8 @@ def main(argv=None):
     from PIL import Image
     if os.path.abspath(src) != dst:
         if open(src, "rb").read(8) == b"\x89PNG\r\n\x1a\n": shutil.copy2(src, dst)
-        else: Image.open(src).save(dst, "PNG")        # the connector may deliver JPEG or WebP; outputs are always PNG
+        else:                                          # the connector may deliver JPEG or WebP; outputs are always PNG
+            im = Image.open(src); im = im if im.mode in ("RGB", "RGBA", "L", "LA", "P") else im.convert("RGB"); im.save(dst, "PNG")
     im = Image.open(dst); clear, half, v = verdict(dst)
     print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
     if a.preview:
