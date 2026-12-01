@@ -121,13 +121,15 @@ class Cues:
         self.frames = self.fr(words[-1]["t1"]) + math.ceil(TAIL * fps)
     def __call__(self, c):
         if isinstance(c, (int, float)): return round(c * self.fps)
-        c = c.strip(); m = re.fullmatch(r"(.+#\d+)([+-]\d+)", c)
+        c = c.strip(); m = re.fullmatch(r"beat:end([+-]\d+)?", c)
+        if m: return self.frames + int(m[1] or 0)                                         # "beat:end", "beat:end-12": the film's last frame
+        m = re.fullmatch(r"(.+#\d+)([+-]\d+)", c)
         if m: return self(m[1]) + int(m[2])                                               # "word#2+6": occurrence, then frames
         m = re.fullmatch(r"(.*?)([+-]\d+)?", c); ref, off = m[1].strip(), int(m[2] or 0)
         if any(key(x["w"]) == key(c.partition("#")[0]) for x in self.w): ref, off = c, 0     # "Covid-19": the word wins
         if re.fullmatch(r"beat:\d+", ref):
             k = int(ref[5:])
-            if k >= len(self.beats): raise ValueError(f"cue {c!r}: beat {k} not in script ({len(self.beats)} beats)")
+            if k >= len(self.beats): raise ValueError(f"cue {c!r}: beat {k} not in script ({len(self.beats)} beats; beats are 0..{len(self.beats) - 1}; use \"beat:end\" for the last frame)")
             return self.beats[k] + off
         w, _, n = ref.partition("#"); hits = [x for x in self.w if key(x["w"]) == key(w)]
         if not hits: raise ValueError(f"cue {c!r}: word {w!r} not in script")

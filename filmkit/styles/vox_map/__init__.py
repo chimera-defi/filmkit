@@ -17,15 +17,15 @@ def story(script, size=(1920, 1080), fps=30):
     """A small drawable template (a true voyage); cues are beat numbers so any script fits."""
     n = len(script); b = lambda k, o=0: f"beat:{k}" + (f"{o:+d}" if o else "")
     live = lambda e: int(e["at"].split(":")[1].split("+")[0].split("-")[0]) < n      # beats the script lacks drop their elements
-    return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "script": script,
+    return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "captions": True, "script": script,
             "map": {"bounds": [-85, -55, 15, 62], "width": 7200,
                     "land": [{"name": a, "pts": p, "featured": f} for a, f, p in LAND],
                     "borders": [[[-1.8, 43.3], [3, 42.4]]], "compass": [-75, 45],
-                    "labels": [{"text": "ATLANTIC OCEAN", "lon": -38, "lat": 30, "size": 40, "italic": True},
-                               {"text": "SPAIN", "lon": -4, "lat": 40, "size": 30}, {"text": "AFRICA", "lon": 0, "lat": 12, "size": 36},
-                               {"text": "SOUTH AMERICA", "lon": -60, "lat": -12, "size": 34}]},
-            "camera": [k for k in [{"at": b(0), "lon": -6, "lat": 38, "zoom": .9, "dur": 1}, {"at": b(1), "lon": -30, "lat": 20, "zoom": .7, "dur": 40},
-                       {"at": b(3), "lon": -60, "lat": -25, "zoom": .9, "dur": 45}, {"at": b(4), "lon": -6, "lat": 38, "zoom": .9, "dur": 50}] if live(k)],
+                    "labels": [{"text": "ATLANTIC OCEAN", "lon": -38, "lat": 30, "size": 90, "italic": True},
+                               {"text": "SPAIN", "lon": -4, "lat": 40, "size": 70}, {"text": "AFRICA", "lon": 0, "lat": 12, "size": 80},
+                               {"text": "SOUTH AMERICA", "lon": -60, "lat": -12, "size": 80}]},
+            "camera": [k for k in [{"at": b(0), "lon": -6, "lat": 38, "zoom": .55, "dur": 1}, {"at": b(1), "lon": -28, "lat": 14, "zoom": .3, "dur": 40},
+                       {"at": b(3), "lon": -60, "lat": -25, "zoom": .45, "dur": 45}, {"at": b(4), "lon": -6, "lat": 38, "zoom": .5, "dur": 50}] if live(k)],
             "elements": [e for e in [
                 {"type": "reveal", "region": "Iberia", "at": b(0, 10)},
                 {"type": "title", "lines": ["Five ships", "west for spice"], "date": "1519", "at": b(0)},
@@ -60,6 +60,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
  1. PYTHONPATH={kit} python3 -m filmkit.styles.vox_map.build {d} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio + out/track.wav, review/sheet.jpg
  2. bash {d}/render.sh                                            out/film.mp4 (parallel chunks)
  3. bash {d}/review/strip.sh                                      timestamped strip
- 4. cd {d} && ffmpeg -i out/film.mp4 -i out/track.wav -c:v copy -c:a aac out/final.mp4   (not finish.sh: its grade shifts the palette)
+ 4. PYTHONPATH={kit} python3 -m filmkit.cut.music {d} --mux      out/music.wav, out/mix.wav, out/final.mp4 (not finish.sh: its grade shifts the palette)
+Story fields, cues, zoom: docs/styles/vox-map/STORY.md and EXTRAS.md in the kit ({kit}).
 Cues in story.json: "word", "word#2", "beat:3", seconds, each with an optional +N/-N frames.
 """)

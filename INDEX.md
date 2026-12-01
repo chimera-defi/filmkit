@@ -13,7 +13,7 @@ Paths are from the repo root. `FK.*` is the canvas compositor ([docs/CANVAS.md](
 | an agent that directs films with this kit (taste, operator rules, the work loop) | load [BOOT.md](BOOT.md) (Iris) first |
 | a new film dir that renders at once | `python3 -m filmkit new NAME [--brief brief.md] [--seconds S] [--size 1920x1080] [--fps 30]` (template in `filmkit/template/`) |
 | a whole film from a brief, with caps and a report | `python3 -m filmkit new NAME --brief brief.md`, then `python3 -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--dry]` (`filmkit/make.py`; stages plan, keys, clips, sheet, render, audio, review, report; `examples/brief.md`) |
-| a map-and-collage explainer timed to narration | `python3 -m filmkit new NAME --style vox-map --script script.txt`; edit `story.json`, then follow the film's `README.txt` ([notes](docs/styles/vox-map/NOTES.md)) |
+| a map-and-collage explainer timed to narration | `python3 -m filmkit new NAME --style vox-map --script script.txt`; edit `story.json`, then follow the film's `README.txt` ([notes](docs/styles/vox-map/NOTES.md), [story fields and zoom](docs/styles/vox-map/STORY.md)) |
 | what this machine has (Python modules, node, ffmpeg, Playwright, Chrome, key present or missing); the Playwright path | `python3 -m filmkit doctor`, `python3 -m filmkit pw` (`filmkit/env.py`) |
 | a plan shot drawn from art (camera by depth, subject, foreground, fx, grade; placeholders when art is missing) | helper `auto` (`FK.auto(spec)`, manifest `"helpers": ["particles", "look", "auto"]`) |
 | a film dir made before v0.2 that bakes a kit path | edit the path in its scripts by hand; `repoint` is a no-op now (new film scripts find the kit at run time) |

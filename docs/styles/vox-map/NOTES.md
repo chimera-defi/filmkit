@@ -3,6 +3,8 @@
 `SOURCE.md` here summarises, in our words, the public post (author unnamed) that the pack started from. This file
 says what we took, what we think is underspecified or wrong in it, and what the kit does instead.
 
+Every story field, the zoom scale, elements and cues: [STORY.md](STORY.md).
+
 ## What is smart in it
 - **One map, one shot.** The whole film is a camera over a single engraved map, so continuity is free: there are
   no cuts to match. The kit models it as one timeline shot (`vox`) and keeps render splitting and review as they are.
