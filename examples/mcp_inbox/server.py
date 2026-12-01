@@ -1,6 +1,6 @@
-"""Generic file connector for the ChatGPT image route: file_upload (ChatGPT -> INBOX_DIR), file_export_read and file_list (OUTBOX_DIR -> ChatGPT).
+"""Generic file connector for the ChatGPT image route: file_import (ChatGPT -> INBOX_DIR), file_export_read and file_list (OUTBOX_DIR -> ChatGPT).
 Run: INBOX_DIR=... OUTBOX_DIR=... MCP_TOKEN=... uv run --with "mcp<2" server.py   (see README.md; tested with mcp 1.30)"""
-import base64, binascii, hashlib, hmac, os, pathlib, re
+import base64, hashlib, hmac, os, pathlib, re, urllib.parse, urllib.request
 
 CHUNK = 49152                                   # 48 KiB, what filmkit/gen/chatgpt.py expects
 
@@ -14,11 +14,25 @@ def clean(name):
     name = os.path.basename(name.replace("\\", "/"))
     return re.sub(r"[^A-Za-z0-9._-]", "_", name).lstrip(".")[:100] or "image"
 
-def save(inbox, name, b64, max_bytes):
-    if len(b64) > max_bytes * 4 // 3 + 8: raise ValueError("file too large")
-    try: data = base64.b64decode(b64, validate=True)
-    except (binascii.Error, ValueError): raise ValueError("data is not valid base64")
+FILE_HOSTS = ("oaiusercontent.com", "oaisdmntprcentralus.blob.core.windows.net")   # where ChatGPT serves materialized files
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): raise ValueError("redirect refused")
+
+def fetch(url, hosts, max_bytes):
+    """Download a materialized file: HTTPS on 443, no credentials, allowed hosts only, no redirects, capped."""
+    u = urllib.parse.urlsplit(url)
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or u.port not in (None, 443) or u.username or u.password:
+        raise ValueError("download_url must be HTTPS on port 443 without credentials")
+    if not any(host == h or host.endswith("." + h) for h in hosts): raise ValueError("download host not allowed")
+    with urllib.request.build_opener(NoRedirect).open(url, timeout=60) as r:
+        data = r.read(max_bytes + 1)
     if len(data) > max_bytes: raise ValueError("file too large")
+    return data
+
+def save(inbox, name, data, expected_sha256=""):
+    if expected_sha256 and hashlib.sha256(data).hexdigest() != expected_sha256.lower(): raise ValueError("sha256 mismatch")
     ext = kind(data)
     if not ext: raise ValueError("not a PNG, JPEG or WebP image")
     stem, old = os.path.splitext(clean(name))
@@ -66,17 +80,19 @@ def listing(outbox):
     files = [p for p in sorted(d.iterdir()) if p.is_file() and not p.is_symlink() and not p.name.startswith(".")]
     return [{"name": p.name, "size": p.stat().st_size} for p in files]
 
-def build(inbox, outbox, max_mb=20, public_host=""):
+def build(inbox, outbox, max_mb=20, public_host="", hosts=FILE_HOSTS):
     from mcp.server.fastmcp import FastMCP
     from mcp.server.transport_security import TransportSecuritySettings
     hosts, origins = ["127.0.0.1:*", "localhost:*"], ["http://127.0.0.1:*", "http://localhost:*"]
     if public_host: hosts.append(public_host); origins.append("https://" + public_host)
     m = FastMCP("file-connector", stateless_http=True, json_response=True,
                 transport_security=TransportSecuritySettings(allowed_hosts=hosts, allowed_origins=origins))
-    @m.tool()
-    def file_upload(name: str, data_base64: str) -> dict:
-        """Save a base64 PNG/JPEG/WebP image into the inbox under a sanitized name; never overwrites."""
-        return save(inbox, name, data_base64, int(max_mb * 1024 * 1024))
+    @m.tool(meta={"openai/fileParams": ["file"]})   # ChatGPT hands the file over as {download_url, file_id, file_name}
+    def file_import(file: dict, expected_sha256: str = "") -> dict:
+        """Save the attached PNG/JPEG/WebP image into the inbox under a sanitized name; never overwrites.
+        Pass the sha256 you computed in your sandbox as expected_sha256."""
+        data = fetch(str(file.get("download_url", "")), hosts, int(max_mb * 1024 * 1024))
+        return save(inbox, file.get("file_name") or file.get("file_id") or "image", data, expected_sha256)
     @m.tool()
     def file_export_read(name: str, offset: int = 0) -> dict:
         """Read one 48 KiB base64 chunk of an outbox file from offset; repeat with next_offset until complete is true."""
@@ -96,7 +112,7 @@ def guard(app, token, max_bytes):
             h = dict(scope["headers"])
             if not hmac.compare_digest(h.get(b"authorization", b"").decode().encode(), f"Bearer {token}".encode()):
                 return await reply(send, 401, b"unauthorized")
-            if int(h.get(b"content-length", b"0") or 0) > max_bytes * 4 // 3 + 4096:   # before the body is read
+            if int(h.get(b"content-length", b"0") or 0) > 65536:   # tool calls are small; the image itself is downloaded
                 return await reply(send, 413, b"too large")
         await app(scope, receive, send)
     return run
@@ -107,5 +123,6 @@ if __name__ == "__main__":
     token = e.get("MCP_TOKEN", "")
     if not token or not e.get("INBOX_DIR"): raise SystemExit("set MCP_TOKEN and INBOX_DIR (and OUTBOX_DIR to serve reference files)")
     cap = int(float(e.get("MAX_MB", "20")) * 1024 * 1024)
-    m = build(e["INBOX_DIR"], e.get("OUTBOX_DIR", e["INBOX_DIR"] + "-outbox"), cap / 1048576, e.get("PUBLIC_HOST", ""))
+    hosts = tuple(h.strip() for h in e.get("FILE_HOSTS", ",".join(FILE_HOSTS)).split(",") if h.strip())
+    m = build(e["INBOX_DIR"], e.get("OUTBOX_DIR", e["INBOX_DIR"] + "-outbox"), cap / 1048576, e.get("PUBLIC_HOST", ""), hosts)
     uvicorn.run(guard(m.streamable_http_app(), token, cap), host=e.get("HOST", "127.0.0.1"), port=int(e.get("PORT", "8765")), log_level="warning")

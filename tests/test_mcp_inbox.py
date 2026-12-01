@@ -14,18 +14,18 @@ class TestInbox(unittest.TestCase):
         self.inbox, self.outbox = self.d / "in", self.d / "out"; self.outbox.mkdir()
 
     def test_sanitize_and_traversal(self):
-        r = s.save(self.inbox, "../../etc/pa ss?.png", b64(PNG), 10**6)
+        r = s.save(self.inbox, "../../etc/pa ss?.png", PNG)
         self.assertEqual(r["saved"], "pa_ss_.png"); self.assertEqual([p.name for p in self.inbox.iterdir()], ["pa_ss_.png"])
-        self.assertEqual(s.save(self.inbox, "..\\..\\.hidden", b64(PNG), 10**6)["saved"], "hidden.png")
+        self.assertEqual(s.save(self.inbox, "..\\..\\.hidden", PNG)["saved"], "hidden.png")
 
     def test_cap_and_magic(self):
-        with self.assertRaises(ValueError): s.save(self.inbox, "a.png", b64(PNG), 50)
-        with self.assertRaises(ValueError): s.save(self.inbox, "a.png", b64(b"GIF89a" + b"x" * 50), 10**6)
-        with self.assertRaises(ValueError): s.save(self.inbox, "a.png", "%%%", 10**6)
-        self.assertEqual(s.save(self.inbox, "w", b64(b"RIFF\0\0\0\0WEBPVP8 "), 10**6)["saved"], "w.webp")
+        with self.assertRaises(ValueError): s.save(self.inbox, "a.png", PNG, hashlib.sha256(b"other").hexdigest())
+        self.assertEqual(s.save(self.inbox, "a.png", PNG, hashlib.sha256(PNG).hexdigest())["saved"], "a.png")
+        with self.assertRaises(ValueError): s.save(self.inbox, "a.png", b"GIF89a" + b"x" * 50)
+        self.assertEqual(s.save(self.inbox, "w", b"RIFF\0\0\0\0WEBPVP8 ")["saved"], "w.webp")
 
     def test_no_overwrite(self):
-        a = s.save(self.inbox, "a.png", b64(PNG), 10**6)["saved"]; b = s.save(self.inbox, "a.png", b64(PNG + b"y"), 10**6)["saved"]
+        a = s.save(self.inbox, "a.png", PNG)["saved"]; b = s.save(self.inbox, "a.png", PNG + b"y")["saved"]
         self.assertEqual((a, b), ("a.png", "a-1.png")); self.assertEqual((self.inbox / "a.png").read_bytes(), PNG)
         self.assertFalse([p for p in self.inbox.iterdir() if p.name.endswith(".tmp")])
 
@@ -56,9 +56,28 @@ class TestInbox(unittest.TestCase):
     def test_temp_file_removed_on_failure(self):
         real, s.os.link = s.os.link, lambda *a: (_ for _ in ()).throw(OSError("boom"))
         try:
-            with self.assertRaises(OSError): s.save(self.inbox, "a.png", b64(PNG), 10**6)
+            with self.assertRaises(OSError): s.save(self.inbox, "a.png", PNG)
         finally: s.os.link = real
         self.assertEqual(list(self.inbox.iterdir()), [])
+
+
+class TestFetch(unittest.TestCase):
+    def test_refuses_unsafe_urls(self):
+        for url in ("http://files.oaiusercontent.com/a", "https://files.oaiusercontent.com:8443/a",
+                    "https://u:p@files.oaiusercontent.com/a", "https://evil.test/a", "https://oaiusercontent.com.evil.test/a",
+                    "file:///etc/passwd"):
+            with self.assertRaises(ValueError, msg=url): s.fetch(url, s.FILE_HOSTS, 10**6)
+
+    def test_cap(self):
+        class R:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self, n): return b"x" * n
+        real = s.urllib.request.build_opener
+        s.urllib.request.build_opener = lambda *a: type("O", (), {"open": lambda self, *a, **k: R()})()
+        try:
+            with self.assertRaises(ValueError): s.fetch("https://files.oaiusercontent.com/a", s.FILE_HOSTS, 50)
+        finally: s.urllib.request.build_opener = real
 
 
 if __name__ == "__main__":
