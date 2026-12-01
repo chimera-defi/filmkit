@@ -77,8 +77,8 @@ Piece kinds (also `mover`): `king`, `sailor`, `merchant`, `ship`, `document`, `c
 |---|---|
 | `"word"`, `"word#2"` | start of that word (first or nth occurrence, punctuation ignored) |
 | `"beat:3"` | start of beat 3 (beats are 0..N-1) |
-| `"end"`, `"end-30"` | the film's last frame; a script word "end" is `end#1` |
+| `"beat:end"`, `"beat:end-30"` | the film's last frame |
 | `2.5` (a number) | seconds; not offset by the voice start |
 | any of the above `+N` / `-N` | shift by N frames |
 
-`"beat:5"` on a 5-beat script is an error; use `"end"`. Beats open 6 frames before their first word.
+`"beat:5"` on a 5-beat script is an error; use `"beat:end"`. Beats open 6 frames before their first word.

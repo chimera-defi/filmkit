@@ -21,8 +21,8 @@ class Cue(unittest.TestCase):
             self.assertIn(bad.split("#")[0].split(":")[0] if bad != "Lisbon" else "Lisbon", str(cm.exception))
 
     def test_end_cue(self):
-        c = cues(); self.assertEqual(c("end"), c.frames); self.assertEqual(c("end-10"), c.frames - 10)
-        with self.assertRaisesRegex(ValueError, r'beats are 0\.\.2; use "end"'): c("beat:3")
+        c = cues(); self.assertEqual(c("beat:end"), c.frames); self.assertEqual(c("beat:end-10"), c.frames - 10)
+        with self.assertRaisesRegex(ValueError, r'beats are 0\.\.2; use "beat:end"'): c("beat:3")
 
     def test_bad_occurrence(self):
         for bad in ("Seville#0", "Seville#x"):
