@@ -75,6 +75,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(got, {"a": "f2.mp4", "b": "f3.mp4"})
         log = (
             "BROWSER b1\n"
+            "PROJECT https://labs.google/fx/tools/flow/project/x1\n"
             "SENT boy 2026-11-26 12:00:00\n"
             "DONE boy credits=240->230\n"
             "SENT wolf 2026-11-26 12:02:00\n"
@@ -83,7 +84,8 @@ class FlowTests(unittest.TestCase):
         ev = F.parse_log(log)
         self.assertEqual([n for n, _ in ev["sent"]], ["boy", "wolf"])
         self.assertEqual(ev["done"]["boy"], "credits=240->230")
-        self.assertEqual(ev["notes"], ["FAIL wolf timeout"])
+        self.assertEqual(ev["notes"], ["PROJECT https://labs.google/fx/tools/flow/project/x1", "FAIL wolf timeout"])
+        self.assertIn("close every tab you opened", F.brief("H.", [{"name": "a", "prompt": "p", "frames": [], "ingredients": []}]))
 
     def test_dry_cli(self):
         with tempfile.TemporaryDirectory() as d:

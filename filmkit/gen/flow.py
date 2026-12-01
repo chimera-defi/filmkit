@@ -5,7 +5,7 @@ REQUESTS: line 1 is the style/camera header sent with every request; then one 'n
 (1-3 character sheets) for Ingredients-to-Video, which keeps a character's look from its sheet (omit both for Text-to-Video).
 '#' lines are comments. file_upload only works when Chrome and the frame files are on the same machine (on a remote Linux host driving
 Mac Chrome, paths must be on the Mac or staged there first).
-Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any STOP/FAIL/CREDITS lines from the worker).
+Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJECT/STOP/FAIL lines from the worker).
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
 
@@ -92,7 +92,9 @@ d. Poll every 20 s (browser_batch: two 10 s computer waits — wait max is 10 s 
    print 'FAIL <name> timeout' and go on.
 e. Click Download (720p MP4) on the new clip so Chrome saves the MP4, wait 5 s, read the credit balance (after), and print
    'DONE <name> credits=<before>-><after>'.
-Close only the tab you opened. Final output: only the BROWSER/SENT/DONE/FAIL/STOP lines.
+When you start a new project, print 'PROJECT <the project URL>' once, so the caller can delete it later.
+Before you end, on success, FAIL or STOP alike, close every tab you opened, and no other.
+Final output: only the BROWSER/PROJECT/SENT/DONE/FAIL/STOP lines.
 Requests:
 {items}"""
 
@@ -110,7 +112,7 @@ def parse_log(log):
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S")))
             for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     done = {m[1]: m[2] for m in re.finditer(r"^DONE (\S+)\s*(.*)$", log, re.M)}
-    notes = [m[1] for m in re.finditer(r"^(STOP .*|FAIL .*)$", log, re.M)]
+    notes = [m[1] for m in re.finditer(r"^(PROJECT .*|STOP .*|FAIL .*)$", log, re.M)]
     return dict(sent=sent, done=done, notes=notes)
 
 def collect_mp4(src, out_dir, name):

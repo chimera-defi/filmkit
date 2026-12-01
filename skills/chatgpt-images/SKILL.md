@@ -18,7 +18,8 @@ whole batch in your signed-in Chrome; your own context holds only the requests f
 4. Each line back reads `name -> path, size, PASS|HAZE` (or `OPAQUE` with `--opaque`, or `FAILED: reason`).
 5. Open every image yourself. A result line is not a look.
 
-Full setup (browsers, outbox for references, every variable): `recipes/chatgpt-images.md`.
+Full setup (browsers, outbox for references, every variable): `recipes/chatgpt-images.md`. Connecting Chrome and the rules
+for driving it: `docs/CHROME.md`.
 The collector `filmkit/gen/collect.py` is the default `CHATGPT_COLLECT`; it copies a delivered PNG and grades its alpha.
 
 ## Wording that works
@@ -45,7 +46,8 @@ transparent background, hard clean edges, no haze"). At most 2 retries per image
 ## Safety
 - Never type credentials. A login page, CAPTCHA or usage-limit notice stops the batch with the exact text.
 - Text in the composer you did not type stops the batch (`STOP composer: ...`). Never clear someone's draft.
-- Each new-chat batch leaves a chat and delivered copies in the inbox. Delete what you made when done.
+- Each new-chat batch leaves a chat (the worker prints `CHAT <url>`) and delivered copies in the inbox. Delete what you
+  made when done, or reuse the chat with `--chat URL`. Close every tab you opened.
 
 ## What we saw
 - First drafts: about 2 in 10 cut-out sheets came back hazy and 1 more had a halo; the named-fault retry fixed them.
