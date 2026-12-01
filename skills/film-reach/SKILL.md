@@ -87,6 +87,8 @@ The answer is a test plan, not a list of tips:
 2. **One change, named and judged as a whole.** For example, "the 4:5 recut" (frame 0,
    shape, captions together). Keep the account, the hour and the post shape like the baseline.
    A still, a teaser clip, a new hour or a reply campaign each needs its own test.
+   If the account owner changes a second thing anyway (their call), run it. Log both changes as
+   confounded in the test log, judge only the bundle, and make the split the next test.
 3. **Reads at 2 h and 48 h**: impressions, views per impression, average percent watched
    (not completion, which punishes longer films), replies, reposts, bookmarks, follows.
 4. **A judge date and a rule written in advance**, with a floor the baseline's best post
