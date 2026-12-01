@@ -1,7 +1,8 @@
 """Provider-agnostic generation client: submit -> poll -> download, with a cost log.
 
-A Provider maps filmkit's neutral calls onto one HTTP API. `ApiMart` is the one shipped adapter
-(async task API); add another by subclassing Provider (~30 lines).
+A Provider maps filmkit's neutral calls onto one HTTP API. Shipped: `ApiMart` (async task API, default) and
+`google.Gemini` (GEN_PROVIDER=gemini). Add another by subclassing Provider (~30 lines) and setting
+GEN_PROVIDER=module:Class; no kit edit needed (docs/EXTEND.md).
 Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
 """
 import os, time, json, base64, pathlib, threading
@@ -90,7 +91,12 @@ def select_provider(model=None):
     if is_gemini_model(model):
         from .google import Gemini
         return Gemini()
-    env = (os.environ.get("GEN_PROVIDER") or "apimart").strip().lower()
+    raw = (os.environ.get("GEN_PROVIDER") or "apimart").strip()
+    if ":" in raw:   # your own provider, no kit edit: GEN_PROVIDER=my_pkg.my_module:MyProvider (a Provider subclass)
+        import importlib
+        mod, cls = raw.split(":", 1)
+        return getattr(importlib.import_module(mod), cls)()
+    env = raw.lower()
     if env == "gemini":
         from .google import Gemini
         return Gemini()
@@ -114,7 +120,8 @@ class Gen:
         return self._explicit_p if self._explicit_p is not None else self._provider_for(None)
     def _provider_for(self, model=None):
         if self._explicit_p is not None: return self._explicit_p
-        key = "gemini" if is_gemini_model(model) else (os.environ.get("GEN_PROVIDER") or "apimart").strip().lower()
+        raw = (os.environ.get("GEN_PROVIDER") or "apimart").strip()
+        key = "gemini" if is_gemini_model(model) else (raw if ":" in raw else raw.lower())
         if key not in self._providers: self._providers[key] = select_provider(model)
         return self._providers[key]
     def _record(self, tag, model, cost, note=""):

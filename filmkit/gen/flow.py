@@ -1,8 +1,9 @@
 """Google Flow video clips in your signed-in Chrome, driven by ONE cheap worker per batch (claude -p --chrome, haiku, effort low).
 python3 -m filmkit.gen.flow REQUESTS --out DIR [--project URL] [--model MODEL] [--aspect 16:9] [--credit-cap N] [--dry]
 REQUESTS: line 1 is the style/camera header sent with every request; then one 'name: prompt' per line, optionally ending in
-'[frame /abs/start.png]' or '[frame /abs/start.png /abs/end.png]' for Frames-to-Video (omit for Text-to-Video). '#' lines
-are comments. file_upload only works when Chrome and the frame files are on the same machine (on a remote Linux host driving
+'[frame /abs/start.png]' or '[frame /abs/start.png /abs/end.png]' for Frames-to-Video, or '[ingredients /abs/sheet.png ...]'
+(1-3 character sheets) for Ingredients-to-Video, which keeps a character's look from its sheet (omit both for Text-to-Video).
+'#' lines are comments. file_upload only works when Chrome and the frame files are on the same machine (on a remote Linux host driving
 Mac Chrome, paths must be on the Mac or staged there first).
 Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any STOP/FAIL/CREDITS lines from the worker).
 Recipe: recipes/google-flow.md."""
@@ -16,19 +17,23 @@ ASPECT = os.environ.get("FLOW_ASPECT", "16:9")          # Landscape 16:9 (or 9:1
 CREDIT_CAP = os.environ.get("FLOW_CREDIT_CAP", "")      # optional integer max Flow credits to spend in one batch
 
 def parse(text):
-    """Parse a Flow requests file: header line + 'name: prompt [frame /start.png [/end.png]]' lines."""
+    """Parse a Flow requests file: header line + 'name: prompt [frame /start.png [/end.png]]' or '[ingredients a.png ...]' lines."""
     lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
     if len(lines) < 2:
         raise ValueError("need a header line and at least one 'name: prompt' line")
     reqs = []
     for l in lines[1:]:
-        m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[frame\s+([^\]]+)\])?", l)
-        if not m or "[frame" in m[2]:
-            raise ValueError(f"bad request line ([frame start [end]] goes last): {l[:60]}")
-        frames = m[3].split() if m[3] else []
+        m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[(frame|ingredients)\s+([^\]]+)\])?", l)
+        if not m or "[frame" in m[2] or "[ingredients" in m[2]:
+            raise ValueError(f"bad request line (one [frame ...] or [ingredients ...] goes last): {l[:60]}")
+        files = m[4].split() if m[4] else []
+        frames = files if m[3] == "frame" else []
+        ingredients = files if m[3] == "ingredients" else []
         if len(frames) > 2:
             raise ValueError(f"{m[1]}: at most 2 frames (start and optional end), got {len(frames)}")
-        reqs.append(dict(name=m[1], prompt=m[2], frames=frames))
+        if len(ingredients) > 3:
+            raise ValueError(f"{m[1]}: at most 3 ingredients, got {len(ingredients)}")
+        reqs.append(dict(name=m[1], prompt=m[2], frames=frames, ingredients=ingredients))
     names = [r["name"] for r in reqs]
     if len(set(names)) != len(names):
         raise ValueError("duplicate names")
@@ -46,11 +51,10 @@ def brief(head, reqs, project=None, model=None, aspect=None, credit_cap=None):
                 "do NOT click Generate: print 'STOP credits: <balance> (cap reached)' and end.") if cap is not None else (
                 "Read the credit balance before and after every clip; if the page shows insufficient credits or a quota/limit wall, "
                 "print 'STOP credits: <exact text>' and end.")
-    items = "\n".join(
-        f"{i}. name={r['name']} mode={'frames-to-video' if r['frames'] else 'text-to-video'} "
-        f"frames={' '.join(r['frames']) or 'none'}\n   TEXT: {head} {r['prompt']}"
-        for i, r in enumerate(reqs, 1)
-    )
+    def mode(r):
+        if r.get("ingredients"): return f"ingredients-to-video ingredients={' '.join(r['ingredients'])}"
+        return f"{'frames-to-video' if r['frames'] else 'text-to-video'} frames={' '.join(r['frames']) or 'none'}"
+    items = "\n".join(f"{i}. name={r['name']} mode={mode(r)}\n   TEXT: {head} {r['prompt']}" for i, r in enumerate(reqs, 1))
     if BROWSER:
         pick = f"select_browser {BROWSER}, then tabs_context_mcp createIfEmpty:true and print 'BROWSER {BROWSER}'."
     else:
@@ -77,8 +81,10 @@ Hard safety rules:
 For each request below, in order:
 a. Check the prompt box is empty (read only). If non-empty, print 'STOP composer: <exact text>' and end.
 b. Read the current Flow credit balance (before). Check mode: if frames is not none, select Frames to Video and upload the start frame
-   (and second path as end frame if given) via file_upload on the hidden file input (never click an OS file picker). If file_upload fails
-   (e.g. remote host path missing on the Chrome machine), print 'FAIL <name> upload: <exact error>' and go on.
+   (and second path as end frame if given); if mode is ingredients-to-video, select Ingredients to Video and add each ingredients path
+   as an ingredient (only those; remove any ingredient left from an earlier clip). Upload via file_upload on the hidden file input
+   (never click an OS file picker). If file_upload fails (e.g. remote host path missing on the Chrome machine), print
+   'FAIL <name> upload: <exact error>' and go on.
 c. Run Bash `date '+%F %T'`, print 'SENT <name> <that output>'. Type TEXT into the prompt box and click Generate.
 d. Poll every 20 s (browser_batch: two 10 s computer waits — wait max is 10 s — then get_page_text / javascript_tool check for the new
    finished <video> tile) until the clip finishes (typically 55-95 s on Veo 3.1 Lite). After 4 minutes without a finished clip,
