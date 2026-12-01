@@ -1,6 +1,6 @@
 # film-kit
 
-[![tests](https://github.com/chimera-defi/film-kit/actions/workflows/tests.yml/badge.svg)](https://github.com/chimera-defi/film-kit/actions/workflows/tests.yml) [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](#pick-a-path) [![Node 18+](https://img.shields.io/badge/node-18%2B-green.svg)](#pick-a-path) [![generation from $0](https://img.shields.io/badge/generation-from%20%240-brightgreen.svg)](#make-films-any-way-you-like)
+[![tests](https://github.com/chimera-defi/filmkit/actions/workflows/tests.yml/badge.svg)](https://github.com/chimera-defi/filmkit/actions/workflows/tests.yml) [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](#pick-a-path) [![Node 18+](https://img.shields.io/badge/node-18%2B-green.svg)](#pick-a-path) [![generation from $0](https://img.shields.io/badge/generation-from%20%240-brightgreen.svg)](#make-films-any-way-you-like)
 
 **Contents**
 1. [Films and pages made with it](#films-and-pages-made-with-it)
@@ -25,7 +25,7 @@ script, or realistic footage from video models, all cut, mixed and checked in co
 - Every route is a plug-in: code, shaders, image and video APIs, ChatGPT and Google Flow in your browser.
 
 ```bash
-git clone https://github.com/chimera-defi/film-kit.git && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
+git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
 ```
 
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
