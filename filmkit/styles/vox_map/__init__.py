@@ -17,7 +17,7 @@ def story(script, size=(1920, 1080), fps=30):
     """A small drawable template (a true voyage); cues are beat numbers so any script fits."""
     n = len(script); b = lambda k, o=0: f"beat:{k}" + (f"{o:+d}" if o else "")
     live = lambda e: int(e["at"].split(":")[1].split("+")[0].split("-")[0]) < n      # beats the script lacks drop their elements
-    return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "script": script,
+    return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "captions": True, "script": script,
             "map": {"bounds": [-85, -55, 15, 62], "width": 7200,
                     "land": [{"name": a, "pts": p, "featured": f} for a, f, p in LAND],
                     "borders": [[[-1.8, 43.3], [3, 42.4]]], "compass": [-75, 45],
@@ -60,6 +60,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30):
  1. PYTHONPATH={kit} python3 -m filmkit.styles.vox_map.build {d} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio + out/track.wav, review/sheet.jpg
  2. bash {d}/render.sh                                            out/film.mp4 (parallel chunks)
  3. bash {d}/review/strip.sh                                      timestamped strip
- 4. cd {d} && ffmpeg -i out/film.mp4 -i out/track.wav -c:v copy -c:a aac out/final.mp4   (not finish.sh: its grade shifts the palette)
+ 4. PYTHONPATH={kit} python3 -m filmkit.cut.music {d} --mux      out/music.wav, out/mix.wav, out/final.mp4 (not finish.sh: its grade shifts the palette)
+Story fields, cues, zoom: docs/styles/vox-map/STORY.md and EXTRAS.md in the kit ({kit}).
 Cues in story.json: "word", "word#2", "beat:3", seconds, each with an optional +N/-N frames.
 """)

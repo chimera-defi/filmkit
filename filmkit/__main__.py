@@ -29,7 +29,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if style:
         from .styles import vox_map
         vox_map.scaffold(d, script, size, fps)
-        print(f"{d}/ ready (vox-map): see {d}/README.txt; first `python3 -m filmkit.styles.vox_map.build {d}`")
+        print(f"{d}/ ready (vox-map): see {d}/README.txt; first `PYTHONPATH={KIT} python3 -m filmkit.styles.vox_map.build {d}`")
         return d
     if brief:
         from . import make
