@@ -1,0 +1,7 @@
+[
+ {"file": "art/opening/03_jupiter.jpg", "frames": 15, "title": "First Close-up Image of Jupiter from Voyager 1", "creator": "NASA/JPL", "licence": "Public domain (NASA)", "source_url": "https://images.nasa.gov/details/PIA00029"},
+ {"file": "art/opening/02_sun.jpg", "frames": 15, "title": "Full disk view of the sun, June 2010", "creator": "NASA/SDO", "licence": "Public domain (NASA)", "source_url": "https://images.nasa.gov/details/GSFC_20171208_Archive_e002035", "circle": [563, 537, 440]},
+ {"file": "art/opening/05_coin_silver.jpg", "frames": 15, "title": "1 Qiran coin, obverse, 1830", "creator": "Fath Ali Shah Qhajar Royal Mintage", "licence": "Public domain", "source_url": "https://commons.wikimedia.org/wiki/File:Obverse_of_1_Qiran_Iranian_Coin_-_Fath_Ali_Shah_Qhajar_-_1830.jpg"},
+ {"file": "art/sculpt/step_{:04d}.png", "steps": [6, 10, 14], "frames": 5, "title": "Clay lantern, image-to-sculpt build steps", "creator": "this film (examples/showcase/sculpt)", "licence": "MIT renderer, gokayfem/image-to-sculpt", "source_url": "https://github.com/gokayfem/image-to-sculpt", "circle": [539.5, 652, 414]},
+ {"file": "art/k1a2.png", "hold": true, "title": "The film's lantern (porch keyframe)", "creator": "gpt-image-2", "licence": "film art", "source_url": "-", "circle": [495, 708, 98]}
+]
