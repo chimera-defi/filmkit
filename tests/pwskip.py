@@ -1,9 +1,9 @@
 """Shared skip reason for Playwright tests: prints one line, once, when PW is unset or unresolvable."""
 import os, subprocess, sys
+from functools import cache
 from filmkit import env
 
-_said = []
-
+@cache
 def no_pw():
     if not os.environ.get("PW"):            # same lookup as `filmkit make` (env.playwright)
         pw = env.playwright()
@@ -12,6 +12,5 @@ def no_pw():
     if r.returncode == 0:
         return None
     why = "playwright not resolvable (set PW=/path/to/node_modules/playwright)"
-    if not _said:
-        _said.append(1); print(f"NOTE: browser tests skipped: {why}", file=sys.stderr)
+    print(f"NOTE: browser tests skipped: {why}", file=sys.stderr)
     return why

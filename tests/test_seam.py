@@ -21,23 +21,32 @@ def threes(n=24, w=192, h=108):
     return out
 
 class Seam(unittest.TestCase):
-    def setUp(self): self.d = pathlib.Path(tempfile.mkdtemp())
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.source = pathlib.Path(tmp.name) / "threes.mp4"
+        write(cls.source, threes())
+        cls.frames = read(cls.source)
 
-    def diffs(self, p): a = read(p); return np.abs(np.diff(a, axis=0)).mean(axis=(1, 2, 3))
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = pathlib.Path(tmp.name)
 
     def test_threes_to_ones(self):
-        write(self.d / "a.mp4", threes())
-        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--between", "9", "12", "--between", "12", "15"])
-        a, b = self.diffs(self.d / "a.mp4"), self.diffs(self.d / "b.mp4")
-        self.assertEqual(len(read(self.d / "b.mp4")), 24)
+        seam.main([str(self.source), str(self.d / "b.mp4"), "--between", "9", "12", "--between", "12", "15"])
+        frames = read(self.d / "b.mp4")
+        a = np.abs(np.diff(self.frames, axis=0)).mean(axis=(1, 2, 3))
+        b = np.abs(np.diff(frames, axis=0)).mean(axis=(1, 2, 3))
+        self.assertEqual(len(frames), 24)
         self.assertLess(b[9:15].max(), .75 * a[9:15].max())    # the step is spread over the in-betweens
         self.assertGreater(b[9:15].min(), .1)                   # no held frames left in the stretch
-        np.testing.assert_allclose(read(self.d / "b.mp4")[:9], read(self.d / "a.mp4")[:9], atol=3)   # frames outside untouched
+        np.testing.assert_allclose(frames[:9], self.frames[:9], atol=3)   # frames outside untouched
 
     def test_hard_box_keeps_keys(self):
-        write(self.d / "a.mp4", threes())
-        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--between", "9", "12", "--hard", "0,0,192,108", "--feather", "2"])
-        a, b = read(self.d / "a.mp4"), read(self.d / "b.mp4")
+        seam.main([str(self.source), str(self.d / "b.mp4"), "--between", "9", "12", "--hard", "0,0,192,108", "--feather", "2"])
+        a, b = self.frames, read(self.d / "b.mp4")
         self.assertLess(np.abs(b[10] - a[9])[10:-10, 10:-10].mean(), 2)    # first half = frame A
         self.assertLess(np.abs(b[11] - a[12])[10:-10, 10:-10].mean(), 2)   # second half = frame B
 

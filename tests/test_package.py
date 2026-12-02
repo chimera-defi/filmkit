@@ -24,7 +24,9 @@ class Package(unittest.TestCase):
     def test_clean_install_copy(self):
         with tempfile.TemporaryDirectory() as t:
             dst = pathlib.Path(t) / "kit"
-            shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", "__pycache__", "out"))
+            # Stage the plugin and its runtime without copying unrelated checkout artifacts.
+            for directory in (".claude-plugin", "skills", "filmkit"):
+                shutil.copytree(ROOT / directory, dst / directory, ignore=shutil.ignore_patterns("__pycache__"))
             plugin = json.loads((dst / ".claude-plugin/plugin.json").read_text())
             json.loads((dst / ".claude-plugin/marketplace.json").read_text())
             names = set()
@@ -42,6 +44,7 @@ class Package(unittest.TestCase):
             r = subprocess.run([sys.executable, "-m", "filmkit", "doctor"], cwd=dst, capture_output=True, text=True)
             self.assertIn(r.returncode, (0, 1), r.stderr)
             self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("playwright", r.stdout)
 
     def test_lantern_example(self):
         plan = load("examples/lantern/plan.json"); plan.pop("_doc")

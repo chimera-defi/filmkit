@@ -35,7 +35,11 @@ class CanvasRender(unittest.TestCase):
         cls.tmp = pathlib.Path(tempfile.mkdtemp())
         cls.proj = cls.tmp / "demo"
         shutil.copytree(REPO / "examples" / "canvas_demo", cls.proj, ignore=shutil.ignore_patterns("assets", ".fk_cache"))
-        subprocess.run([sys.executable, str(cls.proj / "make_assets.py")], check=True, capture_output=True)
+        cache = os.environ.get("FILMKIT_TEST_CANVAS_ASSETS")
+        if cache:
+            shutil.copytree(cache, cls.proj / "assets")
+        else:
+            subprocess.run([sys.executable, str(cls.proj / "make_assets.py")], check=True, capture_output=True)
 
     @classmethod
     def tearDownClass(cls):

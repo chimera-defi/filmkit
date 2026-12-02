@@ -26,14 +26,38 @@ jobs:
           path: ${{ runner.temp }}/pw
           key: playwright-${{ runner.os }}-1.65.1
       - name: Tools
+        id: tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
           uv pip install --system pillow numpy requests pytest pytest-xdist
           mkdir -p "$RUNNER_TEMP/pw"
           [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || bun add --cwd "$RUNNER_TEMP/pw" playwright@1.65.1 --silent
           echo "PW=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
           echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          media_hash=$(
+            {
+              python -VV
+              python -c "import PIL; print(PIL.__version__)"
+              ffmpeg -version
+            } | sha256sum
+          )
+          echo "media=${media_hash%% *}" >> "$GITHUB_OUTPUT"
+      - name: Cache generated canvas demo assets
+        id: canvas-assets
+        uses: actions/cache@v4
+        with:
+          path: examples/canvas_demo/assets
+          key: canvas-demo-${{ runner.os }}-${{ runner.arch }}-${{ steps.tools.outputs.media }}-${{ hashFiles('examples/canvas_demo/make_assets.py') }}
+      - name: Generate canvas demo assets
+        if: steps.canvas-assets.outputs.cache-hit != 'true'
+        run: python examples/canvas_demo/make_assets.py
       - name: Python tests (offline)
-        run: python -m pytest -q -n auto tests/
+        # Keep each class on one worker so its generated media is built once.
+        env:
+          FILMKIT_TEST_CANVAS_ASSETS: ${{ github.workspace }}/examples/canvas_demo/assets
+          # Each xdist worker runs its own NumPy calculations.
+          OPENBLAS_NUM_THREADS: "1"
+        run: python -m pytest -q -n auto --dist=loadscope --durations=15 tests/
       - name: Node tests
         run: node --test tests/*.test.js

@@ -6,6 +6,7 @@ from filmkit import importart
 from filmkit.gen.gen import Gen, Provider
 
 class Fake(Provider):
+    sync = True  # poll() returns the fixture result immediately
     calls = 0
     def submit_image(self, model, prompt, refs, size): Fake.calls += 1; return "t1"
     def poll(self, tid): return "failed", None, 0.5

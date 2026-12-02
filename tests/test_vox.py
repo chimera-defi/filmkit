@@ -1,6 +1,6 @@
 """vox-map python side: cue resolution, timing paths, sfx merge, audio kinds, scaffold + build."""
 from concurrent.futures import ThreadPoolExecutor
-import json, math, os, pathlib, struct, subprocess, sys, tempfile, unittest, wave
+import json, math, os, pathlib, shutil, struct, subprocess, sys, tempfile, unittest, wave
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from filmkit.cut import audio
 from filmkit.styles.vox_map import build as B, story as example
@@ -218,9 +218,18 @@ FK.vox_.pieceFx = (g, e, f, draw) => { draw(); g.fillStyle = '#00ff00'; g.fillRe
 FK.vox_.pieces.slab = [300, 300, 150, 150, g => { g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, 300, 300); }];
 FK.vox(%s);"""
 
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.template = pathlib.Path(tmp.name) / "film"
+        subprocess.run([sys.executable, "-m", "filmkit", "new", str(cls.template), "--style", "vox-map"],
+                       cwd=ROOT, check=True, capture_output=True)
+
     def still(self, vox, extra):
         with tempfile.TemporaryDirectory() as t:
-            d = pathlib.Path(t) / "f"; subprocess.run([sys.executable, "-m", "filmkit", "new", str(d), "--style", "vox-map"], cwd=ROOT, check=True, capture_output=True)
+            d = pathlib.Path(t) / "f"
+            shutil.copytree(self.template, d)
             s = json.loads((d / "story.json").read_text()); s["elements"] += extra; (d / "story.json").write_text(json.dumps(s))
             (d / "shots/vox.js").write_text(vox)
             subprocess.run([sys.executable, "-m", "filmkit.styles.vox_map.build", str(d)], cwd=ROOT, check=True, capture_output=True)
