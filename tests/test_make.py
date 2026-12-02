@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageStat
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from filmkit import env, make
+from filmkit import __main__ as cli, env, make
 from filmkit.gen import gen as genmod
 from filmkit.review import pops
 
@@ -41,8 +41,9 @@ class FakeGen:
 
 def film(tmp, brief=BRIEF):
     b = pathlib.Path(tmp) / "brief.md"; b.write_text(brief); d = pathlib.Path(tmp) / "f"
-    subprocess.run([sys.executable, "-m", "filmkit", "new", str(d), "--brief", str(b)], cwd=ROOT, check=True,
-                   capture_output=True)
+    with redirect_stdout(io.StringIO()):
+        result = cli.main(["new", str(d), "--brief", str(b)])
+    assert result == 0
     return d
 
 class Plan(unittest.TestCase):
