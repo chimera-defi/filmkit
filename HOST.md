@@ -40,9 +40,9 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
 
 ## The catchy pass (run on the final file before it ships)
 1. Cut the sheets, muted, at phone width:
-   - first 3 s, frames at exactly 0, 0.5 ... 3 s:
+   - first 3 s, frame 0 and the first frame at or after each 0.5 s step (at 25 fps they drift a few hundredths):
      `ffmpeg -v error -i film.mp4 -t 3.05 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,0.499)',scale=390:-2,tile=7x1" -frames:v 1 first3.png`
-   - whole film, one frame every 2 s (40 tiles, up to 80 s; for a longer film use `1.999` -> `2.999`):
+   - whole film, one frame every 2 s (40 tiles, up to 80 s; for a longer film use `2.999` and `tile=8x8`, up to 192 s):
      `ffmpeg -v error -i film.mp4 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,1.999)',scale=390:-2,tile=8x5" -frames:v 1 all.png`
    - then watch the film once, muted, at phone size: stills can't show motion between frames or every caption.
 2. Look at the sheets and the muted play yourself, then answer each line with yes or no and the frame or time that
@@ -55,7 +55,8 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
    - [ ] Setup before the conflict is at most about 15 % of the runtime.
    - [ ] Captions read at about 3 words a second or slower; cards and typewriters finish inside 1 s.
    - [ ] Every caption reads at 390 wide (font size at least 5 % of the frame width, about 20 px there); two lines at
-         most; none sits within 150 px of the bottom at full size.
+         most, about 28 characters a line at 4:5 (40 at 16:9), shown whole, never typed; none sits within 150 px of the
+         bottom at full size.
    - [ ] No section reads dim or grey at 390 wide.
    - [ ] 4:5 for X; length as asked (45-75 s for a main post when no length was asked).
    - [ ] The last line is short, then a credits card of 3-5 s; no label or caveat anywhere.
