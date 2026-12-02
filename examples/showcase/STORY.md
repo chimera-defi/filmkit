@@ -22,12 +22,12 @@ laughs, kneels, and sets it on the water among the others (release); they sit to
 | s2 | 1 | -> action anime | reveal on 2b's last frame | single-ref restyle + code wipe |
 | 3a | 4.5 | action anime | night rooftops: the fox leaps a gap, Mia leaps after | keyframe + kling-v3 |
 | 3b | 3.4 | action anime | the lantern swings at camera and its light fills the frame | keyframe + kling-v3 |
-| 4 | 6 | shaders, drawn live | inside the light: marbled paper, agate, a maple leaf, rain rings on a pond; the code-drawn lantern tumbles through and each material opens from its light | 4 glsl-studies (MIT) + canvas |
+| 4 | 6 | shaders, drawn live | the lantern's light builds the world it runs through: in black only its glow exists; sky and far ridges appear where the light reaches, mist and mid ridges as it dives, then a lake; it touches the water, rings spread, its reflection comes up (the pond the seam wipes to the real lake) | shader-skills (MIT) scene + canvas |
 | s4 | 1 | -> live action | the pond becomes a real dusk lake | code wipe |
 | 5a | 5 | live action | the fox carries the lantern along the shore to Mia (seen from behind) | keyframe + kling-v3 |
 | 5b | 5 | live action | the fox sits by the lantern at her boots; she crouches and lifts it | keyframe + kling-v3 |
 | 5c | 5 | live action | the lantern on the water among the others; girl and fox sit side by side (quiet end) | keyframe + kling-v3 |
-| 6 | 3.5 | credits | "Made with FilmKit", model credits, not-affiliated line | code |
+| 6 | 3.5 | credits | a dot-lattice lantern fills in over the title, "Made with FilmKit", model and tool credits (shader-skills by gokayfem, ascii-art by 0xSero), not-affiliated line | code + ascii-art technique (MIT) |
 
 Tried and not used: veo3.1-fast for 5a-5c (returned 16:9, cropping lost the fox), Hailuo for 1b (duplicated lanterns).
 

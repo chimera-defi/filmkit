@@ -1,20 +1,16 @@
-// Shader reel: four glsl-studies materials, each opened by the stolen lantern's light as it tumbles through.
-// Starts on a golden flash (the end of the action-anime shot) and ends on rain rings on a pond (into the real lake).
+// The lantern's flight, as a world built by its own light (shader-skills scene `glsl/world.scene.glsl`).
+// Enters on the golden flash that ends the action-anime shot; ends on the lantern afloat on a lake, which the next seam wipes to the real lake.
 (() => {
-  const TAU = Math.PI * 2;
-  const S = [
-    { s: FK.glsl('glsl/print_11_combed_marbling_bands.glsl'), z: 2.6, cx: .45, cy: .48, u: t => ({ uOpen: FK.clamp(t / 1.6) }) },
-    { s: FK.glsl('glsl/minerals_01_agate_slice_with_bands_growing_inward_from_a_cavity.glsl'), z: 2.0, cx: .5, cy: .52 },
-    { s: FK.glsl('glsl/leaves_02_japanese_maple.glsl'), z: 1.25, cx: .5, cy: .5 },
-    { s: FK.glsl('glsl/liquids_14_rain_rings_on_a_pond.glsl'), z: 1.15, cx: .5, cy: .5 },
-  ];
-  const T0 = [0, 1.5, 3.0, 4.5];                       // each study's start; the next opens as a circle from the lantern
-  const path = t => ({ x: FK.W * (.5 + .3 * Math.sin(t * 1.25 - 1.2)), y: FK.H * (.5 + .2 * Math.sin(t * 2.1)), r: t * 3.2 });
-  function study(g, i, t, k) {
-    const st = S[i], z = st.z * (1 + .05 * k), w = FK.W * z, h = FK.H * z;
-    st.s.draw(g, t, { x: FK.W / 2 - w * st.cx, y: FK.H / 2 - h * st.cy, w, h, res: .75, u: st.u ? st.u(t) : {} });
-  }
-  function lantern(g, x, y, rot, s) {                   // the round orange paper lantern, drawn in code
+  const TAU = Math.PI * 2, W = FK.W, H = FK.H, S = FK.glsl('glsl/world.glsl');
+  const DUR = 6, TOUCH = 4.7, WATER_Y = -0.20;
+  // lantern in frame units (height = 1, origin centre, y up): a swing across the sky, a dive, then a settle on the water
+  const lant = t => {
+    const a = FK.clamp(t / TOUCH), e = FK.ease.inOut(a);
+    const x = .30 * Math.sin(a * 3.4 + .6) * (1 - a) ;
+    const y = .26 - .46 * Math.pow(a, 1.6) + .06 * Math.sin(a * 9) * (1 - a);   // down to the water line
+    return t < TOUCH ? { x, y: Math.max(y, WATER_Y) } : { x: 0, y: WATER_Y + .012 * Math.sin((t - TOUCH) * 3) * Math.exp(-(t - TOUCH) * 1.4) };
+  };
+  function lantern(g, x, y, rot, s) {                   // the round orange paper lantern, drawn in code (same as the earlier shots)
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
     g.globalCompositeOperation = 'lighter';
     const gl = g.createRadialGradient(0, 0, 0, 0, 0, 260); gl.addColorStop(0, 'rgba(255,190,90,.55)'); gl.addColorStop(1, 'rgba(255,120,30,0)');
@@ -28,16 +24,15 @@
     g.restore();
   }
   FK.shot({ id: 'reel', assets: [], draw(g, t) {
-    let i = 0; while (i < 3 && t >= T0[i + 1]) i++;
-    study(g, i, t, (t - T0[i]) / 1.5);
-    const p = path(t);
-    if (i < 3) {                                          // the next study opens from the lantern over the last 0.45 s
-      const o = FK.clamp((t - (T0[i + 1] - .45)) / .45);
-      if (o > 0) { g.save(); g.beginPath(); g.arc(p.x, p.y, FK.ease.inOut(o) * FK.H * 1.15, 0, TAU); g.clip(); study(g, i + 1, t, 0); g.restore(); }
-    }
-    lantern(g, p.x, p.y, Math.sin(p.r) * .5 * (1 - FK.clamp((t - 4.5) / 1.2)), .9 - .25 * FK.clamp((t - 4.5) / 1.5));   // settles onto the pond, carried on into the next world
+    const p = lant(t), R = .10 + .90 * FK.ease.inOut(FK.clamp((t - .3) / 4.4));
+    S.draw(g, t, { res: .75, u: { uC: [p.x, p.y], uR: R, uTouch: t < TOUCH ? -1 : t - TOUCH } });
+    const px = W / 2 + p.x * H, py = H / 2 - p.y * H;
+    const k = .78 - .30 * FK.clamp(t / TOUCH);          // it shrinks as it falls away from camera
+    lantern(g, px, py, Math.sin(t * 2.2) * .35 * (1 - FK.clamp(t / TOUCH)), k);
+    const wk = FK.clamp((t - (TOUCH - .6)) / .6);          // its reflection comes up as it meets the water
+    if (wk > 0) { g.save(); g.globalAlpha = .38 * wk; g.translate(0, py + 2 * 92 * k + 8); g.scale(1, -1); g.translate(0, -py); lantern(g, px, py, 0, k * .95); g.restore(); }
     const fl = 1 - FK.clamp(t / .45);                       // golden flash in from the previous shot
-    if (fl > 0) { g.fillStyle = `rgba(255,214,140,${fl})`; g.fillRect(0, 0, FK.W, FK.H); }
+    if (fl > 0) { g.fillStyle = `rgba(255,214,140,${fl})`; g.fillRect(0, 0, W, H); }
     FK.vignette(g, .3);
   } });
 })();
