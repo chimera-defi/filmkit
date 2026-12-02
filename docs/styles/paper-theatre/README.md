@@ -29,7 +29,8 @@ only the kit core, no helpers). Shots call `const P = window.PAPER;`. It is dete
 
 ## What makes the look
 1. **Four depth layers**, each with its own drop shadow: far roofs, houses, kerb, and the near street or water. Parallax
-   comes from the layers moving at different rates. `sheet`'s default shadow sits at 6/9 px offset with a 14 px blur, scaled with the frame; a layer can override it.
+   comes from the layers moving at different rates. `sheet`'s default shadow sits at 6/9 px offset with a 14 px
+   blur, scaled with the frame; a layer can override it.
 2. **Paper, not vector.** The large shapes are `sheet`s: by default the edge is jittered 1.6 px every 20 px, and a 256 px
    fibre texture sits on top at 0.28 alpha (small details such as spokes are drawn directly). Remove either and it reads as flat vector art.
 3. **A cool field with one warm accent.** Slate blues (`#2f4257` to `#698096`) carry the frame. Lit windows are muted amber
