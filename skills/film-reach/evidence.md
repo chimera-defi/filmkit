@@ -36,6 +36,30 @@ Read this when you need to check a rule's source, or when you log a test result.
 | hook in 3 s, 6 words, holds, 45-75 s, teaser 15-30 s, punchy closer | Grok's 14 recommendations on the 157 s film (3 met, 4 partly, 7 not; the re-cut met 10, partly 4) | grok |
 | captions 3 words a second at most | the re-cut's fastest caption read at 3.1 words a second | observed (our cut) |
 
+## Skill check (v2, 2026-12-02): does a fresh director change?
+Same request to a fresh director each time ("a frog and a paper boat race across a rain puddle; the frog cheats, the boat
+wins anyway", 20-30 s, code only, no mention of X or of catchiness), same model (Gemini 4 Hydrogen high), only the kit
+commit differs. Scored from the final mp4: frames at 0, 0.5 ... 3 s and every 2 s at 390 wide, muted, plus a frame
+difference for motion. n = 1 per arm: one example each, not a measurement.
+
+| Check | v1 kit | v2 kit | v2 + caption-size fix |
+|---|---|---|---|
+| hook line on screen at 0 s | no caption anywhere | "FIRST TO THE RIBBON." | "FROG VS. PAPER BOAT!" |
+| caption readable at 390 wide | none | no: capitals about 7 px | yes |
+| conflict by 3 s | race only, no cheat | cheat captioned at 2.4 s | the rivalry stated at 0 s |
+| motion inside 3 s (frame difference) | yes | yes | yes |
+| longest still stretch | under 0.5 s | 2.0 s | under 0.5 s |
+| closing line, credits card | small corner label | short line, 3.5 s card | "PAPER BOAT: 1. CHEATING FROG: 0.", card |
+| 4:5 | no (16:9) | no (16:9) | no (16:9) |
+| both read HOST.md and this skill | no | yes | yes |
+
+- A blind judge (Claude Haiku, arms unlabelled) picked the v2 film over the v1 film as the likelier to stop a muted
+  scroller: a caption hook from frame 0 and captions that carry the story.
+- The v2 run exposed a fault: rule 6 gave a pixel size for a 1080-wide frame, and the film was 1920 wide. Rule 6 now
+  scales with the frame width; the third run used it.
+- Not changed by v2: all three films stayed 16:9, because rule 7 applies to films going to X and the request didn't
+  say X. All three framed the characters small in a wide shot at frame 0.
+
 ## Skill checks (v1)
 - Baseline without the skill (Sonnet builder, 60 s map satire task): sensible checklist, but no evidence grades, "no link in the post" folklore, several changes in one test week, and no audience check.
 - With the skill, two runs (plain task; time pressure plus a friend's folklore plan): both graded claims, kept one change per test, checked the audience, and rejected link-in-reply, tagging and a new account. One run still put the link in a reply; the post wording was tightened.
