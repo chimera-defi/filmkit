@@ -11,10 +11,12 @@ code on the kit's canvas compositor, with no generated art and $0 spent.
 - **First use:** a 36 s, 4:5 (1080x1350), 24 fps short film. Mix at -16.2 LUFS integrated, true peak -1.8 dBFS.
 - **Code:** [`filmkit/styles/paper_theatre/paper.js`](../../../filmkit/styles/paper_theatre/paper.js) (`window.PAPER`).
 - **Look preset:** `look: paper-theatre` in a brief (the generated-art route; prompts and grade in `filmkit/styles/looks.json`).
+  The preset says "at night"; also put the time of day in the first beat, and name any light change in its beat, so the
+  continuity checks tag the shots right.
 
 ## Use it
-Copy `paper.js` into the film as `lib/paper.js`, then list it in `manifest.json`: `"helpers": ["particles", "look",
-"rail", "water"], "libs": ["lib/paper.js"]`. Shots call `const P = window.PAPER;`. It is deterministic: it uses no
+Copy `paper.js` into the film as `lib/paper.js`, then list it in `manifest.json`: `"libs": ["lib/paper.js"]` (it needs
+only the kit core, no helpers). Shots call `const P = window.PAPER;`. It is deterministic: it uses no
 `Math.random`, no clock and no state carried between frames, so chunked renders match.
 
 | part | functions | reuse |
@@ -27,9 +29,9 @@ Copy `paper.js` into the film as `lib/paper.js`, then list it in `manifest.json`
 
 ## What makes the look
 1. **Four depth layers**, each with its own drop shadow: far roofs, houses, kerb, and the near street or water. Parallax
-   comes from the layers moving at different rates. Shadows sit at 6/9 px offset with a 14 px blur, scaled with the frame.
-2. **Paper, not vector.** Every shape is a `sheet`: its edge is jittered 1.6 px every 20 px, and a 256 px fibre texture
-   sits on top at about 0.28 alpha. Remove either and it reads as flat vector art.
+   comes from the layers moving at different rates. `sheet`'s default shadow sits at 6/9 px offset with a 14 px blur, scaled with the frame; a layer can override it.
+2. **Paper, not vector.** The large shapes are `sheet`s: by default the edge is jittered 1.6 px every 20 px, and a 256 px
+   fibre texture sits on top at 0.28 alpha (small details such as spokes are drawn directly). Remove either and it reads as flat vector art.
 3. **A cool field with one warm accent.** Slate blues (`#2f4257` to `#698096`) carry the frame. Lit windows are muted amber
    (`#c8a464`), and one saturated yellow (`#f4c424`) belongs to the hero. The gold finale changes the palette at a cut, never
    inside a shot.
