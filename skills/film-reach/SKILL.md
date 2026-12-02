@@ -54,7 +54,8 @@ disagrees.
 
 ## Before upload
 - Upload the file natively. A link to the site posts as a card that doesn't autoplay.
-  [observed: the one link-card post got 40 views, n = 1]
+  [observed: link-card posts got 40 and 161 views, n = 2; that X shows the video rather than the card
+  when both are present is third-party, cited by Grok]
 - Check frame 0, the cut out of the cold open and a few captions by eye, on the final file.
 - To recut an existing 16:9 film to 4:5, crop the centre of the master
   (`ffmpeg -i in.mp4 -vf "scale=-2:1350,crop=1080:1350" out.mp4`; the plates are made 16:9) and check that nothing
@@ -91,7 +92,7 @@ The answer is a test plan, not a list of tips:
    confounded in the test log, judge only the bundle, and make the split the next test.
 3. **Reads at 2 h and 48 h**: impressions, views per impression, average percent watched
    (not completion, which punishes longer films), replies, reposts, bookmarks, follows.
-4. **A judge date and a rule written in advance**, with a floor the baseline's best post
-   can't meet by luck. For example: "median at least 5x the baseline median, and above the
-   baseline's best post, is consistent with the format having been the problem."
+4. **A judge date and a rule written in advance**, with a floor above the baseline's best post
+   (a descriptive bar, not a test of significance or cause) [opinion]. For example: "median at least 5x the baseline median, and above the
+   baseline's best post, is consistent with the change having helped; with n = 3 it doesn't prove it."
 5. Log the result in `evidence.md`, then revise this skill.
