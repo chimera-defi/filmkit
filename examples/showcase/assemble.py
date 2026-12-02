@@ -2,10 +2,12 @@
 import json, os, subprocess, sys, pathlib, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from filmkit.cut import music
+import opening                                             # match-cut opening + fan-out (opening.py, opening.json)
 W, H, FPS = 1080, 1350, 24   # Kling clips are 24 fps; 30 would duplicate every 4th frame on pans
 B = pathlib.Path("build"); B.mkdir(exist_ok=True)
 FB = os.environ.get("FONT_BOLD", "/usr/share/fonts/opentype/inter/Inter-Bold.otf")    # any bold and regular .ttf/.otf
 FR = os.environ.get("FONT_REGULAR", "/usr/share/fonts/opentype/inter/Inter-Regular.otf")
+OUT = os.environ.get("OUT", "lantern_thief_4x5.mp4"); MODE = os.environ.get("OPENING", "light")   # light | dots: how the lantern fans out
 run = lambda *c: subprocess.run(c, check=True)
 
 def norm(src, ss, dur, out):
@@ -93,8 +95,21 @@ if not pathlib.Path(A + "open_code.png").exists(): halftone(A + "look_flat.png",
 last(A + "seg4.mp4", str(B / "seg4_last.png")); first(A + "r5a.mp4", str(B / "r5a_first.png"))
 first(A + "seg4.mp4", str(B / "seg4_first.png"))
 run("ffmpeg", "-v", "error", "-y", "-ss", "1.0", "-i", A + "seg4.mp4", "-frames:v", "1", str(B / "marble.png"))
+def need_open():                                           # the cold open's first frame is where the lantern's light lands
+    if not (B / "open.mp4").exists(): [b(str(B / "open.mp4")) for n, b, *_ in SEG if n == "open"]
+    first(str(B / "open.mp4"), str(B / "open0.png")); return fit(str(B / "open0.png"))
+def opening_parts():
+    fr, lantern = opening.cuts("opening.json"); return fr, lantern, ImageFont.truetype(FB, 54), len(fr)
+def opening_mc(o): fr, L, f, n = opening_parts(); frames_out(o, opening.montage(fr, f))
+def opening_ring(o): fr, L, f, n = opening_parts(); frames_out(o, opening.ring(n, f))
+def opening_lit(o): fr, L, f, n = opening_parts(); frames_out(o, opening.ignite(L, n + opening.RING, f))
+def opening_bloom(o): fr, L, f, n = opening_parts(); frames_out(o, opening.bloom(L, need_open(), n + opening.RING + opening.LIT, MODE))
 # (name, builder, seconds, caption, music section)
 SEG = [
+ ("mc", opening_mc, "", "tune"),
+ ("mring", opening_ring, "", "calm"),
+ ("mlit", opening_lit, "", "calm"),
+ ("sbloom", opening_bloom, "", "tune"),
  ("open", lambda o: coldopen([A + "open_real.png", A + "look_flat.png", A + "open_code.png", A + "open_cel.png", A + "open_paint.png"], o, round(1.4 * FPS)), "", "tune"),
  ("c1a", lambda o: norm(A + "c1a.mp4", 0.5, 4.54, o), "Flat cartoon", "tune"),
  ("c1b", lambda o: norm(A + "c1b.mp4", 0, 5.04, o), "", "tense"),
@@ -108,10 +123,12 @@ SEG = [
  ("s4", lambda o: wipe(str(B / "seg4_last.png"), str(B / "r5a_first.png"), o, seed=9), "Live action", "tune"),
  ("r5a", lambda o: norm(A + "r5a.mp4", 0, 5.04, o), "", "tune"),
  ("r5b", lambda o: norm(A + "r5b.mp4", 0, 5.04, o), "", "tune"),
- ("r5c", lambda o: norm(A + "r5c.mp4", 0, 5.04, o), "", "calm"),
+ ("r5c", lambda o: norm(A + "r5c.mp4", 0, 4.0, o), "", "calm"),
  ("end", lambda o: credits(o, round(3.5 * FPS), [("The Lantern Thief", 70, True, (255, 240, 215)), ("Made with FilmKit", 46, True, (255, 190, 110)),
       ("github.com/chimera-defi/filmkit", 34, False, (220, 215, 230)), ("", 20, False, (0, 0, 0)),
-      ("Images: gpt-image-2   Video: Kling v3", 30, False, (190, 185, 200)), ("Shaders: shader-skills by gokayfem (MIT)", 28, False, (190, 185, 200)), ("Dot lattice: ascii-art by 0xSero (MIT)", 28, False, (190, 185, 200)), ("Music: code", 28, False, (190, 185, 200)),
+      ("Images: gpt-image-2   Video: Kling v3", 30, False, (190, 185, 200)), ("Shaders: shader-skills by gokayfem (MIT)", 28, False, (190, 185, 200)), ("Dot lattice: ascii-art by 0xSero (MIT)", 28, False, (190, 185, 200)),
+      ("Clay lantern: image-to-sculpt by gokayfem (MIT)", 28, False, (190, 185, 200)), ("Match cut: match-cut skill", 28, False, (190, 185, 200)),
+      ("Opening: NASA (Jupiter, Sun), 1830 silver qiran", 26, False, (170, 165, 182)), ("All public domain", 26, False, (170, 165, 182)), ("Music: code", 28, False, (190, 185, 200)),
       ("Original characters. Not affiliated with any studio or show.", 26, False, (150, 145, 160))]), "", "calm"),
 ]
 only = set(sys.argv[1:])
@@ -135,7 +152,7 @@ run("ffmpeg", "-v", "error", "-y", "-i", str(B / "body.mp4"), *inputs, "-filter_
 # music: one section per segment; a soft whoosh at each seam, lake water under the live-action end
 frames = round(t * FPS)
 beats = [round(s * FPS) for _, s, *_ in starts[:-1]] + [round(starts[-1][1] * FPS)]
-y = music.compose({"fps": FPS, "frames": frames, "beats": beats}, {"bpm": 92, "sections": [[i, sec] for i, (*_, sec) in enumerate(starts)]})
+y = music.compose({"fps": FPS, "frames": frames, "beats": beats}, {"bpm": 96, "sections": [[i, sec] for i, (*_, sec) in enumerate(starts)]})
 SR = music.SR; fx = np.zeros(len(y)); rng = np.random.default_rng(11)
 for n, s, d, *_ in starts:
     if n.startswith("s"):
@@ -146,6 +163,13 @@ if lake:
     i0, i1 = int(lake[0][1] * SR), int((lake[-1][1] + lake[-1][2]) * SR); L = i1 - i0
     w = np.convolve(rng.normal(0, 1, L), np.ones(300) / 300, "same") * (1 + .5 * np.sin(np.arange(L) / SR * 1.3)) * .3
     fx[i0:i1] += w * np.minimum(1, np.arange(L) / SR / .8) * np.minimum(1, (L - np.arange(L)) / SR / 2)
+S = {n: (s, d) for n, s, d, *_ in starts}
+if "mc" in S:                                              # a soft tick per cut; the pulse drops out for the missed beat; a chime when the lantern ignites
+    for k in range(4):
+        i = int((S["mc"][0] + k * opening.CUT / FPS) * SR); L = int(.05 * SR); tt = np.arange(L) / SR
+        fx[i:i + L] += .35 * np.sin(2 * np.pi * (1500 if k < 3 else 1100) * tt) * np.exp(-tt * 70)
+    i0, i1 = int(S["mring"][0] * SR), int((S["mring"][0] + S["mring"][1]) * SR); y[i0:i1] *= .12
+    i = int(S["mlit"][0] * SR); L = int(.9 * SR); tt = np.arange(L) / SR; fx[i:i + L] += .3 * (np.sin(2 * np.pi * 523 * tt) + .5 * np.sin(2 * np.pi * 784 * tt)) * np.exp(-tt * 4)
 music.write(B / "mix.wav", music.mix(y, fx))
 run("ffmpeg", "-v", "error", "-y", "-i", str(B / "captioned.mp4"), "-i", str(B / "mix.wav"), "-map", "0:v", "-map", "1:a",
     "-c:v", "copy", "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ar", "44100", "-c:a", "aac", "-b:a", "160k", "-shortest", str(B / "master_hq.mp4"))
@@ -155,6 +179,6 @@ kb = int((9.4 * 8 * 1024) / t - 128)
 for ps in (1, 2):
     run("ffmpeg", "-v", "error", "-y", "-i", str(B / "master_hq.mp4"), "-c:v", "libx264", "-preset", "veryslow", "-b:v", f"{kb}k", "-pass", str(ps),
         "-passlogfile", str(B / "x264"), "-force_key_frames", cuts, "-x264-params", f"zones=0,{3 * FPS}:b=1.6", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        *(["-an", "-f", "mp4", "/dev/null"] if ps == 1 else ["-c:a", "aac", "-b:a", "128k", "lantern_thief_4x5.mp4"]))
+        *(["-an", "-f", "mp4", "/dev/null"] if ps == 1 else ["-c:a", "aac", "-b:a", "128k", OUT]))
 json.dump([{"seg": n, "start": round(s, 3), "dur": round(d, 3), "caption": c, "music": m} for n, s, d, c, m in starts], open(B / "cuts.json", "w"), indent=1)
 print(f"{t:.2f}s", kb, "kbps")
