@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Match-cut tool: find the dominant circle in each image, align them to one fixed circle, render hard cuts.
+
+  matchcut.py detect IMG
+  matchcut.py render --manifest manifest.json --out out.mp4 [--seconds 5] [--size 1080x1350] [--dissolve 0.0]
+
+Needs numpy, Pillow, scipy and ffmpeg. Images are opened with Pillow only.
+"""
+import argparse, json, math, pathlib, shutil, subprocess, sys, tempfile
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+FPS = 24
+Image.MAX_IMAGE_PIXELS = 100_000_000
+
+
+def load(path):
+    im = Image.open(path)
+    im.load()
+    return im.convert("RGB")
+
+
+def detect_circle(im, work=320):
+    """Return (cx, cy, r, confidence) in the pixels of `im`. Gradient-direction Hough vote, then a least-squares refit."""
+    w0, h0 = im.size
+    k = work / max(w0, h0)
+    a = np.asarray(im.resize((max(8, round(w0 * k)), max(8, round(h0 * k))), Image.BILINEAR), float)
+    a = ndimage.gaussian_filter(a, (1.2, 1.2, 0))
+    gy, gx = ndimage.sobel(a, 0), ndimage.sobel(a, 1)  # per colour channel; keep the strongest channel at each pixel
+    pick = np.argmax(np.hypot(gx, gy), axis=2)[..., None]
+    gx, gy = np.take_along_axis(gx, pick, 2)[..., 0], np.take_along_axis(gy, pick, 2)[..., 0]
+    mag = np.hypot(gx, gy)
+    h, w = mag.shape
+    ys, xs = np.nonzero(mag > max(np.percentile(mag, 92), 1e-6))
+    ux, uy = gx[ys, xs] / mag[ys, xs], gy[ys, xs] / mag[ys, xs]
+    radii = np.arange(max(6, int(0.06 * min(h, w))), int(0.55 * max(h, w)))
+    acc = np.zeros((len(radii), h, w), np.float32)
+    for i, r in enumerate(radii):
+        for sgn in (1, -1):
+            cx = np.rint(xs + sgn * r * ux).astype(int)
+            cy = np.rint(ys + sgn * r * uy).astype(int)
+            ok = (cx >= 0) & (cx < w) & (cy >= 0) & (cy < h)
+            acc[i] += np.bincount(cy[ok] * w + cx[ok], minlength=h * w).reshape(h, w)
+    acc = ndimage.gaussian_filter(acc, (1, 1.5, 1.5)) / (2 * np.pi * radii)[:, None, None]
+    i, cy, cx = np.unravel_index(np.argmax(acc), acc.shape)
+    cx, cy, r = float(cx), float(cy), float(radii[i])
+    for _ in range(3):  # least-squares refit on edge pixels near the circle
+        d = np.hypot(xs - cx, ys - cy)
+        sel = np.abs(d - r) < max(2.5, 0.06 * r)
+        if sel.sum() < 12:
+            break
+        x, y = xs[sel].astype(float), ys[sel].astype(float)
+        sol = np.linalg.lstsq(np.c_[2 * x, 2 * y, np.ones_like(x)], x * x + y * y, rcond=None)[0]
+        nr = math.sqrt(max(sol[2] + sol[0] ** 2 + sol[1] ** 2, 1e-6))
+        if abs(nr - r) < 0.4 * r:
+            cx, cy, r = sol[0], sol[1], nr
+    d = np.hypot(xs - cx, ys - cy)
+    near = np.abs(d - r) < max(2.5, 0.05 * r)
+    # confidence: share of the circumference (36 sectors) that has an edge pixel on it
+    ang = np.arctan2(ys[near] - cy, xs[near] - cx)
+    conf = len(np.unique(((ang + np.pi) / (2 * np.pi) * 36).astype(int) % 36)) / 36
+    return cx / k, cy / k, r / k, conf
+
+
+def circle_for(entry, im):
+    if entry.get("circle"):
+        cx, cy, r = entry["circle"]
+        return float(cx), float(cy), float(r), 1.0
+    return detect_circle(im)
+
+
+def align(im, circ, size, tcx, tcy, tr):
+    """Scale and translate `im` so circle `circ` lands on (tcx, tcy) with radius tr; beyond the picture, the border's median colour."""
+    W, H = size
+    cx, cy, r = circ[:3]
+    s = tr / r
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sx, sy = (xx - tcx) / s + cx, (yy - tcy) / s + cy  # inverse map: output pixel -> source pixel
+    a = np.asarray(im, np.float32)
+    out = np.stack([ndimage.map_coordinates(a[..., c], [sy, sx], order=1, mode="nearest") for c in range(3)], -1)
+    ring = np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])
+    outside = (sx < 0) | (sx > a.shape[1] - 1) | (sy < 0) | (sy > a.shape[0] - 1)
+    out[outside] = np.median(ring, axis=0)  # beyond the picture: its median border colour
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
+def parse_size(s):
+    w, h = s.lower().split("x")
+    return int(w), int(h)
+
+
+def write_credits(items, path):
+    lines = ["# Credits", ""]
+    for n, it in enumerate(items, 1):
+        lines.append(f"{n}. {it.get('title', it['file'])} - {it.get('creator', 'unknown')} - {it.get('licence', '?')} - {it['source_url']}")
+    pathlib.Path(path).write_text("\n".join(lines) + "\n")
+
+
+def render(manifest, out, seconds=5.0, size=(1080, 1350), dissolve=0.0):
+    mp = pathlib.Path(manifest)
+    items = json.loads(mp.read_text())
+    if isinstance(items, dict):
+        items = items["images"]
+    W, H = size
+    tcx, tcy, tr = W / 2, H / 2, 0.34 * W
+    frames = []
+    for it in items:
+        im = load(mp.parent / it["file"])
+        circ = circle_for(it, im)
+        print(f"{it['file']}: cx={circ[0]:.1f} cy={circ[1]:.1f} r={circ[2]:.1f} conf={circ[3]:.2f}", file=sys.stderr)
+        frames.append(np.asarray(align(im, circ, size, tcx, tcy, tr), np.float32))
+    total = round(seconds * FPS)
+    n = len(frames)
+    nd = round(dissolve * FPS)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="matchcut_"))
+    try:
+        for f in range(total):
+            k = min(n - 1, f * n // total)
+            frame = frames[k]
+            start_next = ((k + 1) * total + n - 1) // n  # first frame index of image k+1
+            if nd and k + 1 < n and f >= start_next - nd:
+                a = (f - (start_next - nd) + 1) / (nd + 1)
+                frame = frame * (1 - a) + frames[k + 1] * a
+            Image.fromarray(np.clip(frame, 0, 255).astype(np.uint8)).save(tmp / f"f{f:05d}.png")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(tmp / "f%05d.png"),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-preset", "slow", "-movflags", "+faststart", str(out)], check=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    write_credits(items, pathlib.Path(out).with_name("credits.md"))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("detect"); d.add_argument("image")
+    r = sub.add_parser("render")
+    r.add_argument("--manifest", required=True); r.add_argument("--out", required=True)
+    r.add_argument("--seconds", type=float, default=5.0); r.add_argument("--size", default="1080x1350")
+    r.add_argument("--dissolve", type=float, default=0.0)
+    a = ap.parse_args(argv)
+    if a.cmd == "detect":
+        cx, cy, rad, conf = detect_circle(load(a.image))
+        print(f"cx={cx:.1f} cy={cy:.1f} r={rad:.1f} confidence={conf:.2f}")
+    else:
+        render(a.manifest, a.out, a.seconds, parse_size(a.size), a.dissolve)
+
+
+if __name__ == "__main__":
+    main()

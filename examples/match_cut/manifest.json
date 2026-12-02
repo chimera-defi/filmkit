@@ -1,0 +1,49 @@
+[
+ {
+  "file": "01_moon.jpg",
+  "source_url": "https://images.nasa.gov/details/201202070005HQ",
+  "licence": "Public domain (NASA)",
+  "title": "Full Moon",
+  "creator": "NASA/Bill Ingalls"
+ },
+ {
+  "file": "02_sun.jpg",
+  "source_url": "https://images.nasa.gov/details/GSFC_20171208_Archive_e002035",
+  "licence": "Public domain (NASA)",
+  "title": "Full disk view of the sun, June 2010",
+  "creator": "NASA/SDO",
+  "circle": [
+   563,
+   537,
+   440
+  ]
+ },
+ {
+  "file": "03_jupiter.jpg",
+  "source_url": "https://images.nasa.gov/details/PIA00029",
+  "licence": "Public domain (NASA)",
+  "title": "First Close-up Image of Jupiter from Voyager 1",
+  "creator": "NASA/JPL"
+ },
+ {
+  "file": "04_coin_gold.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Obverse_-_10_Pahlavi_Golden_Coin_1976.jpg",
+  "licence": "Public domain",
+  "title": "10 Pahlavi gold coin, obverse, 1976",
+  "creator": "Bank Melli Iran"
+ },
+ {
+  "file": "05_coin_silver.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Obverse_of_1_Qiran_Iranian_Coin_-_Fath_Ali_Shah_Qhajar_-_1830.jpg",
+  "licence": "Public domain",
+  "title": "1 Qiran coin, obverse, 1830",
+  "creator": "Fath Ali Shah Qhajar Royal Mintage"
+ },
+ {
+  "file": "06_clock.jpg",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Wall_clock_by_Finn_Juhl,_V%26A_London.jpg",
+  "licence": "CC0",
+  "title": "Wall clock by Finn Juhl, V&A London",
+  "creator": "14GTR (Wikimedia Commons)"
+ }
+]
