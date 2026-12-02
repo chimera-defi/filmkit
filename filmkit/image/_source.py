@@ -1,0 +1,71 @@
+"""Pinned optional sources. Only an explicit fetch command accesses the network."""
+from dataclasses import dataclass
+import os
+import pathlib
+import subprocess
+
+
+def output_path(path):
+    p = pathlib.Path(path).expanduser().resolve()
+    downloads = pathlib.Path.home() / 'Downloads'
+    if p == downloads or downloads in p.parents:
+        raise ValueError('choose an output outside Downloads')
+    return p
+
+
+@dataclass
+class Source:
+    name: str
+    repo: str
+    sha: str
+    env: str
+
+    def root(self):
+        return pathlib.Path(os.environ.get(self.env) or
+                            pathlib.Path.home() / '.cache' / 'filmkit' / self.name).expanduser().resolve()
+
+    def _head(self, d):
+        r = subprocess.run(['git', '-C', str(d), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ''
+
+    def _pinned(self, d):
+        if self._head(d) != self.sha:
+            raise ValueError(f'{self.name}: not the pinned commit {self.sha}; use a fresh {self.env} cache')
+
+    def fetch(self):
+        d = output_path(self.root())
+        if not (d / '.git').exists():
+            if d.exists() and any(d.iterdir()):
+                raise ValueError(f'{self.name}: cache is not empty; choose a fresh {self.env}')
+            d.mkdir(parents=True, exist_ok=True)
+            for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
+                         ['fetch', '-q', '--depth', '1', 'origin', self.sha],
+                         ['checkout', '-q', '--detach', 'FETCH_HEAD']):
+                subprocess.run(['git', '-C', str(d), *args], check=True)
+        self._pinned(d)
+        print(f'{d} at {self.sha}')
+        return d
+
+    def tree(self, files):
+        d = self.root()
+        if not (d / '.git').exists():
+            raise ValueError(f'no {self.name} cache: run `filmkit image fetch {self.name}` first')
+        self._pinned(d)
+        for rel in files:
+            p = d / rel
+            r = subprocess.run(['git', '-C', str(d), 'show', f'{self.sha}:{rel}'], capture_output=True)
+            if r.returncode or not p.is_file() or p.is_symlink() or d not in p.resolve().parents:
+                raise ValueError(f'{self.name}: missing pinned file {rel}')
+            if p.read_bytes() != r.stdout:
+                raise ValueError(f'{self.name}: modified pinned file {rel}; use a clean cache')
+        return d
+
+    def notice(self, source, out, used):
+        p = out / 'NOTICE.md'
+        heading = f'## {self.repo.removeprefix("https://github.com/")}\n'
+        previous = p.read_text() if p.exists() else '# Image source notices\n'
+        if heading in previous:
+            return
+        p.write_text(previous.rstrip() + '\n\n' + heading + '\n' +
+                     f'Repository: {self.repo}\n\nCommit: `{self.sha}`\n\n{used}\n\n' +
+                     '```text\n' + (source / 'LICENSE').read_text().strip() + '\n```\n')

@@ -5,7 +5,7 @@ python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
-python -m filmkit image gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
+python -m filmkit image fetch|dots|sculpt-stills|gen|edit|key|finish|paint-scene|crop-review ... (see `image -h`).
 python -m filmkit glsl fetch|list|add FILM STUDY: shader studies from glsl-studies (docs/GLSL_STUDIES.md).
 python -m filmkit shader fetch|search|bundle: shader-skills functions (docs/SHADER_SKILLS.md).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
@@ -53,7 +53,7 @@ def main(a=None):
         from .importart import main as imp
         return imp(a[1:])
     if a[:1] == ["image"]:
-        from .image_cli import main as img
+        from .image import main as img
         return img(a[1:])
     if a[:1] == ["make"]:
         from . import make
