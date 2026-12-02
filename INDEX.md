@@ -102,7 +102,7 @@ A small complete film that is 100 % code and switches its layers on one by one: 
 | three independent reviewers and a stop rule | [filmkit/review/README.md](filmkit/review/README.md) (`review_tmpl.txt`, `reviewers.sh`) |
 | one-frame pops (pose swaps) inside a shot; is every cut a cut | `python3 -m filmkit.review.pops VIDEO --timeline T [--box x,y,w,h --only ids]`; takes on threes: `--k 1.7 --floor 3 --near 0.2` |
 | palette drift between shots; a character crop sheet | `python3 -m filmkit.review.continuity VIDEO --timeline T [--allow ids] [--crops c.json --sheet o.jpg] [--de 15]` |
-| does each sound land on its cue | `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids]` |
+| does each sound land on its cue | `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids] [--require-all]` |
 | is this cut better than the last ones, judged blind | `python3 -m filmkit.review.blind SPEC --out DIR --reviewers a,b,c` (shuffled labels per judge, `KEY.json` kept apart); run the pop scan with an older cut as a control |
 | did a port or a kit change move any pixel | `python3 -m filmkit.review.same A B --times 1,2 [--map new:old] [--tol 2]` |
 

@@ -48,11 +48,28 @@ The first film is good, not finished. Ask for these up front:
    shield) in one frame, but the wheel hid the hit. A review caught it. Brief the peak as "what must be visible,
    unobstructed, at 390 px wide", then check it at that size.
 3. **Water under every floating thing.** A boat rode on stone for a few frames before reaching the water. Draw water
-   wherever a float path goes, then check a strip of every frame along that path.
+   wherever a float path goes. **Kit check done.** Sample the contact point and water bands on every frame.
 4. **No leftover shards.** Splash pieces left ghost fragments on the road until they were clipped to the gutter band. Clip
-   every particle system to the surface it belongs to.
+   every particle system to the surface it belongs to. **Kit check done.** Review the visible particle bounds after clipping.
 5. **In-between poses.** The child turns from front to side in one frame. Add one or two three-quarter poses.
 6. **Every cue gets a sound.** The wheel cues had no sound of their own, and two late beats landed 4-5 frames after their cue.
-   Check onsets against the timeline, as `filmkit.review.cues` does.
+   **Kit check done.** Use `filmkit.review.cues --require-all` to score every timeline cue.
 7. **More paper physics.** Wet paper could darken and sag, the boat could take on water, and rain could spot the sheets.
-  
+
+## Run the checks
+
+Export one sample per active frame in final canvas coordinates, after camera and layer transforms.
+Use the frame's drawn geometry for the band edges. Each input file is a JSON array.
+Bands are rectangles in `[left, top, right, bottom]` order, with inclusive edges.
+
+| Command | Example frame | What it flags |
+|---|---|---|
+| `python3 -m filmkit.review.surfaces float-path path.json` | `{"frame":8,"point":[4,6],"water":[[0,5,10,9]]}` | The float's contact point misses every water band. An empty water list flags the frame. |
+| `python3 -m filmkit.review.surfaces particle-clip particles.json` | `{"frame":8,"surface":[0,5,10,9],"particles":[[4,6],[8,7,11,8]]}` | A point or any part of a particle rectangle extends outside its system's band. Here particle index 1 crosses the right edge. |
+
+Both commands print a JSON list of violations and exit 1 if it contains any entries.
+Python callers can pass the same records to `check_float_path` or `check_particle_clip` in `filmkit.review.surfaces`.
+
+Run `python3 -m filmkit.review.cues effects.wav --timeline timeline.json --fps 24 --tol 3 --require-all`
+on the effects stem, using the film's frame rate. Timeline cue times are in seconds, e.g. `{"cues":{"impact":0.5}}`.
+The command exits 1 if any cue lacks a detected attack within three frames on either side, including cues listed in `--swell`.
