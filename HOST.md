@@ -35,21 +35,27 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
 | A video model returned 16:9 for a 4:5 film, and the crop lost the main character | Check the shape of every paid clip before cutting it in; re-ask for the right shape |
 | A clip kept a stray tail after the action ended | Trim each clip to its action; look at the last frame of every shot |
 | A reviewer reported a doubled character and late cuts that the frames didn't show | Check each review claim against the frame before acting |
-| A test film at 1920 wide used a caption size meant for 1080 wide: about 7 px tall at phone width | Size captions as a share of the frame width (film-reach 6) |
+| A test film at 1920 wide used a caption size meant for 1080 wide: capitals about 7 px tall at phone width | Size captions as a share of the frame width (film-reach 6) |
 | A caveat about who had read a script went on a public page and was wrong | Unknowns go in the report only |
 
 ## The catchy pass (run on the final file before it ships)
 1. Cut the sheets, muted, at phone width:
-   - first 3 s: `ffmpeg -v error -i film.mp4 -t 3.01 -vf "fps=2,scale=390:-2,tile=7x1" -frames:v 1 first3.png`
-   - whole film, one frame every 2 s: `ffmpeg -v error -i film.mp4 -vf "fps=1/2,scale=390:-2,tile=8x4" -frames:v 1 all.png`
-2. Look at both yourself, then answer each line with yes or no and the frame that shows it:
+   - first 3 s, frames at exactly 0, 0.5 ... 3 s:
+     `ffmpeg -v error -i film.mp4 -t 3.05 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,0.499)',scale=390:-2,tile=7x1" -frames:v 1 first3.png`
+   - whole film, one frame every 2 s (40 tiles, up to 80 s; for a longer film use `1.999` -> `2.999`):
+     `ffmpeg -v error -i film.mp4 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,1.999)',scale=390:-2,tile=8x5" -frames:v 1 all.png`
+   - then watch the film once, muted, at phone size: stills can't show motion between frames or every caption.
+2. Look at the sheets and the muted play yourself, then answer each line with yes or no and the frame or time that
+   shows it:
    - [ ] Frame 0 is a picture a stranger would stop for, with any title complete.
    - [ ] Something moves by 0.5 s, and a short caption (6 words or fewer) is on screen from frame 0.
    - [ ] The conflict is clear by 3 s (under 30 s) or by 15 s (longer).
    - [ ] Over 40 s: a turn or reveal lands at 15-20 s.
-   - [ ] No frame-to-frame stretch holds still for more than 2.5 s.
-   - [ ] Every caption reads at 390 wide (capitals about 20 px tall there; font at least 5 % of the frame width); none
-         sits within 150 px of the bottom at full size.
+   - [ ] Nothing holds still for more than 2.5 s (seen in the muted play).
+   - [ ] Setup before the conflict is at most about 15 % of the runtime.
+   - [ ] Captions read at about 3 words a second or slower; cards and typewriters finish inside 1 s.
+   - [ ] Every caption reads at 390 wide (font size at least 5 % of the frame width, about 20 px there); two lines at
+         most; none sits within 150 px of the bottom at full size.
    - [ ] No section reads dim or grey at 390 wide.
    - [ ] 4:5 for X; length as asked (45-75 s for a main post when no length was asked).
    - [ ] The last line is short, then a credits card of 3-5 s; no label or caveat anywhere.

@@ -36,7 +36,8 @@ The numbers are working numbers, set from one re-cut that met them (a 157 s film
 2. **Hook inside 3 s: motion plus a line.** Something moves by 0.5 s, and a short caption (at most 6 words, high
    contrast, readable muted) is on screen from frame 0: the stake or the promise, not the setting. Name the thumbnail
    moment in the storyboard; a 1-2.5 s cold open on it is the easy way to do both. [code: dwell 0.05, not dwelled -0.02;
-   X: text "at a glance"; the 3 s and 6 words are grok]
+   X: text "at a glance"; the 3 s and 6 words are grok; the 0.5 s is opinion; the 1-2.5 s cold open is observed, the
+   length our recuts used]
 3. **Conflict early.** Who is against whom is clear by 3 s in a film under 30 s, and by 15 s in a longer one. The 157 s
    film reached its conflict at 51-58 s; the re-cut reached it at 13.9 s. [grok; the times are observed]
 4. **Re-hook at 15-20 s** in anything over 40 s: a turn, a reveal or an escalation, not more setup. [grok]
@@ -45,16 +46,17 @@ The numbers are working numbers, set from one re-cut that met them (a 157 s film
    Captions read at most about 3 words a second. Map cards and typewriters finish inside 1 s. [grok; the ratios are
    observed]
 6. **Big captions, read muted.** Burned in, with the font size at least 5 % of the frame width: 54 px at 1080 wide,
-   96 px at 1920 wide, so capitals stand about 20 px tall when the frame is shown 390 wide. A 16:9 frame shown on a phone is
-   smaller still, so scale up, not down. About 28 characters a line at 4:5 (40 at 16:9), two lines (three at most),
-   dark on a light strip, whole, never typed. Keep the
+   96 px at 1920 wide, about 20 px when the frame is shown 390 wide. A 16:9 frame shown on a phone is smaller still, so
+   scale up, not down. About 28 characters a line at 4:5 (40 at 16:9), two lines at most, dark on a light strip, whole,
+   never typed. Keep the
    lowest text about 150 px above the bottom, clear of the player controls (unchecked against X's player).
    [X: on-screen text "at a glance"; the sizes are opinion]
 7. **4:5 for X** (1080x1350). X says short video "plays best vertical", and the code's video carousel takes only frames
    taller than wide (off by default). 9:16 over 4:5 is untested. A 16:9 master is fine if its centre holds the action.
    [X + code; 4:5 is opinion]
 8. **Length.** A main post is 45-75 s. Lore and extra jokes go to a reply or a second post; a 15-30 s teaser is
-   optional. Over 140 s needs Premium. Asked for a set length, keep it. [grok; untested on our account]
+   optional. Asked for a set length, keep it. [grok; untested on our account] Over 140 s needs Premium.
+   [third-party]
 9. **Close short, then credit.** The last line is one short caption (about 7 words or fewer) over a quiet image, then a
    credits card of 3-5 s with the model credits. Don't cut the credits for X, and don't open on a disclaimer. No AI
    label is required for fictional cartoons as far as we could read (X's Help Center was not readable). [grok for the
