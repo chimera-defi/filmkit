@@ -158,6 +158,7 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 | a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | real-time shader material (marbling, ice, fur, terrain), 210 studies | `filmkit glsl fetch` once, then `glsl list`, `glsl add FILM print/11` | [GLSL_STUDIES](docs/GLSL_STUDIES.md) |
+| a procedural shader world (terrain, water, fog, atmosphere), 21 modules | `filmkit shader fetch`, `shader search TERM`, `shader bundle FILM NAME FUNCS...` | [SHADER_SKILLS](docs/SHADER_SKILLS.md) |
 | a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props) |
 | a code-made music bed under a map film's effects | `python3 -m filmkit.cut.music FILM --mux` | [STORY.md](docs/styles/vox-map/STORY.md) |
 | a check that a generated clip keeps its character | `python3 -m filmkit.review.drift SHEET CLIP OUT.jpg` | [video-model-film](recipes/video-model-film.md) |
@@ -223,6 +224,7 @@ Ideas and code we build on. Licences are from each project's repository; full no
 - [0xSero/ascii-art](https://github.com/0xSero/ascii-art) (MIT): pinned photo-to-dot sampler; lattice data is fetch-only, and the canvas helper is an independent draw.
 - [gokayfem/image-to-sculpt](https://github.com/gokayfem/image-to-sculpt) (MIT): pinned numpy/scipy clay rasterizer for baked meshes; no generation or Blender required.
 - [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT): the shader studies, fetched at a pinned commit; each copied study keeps its notice.
+- [shader-skills](https://github.com/gokayfem/shader-skills) (MIT): shader functions fetched at a pinned commit; each film bundle keeps its licence and credits pointer.
 - [sand3d](https://github.com/Sandflow-ai/sand3d) (Apache-2.0): optional 3D props.
 - [Playwright](https://github.com/microsoft/playwright) (Apache-2.0) and Chrome or Chromium: frame capture.
 - [FFmpeg](https://ffmpeg.org/) (LGPL-2.1+): encode, cut, grade and mix.

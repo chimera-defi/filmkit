@@ -1,0 +1,145 @@
+"""filmkit shader fetch | search TERM... | bundle FILM NAME FUNCS... [--modules MODULE...].
+
+Fetch the pinned shader-skills library into a cache; bundle only used functions and dependencies.
+Write your mainImage scene in FILM/glsl/NAME.scene.glsl first (docs/SHADER_SKILLS.md).
+"""
+import argparse
+import os
+import pathlib
+import re
+import runpy
+import subprocess
+import sys
+
+REPO = "https://github.com/gokayfem/shader-skills"
+SHA = "2e3d0b30d9b588d727159cc7e21b4a0dce50bb3e"
+SKILL = "skills/shader-art-coding"
+INPUTS = ["LICENSE", "CREDITS.md", f"{SKILL}/glsl", f"{SKILL}/scripts/glsl_tools.py"]
+
+
+def root():
+    return pathlib.Path(os.environ.get("FILMKIT_SHADER_SKILLS") or
+                        pathlib.Path.home() / ".cache/filmkit/shader-skills")
+
+
+def git(d, *args):
+    return subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def tree():
+    d = root()
+    try:
+        h = git(d, "rev-parse", "HEAD")
+    except subprocess.CalledProcessError:
+        sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
+    if h != SHA:
+        sys.exit(f"{d} is at {h}, not the pinned commit {SHA}; set FILMKIT_SHADER_SKILLS to a fresh cache")
+    # Executable tooling and copied attribution must match the pin, including untracked modules.
+    if (git(d, "diff", "--no-ext-diff", "--no-textconv", SHA, "--", *INPUTS) or
+            git(d, "ls-files", "--others", "--", *INPUTS)):
+        sys.exit("shader-skills cache has modified inputs; use a clean pinned checkout")
+    for path in ("LICENSE", "CREDITS.md", f"{SKILL}/scripts/glsl_tools.py"):
+        if not (d / path).is_file():
+            sys.exit(f"shader-skills cache is missing {path}; run `filmkit shader fetch` in a fresh cache")
+    return d
+
+
+def fetch():
+    d = root()
+    if not d.exists() or not any(d.iterdir()):
+        d.mkdir(parents=True, exist_ok=True)
+        git(d, "init", "-q")
+    if not (d / ".git").exists():
+        sys.exit(f"{d} is not a cache checkout; set FILMKIT_SHADER_SKILLS to an empty directory")
+    try:
+        git(d, "rev-parse", "--verify", "HEAD")
+    except subprocess.CalledProcessError:  # also resumes an interrupted first fetch
+        git(d, "fetch", "-q", "--depth", "1", REPO, SHA)
+        git(d, "-c", "core.hooksPath=/dev/null", "checkout", "-q", "--detach", "FETCH_HEAD")
+    return tree()
+
+
+def tools(d):
+    # Audited at SHA: stdlib only. Loading defines the parser/bundler; it does not run its CLI.
+    return runpy.run_path(str(d / SKILL / "scripts/glsl_tools.py"))
+
+
+def wrap(source):
+    """Turn a bundled mainImage scene into a full FK.glsl WebGL2 fragment shader."""
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
+    if re.search(r"^\s*#\s*version\b|\bvoid\s+main\s*\(", code, re.M):
+        raise ValueError("scene must provide mainImage, without #version or main()")
+    if not re.search(r"\bvoid\s+mainImage\s*\(\s*out\s+vec4\s+\w+\s*,\s*in\s+vec2\s+\w+\s*\)", code):
+        raise ValueError("scene needs void mainImage(out vec4 color, in vec2 coord)")
+    uniforms = dict((name.strip(), typ) for typ, names in
+                    re.findall(r"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+([^;]+);", code)
+                    for name in names.split(","))
+    prelude = ["#version 300 es", "precision highp float;", "precision highp int;",
+               "precision mediump sampler3D;"]
+    for name, typ in (("uResolution", "vec2"), ("uTime", "float")):
+        if name in uniforms and uniforms[name] != typ:
+            raise ValueError(f"{name} must be {typ}")
+        if name not in uniforms:
+            prelude.append(f"uniform {typ} {name};")
+    return "\n".join(prelude) + "\nout vec4 fkShaderColor;\n" + source + (
+        "\nvoid main() { vec4 c; mainImage(c, gl_FragCoord.xy); fkShaderColor = c; }\n")
+
+
+def bundle(film, name, funcs, modules=()):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError("NAME must contain only letters, digits, underscores or hyphens")
+    d = tree()
+    api = tools(d)
+    lib = api["Library"]()
+    out = pathlib.Path(film) / "glsl"
+    scene = out / f"{name}.scene.glsl"
+    source = scene.read_text(encoding="utf-8")
+    defined = {it.name for it in api["parse"](source) if it.kind in ("fn", "struct", "const", "define")}
+    for fn in funcs:
+        if fn not in lib.by_name or not any(it.kind == "fn" for it in lib.by_name[fn]):
+            raise ValueError(f"unknown function {fn}; try `filmkit shader search {fn}`")
+        if fn in defined:
+            raise ValueError(f"scene redefines requested library function {fn}")
+    if set(modules) - set(lib.modules):
+        raise ValueError(f"unknown modules: {sorted(set(modules) - set(lib.modules))}")
+    roots = (lib.idents(source) | set(funcs)) - defined
+    if modules and any(not any(it.module in modules for it in lib.by_name[n]) for n in roots):
+        raise ValueError("a requested/scene function is outside --modules (dependencies may cross modules)")
+    # Use upstream dependency resolution and declaration ordering; explicit functions are additional roots.
+    idents = lib.idents
+    lib.idents = lambda code: idents(code) | set(funcs)
+    result = wrap(api["bundle_source"](lib, source))
+    licence = (d / "LICENSE").read_text(encoding="utf-8").strip()
+    notice = out / "NOTICE.md"
+    marker = f"# {name}.glsl\n"
+    old = notice.read_text(encoding="utf-8") if notice.exists() else ""
+    note = (f"{marker}\nFrom [{REPO}]({REPO}) at commit `{SHA}` (MIT).\n\n"
+            f"Sources and technique credits: [CREDITS.md]({REPO}/blob/{SHA}/CREDITS.md).\n\n"
+            f"## MIT licence\n\n```text\n{licence}\n```\n")
+    (out / f"{name}.glsl").write_text(result, encoding="utf-8")
+    if marker not in old:
+        notice.write_text(old + ("\n---\n\n" if old else "") + note, encoding="utf-8")
+    print(f"{out / (name + '.glsl')} (+ NOTICE.md); draw with FK.glsl and manifest helper 'glsl'")
+    return out / f"{name}.glsl"
+
+
+def main(a):
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("fetch")
+    sub.add_parser("search").add_argument("terms", nargs="+")
+    b = sub.add_parser("bundle")
+    b.add_argument("film"); b.add_argument("name"); b.add_argument("funcs", nargs="+")
+    b.add_argument("--modules", nargs="+", default=[])
+    args = ap.parse_args(a)
+    try:
+        if args.cmd == "fetch":
+            print(f"{fetch()} at {SHA}")
+        elif args.cmd == "search":
+            api = tools(tree())
+            return api["cmd_search"](api["Library"](), args.terms)
+        else:
+            bundle(args.film, args.name, args.funcs, args.modules)
+    except (ValueError, OSError, subprocess.CalledProcessError) as e:
+        sys.exit(str(e))
+    return 0
