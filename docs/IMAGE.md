@@ -6,7 +6,7 @@ Three free routes turn existing images or baked geometry into film layers:
 |---|---|---|
 | Dot portrait | Photo → tone map → animated canvas layer | `filmkit image dots PHOTO FILM/art/portrait.map.txt` and the opt-in `ascii` helper |
 | Clay sculpt | Baked case → clay step stills + turntable PNGs | `filmkit image sculpt-stills CASE_DIR FILM/art/sculpt [--every N]`; sequence or cut the PNGs as plates |
-| Shader stills | Image → shader treatments | See [SHADER_SKILLS.md](SHADER_SKILLS.md) when the shader-skills integration lands |
+| Shader stills | Image → shader treatments | See [SHADER_SKILLS.md](SHADER_SKILLS.md) |
 
 For image generation, keying, painting and finishing, see [IMAGE_TOOLS.md](IMAGE_TOOLS.md).
 
