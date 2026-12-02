@@ -11,10 +11,11 @@ else. This skill covers what to decide at the storyboard, what to check before u
 test a change so the result means something. Posting, tagging and replying from someone's
 account always need that person's yes.
 
-Status: v1, unmeasured. Built from X's published ranking code, X's own posts, Grok second
-opinions and one account's posts (five, all weak, so they show what failed together, not which
-part caused it). Revise after the first measured test. `evidence.md` holds the dated sources
-and the test log.
+Status: v2 (2026-12-02). **Nothing here is measured as a result yet.** The only numbers from real posts are one
+account's baseline: five weak posts, three of them map films that all opened on a near-blank frame (n = 5, too small to
+show which part caused it). The first test of these rules is read on 2026-12-07; until then every rule below is graded
+by where it came from, and the **grok** grade marks the rules that rest on Grok's advice alone. `evidence.md` holds the
+dated sources and the test log. Revise after each read.
 
 ## Evidence grades
 Each rule carries one. Keep it when you repeat the rule; the low grades go first if a test
@@ -23,40 +24,55 @@ disagrees.
 - **X**: X's own accounts or staff posts, read first-hand.
 - **observed**: our own posts, with n.
 - **third-party**: blogs and secondary reports, including X staff posts we didn't read ourselves.
-- **opinion**: Grok or an agent's judgement. **folklore**: repeated, with no source.
+- **grok**: Grok's advice only (four CLI rounds plus the owner's Grok chat), not tested by us.
+- **opinion**: an agent's judgement. **folklore**: repeated, with no source.
 
-## At the storyboard (for the director)
-1. **Frame 0 is the poster.** Open on the strongest picture: a character, a conflict, a
-   big card, with any title already complete. An empty map, a title typing on, black or a fade
-   gives a scroller nothing. X calls the thumbnail "the first thing people see". [X; observed:
-   all three of our map-film posts opened on a near-blank map, and none passed 754 views or 1 like, n = 3]
-2. **The first seconds say who is against whom.** The model scores each viewer's predicted
-   dwell and has a small negative weight for "not dwelled" (-0.02). The code gives no
-   threshold in seconds, so "2 s" is a working rule. [code for the weights; opinion for the timing]
-3. **Compose for a frame taller than wide.** We upload 4:5 (1080x1350): X says short video
-   "plays best vertical", and the code's video carousel takes only frames taller than wide
-   (it is off by default). Whether 9:16 beats 4:5 is untested. A 16:9 master is fine if its
-   centre holds the action, but the upload is 4:5. [X + code; the 4:5 choice is opinion]
-4. **Captions are read with the sound off.** Burn them in, large (about 54 px on a
-   1080-wide frame, about 28 characters a line) on a plain strip. [X: on-screen text works "at
-   a glance"; the size is our untested working number]
-5. **Length is chosen per film.** 30–60 s for a first post is the usual advice. Over 140 s
-   needs Premium. A long film needs retention data before you assume it holds people.
-   [third-party + opinion]
-6. **Each part of a series stands alone**, with its own hook, as a new post rather than a
-   quote of part 1. The mixer collapses branches of one conversation
-   (`DedupConversationFilter`). Whether quoting hurts is untested. [code for the filter; opinion]
-7. **Credits and disclosures stay where the film has them, usually at the end.** Don't open
-   on a disclaimer. We found no X rule requiring an AI label on cartoons, but we could not read
-   X's Help Center, so treat label rules as unverified. [X, partial]
-8. **Name the thumbnail moment in the storyboard**: the one frame that would stop a
-   stranger. It becomes frame 0 (a 1–1.5 s cold open) and the poster. [opinion]
+## At the storyboard (for the director): catchy by default
+Use these for every film, not only ones headed to X: a film that holds a stranger on a phone holds everyone else too.
+The numbers are working numbers, set from one re-cut that met them (a 157 s film cut to 73.9 s), not from results.
+1. **Frame 0 is the poster.** Open on the strongest picture: a character, the conflict, a big card. Any title is
+   complete at frame 0, never typing on. No black, fade, blur or empty scene. X calls the thumbnail "the first thing
+   people see". [X; observed: all three map-film posts opened on a near-blank map, none passed 764 views or 1 like, n = 3]
+2. **Hook inside 3 s: motion plus a line.** Something moves by 0.5 s, and a short caption (at most 6 words, high
+   contrast, readable muted) is on screen from frame 0: the stake or the promise, not the setting. Name the thumbnail
+   moment in the storyboard; a 1-2.5 s cold open on it is the easy way to do both. [code: dwell 0.05, not dwelled -0.02;
+   X: text "at a glance"; the 3 s and 6 words are grok; the 0.5 s is opinion; the 1-2.5 s cold open is observed, the
+   length our recuts used]
+3. **Conflict early.** Who is against whom is clear by 3 s in a film under 30 s, and by 15 s in a longer one. The 157 s
+   film reached its conflict at 51-58 s; the re-cut reached it at 13.9 s. [grok; the times are observed]
+4. **Re-hook at 15-20 s** in anything over 40 s: a turn, a reveal or an escalation, not more setup. [grok]
+5. **No dead holds.** No shot holds still for more than 2.5 s; keep something moving (a camera drift counts). Setup
+   (before the conflict) is at most about 15 % of the runtime (re-cut: 11.4 of 73.9 s; the long film: 50 of 157 s).
+   Captions read at most about 3 words a second. Map cards and typewriters finish inside 1 s. [grok; the ratios are
+   observed]
+6. **Big captions, read muted.** Burned in, with the font size at least 5 % of the frame width: 54 px at 1080 wide,
+   96 px at 1920 wide, about 20 px when the frame is shown 390 wide. A 16:9 frame shown on a phone is smaller still, so
+   scale up, not down. About 28 characters a line at 4:5 (40 at 16:9), two lines at most, dark on a light strip, whole,
+   never typed. Keep the
+   lowest text about 150 px above the bottom, clear of the player controls (unchecked against X's player).
+   [X: on-screen text "at a glance"; the sizes are opinion]
+7. **4:5 for X** (1080x1350). X says short video "plays best vertical", and the code's video carousel takes only frames
+   taller than wide (off by default). 9:16 over 4:5 is untested. A 16:9 master is fine if its centre holds the action.
+   [X + code; 4:5 is opinion]
+8. **Length.** A main post is 45-75 s. Lore and extra jokes go to a reply or a second post; a 15-30 s teaser is
+   optional. Asked for a set length, keep it. [grok; untested on our account] Over 140 s needs Premium.
+   [third-party]
+9. **Close short, then credit.** The last line is one short caption (about 7 words or fewer) over a quiet image, then a
+   credits card of 3-5 s with the model credits. Don't cut the credits for X, and don't open on a disclaimer. No AI
+   label is required for fictional cartoons as far as we could read (X's Help Center was not readable). [grok for the
+   closer; the credits are the owner's rule]
+10. **Each part of a series stands alone**, with its own hook, as a new post rather than a quote of part 1. The mixer
+    collapses branches of one conversation (`DedupConversationFilter`). [code for the filter; opinion]
+
+Grok advice we did not take: cutting the end credits (owner's rule), 9:16 over 4:5 (untested), and seeding replies from a
+second account (inauthentic engagement; never).
 
 ## Before upload
 - Upload the file natively. A link to the site posts as a card that doesn't autoplay.
   [observed: link-card posts got 40 and 161 views, n = 2; that X shows the video rather than the card
   when both are present is third-party, cited by Grok]
-- Check frame 0, the cut out of the cold open and a few captions by eye, on the final file.
+- Run the catchy pass on the final file (the director's `HOST.md`): a contact sheet of the first 3 s at 390 wide, muted,
+  scored against rules 1-9 above. Then check the cut out of the cold open and a few captions by eye.
 - To recut an existing 16:9 film to 4:5, crop the centre of the master
   (`ffmpeg -i in.mp4 -vf "scale=-2:1350,crop=1080:1350" out.mp4`; the plates are made 16:9) and check that nothing
   important falls outside the crop. Put the cold-open frame first and burn captions in after the crop. [tool: none ships yet]
