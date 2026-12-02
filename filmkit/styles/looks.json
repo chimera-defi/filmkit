@@ -23,5 +23,11 @@
   "sprite": "Mid-century picture-book gouache look: flat simple shapes, limited warm palette, dry-brush texture",
   "grade": "format=yuv444p,eq=saturation=0.9:gamma=0.96:contrast=1.04",
   "fx": ["motes"]
+ },
+ "paper-theatre": {
+  "style": "layered cut-paper theatre set at night in the rain, flat matte paper in cool slate blues, four depth layers with soft drop shadows, warm amber lit windows, one bright yellow accent, paper fibre texture, no outlines, no text",
+  "sprite": "Cut-paper theatre look: flat matte paper pieces in cool slate blues with one bright yellow accent, clean scissor-cut edges, visible paper fibre, no outlines",
+  "grade": "colorbalance=rm=-0.01:bm=0.015,format=yuv444p,eq=saturation=0.95:gamma=0.97:contrast=1.05,vignette=angle=0.5",
+  "fx": []
  }
 }
