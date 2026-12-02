@@ -91,6 +91,7 @@ Mix routes inside one film: a shot can be pure code, a shader, a painted keyfram
 | **Code** | painted plates, characters, camera, water, particles, rigs | the canvas compositor (`FK.*`, [CANVAS](docs/CANVAS.md)); `filmkit image paint-scene`, `repaint` | $0 |
 | **Shaders** | 210 real-time materials: marbling, ice, fur, terrain, liquids | `filmkit glsl fetch`, then `glsl add FILM print/11` ([GLSL_STUDIES](docs/GLSL_STUDIES.md)) | $0 |
 | **Map explainer** | engraved map, ink routes, cut-out pieces, captions, music | `filmkit new NAME --style vox-map` ([below](#map-explainers-vox-map)) | $0 |
+| **Image layers** | photo dot portraits, baked clay stills and turntables | `filmkit image dots PHOTO OUT.map.txt`, `image sculpt-stills CASE OUT` ([IMAGE](docs/IMAGE.md)) | $0 |
 | **Image models (API)** | keyframes, plates, cut-outs; the router picks the cheapest model that passes a quality floor | `filmkit image gen PROMPT OUT [--route flare]` (APIMart) | $0.0085 an image (gpt-image-2) to about $0.10 (flare) |
 | **Gemini images** | Nano Banana and Gemini image models, direct | `GEN_PROVIDER=gemini` ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#google-gemini-direct-api)) | about $0.04 an image |
 | **ChatGPT Instant** | many keyframes or cut-out sheets in one batch, in your signed-in Chrome | `python3 -m filmkit.gen.chatgpt req.txt --out art/in` ([skill](skills/chatgpt-images/SKILL.md)) | $0 on a ChatGPT plan |
@@ -219,6 +220,8 @@ Ideas and code we build on. Licences are from each project's repository; full no
 [docs/PRIOR_ART.md](docs/PRIOR_ART.md) and [docs/TOOLS.md](docs/TOOLS.md).
 
 **Pulled in at run time (not bundled)**
+- [0xSero/ascii-art](https://github.com/0xSero/ascii-art) (MIT): pinned photo-to-dot sampler; lattice data is fetch-only, and the canvas helper is an independent draw.
+- [gokayfem/image-to-sculpt](https://github.com/gokayfem/image-to-sculpt) (MIT): pinned numpy/scipy clay rasterizer for baked meshes; no generation or Blender required.
 - [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies) (MIT): the shader studies, fetched at a pinned commit; each copied study keeps its notice.
 - [sand3d](https://github.com/Sandflow-ai/sand3d) (Apache-2.0): optional 3D props.
 - [Playwright](https://github.com/microsoft/playwright) (Apache-2.0) and Chrome or Chromium: frame capture.
