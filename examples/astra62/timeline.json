@@ -1,0 +1,111 @@
+{
+  "w": 1920,
+  "h": 1080,
+  "fps": 30,
+  "duration": 45,
+  "audio": "out/track.wav",
+  "shots": [
+    {
+      "id": "reed",
+      "start": 0,
+      "end": 3.4,
+      "draw": "shots/reed.js"
+    },
+    {
+      "id": "ride",
+      "start": 3.4,
+      "end": 7.2,
+      "draw": "shots/ride.js"
+    },
+    {
+      "id": "ticket",
+      "start": 7.2,
+      "end": 10.4,
+      "draw": "shots/ticket.js"
+    },
+    {
+      "id": "tunnel",
+      "start": 10.4,
+      "end": 13.8,
+      "draw": "shots/tunnel.js"
+    },
+    {
+      "id": "boy",
+      "start": 13.8,
+      "end": 17,
+      "draw": "shots/boy.js"
+    },
+    {
+      "id": "stamp",
+      "start": 17,
+      "end": 20.2,
+      "draw": "shots/stamp.js"
+    },
+    {
+      "id": "boy_b",
+      "start": 20.2,
+      "end": 22,
+      "draw": "shots/boy_b.js"
+    },
+    {
+      "id": "lake",
+      "start": 22,
+      "end": 25.4,
+      "draw": "shots/lake.js"
+    },
+    {
+      "id": "window",
+      "start": 25.4,
+      "end": 29.6,
+      "draw": "shots/window.js"
+    },
+    {
+      "id": "bell",
+      "start": 29.6,
+      "end": 34.6,
+      "draw": "shots/bell.js"
+    },
+    {
+      "id": "lick",
+      "start": 34.6,
+      "end": 37,
+      "draw": "shots/lick.js"
+    },
+    {
+      "id": "duskboy",
+      "start": 37,
+      "end": 40,
+      "draw": "shots/duskboy.js"
+    },
+    {
+      "id": "duskwide",
+      "start": 40,
+      "end": 45,
+      "draw": "shots/duskwide.js"
+    }
+  ],
+  "cues": {
+    "rail_whistle": 1.6,
+    "fold": 8.2,
+    "tunnel_run": 10.4,
+    "white_land": 15.8,
+    "stamp_hit": 18.4,
+    "blue_lift": 20.6,
+    "doves_lake": 22.8,
+    "splash_a": 23.4,
+    "splash_b": 24.6,
+    "bell": 31.2,
+    "scarf_catch": 32.8,
+    "lick": 35.4,
+    "wing_land": 38.2,
+    "doves_dusk": 40.6,
+    "splash_c": 41.2,
+    "splash_d": 42.4,
+    "splash_e": 43.6,
+    "far_bell": 44.0
+  },
+  "end_fade": {
+    "start": 44.7,
+    "dur": 0.3
+  }
+}

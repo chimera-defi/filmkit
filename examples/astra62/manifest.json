@@ -1,0 +1,18 @@
+{
+  "helpers": [
+    "look",
+    "rail",
+    "water",
+    "particles"
+  ],
+  "libs": [
+    "lib/paint.js",
+    "lib/country.js",
+    "lib/riders.js",
+    "lib/carriage.js",
+    "lib/railway.js",
+    "lib/street.js",
+    "lib/banks.js",
+    "lib/picture.js"
+  ]
+}

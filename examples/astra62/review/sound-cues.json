@@ -1,0 +1,128 @@
+[
+  {
+    "cue": "rail_whistle",
+    "picture_frame": 48,
+    "picture_s": 1.6,
+    "stem_onset_s": 1.601042,
+    "delay_ms": 1.042
+  },
+  {
+    "cue": "fold",
+    "picture_frame": 246,
+    "picture_s": 8.2,
+    "stem_onset_s": 8.200062,
+    "delay_ms": 0.062
+  },
+  {
+    "cue": "tunnel_run",
+    "picture_frame": 312,
+    "picture_s": 10.4,
+    "stem_onset_s": 10.403,
+    "delay_ms": 3.0
+  },
+  {
+    "cue": "white_land",
+    "picture_frame": 474,
+    "picture_s": 15.8,
+    "stem_onset_s": 15.800083,
+    "delay_ms": 0.083
+  },
+  {
+    "cue": "stamp_hit",
+    "picture_frame": 552,
+    "picture_s": 18.4,
+    "stem_onset_s": 18.400021,
+    "delay_ms": 0.021
+  },
+  {
+    "cue": "blue_lift",
+    "picture_frame": 618,
+    "picture_s": 20.6,
+    "stem_onset_s": 20.600125,
+    "delay_ms": 0.125
+  },
+  {
+    "cue": "doves_lake",
+    "picture_frame": 684,
+    "picture_s": 22.8,
+    "stem_onset_s": 22.800125,
+    "delay_ms": 0.125
+  },
+  {
+    "cue": "splash_a",
+    "picture_frame": 702,
+    "picture_s": 23.4,
+    "stem_onset_s": 23.400042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "splash_b",
+    "picture_frame": 738,
+    "picture_s": 24.6,
+    "stem_onset_s": 24.600042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "bell",
+    "picture_frame": 936,
+    "picture_s": 31.2,
+    "stem_onset_s": 31.200042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "scarf_catch",
+    "picture_frame": 984,
+    "picture_s": 32.8,
+    "stem_onset_s": 32.800312,
+    "delay_ms": 0.312
+  },
+  {
+    "cue": "lick",
+    "picture_frame": 1062,
+    "picture_s": 35.4,
+    "stem_onset_s": 35.400167,
+    "delay_ms": 0.167
+  },
+  {
+    "cue": "wing_land",
+    "picture_frame": 1146,
+    "picture_s": 38.2,
+    "stem_onset_s": 38.200042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "doves_dusk",
+    "picture_frame": 1218,
+    "picture_s": 40.6,
+    "stem_onset_s": 40.600104,
+    "delay_ms": 0.104
+  },
+  {
+    "cue": "splash_c",
+    "picture_frame": 1236,
+    "picture_s": 41.2,
+    "stem_onset_s": 41.200042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "splash_d",
+    "picture_frame": 1272,
+    "picture_s": 42.4,
+    "stem_onset_s": 42.400042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "splash_e",
+    "picture_frame": 1308,
+    "picture_s": 43.6,
+    "stem_onset_s": 43.600042,
+    "delay_ms": 0.042
+  },
+  {
+    "cue": "far_bell",
+    "picture_frame": 1320,
+    "picture_s": 44.0,
+    "stem_onset_s": 44.000062,
+    "delay_ms": 0.062
+  }
+]
