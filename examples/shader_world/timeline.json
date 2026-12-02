@@ -1,0 +1,2 @@
+{"fps": 30, "w": 1080, "h": 1350, "duration": 6,
+ "shots": [{"id": "valley", "start": 0, "end": 6, "draw": "shots/valley.js", "in": {"type": "cut"}}]}
