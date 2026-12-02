@@ -44,8 +44,10 @@ The numbers are working numbers, set from one re-cut that met them (a 157 s film
    (before the conflict) is at most about 15 % of the runtime (re-cut: 11.4 of 73.9 s; the long film: 50 of 157 s).
    Captions read at most about 3 words a second. Map cards and typewriters finish inside 1 s. [grok; the ratios are
    observed]
-6. **Big captions, read muted.** Burned in, about 54 px on a 1080-wide frame (about 20 px at 390 wide), about 28
-   characters a line at 4:5 (55 at 16:9), two lines (three at most), dark on a light strip, whole, never typed. Keep the
+6. **Big captions, read muted.** Burned in, with the font size at least 5 % of the frame width: 54 px at 1080 wide,
+   96 px at 1920 wide, so capitals stand about 20 px tall when the frame is shown 390 wide. A 16:9 frame shown on a phone is
+   smaller still, so scale up, not down. About 28 characters a line at 4:5 (40 at 16:9), two lines (three at most),
+   dark on a light strip, whole, never typed. Keep the
    lowest text about 150 px above the bottom, clear of the player controls (unchecked against X's player).
    [X: on-screen text "at a glance"; the sizes are opinion]
 7. **4:5 for X** (1080x1350). X says short video "plays best vertical", and the code's video carousel takes only frames

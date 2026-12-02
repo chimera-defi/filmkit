@@ -35,6 +35,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
 | A video model returned 16:9 for a 4:5 film, and the crop lost the main character | Check the shape of every paid clip before cutting it in; re-ask for the right shape |
 | A clip kept a stray tail after the action ended | Trim each clip to its action; look at the last frame of every shot |
 | A reviewer reported a doubled character and late cuts that the frames didn't show | Check each review claim against the frame before acting |
+| A test film at 1920 wide used a caption size meant for 1080 wide: about 7 px tall at phone width | Size captions as a share of the frame width (film-reach 6) |
 | A caveat about who had read a script went on a public page and was wrong | Unknowns go in the report only |
 
 ## The catchy pass (run on the final file before it ships)
@@ -47,7 +48,8 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
    - [ ] The conflict is clear by 3 s (under 30 s) or by 15 s (longer).
    - [ ] Over 40 s: a turn or reveal lands at 15-20 s.
    - [ ] No frame-to-frame stretch holds still for more than 2.5 s.
-   - [ ] Every caption reads at 390 wide; none sits within 150 px of the bottom at full size.
+   - [ ] Every caption reads at 390 wide (capitals about 20 px tall there; font at least 5 % of the frame width); none
+         sits within 150 px of the bottom at full size.
    - [ ] No section reads dim or grey at 390 wide.
    - [ ] 4:5 for X; length as asked (45-75 s for a main post when no length was asked).
    - [ ] The last line is short, then a credits card of 3-5 s; no label or caveat anywhere.

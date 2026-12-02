@@ -23,7 +23,7 @@ Load in this order:
   the result appear before its cause.
 - **Threes and a running score.** Repeat a beat three times and change the third. A counter or scoreboard in a corner
   turns a list of events into a story.
-- **Say less than you show.** Captions are short (about 28 characters a line at 4:5, 55 at 16:9, two lines at most). The picture carries the
+- **Say less than you show.** Captions are short (about 28 characters a line at 4:5, 40 at 16:9, two lines at most, font at least 5 % of the frame width). The picture carries the
   joke, so don't explain it, and don't put the obvious on screen.
 - **One focal point a frame.** Stamps and tags fade once they've made their point. If a frame looks busy at phone width,
   something must go.
