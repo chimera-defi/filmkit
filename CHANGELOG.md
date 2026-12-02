@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- Style `paper-theatre`: a cut-paper set at night in the rain, drawn in code (`filmkit/styles/paper_theatre/paper.js`, `look: paper-theatre`); notes and a "push harder next time" list in [docs/styles/paper-theatre/README.md](docs/styles/paper-theatre/README.md).
 - BOOT (Iris): a series lives on one page and builds part on part; code-made music and pictures first, for now; no unchecked "nobody reviewed this" claims on a page.
 - Generation routes, modular: `GEN_PROVIDER=module:Class` loads your own image or video API with no kit edit ([docs/EXTEND.md](docs/EXTEND.md): provider, model row, look, style pack, judge, skill).
 - Google Flow Ingredients mode: `[ingredients /abs/sheet.png]` keeps a character from its sheet across clips; `filmkit.review.drift` scores a clip against the sheet (7 features, held = 12 of 14 with no 0).
