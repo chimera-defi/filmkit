@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mkdir -p out
 python3 audio/score.py
 python3 - <<'PY'
 import json,re,subprocess
