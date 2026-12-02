@@ -1,0 +1,73 @@
+"""Frame geometry and strict cue coverage on tiny, deterministic samples."""
+import json
+
+import numpy as np
+import pytest
+
+from filmkit.review import cues, surfaces
+
+
+def test_float_path_uses_each_frames_water():
+    frames = [
+        {"frame": 4, "point": [4, 5], "water": [[0, 0, 2, 2], [4, 5, 9, 8]]},
+        {"frame": 5, "point": [4, 5], "water": [[5, 5, 9, 8]]},
+        {"frame": 6, "point": [5, 5], "water": []},
+        {"frame": 7, "point": [5, 4], "water": [[4, 5, 9, 8]]},
+    ]
+    assert surfaces.check_float_path(frames) == [
+        {"frame": 5, "point": [4, 5]},
+        {"frame": 6, "point": [5, 5]},
+        {"frame": 7, "point": [5, 4]},
+    ]
+
+
+def test_particle_clip_reports_point_and_partial_overhang():
+    frames = [
+        {"frame": 3, "surface": [0, 2, 4, 8],
+         "particles": [[4, 8], [0, 2, 4, 8], [1, 1], [3, 5, 5, 6]]},
+        {"frame": 4, "surface": [0, 0, 5, 6], "particles": [[3, 5, 5, 6]]},
+        {"frame": 5, "surface": [0, 0, 1, 1], "particles": []},
+    ]
+    assert surfaces.check_particle_clip(frames) == [
+        {"frame": 3, "index": 2, "particle": [1, 1]},
+        {"frame": 3, "index": 3, "particle": [3, 5, 5, 6]},
+    ]
+
+
+@pytest.mark.parametrize(("check", "sample"), [
+    ("float-path", {"point": [0, 1], "water": []}),
+    ("particle-clip", {"surface": [0, 0, 1, 1], "particles": [[0, 2]]}),
+])
+def test_surface_commands(tmp_path, capsys, check, sample):
+    path = tmp_path / "frames.json"
+    path.write_text("[]")
+    assert surfaces.main([check, str(path)]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    path.write_text(json.dumps([dict(frame=2, **sample)]))
+    assert surfaces.main([check, str(path)]) == 1
+    assert json.loads(capsys.readouterr().out)[0]["frame"] == 2
+
+
+def test_every_cue_including_swells(monkeypatch, tmp_path):
+    energy = np.zeros(100)
+    energy[[15, 50, 67]] = 1
+    monkeypatch.setattr(cues, "onsets", lambda media: (energy, 0.01))
+    times = {"early": 0.2, "late": 0.45, "outside": 0.6, "missing": 0.99}
+    rows = cues.check("stem", times, fps=20, tol=1, window=0.1, swell=["missing"], require_all=True)
+    assert [row["status"] for row in rows] == ["PASS", "PASS", "FAIL", "no onset"]
+    assert [row["frames"] for row in rows[:3]] == [-1, 1, 1.4]
+
+    path = tmp_path / "timeline.json"
+    args = ["stem", "--timeline", str(path), "--fps", "20", "--tol", "1", "--swell", "missing"]
+    path.write_text(json.dumps({"cues": {"early": 0.2}}))
+    assert cues.main([*args, "--require-all"]) == 0
+    for name in ("outside", "missing"):
+        path.write_text(json.dumps({"cues": {name: times[name]}}))
+        assert cues.main([*args, "--require-all"]) == 1
+        assert cues.main(args) == 0
+
+
+def test_rising_slope_at_window_edge_isnt_an_onset(monkeypatch):
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.array([0, 0, 1, 2, 0]), 0.1))
+    rows = cues.check("stem", {"hit": 0.1}, fps=10, tol=1, window=0.1, require_all=True)
+    assert rows[0]["status"] == "no onset"
