@@ -8,7 +8,8 @@ Story and shot list: [STORY.md](STORY.md). Contact sheet: [sheet.jpg](sheet.jpg)
 | style | how it is made |
 |---|---|
 | flat cartoon, painted anime, action anime | gpt-image-2 keyframes from one cast sheet, kling-v3 image-to-video |
-| shaders, drawn live | four [glsl-studies](../../docs/GLSL_STUDIES.md) materials (MIT) and a code-drawn lantern, `seg4/` |
+| shaders, drawn live | a dusk valley and lake built by the lantern's own light from [shader-skills](../../docs/SHADER_SKILLS.md) functions (MIT), plus a code-drawn lantern, `seg4/` |
+| end-card lantern | a dot-lattice lantern drawn with the [ascii-art](../../docs/IMAGE.md) technique (MIT), `endmark/` |
 | live action | gpt-image-2 keyframes, kling-v3 |
 | style changes | the outgoing clip's last frame, restyled with that frame as the ONLY reference, then a code brush wipe |
 | cold open, captions, credits, music | code (`assemble.py`, `filmkit.cut.music`) |
@@ -29,10 +30,12 @@ KIT=/abs/path/to/film-kit; export PYTHONPATH=$KIT
 cp -r "$KIT/examples/showcase" ./showcase && cd showcase
 python3 gen.py                                        # paid, about $3.30, writes art/ and cost.log
 python3 -m filmkit glsl fetch
-for s in print/11 minerals/01 leaves/02 liquids/14; do python3 -m filmkit glsl add seg4 $s; done
-bash "$KIT/filmkit/canvas/render.sh" seg4 "$PWD/art/seg4.mp4" 3   # 180 frames of shader reel, $0
+python3 -m filmkit shader fetch                       # shader-skills at its pinned commit
+python3 -m filmkit shader bundle seg4 world atmosphereSky erodedFbm heightFog waterWaveD fresnelDielectric   # seg4/glsl/world.glsl from world.scene.glsl
+bash "$KIT/filmkit/canvas/render.sh" seg4 "$PWD/art/seg4.mp4" 3   # 180 frames of the lantern flight, $0
+bash "$KIT/filmkit/canvas/render.sh" endmark "$PWD/art/endmark.mp4" 3   # the end-card lantern, $0
 python3 assemble.py                                   # build/ and lantern_thief_4x5.mp4 (x264 two-pass, under 10 MB)
 ```
 
 The original run spent about $5.47 in total, including tries that were not used (veo3.1-fast $1.80, Hailuo $0.15, early
-looks and seams). The shader studies' licence and credits are in `seg4/glsl/NOTICE.md` after `glsl add`.
+looks and seams). The shader-skills licence and credits are in `seg4/glsl/NOTICE.md` after `shader bundle`; `recut/` holds before and after stills of the shader beat (old: a tour of four materials, new: the flight that builds the lake).

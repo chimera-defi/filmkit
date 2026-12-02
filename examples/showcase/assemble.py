@@ -61,9 +61,12 @@ def coldopen(looks, out, n):                               # the same story fram
     frames_out(out, gen())
 
 def credits(out, n, lines):
+    mk = subprocess.Popen(["ffmpeg", "-v", "error", "-i", "art/endmark.mp4", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     def gen():
         for i in range(n):
-            im = Image.new("RGB", (W, H), (14, 12, 20)); d = ImageDraw.Draw(im); a = min(1, i / 12, (n - 1 - i) / 15)
+            raw = mk.stdout.read(W * H * 3)                      # the dot-lattice lantern (endmark project), top of the card
+            im = Image.fromarray(np.frombuffer(raw, np.uint8).reshape(H, W, 3)) if len(raw) == W * H * 3 else Image.new("RGB", (W, H), (14, 12, 20))
+            d = ImageDraw.Draw(im); a = min(1, i / 12, (n - 1 - i) / 15)
             y = 430
             for txt, size, bold, col in lines:
                 f = ImageFont.truetype(FB if bold else FR, size); c = tuple(int(14 + (v - 14) * a) for v in col)
@@ -108,7 +111,7 @@ SEG = [
  ("r5c", lambda o: norm(A + "r5c.mp4", 0, 5.04, o), "", "calm"),
  ("end", lambda o: credits(o, round(3.5 * FPS), [("The Lantern Thief", 70, True, (255, 240, 215)), ("Made with FilmKit", 46, True, (255, 190, 110)),
       ("github.com/chimera-defi/filmkit", 34, False, (220, 215, 230)), ("", 20, False, (0, 0, 0)),
-      ("Images: gpt-image-2   Video: Kling v3", 30, False, (190, 185, 200)), ("Shaders: glsl-studies (MIT)   Music: code", 30, False, (190, 185, 200)),
+      ("Images: gpt-image-2   Video: Kling v3", 30, False, (190, 185, 200)), ("Shaders: shader-skills by gokayfem (MIT)", 28, False, (190, 185, 200)), ("Dot lattice: ascii-art by 0xSero (MIT)", 28, False, (190, 185, 200)), ("Music: code", 28, False, (190, 185, 200)),
       ("Original characters. Not affiliated with any studio or show.", 26, False, (150, 145, 160))]), "", "calm"),
 ]
 only = set(sys.argv[1:])
