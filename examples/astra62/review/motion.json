@@ -1,0 +1,86 @@
+{
+  "frames": 1350,
+  "timeline_first_frames": [
+    0,
+    102,
+    216,
+    312,
+    414,
+    510,
+    606,
+    660,
+    762,
+    888,
+    1038,
+    1110,
+    1200
+  ],
+  "all_shot_starts_are_keyframes": true,
+  "motion": [
+    {
+      "shot": "reed",
+      "within_shot_pairs": 101,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "ride",
+      "within_shot_pairs": 113,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "ticket",
+      "within_shot_pairs": 95,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "tunnel",
+      "within_shot_pairs": 101,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "boy",
+      "within_shot_pairs": 95,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "stamp",
+      "within_shot_pairs": 95,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "boy_b",
+      "within_shot_pairs": 53,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "lake",
+      "within_shot_pairs": 101,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "window",
+      "within_shot_pairs": 125,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "bell",
+      "within_shot_pairs": 149,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "lick",
+      "within_shot_pairs": 71,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "duskboy",
+      "within_shot_pairs": 89,
+      "identical_adjacent_frames": 0
+    },
+    {
+      "shot": "duskwide",
+      "within_shot_pairs": 149,
+      "identical_adjacent_frames": 0
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "riders": [
+    {
+      "shot": "ride",
+      "local_s": 0,
+      "x": 78,
+      "y": 565,
+      "width": 77,
+      "height": 109,
+      "percent": 10.09
+    },
+    {
+      "shot": "ride",
+      "local_s": 2.52,
+      "x": 958,
+      "y": 466,
+      "width": 298,
+      "height": 440,
+      "percent": 40.74
+    },
+    {
+      "shot": "window",
+      "local_s": 2.22,
+      "x": 874,
+      "y": 594,
+      "width": 176,
+      "height": 270,
+      "percent": 25
+    },
+    {
+      "shot": "duskwide",
+      "local_s": 4.15,
+      "x": 1096,
+      "y": 827,
+      "width": 83,
+      "height": 134,
+      "percent": 12.41
+    }
+  ],
+  "splashes": [
+    {
+      "at": 41.2,
+      "radiusPx": 81.5
+    },
+    {
+      "at": 42.4,
+      "radiusPx": 81.5
+    },
+    {
+      "at": 43.6,
+      "radiusPx": 81.5
+    }
+  ],
+  "cats": [
+    {
+      "shot": "boy",
+      "frames": 96,
+      "backExcursionPx": 11
+    },
+    {
+      "shot": "stamp",
+      "frames": 96,
+      "backExcursionPx": 16
+    },
+    {
+      "shot": "boy_b",
+      "frames": 54,
+      "backExcursionPx": 12
+    },
+    {
+      "shot": "duskboy",
+      "frames": 90,
+      "backExcursionPx": 11
+    }
+  ],
+  "heads": {
+    "girl": 83,
+    "wolf": 181.33333333333334,
+    "ratio": 2.1847389558232932
+  },
+  "birdStart": {
+    "anchorDistance": 455.450308601773,
+    "closestOpaquePixel": 346.02336936091103
+  },
+  "landings": [
+    [
+      1051.1764386212399,
+      644.0355235668211,
+      1066.5958408709892,
+      649.8082345415901
+    ],
+    [
+      1042.1,
+      655.4119269387242,
+      1057.110239291191,
+      661.9474916866858
+    ],
+    [
+      1042.1,
+      655.2663190149393,
+      1057.2581404209136,
+      661.8571545949338
+    ],
+    [
+      1042.1,
+      653.3411759275524,
+      1059.3294155240058,
+      660.6956022251948
+    ]
+  ]
+}

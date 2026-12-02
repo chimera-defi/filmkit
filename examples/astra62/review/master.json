@@ -1,0 +1,57 @@
+{
+  "sha256": "fdf46cb2cf6756a5002aef4775b4c70e3f5593b4e600b828d97c26f0a66ce636",
+  "bytes": 49994606,
+  "video": {
+    "codec_name": "h264",
+    "width": 1920,
+    "height": 1080,
+    "avg_frame_rate": "30/1",
+    "nb_read_frames": "1350",
+    "duration": "45.000000",
+    "color_space": "bt709"
+  },
+  "audio": {
+    "codec_name": "aac",
+    "channels": 2,
+    "sample_rate": "48000",
+    "duration": "45.000000"
+  },
+  "integrated_lufs": -16.04,
+  "true_peak_dbtp": -1.62,
+  "loudness_range_lu": 3.7,
+  "cues": 18,
+  "max_source_effect_onset_ms": 3.0,
+  "max_abs_mux_offset_ms": 0.0,
+  "min_cue_window_correlation": 0.986677,
+  "pantograph_frame": 400,
+  "pantograph_luma_8bit": 40.58,
+  "sheet_frame_numbers": [
+    0,
+    60,
+    120,
+    180,
+    240,
+    300,
+    360,
+    420,
+    480,
+    540,
+    600,
+    660,
+    720,
+    780,
+    840,
+    900,
+    960,
+    1020,
+    1080,
+    1140,
+    1200,
+    1260,
+    1320
+  ],
+  "sheet_size": [
+    1695,
+    1709
+  ]
+}
