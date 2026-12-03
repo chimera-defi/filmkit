@@ -132,7 +132,7 @@ def listing(lib, module=None):
         if it.kind == "fn" and module in (None, it.module):
             by.setdefault(it.module, []).append(it)
     if module:
-        return [f"{it.signature or it.name}" for it in by.get(module, [])]
+        return list(dict.fromkeys(it.signature or it.name for it in by.get(module, [])))
     return [f"{m}: {' '.join(dict.fromkeys(i.name for i in by[m]))}" for m in lib.modules if m in by]
 
 
