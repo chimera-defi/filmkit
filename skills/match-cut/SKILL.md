@@ -33,11 +33,11 @@ image, moves and scales every image so those circles coincide, and cuts between 
 `scripts/matchcut.py` needs numpy, Pillow, scipy and ffmpeg.
 ```
 python3 scripts/matchcut.py detect photo.jpg          # prints cx, cy, r, confidence (share of the rim with an edge, 0-1)
-python3 scripts/matchcut.py render --manifest manifest.json --out cut.mp4 [--seconds 5] [--size 1080x1350] [--dissolve 0.0]
+python3 scripts/matchcut.py render --manifest manifest.json --out cut.mp4 [--seconds 5] [--size 1080x1350] [--dissolve 0.0] [--mask 1.08]
 ```
 Manifest: a list of `{"file", "source_url", "licence", "title", "creator", "circle": [cx, cy, r] (optional)}`, files relative
 to the manifest. `render` also writes `credits.md` next to the output. Defaults: 5 s, 24 fps, 4:5, hard cuts, circle at the
-frame centre with a radius of 34% of the width. `--dissolve 0.15` blends each cut over 0.15 s.
+frame centre with a radius of 34% of the width. `--dissolve 0.15` blends each cut over 0.15 s. `--mask 1.08` paints everything beyond 1.08 x the circle radius black (feathered), which removes a photo's text strip or a white field that breaks the lock; per image, `"mask": 1.3` overrides it. `"hold": 0.7` per image sets relative hold lengths (1.0, 0.9, 0.7 quickens the rhythm; default 1 each).
 Detection finds circles only (gradient voting plus a least-squares refit); an ellipse seen at an angle needs the
 manifest override. Outside the picture the frame is filled with the image's median border colour, so very tight crops
 leave a flat margin. Low confidence (under about 0.7) means check by eye.

@@ -47,6 +47,32 @@ class MatchCut(unittest.TestCase):
                 self.assertLess(abs(cx - 108), 5); self.assertLess(abs(cy - 135), 5)
                 self.assertLess(abs(r - 0.34 * 216), 5)
 
+    def test_hold_and_mask(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            items = []
+            for i, (name, size, circ, col) in enumerate(CASES):
+                make(t / name, size, circ, col, i)
+                items.append({"file": name, "source_url": "u", "hold": (1.0, 0.5, 0.5)[i], "mask": 1.3})
+            (t / "m.json").write_text(json.dumps(items))
+            out = t / "o.mp4"
+            matchcut.render(t / "m.json", out, seconds=2.0, size=(216, 270))
+            # holds 1.0 : 0.5 : 0.5 of 2 s -> cuts at 1.0 s and 1.5 s
+            def mean_at(ts):
+                png = t / f"h{ts}.png"
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(ts), "-i", str(out), "-frames:v", "1", str(png)], check=True)
+                return np.asarray(Image.open(png).convert("RGB"), np.float32)
+            a, b = mean_at(0.9), mean_at(1.1)
+            self.assertGreater(np.abs(a - b).mean(), 3)  # cut near 1.0 s, not at 0.67 s
+            self.assertLess(np.abs(mean_at(0.6) - mean_at(0.8)).mean(), 3)  # same picture before the cut
+            f = mean_at(0.3)
+            self.assertLess(f[:4, :4].mean(), 8)  # corners painted black by the mask
+
+    def test_mask_outside_only_outside(self):
+        im = Image.new("RGB", (100, 100), (200, 200, 200))
+        m = np.asarray(matchcut.mask_outside(im, (100, 100), 50, 50, 20, 1.2))
+        self.assertEqual(tuple(m[50, 50]), (200, 200, 200)); self.assertEqual(tuple(m[0, 0]), (0, 0, 0))
+
 
 if __name__ == "__main__":
     unittest.main()

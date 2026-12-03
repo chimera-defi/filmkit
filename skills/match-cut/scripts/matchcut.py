@@ -85,6 +85,16 @@ def align(im, circ, size, tcx, tcy, tr):
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
+def mask_outside(im, size, tcx, tcy, tr, k, colour=(0, 0, 0), feather=0.02):
+    """Paint everything beyond k x the circle radius with `colour` (feathered): hides a photo's text strip or a white field."""
+    W, H = size
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    d = np.hypot(xx - tcx, yy - tcy) / tr
+    a = np.clip((d - k) / max(feather, 1e-4), 0, 1)[..., None]  # 0 inside, 1 beyond
+    out = np.asarray(im, np.float32) * (1 - a) + np.array(colour, np.float32) * a
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
 def parse_size(s):
     w, h = s.lower().split("x")
     return int(w), int(h)
@@ -97,7 +107,7 @@ def write_credits(items, path):
     pathlib.Path(path).write_text("\n".join(lines) + "\n")
 
 
-def render(manifest, out, seconds=5.0, size=(1080, 1350), dissolve=0.0):
+def render(manifest, out, seconds=5.0, size=(1080, 1350), dissolve=0.0, mask=0.0):
     mp = pathlib.Path(manifest)
     items = json.loads(mp.read_text())
     if isinstance(items, dict):
@@ -109,16 +119,22 @@ def render(manifest, out, seconds=5.0, size=(1080, 1350), dissolve=0.0):
         im = load(mp.parent / it["file"])
         circ = circle_for(it, im)
         print(f"{it['file']}: cx={circ[0]:.1f} cy={circ[1]:.1f} r={circ[2]:.1f} conf={circ[3]:.2f}", file=sys.stderr)
-        frames.append(np.asarray(align(im, circ, size, tcx, tcy, tr), np.float32))
+        al = align(im, circ, size, tcx, tcy, tr)
+        k = float(it.get("mask", mask))  # per-image override; 0 = off
+        if k > 0:
+            al = mask_outside(al, size, tcx, tcy, tr, k, tuple(it.get("mask_colour", (0, 0, 0))))
+        frames.append(np.asarray(al, np.float32))
     total = round(seconds * FPS)
     n = len(frames)
     nd = round(dissolve * FPS)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="matchcut_"))
     try:
+        w = [max(float(it.get("hold", 1)), 0.01) for it in items]  # relative hold lengths, e.g. 1.0, 0.9, 0.7 for a quickening rhythm
+        starts = [round(total * sum(w[:i]) / sum(w)) for i in range(n)] + [total]
         for f in range(total):
-            k = min(n - 1, f * n // total)
+            k = max(i for i in range(n) if starts[i] <= f)
             frame = frames[k]
-            start_next = ((k + 1) * total + n - 1) // n  # first frame index of image k+1
+            start_next = starts[k + 1]  # first frame index of image k+1
             if nd and k + 1 < n and f >= start_next - nd:
                 a = (f - (start_next - nd) + 1) / (nd + 1)
                 frame = frame * (1 - a) + frames[k + 1] * a
@@ -138,12 +154,13 @@ def main(argv=None):
     r.add_argument("--manifest", required=True); r.add_argument("--out", required=True)
     r.add_argument("--seconds", type=float, default=5.0); r.add_argument("--size", default="1080x1350")
     r.add_argument("--dissolve", type=float, default=0.0)
+    r.add_argument("--mask", type=float, default=0.0, help="paint beyond this multiple of the circle radius black (0 = off)")
     a = ap.parse_args(argv)
     if a.cmd == "detect":
         cx, cy, rad, conf = detect_circle(load(a.image))
         print(f"cx={cx:.1f} cy={cy:.1f} r={rad:.1f} confidence={conf:.2f}")
     else:
-        render(a.manifest, a.out, a.seconds, parse_size(a.size), a.dissolve)
+        render(a.manifest, a.out, a.seconds, parse_size(a.size), a.dissolve, a.mask)
 
 
 if __name__ == "__main__":
