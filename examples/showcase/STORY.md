@@ -15,7 +15,7 @@ laughs, kneels, and sets it on the water among the others (release); they sit to
 |---|---|---|---|---|
 | 0a | 2.5 | match cut, "Follow the light" | Jupiter, Sun, silver coin, clay lantern (3 build steps): four hard cuts at 0.625 s, the circle locked at one centre and size, a slight breathing scale | match-cut skill, NASA and Commons public-domain images, image-to-sculpt clay stills |
 | 0b | 2.4 | the late beat | empty ring held 0.8 s (pulse out), the film's lantern ignites in the circle, flicker hold 0.5 s, then its light opens as a disc over the cold open in 1.1 s (variant B: the lantern turns to dots that scatter) | code, shader-style glow / ascii-art dot lattice |
-| 0 | 1.4 | (split) | cold open: ONE porch frame in five styles as five slices; "One story. Five styles." | 3 single-ref restyles of the flat keyframe + a code halftone |
+| 0 | 1.4 | (split) | cold open: ONE porch frame in five styles as five slices; "One story. Many styles." (the film as a whole uses more: cartoon, painted, action anime, live shaders, clay sculpt, dot-lattice, photographs, live action) | 3 single-ref restyles of the flat keyframe + a code halftone |
 | 1a | 4.5 | flat cartoon | Mia lights the lantern she holds; the fox rises, eyes on the flame | keyframe (edit of the flat key), kling-v3 |
 | 1b | 5 | flat cartoon | the fox leaps, grabs the handle, runs; Mia gasps | kling-v3 |
 | s1 | 1 | -> painted anime | brush reveal on Mia's gasp frame | single-ref restyle + code wipe |
@@ -35,7 +35,7 @@ Tried and not used: veo3.1-fast for 5a-5c (returned 16:9, cropping lost the fox)
 
 Captions: style name at each style's first frame, 54 px, light strip, out of the bottom 150 px. No dialogue, no speech.
 Sound: code-made music bed (filmkit.cut.music) with a section per style; a whoosh per seam, a soft lake bed at the end; -15 LUFS.
-Frame 0: Jupiter with "Follow the light" (round, big, the circle breathing); the five-style split follows at about 4.9 s.
+Frame 0: Jupiter with "Follow the light" (round, big, the circle breathing); the porch-frame split follows at about 4.9 s.
 
 **Tension curve, opening (written before the build, 12-03):** calm and steady (four round things, one every 0.625 s, 0 to 2.5 s) -> a missed beat (the circle holds empty for 0.8 s, the pulse drops out, 2.5 s) -> spike (the lantern ignites, first warm colour in the film, 3.3 s) -> flicker hold (0.5 s) -> release (its light opens onto the porch, 3.8 to 4.9 s).
 

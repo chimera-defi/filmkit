@@ -1,7 +1,7 @@
-# showcase: one story through five kinds of picture (58 s, 4:5)
+# showcase: one story through many kinds of picture (58 s, 4:5)
 
-A fox steals a girl's lantern. The chase runs through a flat TV cartoon, painted anime, action anime, a reel of live
-shaders and live action, and ends at a real lake where the fox gives the lantern back. The same three characters
+A fox steals a girl's lantern. The chase runs through a flat TV cartoon, painted anime, action anime, live
+shaders, a clay sculpt, a dot-lattice lantern, real photographs in a match cut and live action, and ends at a real lake where the fox gives the lantern back. The same three characters
 (girl, fox, lantern) stay on model in every style, and the lantern is tracked from unlit to on the water.
 Story and shot list: [STORY.md](STORY.md). Credits: [credits.md](credits.md). `recut/` holds before and after stills (`opening_after.jpg`, one frame every 0.4 s: steady cuts, the empty ring, the lantern igniting, the light opening; tension: calm 0 to 2.5 s, missed beat at 2.5 s, spike at the ignition 3.3 s, release 4 to 4.9 s); `OUT=name.mp4 OPENING=dots python3 assemble.py` writes the dot-scatter variant. Contact sheet: [sheet.jpg](sheet.jpg).
 

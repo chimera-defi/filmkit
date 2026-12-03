@@ -45,7 +45,7 @@ def wipe(a, b, out, n=FPS, seed=3):                         # brush reveal A -> 
             yield zoom(A * (1 - m) + Bm * m, 1 + .02 * i / n)
     frames_out(out, gen())
 
-def coldopen(looks, out, n):                               # the same story frame in five styles, as five slices
+def coldopen(looks, out, n):                               # the same story frame in several styles, as slices
     S = [fit(p) for p in looks]; k = len(S); sw = W // k
     f0 = ImageFont.truetype(FB, 64)
     def gen():
@@ -56,7 +56,7 @@ def coldopen(looks, out, n):                               # the same story fram
                 img[:, j * sw:(j + 1) * sw if j < k - 1 else W] = z[:, j * sw:(j + 1) * sw if j < k - 1 else W]
                 if j: img[:, j * sw - 2:j * sw + 2] = 250
             im = Image.fromarray(img.astype(np.uint8)); d = ImageDraw.Draw(im, "RGBA")
-            txt = "One story. Five styles."; w = d.textlength(txt, font=f0)
+            txt = "One story. Many styles."; w = d.textlength(txt, font=f0)
             d.rounded_rectangle(((W - w) / 2 - 34, 1050, (W + w) / 2 + 34, 1150), 24, fill=(12, 10, 20, 200))
             d.text((W / 2, 1100), txt, font=f0, fill=(255, 248, 235), anchor="mm")
             yield np.asarray(im, np.float32)
