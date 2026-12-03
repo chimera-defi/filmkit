@@ -74,7 +74,8 @@ def credits(out, n, lines):
                 f = ImageFont.truetype(FB if bold else FR, size); c = tuple(int(14 + (v - 14) * a) for v in col)
                 d.text((W / 2, y), txt, font=f, fill=c, anchor="mm"); y += size * 1.7
             yield np.asarray(im, np.float32)
-    frames_out(out, gen())
+    try: frames_out(out, gen())
+    finally: mk.stdout.close(); mk.wait()
 
 def caption_png(txt, p):
     f = ImageFont.truetype(FB, 54); im = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(im); w = d.textlength(txt, font=f)
