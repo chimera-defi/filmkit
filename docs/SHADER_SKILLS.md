@@ -12,6 +12,8 @@ selected by a film and their dependencies. Search and bundle work offline after 
 ```bash
 python3 -m filmkit shader fetch              # ~/.cache/filmkit/shader-skills, or $FILMKIT_SHADER_SKILLS
 python3 -m filmkit shader search valley mist
+python3 -m filmkit shader list               # functions by module
+python3 -m filmkit shader list noise         # one module's signatures
 mkdir -p FILM/glsl
 ```
 
