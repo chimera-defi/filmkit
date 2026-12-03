@@ -44,7 +44,14 @@ map directly in its canvas, using a small independent helper. Add `"ascii"` to
 With `u: 1`, motion repeats every `loop` seconds and is pure in `t`, including
 out-of-order frame requests. The layer is transparent and respects the canvas
 opacity; `alpha` optionally multiplies it. Map characters `@`, `r` and `q` add
-highlight, red and dim red dots. Render with the normal [canvas workflow](CANVAS.md).
+highlight, red and dim red dots.
+
+`ring: {cx, cy, r, w, gain}` sweeps a band over the dots: centre `cx, cy` in
+0–1 of the map, radius `r` and half-width `w` in map widths. Dots under it swell
+and brighten (never past the layer alpha). Animate `r` with `t` for a shockwave
+on a beat or a scan across the face; leave it out for no effect.
+
+Render with the normal [canvas workflow](CANVAS.md).
 
 The map's folder gets a NOTICE with repository URL, pinned SHA and the upstream
 MIT text. `assets/lattice.json` is fetched only: it is a third-party grid with

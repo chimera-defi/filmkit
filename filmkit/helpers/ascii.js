@@ -1,6 +1,8 @@
 // Opt-in "ascii": FK.ascii(mapURL) -> {draw(g, t, {u, loop, x, y, w, h, alpha})}.
 // Independent dot-grid draw inspired by ascii-art's tone cells and periodic shimmer.
 // No upstream engine or lattice data. u is an explicit 0..1 reveal; t is seconds.
+// Optional ring {cx, cy, r, w, gain}: a travelling band (map units 0..1, r and w in widths of the map)
+// that swells and brightens the dots it passes over; animate r for a shockwave or a scan.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
   const clamp = x => Math.max(0, Math.min(1, x));
@@ -29,15 +31,22 @@
       const pitch = Math.min(w / (cols + 1), h / ((rows.length + 1) * 1.8));
       const ox = (o.x ?? 0) + (w - cols * pitch) / 2;
       const oy = (o.y ?? 0) + (h - rows.length * pitch * 1.8) / 2;
+      const ring = o.ring, rc = ring && {x: ring.cx ?? .5, y: ring.cy ?? .5, r: ring.r ?? 0,
+        w: Math.max(ring.w ?? .08, 1e-6), gain: ring.gain ?? 1};
       g.save();
       const alpha = g.globalAlpha * clamp(o.alpha ?? 1);
       for (const d of dots) {
         const reveal = clamp((u * (rows.length + 1) - d.j) / 2);
         if (reveal === 0) continue;
         const dim = d.ch === '.' || d.ch === 'q';
-        const r = pitch * (dim ? .13 : d.ch === '@' ? .4 : .32);
+        let boost = 0;
+        if (rc) {
+          const dx = (d.i + .5) / cols - rc.x, dy = (d.j + .5) / rows.length - rc.y;
+          boost = clamp(1 - Math.abs(Math.hypot(dx, dy * rows.length / cols * 1.8) - rc.r) / rc.w) * rc.gain;
+        }
+        const r = pitch * (dim ? .13 : d.ch === '@' ? .4 : .32) * (1 + .8 * boost);
         g.fillStyle = ({'#': '#f0f0ec', '.': '#787874', '@': '#ffffff', r: '#dc2848', q: '#884050'})[d.ch];
-        g.globalAlpha = alpha * reveal * (.9 + .1 * Math.sin(phase + d.phase));
+        g.globalAlpha = Math.min(alpha, alpha * reveal * (.9 + .1 * Math.sin(phase + d.phase)) * (1 + boost));
         g.beginPath();
         g.arc(ox + (d.i + .5) * pitch, oy + (d.j + .5) * pitch * 1.8 + (dim ? .25 * pitch : 0),
           r * reveal, 0, TAU);
