@@ -29,7 +29,7 @@ jobs:
         id: tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
-          uv pip install --system pillow numpy requests pytest pytest-xdist
+          uv pip install --system pillow numpy scipy requests pytest pytest-xdist
           mkdir -p "$RUNNER_TEMP/pw"
           [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || bun add --cwd "$RUNNER_TEMP/pw" playwright@1.65.1 --silent
           echo "PW=$RUNNER_TEMP/pw/node_modules/playwright" >> "$GITHUB_ENV"

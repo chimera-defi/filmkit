@@ -50,3 +50,8 @@ Name files `TAG_*.jpg` per round so a reviewer never reads last round's image.
   older cut with a known defect first. It does not see a swap when a large moving object shares the crop.
 - At 5 fps the "cuts must spike" ratio fails on shots with large motion inside the shot: read the cut differences
   (above 50 on 0..255 is a cut), not the PASS/FAIL column.
+- One film animated on twos filled the flag list (344 flags on its 73.7 s re-cut with a picture box and a cue window,
+  374 at the defaults). Read "diffs around cuts" instead: the fourth number is the cut and the fifth is the step out
+  of the new shot's first frame. A fifth number of 12 to 21 where the fixed cut read 0 was a first frame left over from
+  the previous picture. A shot that moves on its second frame reads high there too, so open the still:
+  `docs/LESSONS.md`, "Re-cuts of a rendered film".
