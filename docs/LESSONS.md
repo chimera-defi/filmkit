@@ -6,7 +6,8 @@ and polish but still lose to the hand-built reference film on depth.
 
 **Contents:** [Six rules](#six-rules) · [The hand-built film](#the-hand-built-film) ·
 [Cold starts](#cold-starts-a-fresh-agent-with-only-the-kit) · [Two leads on one film](#two-leads-on-one-film) ·
-[Outside sources](#outside-sources) · [Still open](#still-open) · [Map films](#map-films-vox-map-2026-11-30)
+[Outside sources](#outside-sources) · [Still open](#still-open) · [Map films](#map-films-vox-map-2026-11-30) ·
+[Re-cuts](#re-cuts-of-a-rendered-film-2026-12-03)
 
 ## Six rules
 
@@ -147,3 +148,23 @@ From the third Claude v Neon map film (157 s in English and Spanish; 12 boats, 1
 - **Audio and credits:** see [BOOT.md](../BOOT.md) "Taste" and "Working with the operator". Measure the boom against the
   music in the mix; don't guess.
 
+## Re-cuts of a rendered film (2026-12-03)
+From the 4:5 re-cut of the third map film (157 s down to 73.7 s; 38 shots, each a crop of the 16:9 render; three review rounds).
+- **One edit list places everything.** Each shot is one row: source frame in, length, crop, caption. Picture, captions,
+  the counter, the boom sounds and the music sections are all placed from that list, and the sound is rebuilt in output
+  time, not cut out of the old mix. The five booms that could be measured landed within 3 ms of their frames.
+- **Crop per shot, then read every label at both ends of the shot.** A centre crop lost the flagship. Per-shot crops
+  kept it but cut names: NEON read "NE", a BANNED stamp read "ANNED". The render's camera moves inside a shot, so a name
+  that is whole at the cut can leave the frame before the shot ends. Open a still of the first, middle and last frame
+  of every reframed shot.
+- **Move the label or squeeze before you lose it.** Five labels were moved in the story file and the source rendered
+  again (no picture redrawn). Three shots took a 3 to 3.4 % sideways squeeze so the names at both edges fit.
+- **"Every shot matches its source frame" is not a framing check.** Matching each shot's first frame to its source
+  frame through the crop (38 of 38) proves the edit list ran. Every cut-off name above passed it.
+- **A render on twos can hold the last picture for one frame at a shot start.** Cut there and the re-cut flashes that
+  frame. Four shot starts did. Three showed as a second spike right after the cut (`pops`, "diffs around cuts": 52,
+  then 12 to 21, then 0); starting the shot one source frame later made the second number 0. The fourth still showed
+  the last scene's figures and measured 22.5, no different from that shot's own stepped camera move (26.8 once
+  fixed). A reviewer found it on a still of the shot's first frame; no number did.
+- **`pops` at its defaults does not fit a film on twos.** It listed 344 flags on 2,211 frames. Read "diffs around cuts"
+  only (see `filmkit/review/README.md`), and check a cut that sits under a planned shake (2 of 38) in the source.
