@@ -42,3 +42,12 @@ test('missing or malformed maps fail loudly', () => {
   assert.throws(() => FK.ascii('map', 'bad'), /map/);
   assert.throws(() => FK.ascii('map', '  \n'), /empty/);
 });
+test('ring swells and brightens only the dots on its band, and is off by default', () => {
+  const layer = FK.ascii('map', '###\n###\n###');
+  const base = frame(layer, 0), none = frame(layer, 0, {ring: {cx: .5, cy: .5, r: 5, w: .05}});
+  assert.deepEqual(none, base);
+  const hit = frame(layer, 0, {ring: {cx: 1 / 6, cy: 1 / 6, r: 0, w: .2}});
+  assert.ok(hit[0][2] > base[0][2]);           // dot at the ring centre grows
+  assert.equal(hit.at(-1)[2], base.at(-1)[2]); // far corner untouched
+  assert.ok(hit.every(c => c.at(-1) <= .5));   // alpha stays within the layer alpha
+});
