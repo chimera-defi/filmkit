@@ -167,3 +167,14 @@ def test_generated_shader_compiles_and_draws_in_webgl(project):
     with Image.open(out) as im:
         left, right = im.convert("RGB").getpixel((2, 16)), im.convert("RGB").getpixel((61, 16))
     assert left[1] > 230 and right[0] - left[0] > 100
+
+
+def test_listing_by_module_and_signatures():
+    item = lambda k, n, m, sig="": SimpleNamespace(kind=k, name=n, module=m, signature=sig)
+    lib = SimpleNamespace(modules={"common": "", "noise": ""}, items=[
+        item("const", "PI", "common"), item("fn", "hash", "common", "float hash(vec2 p)"),
+        item("fn", "fbm", "noise", "float fbm(vec2 p, int o)"), item("fn", "snoise", "noise"), item("fn", "snoise", "noise")])
+    assert S.listing(lib) == ["common: hash", "noise: fbm snoise"]
+    assert S.listing(lib, "noise") == ["float fbm(vec2 p, int o)", "snoise"]
+    with pytest.raises(ValueError, match="unknown module: nope"):
+        S.listing(lib, "nope")

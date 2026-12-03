@@ -123,10 +123,24 @@ def bundle(film, name, funcs, modules=()):
     return out / f"{name}.glsl"
 
 
+def listing(lib, module=None):
+    """Lines 'module: fn fn ...' (functions only), or one module's functions with their signatures."""
+    if module is not None and module not in lib.modules:
+        raise ValueError(f"unknown module: {module}")
+    by = {}
+    for it in lib.items:
+        if it.kind == "fn" and module in (None, it.module):
+            by.setdefault(it.module, []).append(it)
+    if module:
+        return [f"{it.signature or it.name}" for it in by.get(module, [])]
+    return [f"{m}: {' '.join(dict.fromkeys(i.name for i in by[m]))}" for m in lib.modules if m in by]
+
+
 def main(a):
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch")
+    sub.add_parser("list").add_argument("module", nargs="?")
     sub.add_parser("search").add_argument("terms", nargs="+")
     b = sub.add_parser("bundle")
     b.add_argument("film"); b.add_argument("name"); b.add_argument("funcs", nargs="+")
@@ -135,6 +149,8 @@ def main(a):
     try:
         if args.cmd == "fetch":
             print(f"{fetch()} at {SHA}")
+        elif args.cmd == "list":
+            print("\n".join(listing(tools(tree())["Library"](), args.module)))
         elif args.cmd == "search":
             api = tools(tree())
             return api["cmd_search"](api["Library"](), args.terms)
