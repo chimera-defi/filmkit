@@ -166,9 +166,9 @@ From the 4:5 re-cut of the third map film: a 73.7 s cut of the 157 s film, made 
 - **A render on twos can hold the last picture for one frame at a shot start.** Cut there and the re-cut flashes that
   frame. Four shot starts did. Three showed as a second spike right after the cut (`pops`, "diffs around cuts": 52
   at the cut, then 12 to 21, then 0); starting the shot one source frame later made the step after the cut read 0. The
-  fourth still showed the last scene's figures and measured 22.5, no higher than that shot's own camera steps (19.6 two
-  frames later; 26.8 at the same place once fixed). A reviewer found it on a still of the shot's first frame; no
+  fourth showed the previous shot's figures and measured 22.5, within the range of that shot's own camera steps (19.6
+  two frames later; 26.8 at the same place once fixed). A reviewer found it on a still of the shot's first frame; no
   number did.
-- **`pops` does not fit a film on twos.** Even with a picture box and a 0.3 s cue window it listed 344 flags on 2,211
+- **`pops` did not fit this film on twos.** Even with a picture box and a 0.3 s cue window it listed 344 flags on 2,211
   frames (374 at its defaults). Read "diffs around cuts" only (see `filmkit/review/README.md`), and check a cut that
   sits under a planned shake (2 of 37 cuts) in the source.
