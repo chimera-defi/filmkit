@@ -83,6 +83,18 @@ Encode:
 - Keep a window frame as a sliding prop that re-frames the shot (about 15% shift in 1.5 s), not a fixed dark
   border that shrinks the picture.
 
+### Across a cut
+
+Review the last frame before a cut next to the first frame after it, at full size. Four things break there:
+- Match: a match cut lands on the target at the same size, position and state (a lit object stays lit, a
+  finished shape stays finished). Landing on a smaller, dimmer or half-built version reads as a miss.
+- Layers: weather, haze and light overlays run through both sides of a cut, or fade on a beat; never vanish at
+  it. Skin, coat and prop colour are graded to one value per character across the join.
+- Fill: a generated clip scaled to the frame fills it. A flat slab at an edge looks like unfilled frame.
+- Faces: trim any frame where a face smears or turns to hair. Cut away before it, don't hold through it.
+
+Give each key action (a hand-back, a set-down) its own shot or its own beat in one, so a cut doesn't swallow it.
+
 ## 5. One star per shot
 
 Move one thing and hold the rest. Close-up: face held, hair and scarf stream continuously, bell bobs. Boy at the
@@ -97,3 +109,4 @@ Birds fly arcs with flap, scaled by depth, and lead the camera.
 4. Does one object cross every cut, and is every moved prop paid off?
 5. Is the grade saturated and luminous in every shot, including dusk and sunset?
 6. Is there anything the reference lacks? Remove it or give it a story reason.
+7. At each cut, do the last and first frames agree on subject size, colour, weather and state (Across a cut)?
