@@ -41,6 +41,9 @@ frame centre with a radius of 34% of the width. `--dissolve 0.15` blends each cu
 Detection finds circles only (gradient voting plus a least-squares refit); an ellipse seen at an angle needs the
 manifest override. Outside the picture the frame is filled with the image's median border colour, so very tight crops
 leave a flat margin. Low confidence (under about 0.7) means check by eye.
+Landing: the last image of the cut should put its circle on the target frame's detected centre and radius, at the
+target's finished state (lit as in the next shot). A landing on a visibly smaller or half-built version reads as a
+miss: check the cut's final frame and the target's first frame side by side.
 See `examples/match_cut/` for a finished six-image cut.
 
 ## Evolution (not built)
