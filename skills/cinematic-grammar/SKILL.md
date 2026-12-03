@@ -85,11 +85,10 @@ Encode:
 
 ### Across a cut
 
-Review the last frame before a cut next to the first frame after it, at full size. Four things break there:
+Where a cut is meant to read as continuous (same scene, same moment, or a match cut), review the last frame before it next to the first frame after it, at full size. Four things break there; change them across a cut only on purpose:
 - Match: a match cut lands on the target at the same size, position and state (a lit object stays lit, a
   finished shape stays finished). Landing on a smaller, dimmer or half-built version reads as a miss.
-- Layers: weather, haze and light overlays run through both sides of a cut, or fade on a beat; never vanish at
-  it. Skin, coat and prop colour are graded to one value per character across the join.
+- Layers: weather, haze and light overlays run through both sides of a continuous cut, or fade on a beat; a layer that vanishes at the cut reads as an error. Skin, coat and prop colour are graded to one value per character across the join unless the light changes in the story.
 - Fill: a generated clip scaled to the frame fills it. A flat slab at an edge looks like unfilled frame.
 - Faces: trim any frame where a face smears or turns to hair. Cut away before it, don't hold through it.
 
