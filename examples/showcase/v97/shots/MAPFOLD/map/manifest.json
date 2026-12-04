@@ -1,0 +1,12 @@
+{
+ "helpers": [
+  "styles/vox_map/vox"
+ ],
+ "images": {
+  "paper": {
+   "file": "art/paper.png"
+  }
+ },
+ "cycles": {},
+ "clips": {}
+}

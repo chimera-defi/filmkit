@@ -1,0 +1,7 @@
+{"helpers": ["puppet"],
+ "libs": ["lib/credits.js"],
+ "images": {"sit_fox": {"file": "assets/sit_fox.png", "fx": 0.5, "fy": 1},
+            "sit_girl": {"file": "assets/sit_girl.png", "fx": 0.5, "fy": 1}},
+ "cycles": {"girl": {"frames": ["assets/girl_0.png", "assets/girl_1.png", "assets/girl_2.png", "assets/girl_3.png"], "fps": 12, "fx": 0.5, "fy": 1, "stride": 373},
+            "fox": {"frames": ["assets/fox_0.png", "assets/fox_1.png", "assets/fox_2.png", "assets/fox_3.png"], "fps": 12, "fx": 0.5, "fy": 1, "stride": 404}},
+ "clips": {}}
