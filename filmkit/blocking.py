@@ -115,10 +115,9 @@ def lint(p):
         occ = occlusion(s); err += [m for l, m in occ if l == "error"]; warn += [m for l, m in occ if l == "warn"] + support(s) + dead(s)
     return err, warn + continuity(shots)
 
-def main(film):
-    """Print one row per finding; return 1 when there is an error."""
-    from . import make
-    err, warn = lint(make.load_plan(film))
+def main(plan):
+    """Print one row per finding for `plan` (the caller loads it); return 1 when there is an error."""
+    err, warn = lint(plan)
     for lvl, rows in (("ERROR", err), ("warn ", warn)):
         for r in rows: print(f"{lvl}  {r}")
     print(f"blocking: {len(err)} errors, {len(warn)} warnings")

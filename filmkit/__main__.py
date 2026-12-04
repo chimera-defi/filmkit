@@ -63,8 +63,8 @@ def main(a=None):
         return loop.main(a[1:])
     if a[:1] == ["blocking"]:
         if len(a) != 2: sys.exit("usage: filmkit blocking FILM")
-        from . import blocking
-        return blocking.main(pathlib.Path(a[1]))
+        from . import blocking, make
+        return blocking.main(make.load_plan(pathlib.Path(a[1])))
     if a[:1] == ["tier"]:
         from . import make, tier
         ap = argparse.ArgumentParser(prog="filmkit tier"); ap.add_argument("film"); ap.add_argument("--escalate", metavar="SHOT")
