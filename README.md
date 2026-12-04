@@ -183,7 +183,7 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 
 ## Agent skills
 
-Six skills ship in [`skills/`](skills/README.md). Link one into your agent's skills folder
+Seven skills ship in [`skills/`](skills/README.md). Link one into your agent's skills folder
 (Claude Code: `ln -s $PWD/film-kit/skills/<name> ~/.claude/skills/<name>`).
 
 | skill | use it for |
@@ -194,6 +194,7 @@ Six skills ship in [`skills/`](skills/README.md). Link one into your agent's ski
 | [google-flow](skills/google-flow/SKILL.md) | Veo clips from Flow plan credits, with a credit cap |
 | [map-explainer](skills/map-explainer/SKILL.md) | a map-and-collage explainer from a script, in any language |
 | [film-reach](skills/film-reach/SKILL.md) | frame 0, shape, captions and the post, for films going to X (v1, unmeasured) |
+| [match-cut](skills/match-cut/SKILL.md) | a match-cut video from open-licence stills, credits included |
 
 ## Extend it
 
@@ -220,7 +221,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
-| [skills/](skills/README.md) | five agent skills ([above](#agent-skills)) |
+| [skills/](skills/README.md) | seven agent skills ([above](#agent-skills)) |
 | [docs/EXTEND.md](docs/EXTEND.md) | add a provider, model, look, style pack, judge or skill |
 | [CHANGELOG.md](CHANGELOG.md) | what changed and when |
 
