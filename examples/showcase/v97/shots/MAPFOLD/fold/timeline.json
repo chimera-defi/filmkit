@@ -1,0 +1,2 @@
+{"fps": 24, "w": 1080, "h": 1350, "duration": 0.9166667,
+ "shots": [{"id": "fold", "start": 0, "end": 0.9166667, "draw": "shots/fold.js"}], "cues": {}}

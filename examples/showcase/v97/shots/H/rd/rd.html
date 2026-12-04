@@ -1,0 +1,44 @@
+<!doctype html><meta charset=utf-8><body><canvas id=c width=270 height=338></canvas><script>
+// Gray-Scott from upstream shader-skills multipass/reaction-diffusion (buffer-a.glsl, pinned 2e3d0b3): same solver and constants,
+// two changes: frame-0 hash-grid seeding is replaced by drop seeds at given frames; feed/kill are uniforms.
+const W=270,H=338,q=new URLSearchParams(location.search);
+const FEED=+(q.get('f')||0.035),KILL=+(q.get('k')||0.061),SPF=+(q.get('spf')||60),NF=+(q.get('nf')||30);
+const SEEDS=JSON.parse(q.get('seeds')||'[]');           // [x,y,frame] in sim pixels
+const gl=document.getElementById('c').getContext('webgl2');gl.getExtension('EXT_color_buffer_float');
+const vs=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+const fs=`#version 300 es
+precision highp float;precision highp int;uniform sampler2D ch;uniform int iFrame;uniform vec2 iRes;uniform float feed0,kill;
+uniform vec3 seeds[32];uniform int nseed;out vec4 o;
+vec2 fieldAt(ivec2 pixel,ivec2 size){return texelFetch(ch,clamp(pixel,ivec2(0),size-1),0).rg;}
+void main(){vec2 fragCoord=gl_FragCoord.xy;ivec2 p=ivec2(fragCoord),size=ivec2(iRes);vec2 uv=fragCoord/iRes;vec2 c;
+ const vec2 D=vec2(0.16,0.08);
+ if(iFrame==0){c=vec2(1,0);}else{c=fieldAt(p,size);
+  vec2 lap=fieldAt(p+ivec2(1,0),size)+fieldAt(p-ivec2(1,0),size)+fieldAt(p+ivec2(0,1),size)+fieldAt(p-ivec2(0,1),size)-4.0*c;
+  float feed=feed0+0.0*(uv.x-0.5);float r=c.x*c.y*c.y;c+=D*lap+vec2(feed*(1.0-c.x)-r,r-(kill+feed)*c.y);}
+ for(int i=0;i<32;i++){if(i>=nseed)break;if(int(seeds[i].z)==iFrame&&length(fragCoord-seeds[i].xy)<3.5)c=vec2(0.42,0.48);}
+ o=vec4(c,0,1);}`;
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+function mk(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32F,W,H,0,gl.RG,gl.FLOAT,null);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f}}
+const T=[mk(),mk()];const U=n=>gl.getUniformLocation(pr,n);
+gl.viewport(0,0,W,H);gl.uniform2f(U('iRes'),W,H);gl.uniform1f(U('feed0'),FEED);gl.uniform1f(U('kill'),KILL);
+const sd=new Float32Array(96);SEEDS.forEach((s,i)=>sd.set([s[0],s[1],Math.max(1,Math.round(s[2]*SPF))],i*3));gl.uniform3fv(U('seeds'),sd);gl.uniform1i(U('nseed'),SEEDS.length);
+let cur=0,it=0;const out=[];
+async function post(n,blob){await fetch('/frame/'+n,{method:'POST',body:blob})}
+(async()=>{
+ for(let f=0;f<NF;f++){
+  for(let s=0;s<SPF;s++){const a=T[cur],d=T[1-cur];gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.bindTexture(gl.TEXTURE_2D,a.t);gl.uniform1i(U('ch'),0);gl.uniform1i(U('iFrame'),it++);gl.drawArrays(gl.TRIANGLES,0,3);cur=1-cur;}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,T[cur].f);const px=new Float32Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,px);
+  // 16-bit-ish pack: R=B field*255/0.4 high byte, G low byte
+  const c2=document.createElement('canvas');c2.width=W;c2.height=H;const x=c2.getContext('2d'),im=x.createImageData(W,H);
+  for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=((H-1-y)*W+xx)*4,j=(y*W+xx)*4;const v=Math.min(1,Math.max(0,px[j+1]/0.4))*65535;
+   im.data[i]=v>>8;im.data[i+1]=v&255;im.data[i+2]=0;im.data[i+3]=255}
+  x.putImageData(im,0,0);const blob=await new Promise(r=>c2.toBlob(r,'image/png'));await post(f,blob);}
+ await fetch('/done',{method:'POST',body:'1'});
+})().catch(e=>fetch('/err',{method:'POST',body:String(e)}));
+</script>

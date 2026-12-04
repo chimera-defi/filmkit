@@ -40,6 +40,8 @@ locked while the object changes, until the lantern lights and its light opens in
 [shader-skills](docs/SHADER_SKILLS.md), the [dot-lattice and clay-sculpt tools](docs/IMAGE.md) and the
 [match-cut skill](skills/match-cut/SKILL.md). How it was made: [examples/showcase](examples/showcase/README.md).
 
+More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one possessed mug through 29 renderers (56 s, 16:9; [watch](examples/shrek_mug/shrek_mug_v5.mp4)).
+
 ![A map explainer made by a fresh agent from the repo alone: two island kingdoms, a trade route, captions, code-made music, $0](docs/img/vox_cold.jpg)
 
 *A map explainer*: 15 s, made by a fresh agent from the repo alone, with no paid calls.
