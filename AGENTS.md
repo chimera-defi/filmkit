@@ -1,0 +1,6 @@
+# film-kit
+This toolkit makes short films with agents and cuts, mixes, and checks them in code.
+Run `python -m pytest -q -n auto tests/` and `node --test tests/*.test.js` to match CI.
+Review every keyframe before generating video clips.
+Draw rigid scenery and props in code and reserve video models for motion that deforms.
+Review timestamped contact sheets against the reference at every cut.
