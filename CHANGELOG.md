@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- Example `shrek_mug` (56 s, 16:9): one possessed ceramic mug through 29 renderers, a dark-horror CRT scene, ooze drool, per-cut camera moves ([examples/shrek_mug](examples/shrek_mug/README.md)); lessons in [docs/LESSONS.md](docs/LESSONS.md).
 - Style `paper-theatre`: a cut-paper set at night in the rain, drawn in code (`filmkit/styles/paper_theatre/paper.js`, `look: paper-theatre`); notes and a "push harder next time" list in [docs/styles/paper-theatre/README.md](docs/styles/paper-theatre/README.md).
 - BOOT (Iris): a series lives on one page and builds part on part; code-made music and pictures first, for now; no unchecked "nobody reviewed this" claims on a page.
 - Generation routes, modular: `GEN_PROVIDER=module:Class` loads your own image or video API with no kit edit ([docs/EXTEND.md](docs/EXTEND.md): provider, model row, look, style pack, judge, skill).

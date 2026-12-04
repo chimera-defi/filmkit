@@ -172,3 +172,13 @@ From the 4:5 re-cut of the third map film: a 73.7 s cut of the 157 s film, made 
 - **`pops` did not fit this film on twos.** Even with a picture box and a 0.3 s cue window it listed 344 flags on 2,211
   frames (374 at its defaults). Read "diffs around cuts" only (see `filmkit/review/README.md`), and check a cut that
   sits under a planned shake (2 of 37 cuts) in the source.
+
+## One object through many renderers (shrek_mug, 2026-12-04)
+From a 56 s film of one mug in 29 styles ([examples/shrek_mug](../examples/shrek_mug/README.md)); the operator sent four rounds of notes.
+- **When told "faster", measure it.** Mean frame-to-frame change on the montage went 14.7 to 23.4 (+59 %): holds from about 2.0 s to 1.05-1.4 s, a different camera move on every cut, no flash (a two-frame chroma tear instead). State the number in the report.
+- **Shorten an intro by scaling its clock** (`frame(t * k)`, `atempo=k` on its audio), not by cutting beats out; picture and sound stay in step.
+- **One base image, edit per style, magenta background.** The object stays on model through 29 looks and keys cleanly for camera moves in code. A tier suffix in the prompt made it more grotesque as the film went on.
+- **A thing the viewer must read gets its real colour.** A mug drawn as ASCII on a screen was a smudge; colour first, ASCII late, read at once.
+- **Liquid needs gravity.** Two stiff drool stalks read as sticks; thickness that varies, a bulb that stretches before it detaches, a drop that falls and a pool where it lands read as ooze.
+- **Don't add characters to a one-object brief.** Cartoon and new characters were rejected twice; the object in different renderers plus the one human the operator named was the film.
+- **Brand check at the end.** A jab at a real product and an end card naming other brands came out on the operator's note: credit models and tools only.
