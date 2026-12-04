@@ -1,0 +1,20 @@
+[
+ {
+  "cue": "e0",
+  "kind": "scratch",
+  "gain": 1.2713,
+  "dur": 0.25
+ },
+ {
+  "cue": "e1",
+  "kind": "scratch",
+  "gain": 1.2713,
+  "dur": 0.25
+ },
+ {
+  "cue": "e2",
+  "kind": "scratch",
+  "gain": 1.2713,
+  "dur": 0.25
+ }
+]

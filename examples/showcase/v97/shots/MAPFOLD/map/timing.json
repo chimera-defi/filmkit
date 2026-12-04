@@ -1,0 +1,13 @@
+{
+ "source": "model",
+ "voice_start_frame": 4,
+ "words": [
+  {
+   "w": "Go.",
+   "beat": 0,
+   "i": 0,
+   "t0": 0.0,
+   "t1": 0.27
+  }
+ ]
+}

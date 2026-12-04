@@ -1,0 +1,5 @@
+{"helpers": ["fold", "flight"],
+ "libs": ["lib/theatre.js"],
+ "images": {},
+ "cycles": {"gull": {"frames": ["assets/gull_0.png", "assets/gull_1.png", "assets/gull_2.png", "assets/gull_3.png"], "fps": 12, "fx": 0.5, "fy": 0.66}},
+ "clips": {}}
