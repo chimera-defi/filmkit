@@ -1,8 +1,8 @@
 # shrek_mug: one object, 29 renderers (56 s, 16:9)
 
-A possessed green ogre-face ceramic mug (an original design, not a studio character) is pushed through 29 picture
+A possessed green ogre-face ceramic mug is pushed through 29 picture
 styles in order, from photoreal ceramic to pure terror, getting more grotesque as it goes. It opens on a mesh cut
-through six FilmKit looks, then a dark-horror scene: a pale man at a CRT watches the mug on his screen, grows hair, and
+through FilmKit looks (counted n/8), then a dark-horror scene: a pale man at a CRT watches the mug on his screen, grows hair, and
 the mug bursts out. The film ends with the mug swallowing a glowing orb, then a credits card.
 Contact sheet: [sheet.jpg](sheet.jpg). Poster: [poster.jpg](poster.jpg). Cut: `shrek_mug_v5.mp4` (854 px wide copy).
 
@@ -20,20 +20,22 @@ Contact sheet: [sheet.jpg](sheet.jpg). Poster: [poster.jpg](poster.jpg). Cut: `s
 ```bash
 export KIT=/abs/path/to/film-kit PYTHONPATH=$KIT
 cp -r $KIT/examples/shrek_mug ./shrek_mug && cd shrek_mug && mkdir art
-# put the base mug at art/mug_1.png (any original mug design), then
-python3 tools/gen2.py && python3 tools/gen_intro2.py     # paid, about $0.68 total (gpt-image-2)
+# put the base mug at art/mug_1.png: a mug on flat magenta #ff00ff. Mouth, eye and crop positions are hard-coded
+# for our mug (render.py, intro.py), so another mug needs those edited. Then
+python3 tools/gen2.py && python3 tools/gen_intro2.py     # paid: gpt-image-2 at about $0.0085 a call, about $0.33 for the 39 calls; the project's total spend was $0.68
+python3 tools/prep.py && python3 tools/prep2.py          # key the magenta out into art/k/ and art/k2/
 python3 tools/render.py tl                               # writes timeline.json (43.7 s montage, 1349 frames with intro)
 python3 tools/audio.py && python3 tools/intro_audio.py   # audio_raw.wav, audio_intro_raw.wav
 F=frames bash tools/runall.sh                            # 12 parallel workers, 1280x720 at 24 fps
-ffmpeg -i audio_intro_raw.wav -af atempo=1.36 intro_fast.wav     # intro audio, same 1.36 as the picture clock
-ffmpeg -i intro_fast.wav -i audio_raw.wav -filter_complex '[0][1]concat=n=2:v=0:a=1,loudnorm=I=-16' audio.wav   # inputs are mono 44.1 kHz wavs in art/
-ffmpeg -framerate 24 -i frames/f%05d.png -i audio.wav -c:v libx264 -crf 24 -c:a aac -b:a 160k out.mp4
+(cd art && ffmpeg -i audio_intro_raw.wav -af atempo=1.36 intro_fast.wav)     # intro audio, same 1.36 as the picture clock
+(cd art && ffmpeg -i intro_fast.wav -i audio_raw.wav -filter_complex '[0][1]concat=n=2:v=0:a=1,loudnorm=I=-16' audio.wav)   # inputs are mono 44.1 kHz wavs in art/
+ffmpeg -framerate 24 -i frames/f%05d.png -i art/audio.wav -c:v libx264 -pix_fmt yuv420p -crf 24 -c:a aac -ar 48000 -b:a 160k out.mp4
 ```
-Run the audio commands from `art/`. `art/` is not committed (generated). The scripts read `timeline.json` and `art/` from the current directory and the kit from `$KIT`.
+The two audio ffmpeg lines run inside `art/` (the mux reads `art/audio.wav`); scipy is required. `art/` is not committed (generated). The scripts read `timeline.json` and `art/` from the current directory and the kit from `$KIT`.
 
 ## What worked, what to reuse
 - **Speed is a number, so measure it.** Operators said "faster" twice before it landed. Mean frame-to-frame change
-  (numpy abs diff on the montage) went 14.7 to 23.4 (+59 %) when holds dropped from about 2.0 s to 1.05-1.4 s, every
+  (numpy mean abs diff of consecutive 1280x720 montage frames, against the first 58.2 s cut) went 14.7 to 23.4 (+59 %, measured at full size; a re-measure on the scaled 854 px copy read 21.7-27.6 depending on scale) when holds dropped from about 2.0 s to 1.05-1.4 s, every
   cut got a camera move and the white flash was replaced by a two-frame chroma tear. Report that number.
 - **Compress an intro by time-scaling the clock, not by cutting.** `frame_u8(t * 1.36)` plus `atempo=1.36` on its audio
   kept every beat and shortened 17 s to 12.5 s with picture and sound in step.
