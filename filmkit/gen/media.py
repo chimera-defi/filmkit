@@ -67,6 +67,8 @@ def _log(out, kind, model, tid, cost, n, sha, dest):
     line = (f"DELIVERED {time.strftime('%F %T')} {kind} {model} task={tid} "
             f"cost={'?' if cost is None else cost} {n}B sha256={sha[:12]} {dest}")
     with open(out / "media.log", "a") as f: f.write(line + "\n")
+    if cost is not None:                                    # the kit's cost.log row (tag, model, cost, note); `Gen` caps do not gate media calls
+        with open(out / "cost.log", "a") as f: f.write(f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
     return line
 
 def make(kind, prompt, out, name=None, model=None, **kw):

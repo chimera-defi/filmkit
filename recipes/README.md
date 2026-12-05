@@ -9,6 +9,7 @@ problem, see [../INDEX.md](../INDEX.md).
 | [rigid-vehicle.md](rigid-vehicle.md) | a train or car must not morph: code it in true perspective over an empty generated plate | $0.03 for the winner |
 | [enter-occluder.md](enter-occluder.md) | a code-drawn prop must go INTO a painted opening (tunnel, door): segmented mattes, perspective depth, inside/outside split at the opening's plane | $0 |
 | [chatgpt-images.md](chatgpt-images.md) | many keyframes or redraws in one batch from ChatGPT Instant, when a signed-in browser is available | $0 on a ChatGPT plan |
+| [media-route.md](media-route.md) | a still, a clip or a music track from code with no browser, a delivery log, and Flow downloads picked up from a synced folder | $0.0085 a still, $0.056 a second of 720p clip, $0.06 a track |
 | [google-flow.md](google-flow.md) | video clips from plan credits in Google Flow: text, frames or a character sheet (Ingredients) | about $0.25 a clip in plan credits |
 | [video-model-film.md](video-model-film.md) | realistic footage, or the same character across many clips, cut and checked in code | $0.15-0.60 a clip |
 | [port-old-film.md](port-old-film.md) | a film on its own engine moves onto the kit, proven unchanged first | $0 |

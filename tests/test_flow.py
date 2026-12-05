@@ -92,7 +92,7 @@ class FlowTests(unittest.TestCase):
         files = [("a.mp4", 210), ("b.mp4", 230)]
         self.assertNotEqual(F.assign([("a", 100), ("b", 200)], files), {"a": "a.mp4", "b": "b.mp4"})
         self.assertEqual(F.assign_in_order(["a", "b"], files), {"a": "a.mp4", "b": "b.mp4"})
-        self.assertIsNone(F.assign_in_order(["a", "b"], files[:1]))   # a missing arrival: caller falls back
+        self.assertIsNone(F.assign_in_order(["a", "b"], files[:1]))   # a missing arrival: no names guessed
 
     def test_dry_cli(self):
         with tempfile.TemporaryDirectory() as d:

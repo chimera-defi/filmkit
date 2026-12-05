@@ -35,4 +35,12 @@ class MediaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(RuntimeError): M._save(iter([]), pathlib.Path(d, "x.png"))
 
+    def test_paid_delivery_writes_a_cost_log_row(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            M._log(out, "clip", "gemini-omni-1.2-flash", "task_1", 0.168188, 10, "ab" * 32, out / "c.mp4")
+            M._log(out, "flowdrop", "flow", "-", None, 10, "ab" * 32, out / "f.mp4")   # no cost: no row
+            self.assertEqual((out / "cost.log").read_text(), "c\tgemini-omni-1.2-flash\t0.168188\tmedia clip task_1\n")
+            self.assertEqual(len((out / "media.log").read_text().splitlines()), 2)
+
 if __name__ == "__main__": unittest.main()

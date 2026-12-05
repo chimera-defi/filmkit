@@ -18,19 +18,24 @@ Key: `~/secrets/apimart_api_key` (APIMart, the route the rest of the kit uses). 
 |---|---|---|---|---|
 | still, 16:9 | `gpt-image-2` | $0.0085 | 20 s | 2.3 MB PNG, looked at |
 | clip, 3 s, 360p, first frame from the still | `gemini-omni-1.2-flash` | $0.057 (about $0.019 a second) | 36 s | 640x360 h264 + aac, 3.0 s, frame 0 vs 2.6 s differ (mean abs diff 4.8 of 255) |
+| same clip, 720p | `gemini-omni-1.2-flash` | $0.168 ($0.056 a second) | - | 1280x720 h264 + aac, 3.0 s |
 | music | `flowmusic`, version `lyria-3.5` | $0.06 a track | 48 s | 181.8 s WAV, 35 MB |
 
-- `clip`: 3 to 15 s; 720p costs about 3.7x the 360p rate (Google's list: $0.023/s at 360p, $0.07/s at 720p). The
-  default here is 360p, so say `--res 720p` for a clip that goes in a film.
+- `clip`: 3 to 15 s. Measured 720p: 3 s cost $0.168 ($0.056 a second), 2.95x the 360p rate ($0.019 a second). 8 s at 720p is
+  about $0.45 (estimate: rate x 8, not a call). Flow's Veo 3.1 Lite plan credits are cheaper per film clip (10 credits, about
+  $0.25 for 4 to 8 s at 720p); use `media clip` when nobody can click. The default is 360p: say `--res 720p` for a film.
+- Spend: `media` appends `TAG<TAB>model<TAB>cost<TAB>note` to `DIR/cost.log` (the kit's cost log format), but it does not
+  enforce the `Gen` spend cap; check the balance (`GET /v1/user/balance`) first.
 - `music`: APIMart ignores `length` (asked for 10 s, got 181.8 s at the same $0.06). Trim with ffmpeg. Instrumental
   wording goes in the prompt.
 - Same engines as Flow (Lyria is Flow Music's model, Omni is Flow's newest video model), billed in dollars, not Flow credits.
 
 ## Flow's own plan credits (Veo 3.1 Lite in the Flow web app)
 Still a browser job: `python3 -m filmkit.gen.flow` drives the green-profile Chrome. The files reach the host through
-FlowDrop (`~/FlowDrop` on the Mac to `/home/agents/drop-inbox`, about 60 s) instead of by hand:
-`FLOW_INBOX=/home/agents/drop-inbox`. After the worker ends, `flow.py` waits up to `FLOW_WAIT` s (default 180) for the
-files and pairs the k-th finished clip with the k-th arrival (arrival time is not click time).
+FlowDrop (`~/FlowDrop` on the Mac to `~/drop-inbox`, about 60 s) instead of by hand:
+`FLOW_INBOX=~/drop-inbox`. After the worker ends, `flow.py` waits up to `FLOW_WAIT` s (default 180) for the files and pairs the
+k-th finished clip with the k-th arrival (arrival time is not click time). If the arrival count differs from the DONE count, no
+clip is named by guesswork: every clip prints `FAILED: ... counts differ` and the files stay in the inbox for `media collect`.
 One-time Mac setting that makes it automatic: green Chrome profile, Settings, Downloads, Location = `~/FlowDrop`, "Ask where
 to save" off. Every download in that profile then goes to the host.
 

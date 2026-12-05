@@ -61,10 +61,12 @@ Load in this order:
 
 ## Getting pictures, clips and music onto the host (12-05; `recipes/media-route.md`)
 - **Code first, no browser:** `python3 -m filmkit.gen.media still|clip|music PROMPT --out DIR` (APIMart key `~/secrets/apimart_api_key`).
-  Measured 12-05: still $0.0085, 3 s 360p clip $0.057, music $0.06 a track (always about 3 min; trim). Each delivery writes a line to `DIR/media.log`.
+  Measured 12-05: still $0.0085, clip $0.019 a second at 360p and $0.056 a second at 720p (3 s = $0.057 / $0.168; 8 s at 720p is about $0.45, estimated),
+  music $0.06 a track (always about 3 min; trim). Each delivery writes a line to `DIR/media.log` and `DIR/cost.log`.
+  Flow plan credits are cheaper per film clip (10 credits, about $0.25 for 4 to 8 s at 720p); `media clip` wins when nobody can click.
   The Gemini key is free tier (every model 429, limit 0) and Veo is gone from the Gemini API: don't use it.
 - **Flow's own plan credits** (Veo 3.1 Lite, 10 credits a clip) need the **green** Chrome; `filmkit.gen.flow`
-  with `FLOW_INBOX=/home/agents/drop-inbox`. Flow has no API, no MCP and no outbound hook (only Download and public share links), so
+  with `FLOW_INBOX=~/drop-inbox` (HOST.md has the host layout). Flow has no API, no MCP and no outbound hook (only Download and public share links), so
   files come out by Chrome download and FlowDrop (Mac `~/FlowDrop` to the host in about 60 s). Until the operator points the green
   profile's download folder at `~/FlowDrop`, a download stays in the Mac's Downloads. Check with `media collect`.
-- ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a cheaper fully automatic still is `media still`.
+- ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a fully automatic still with no browser is `media still` ($0.0085).

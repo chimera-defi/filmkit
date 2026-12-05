@@ -110,7 +110,7 @@ def assign(sent, files):
 def assign_in_order(done, files):
     """FlowDrop stamps a file when it reaches the host, seconds after the click, so send windows can mix clips up.
     done: names in send order that printed DONE; files: [(path, mtime)]. Pairs the k-th DONE with the k-th arrival;
-    None unless the counts match (then fall back to assign())."""
+    None unless the counts match (main() then names nothing and prints COUNTS DIFFER)."""
     arrived = [p for p, _ in sorted(files, key=lambda f: f[1])]
     return dict(zip(done, arrived)) if len(arrived) == len(done) else None
 
@@ -170,7 +170,10 @@ def main(argv=None):
     for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break
         time.sleep(5); files = scan()
-    got = assign_in_order(done, files) or assign(ev["sent"], files)
+    got = assign_in_order(done, files)
+    if got is None:
+        print(f"COUNTS DIFFER: {len(done)} clips DONE, {len(files)} MP4s arrived in {INBOX}; naming none by send window (files stay in the inbox: python3 -m filmkit.gen.media collect)")
+        got = {}
     for q in reqs:
         n = q["name"]
         if n not in got:
