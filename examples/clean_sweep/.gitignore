@@ -4,3 +4,4 @@ review/
 cost.log
 gen_*.log
 tools/shots/__pycache__/
+gate/
