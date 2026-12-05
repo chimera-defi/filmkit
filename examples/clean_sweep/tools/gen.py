@@ -137,6 +137,10 @@ CLIPS = {
     "c07": ("art/k07.png", "The robot stops sweeping and lets go of the broom; the broom falls and clatters onto the ground. Then "
             "the robot slowly straightens up and raises its head to look up at the sky. Low static camera." + CL,
             "kling-v3", 5),
+    # c07s: probe 12-05 (Rook approved $1.09): does seedance keep the hand and the broom handle as separate objects?
+    "c07s": ("art/k07.png", "The robot stops sweeping. Its metal fingers open one by one and separate cleanly from the wooden "
+             "broom handle; the broom tips over and falls, clattering onto the wet ground. Then the robot slowly straightens "
+             "up and raises its head to look up at the sky. Low static camera." + CL, "seedance-2.5", 5),
     "c09": ("art/k09.png", "The robots stay frozen, heads tilted up to the sky, white eyes steady; the people beside them slowly "
             "step back, staring. Slow camera push-in." + CL, "kling-v3", 5),
     "c11": ("art/k11.png", "The explosion keeps growing, the fireball billowing upward, the dust shockwave rolling between the "
