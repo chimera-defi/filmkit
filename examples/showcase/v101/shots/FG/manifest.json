@@ -1,0 +1,3 @@
+{"helpers": ["look"], "libs": ["lib/paper.js", "lib/tracks.js", "lib/wx.js"], "images": {}, "cycles": {},
+ "clips": {"c2a": {"file": "art/c2a.mp4", "fps": 24}, "c2b": {"file": "art/c2b.mp4", "fps": 24},
+           "c3a": {"file": "art/c3a.mp4", "fps": 24}, "c3b": {"file": "art/c3b.mp4", "fps": 24}}}

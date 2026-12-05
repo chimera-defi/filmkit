@@ -1,0 +1,3 @@
+{"fps": 24, "w": 1080, "h": 1350, "duration": 15,
+ "shots": [{"id": "F", "start": 0, "end": 7, "draw": "shots/f.js"},
+           {"id": "G", "start": 7, "end": 15, "draw": "shots/g.js"}]}
