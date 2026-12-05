@@ -1,5 +1,6 @@
 """The kit names no film, cut number or host path outside CHANGELOG.md and examples/ (examples/ is checked for host paths only; this file holds the patterns, so it is skipped).
-The one exception: in README rows that link to a page made with the kit (`| [name](https://<site>/research/<slug>/) | text |`),
+An example's credit file (a name starting "credits" under examples/) may name the exact domain chimericlabs.xyz, as its end card does.
+The other exception: in README rows that link to a page made with the kit (`| [name](https://<site>/research/<slug>/) | text |`),
 the link, its name and "Ghibli-style" are allowed; the rest of the row is still scanned."""
 import pathlib, re, subprocess, unittest
 
@@ -20,6 +21,7 @@ class TestGeneric(unittest.TestCase):
             except (UnicodeDecodeError, OSError): continue
             for n, line in enumerate(text.split("\n"), 1):
                 if f == "README.md" and SHOWCASE.match(line.strip()): line = re.sub(r"\[(?:[^\]]*ghibli[^\]]*)\]|https://chimericlabs\.xyz/research/[a-z0-9-]+/|(?i:\bghibli-style\b)", "", line, flags=re.I)
+                if f.startswith("examples/") and pathlib.PurePath(f).name.startswith("credits"): line = line.replace("chimericlabs.xyz", "")  # an example's end-card credit file may name the site
                 if (HOST if f.startswith("examples/") else BANNED).search(line): hits.append(f"{f}:{n}: {line.strip()[:100]}")
         self.assertEqual(hits, [], "film-specific text:\n" + "\n".join(hits))
 
