@@ -26,18 +26,20 @@ if SRC:
 
 # times (multiples of 0.2 s, 150 bpm)
 def times():
-    t = []; ts = {'hook': [-0.3, 0.4, 1.0, 1.6]}
+    ts = {'hook': [-0.3, 0.4, 0.8, 1.2, 1.6]}
     ts['tools'] = [2.0 + 0.6 * k for k in range(16)]
-    ts['new'] = [11.6 + 0.8 * k for k in range(12)]
-    x = 21.2; l = []
+    ts['new'] = [11.6 + 0.8 * k for k in range(14)]
+    ts['skills'] = [22.8 + 0.6 * k for k in range(7)]
+    x = 27.0; l = []
     for k in range(29):
         l.append(round(x, 2)); x += 0.6 if k < 9 else 0.4 if k < 19 else 0.2
-    ts['looks'] = l; ts['finish'] = [32.6 + 0.8 * k for k in range(5)]
+    ts['looks'] = l; ts['finish'] = [round(l[-1] + 0.2 + 0.8 * k, 2) for k in range(5)]
     cnt = {}
     for it in IT:
         k = cnt.get(it['stage'], 0); cnt[it['stage']] = k + 1; it['t'] = round(ts[it['stage']][k], 2); it['idx'] = k
     for it in IT: it['n'] = cnt[it['stage']]
-times()
+    pull = round(ts['finish'][-1] + 0.8, 2); return pull, round(pull + 5.8, 2), round(pull + 10.8, 2)
+PULL, END, DUR = times()
 
 def nominal(it):
     if it.get('art'):
@@ -69,10 +71,11 @@ for name, W, H, cols, sc in [('v169', 1920, 1080, 10, 1.0), ('v916', 1080, 1920,
     for ln in ('lib', 'shots', 'assets'):
         p = f'{D}/{ln}'
         if not os.path.islink(p): os.symlink(f'../{ln}', p)
-    json.dump(dict(L, W=W, H=H, dur=47.4, pull=36.6, end=42.4), open(f'{D}/schedule.json', 'w'), indent=0)
+    json.dump(dict(L, W=W, H=H, dur=DUR, pull=PULL, end=END), open(f'{D}/schedule.json', 'w'), indent=0)
     open(f'{D}/data.js', 'w').write('window.WALL = ' + open(f'{D}/schedule.json').read() + ';\n')
-    json.dump({"fps": 30, "w": W, "h": H, "duration": 47.4, "shots": [{"id": "wall", "start": 0, "end": 47.4, "draw": "shots/wall.js", "in": {"type": "cut"}}],
-               "cues": {}}, open(f'{D}/timeline.json', 'w'))
+    json.dump({"fps": 30, "w": W, "h": H, "duration": DUR, "shots": [{"id": "wall", "start": 0, "end": DUR, "draw": "shots/wall.js", "in": {"type": "cut"}}],
+               "cues": {}, "end_fade": {"start": round(DUR - 0.4, 2), "dur": 0.4},
+               "endcard": {"seconds": 5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code"]}}, open(f'{D}/timeline.json', 'w'))
     arts = sorted({i['art'] for i in IT if i.get('art')})
     json.dump({"helpers": [], "images": {a: {"file": a} for a in arts}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/glyphs.js", "lib/stickers.js"]}, open(f'{D}/manifest.json', 'w'))
     print(D, len(L['items']), 'bbox', L['bbox'], 'fit', L['fit'])

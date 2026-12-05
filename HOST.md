@@ -22,7 +22,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
   generated video. Pay for generation only where code can't do it (faces, hair, cloth, real places).
 - **Films build on each other.** A sequel keeps the earlier parts' best lines and traits, and its turn lands on the
   earlier part's promise.
-- **No labels or caveats on the film or its page.** Credit the models on the end card, plus one not-affiliated line.
+- **No labels or caveats on the film or its page.** Credit the models on the standard end card (repo link and Chimeric Labs included); no not-affiliated line (operator 12-06).
   What wasn't checked goes in the report, never on the film.
 - **Less ceremony, more taste.** Fewer tests and reports; more time looking at frames.
 

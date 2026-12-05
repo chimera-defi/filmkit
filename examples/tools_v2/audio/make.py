@@ -52,7 +52,7 @@ def hat(d=0.04):
     return hp(rng.standard_normal(int(d * SR)), 7000) * np.exp(-tt(d) / (d / 4))
 
 # stage spans (start of first item of each stage)
-order = ["hook", "tools", "new", "looks", "finish"]
+order = ["hook", "tools", "new", "skills", "looks", "finish"]
 start = {s: min(i["t"] for i in items if i["stage"] == s) for s in order if any(i["stage"] == s for i in items)}
 def stage_at(t):
     cur = "hook"

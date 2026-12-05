@@ -41,7 +41,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     tl = {"fps": fps, "w": size[0], "h": size[1], "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
           "shots": [{"id": "open", "start": 0, "end": seconds, "draw": "shots/open.js",
                      "in": {"type": "fade", "dur": 0.4}}],
-          "end_fade": {"start": round(seconds - 0.4, 2), "dur": 0.4}}
+          "end_fade": {"start": round(seconds - 0.4, 2), "dur": 0.4},
+          "endcard": {"seconds": 3.5, "lines": []}}
     (d / "timeline.json").write_text(json.dumps(tl, indent=1) + "\n")
     k = f"FILMKIT_HOME={KIT} "                          # film scripts find the kit through it unless filmkit is pip-installed
     print(f"{d}/ ready. Render: {k}bash {d}/render.sh   Review: {k}bash {d}/review/strip.sh   Sound: bash {d}/audio/make.sh")

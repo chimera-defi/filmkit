@@ -41,7 +41,7 @@
     const m = await get('/manifest.json');
     for (const k in MAN) Object.assign(MAN[k], m[k] || {});
     CL = await get('/.fk_cache/clips.json');
-    for (const h of m.helpers || []) { // opt-in helper scripts, in order, before any shot
+    for (const h of (TL.endcard && !(m.helpers || []).includes('endcard') ? [...(m.helpers || []), 'endcard'] : m.helpers) || []) { // opt-in helper scripts, in order, before any shot
       if (!(h.includes('/') ? /^[a-z_]+(\/[a-z_]+)+$/ : /^[a-z]+$/).test(h)) throw new Error('bad helper name ' + h);
       await load(document.createElement('script'), `/filmkit/${h.includes('/') ? h : 'helpers/' + h}.js`);
     }
@@ -213,6 +213,7 @@
       offg.clearRect(0, 0, W, H); drawShot(offg, r.shot, T);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = r.mix; g.drawImage(off, 0, 0); g.restore();
     } else drawShot(g, r.shot, T);
+    if (TL.endcard && FK.endcard) FK.endcard(g, T, TL.endcard);
     g.save(); g.globalAlpha = f; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore();
   };
   FK.jpeg = (k, q = 0.95) => { FK.renderT(k / TL.fps); return canvas.toDataURL('image/jpeg', q); };
