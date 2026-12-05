@@ -3,7 +3,7 @@
 One story (a fox takes a girl's lantern, and gives it back at a real lake) told in many styles, in under a minute. It replaces
 v97 and v98: it is v97's picture with the lantern-on-water take from v98, the long holds and the chase sped up about 1.3x, a
 fixed caption ("Dry lantern. Soaked fox."), and a short three-card end credit: Claude Sonnet 5.5 (story, code), Kling v3, gpt-image-2, Flow Music, Iris (director),
-FilmKit and a link to chimericlabs.xyz/research/filmkit. `lantern_thief_v101.mp4` is the film;
+FilmKit and a link to the FilmKit web page. `lantern_thief_v101.mp4` is the film;
 `code/assemble_v101.py` joins the shots, captions and sound; `shots/` holds each shot's builder (text only, no media).
 
 | Shot (film time) | Style | FilmKit piece |
