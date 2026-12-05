@@ -38,7 +38,7 @@ $0.28 of image and video generation, one render.
 *The Lantern Thief* ([watch the 68 s film](examples/showcase/v98/lantern_thief_v98.mp4), 4:5): one story, told in more than a dozen
 kinds of picture, and every FilmKit tool has a job in it. It opens on the [match cuts](skills/match-cut/SKILL.md) (a circle held
 locked while the object changes), then runs through psychedelic shader, flat and painted anime, an engraved
-[Vox-style map](docs/styles/vox-map/README.md) that folds out a gull, a 3D-thrown lantern, an
+[Vox-style map](docs/styles/vox-map/EXTRAS.md) that folds out a gull, a 3D-thrown lantern, an
 [ASCII dot lattice](docs/IMAGE.md) drawn in code, a Deep Dream shot where the faces and the lantern melt together
 ([frames to judge](examples/showcase/v98/deepdream_frames.jpg)), a live-shader lake, live action and a paper-theatre ending.
 Every shot's builder, the shot-by-shot table and the earlier cuts are in [examples/showcase/v98](examples/showcase/v98/README.md)
