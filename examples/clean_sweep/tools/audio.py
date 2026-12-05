@@ -129,8 +129,7 @@ for i in range(30): put(sfx, 46.6 + i * 0.15 + rng.uniform(0, .05), filt(noise(0
 t = T(16.2); crackle = (rng.random(len(t)) > 0.9993).astype(np.float32) * rng.standard_normal(len(t)).astype(np.float32)
 fire = filt(noise(16.2), 40, 600, 2) * (1 + 0.4 * np.sin(2 * np.pi * 0.4 * t)).astype(np.float32) + filt(crackle, lo=1500) * 3
 put(sfx, 50.8, fire * fade(16.2, 0.6, 1.5), 0.35)
-for k in range(4):
-    for m in range(4): put(sfx, 55.5 + k + m / 6, shot(), 0.55, pan=-0.3, ducks=0.5)
+for i in range(38): put(sfx, 55.5 + 0.85 + i / 12, shot(), 0.5 if i < 17 else 0.3, pan=-0.3 if i < 17 else 0.0, ducks=0.5)  # c15 fires from 0.85 s; quieter behind camera after the cut
 _r = np.random.default_rng(14); _hits = [(2.3 + _r.uniform(0, 1.6), _r.uniform(.2, .95), _r.uniform(.35, .8)) for _ in range(40)]
 for t0, hx, _hy in _hits: put(sfx, 55.5 + t0, add(click(0.05, 2500), beep(_r.uniform(2500, 4200), 0.09)), 0.22, pan=(hx - .5) * 1.4)
 t = T(2.4); groan = filt(saw(55 - 15 * t / 2.4, t) + saw(82 - 20 * t / 2.4, t) * 0.5, hi=700) * fade(2.4, 0.3, 0.2)

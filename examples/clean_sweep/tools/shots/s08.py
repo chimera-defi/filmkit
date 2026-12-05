@@ -2,18 +2,21 @@ import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().par
 from lib import *
 import colorsys, math
 base=load('art/k08.png'); ih,iw=base.shape[:2]
+EYES=((660,343),(996,343)); R=60
+yy,xx=np.mgrid[0:ih,0:iw].astype(np.float32)
+RAD=[np.sqrt((xx-cx)**2+(yy-cy)**2)/R for cx,cy in EYES]
+ANG=[np.arctan2(yy-cy,xx-cx) for cx,cy in EYES]
 def frame(t,n):
-    im=Image.fromarray(to_u8(base)).convert('RGBA'); layer=Image.new('RGBA',im.size); d=ImageDraw.Draw(layer)
+    img=base.copy()
     if t>=1.2:
-        fade=ease((t-1.2)/.25); white=ease((t-2.8)/.4)
-        for cx in (640,1030):
-            cy=452; r=85
-            for x in range(-r,r+1,3):
-                hue=((x+r)/(2*r)+t*.65)%1; rgb=colorsys.hsv_to_rgb(hue,.95,1); rgb=tuple(int(255*(v*(1-white)+white)) for v in rgb)
-                dy=int((max(0,r*r-x*x))**.5); d.line((cx+x,cy-dy,cx+x,cy+dy),fill=rgb+(int(225*fade),),width=3)
-            d.ellipse((cx-60,cy-66,cx-27,cy-52),fill=(255,255,255,220))
-        layer=layer.filter(ImageFilter.GaussianBlur(2)); glow=layer.filter(ImageFilter.GaussianBlur(38)); glow.putalpha(glow.getchannel('A').point(lambda a:int(a*.5))); im=Image.alpha_composite(im,glow); im=Image.alpha_composite(im,layer)
-    img=np.asarray(im.convert('RGB')).astype(np.float32)/255
-    img=cam(img,.5+.004*math.sin(t),.48,1.5-.42*min(t/4.5,1))
+        on=ease((t-1.2)/.25); white=ease((t-2.8)/.4); flick=1-.12*(np.sin(t*37)>.6)
+        for r,a in zip(RAD,ANG):
+            core=np.clip(1.15-r,0,1)**.8; halo=np.exp(-(np.maximum(r-.9,0))**2*3)*.35
+            hue=(t*.55+a/(2*np.pi)+r*.3)%1
+            h6=hue*6; c=np.stack([np.clip(abs(h6-3)-1,0,1),np.clip(2-abs(h6-2),0,1),np.clip(2-abs(h6-4),0,1)],-1)
+            col=c*(1-white)+white
+            light=(core*1.1+halo)[...,None]*col*on*flick
+            img=img+light*(1-.35*img)   # emissive behind the glass: reflections stay
+    img=cam(img,.5+.004*math.sin(t),.40,1.5-.42*ease(t/4.5))
     return grain(img,n,.02)
 if __name__=='__main__': render('s08',frame)

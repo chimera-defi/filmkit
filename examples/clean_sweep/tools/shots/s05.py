@@ -8,11 +8,11 @@ def key():
     return K
 
 def fg_layer():
-    """A tall soft neon sign (magenta frame, cyan bars), drawn once, blurred hard: reads as close and out of focus."""
+    """A tall dark sign post with dim amber panels, drawn once, blurred hard: reads as close and out of focus."""
     im = Image.new("RGBA", (520, 2600), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rounded_rectangle((60, 40, 460, 2560), 40, outline=(255, 40, 200, 255), width=34)
+    d.rounded_rectangle((60, 40, 460, 2560), 40, fill=(26, 27, 29, 255))
     for i in range(9):
-        y = 200 + i * 270; d.rounded_rectangle((140, y, 380, y + 150), 24, fill=(40, 230, 255, 200))
+        y = 200 + i * 270; d.rounded_rectangle((140, y, 380, y + 150), 24, fill=(190, 120, 55, 120))
     im = im.filter(ImageFilter.GaussianBlur(28))
     return np.asarray(im).astype(np.float32) / 255.0
 FG = None

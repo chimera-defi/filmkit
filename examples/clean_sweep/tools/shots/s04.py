@@ -1,7 +1,7 @@
 from _a_util import *
 photo=Image.open(ROOT/'art/k04.png').convert('RGB'); iw,ih=photo.size
 # Pixel coordinates measured from the supplied image: two crosswalk pedestrians and the orange robot.
-targets=[(.235,.51),(.125,.66),(.69,.43)]
+targets=[(.326,.305),(.682,.395),(.843,.425)]
 print('scan targets:',[(t,(round(x*iw),round(y*ih))) for t,(x,y) in zip((.4,2.,3.6),targets)])
 def frame(t,n):
  cx,cy,z=.68,.38,1.25

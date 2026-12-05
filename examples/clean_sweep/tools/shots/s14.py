@@ -1,14 +1,15 @@
-"""s14: the old gunbot fires into the crowd (c15 with muzzle light and recoil), then the reverse: the orange crowd takes the hits (k14, code sparks and tracers)."""
+"""s14: the old gunbot fires into the crowd (c15 with muzzle light and recoil), then the reverse: the robot crowd takes the hits (k15r, code sparks and tracers)."""
 from _i_util import *
+from PIL import ImageFilter
 MUZ = (0.17, 0.42)
 CUT = 2.3
 K14 = None
 RNG = np.random.default_rng(14)
 HITS = [(CUT + RNG.uniform(0, 1.6), RNG.uniform(.2, .95), RNG.uniform(.35, .8)) for _ in range(40)]
 def gun(t, n):
-    f = frames("art/c15.mp4")[min(n, 140)]
-    burst = (int(t * 12) % 2 == 0) and (t % 1.0 < 0.65)
-    dx, dy = shake(t, 7 if burst else 2, 23, 6)
+    f = frames("art/c15.mp4")[min(n + 40, 120)]      # c15 fires from frame ~60: its own muzzle flashes
+    burst = False; fire = t > 0.85
+    dx, dy = shake(t, 6 if fire else 2, 23, 6)
     img = view(f, 0.5, 0.5, 1.04 + 0.04 * ease(t / CUT), dx=dx, dy=dy)
     if burst:
         yy, xx = np.mgrid[0:H:4, 0:W:4].astype(np.float32)
@@ -18,22 +19,26 @@ def gun(t, n):
     return img
 def crowd(t, n):
     global K14
-    if K14 is None: K14 = np.asarray(Image.open(ROOT / "art/k14.png").convert("RGB"))
+    if K14 is None: K14 = np.asarray(Image.open(ROOT / "art/k15r.png").convert("RGB"))
     u = t - CUT
     dx, dy = shake(t, 10, 21, 3)
-    img = view(K14, 0.64, 0.62, 1.55 + 0.12 * ease(u / 1.7), dx=dx, dy=dy)
-    pil = Image.fromarray(to_u8(img)); d = ImageDraw.Draw(pil, "RGBA")
+    img = view(K14, 0.52, 0.58, 1.25 + 0.12 * ease(u / 1.7), dx=dx, dy=dy)
+    lay = Image.new("RGB", (W, H)); d = ImageDraw.Draw(lay)          # additive light layer: tracers, hits, sparks
     for t0, hx, hy in HITS:
         a = u + CUT - t0
-        if -0.12 < a < 0:                                   # tracer comes in from the left, from the gun
-            k = 1 + a / 0.12; x1, y1 = hx * W, hy * H
-            d.line((x1 - 420 * (1 - k) - 200, y1 - 60 * (1 - k) - 20, x1 - 420 * (1 - k), y1 - 60 * (1 - k)), fill=(255, 230, 160, 240), width=7)
-        if 0 <= a < 0.25:                                    # impact: flash and sparks
-            x, y = hx * W, hy * H; s = 1 - a / 0.25
-            d.ellipse((x - 70 * s, y - 70 * s, x + 70 * s, y + 70 * s), fill=(255, 200, 120, int(120 * s))); d.ellipse((x - 32 * s, y - 32 * s, x + 32 * s, y + 32 * s), fill=(255, 245, 220, int(250 * s)))
-            for j in range(9):
-                ang = j * 0.7 + t0 * 13; L = 60 + 240 * (a / 0.25)
-                d.line((x, y, x + math.cos(ang) * L, y + math.sin(ang) * L + 60 * (a / .25) ** 2), fill=(255, 190, 80, int(255 * s)), width=5)
+        if -0.06 < a < 0:                                   # tracer streaks in from behind camera-left
+            k = 1 + a / 0.06; x1, y1 = hx * W, hy * H
+            d.line((x1 - 300 * (1 - k) - 90, y1 + 120 * (1 - k) + 30, x1 - 300 * (1 - k), y1 + 120 * (1 - k)), fill=(255, 210, 150), width=3)
+        if 0 <= a < 0.18:                                    # impact: a hot point and a few thin sparks falling
+            x, y = hx * W, hy * H; s = 1 - a / 0.18
+            d.ellipse((x - 9 * s, y - 9 * s, x + 9 * s, y + 9 * s), fill=(255, 240, 210))
+            for j in range(6):
+                ang = j * 1.9 + t0 * 13; L = 10 + 70 * (a / 0.18); g = 40 * (a / .18) ** 2
+                x0, y0 = x + math.cos(ang) * L * .4, y + math.sin(ang) * L * .4 + g * .4
+                d.line((x0, y0, x + math.cos(ang) * L, y + math.sin(ang) * L + g), fill=(int(255 * s), int(170 * s), int(70 * s)), width=2)
+    glow = np.asarray(lay.filter(ImageFilter.GaussianBlur(9))).astype(np.float32) / 255
+    img = img + np.asarray(lay).astype(np.float32) / 255 * 0.9 + glow * 1.6
+    pil = Image.fromarray(to_u8(img))
     img = np.asarray(pil).astype(np.float32) / 255
     if int(t * 12) % 2 == 0: img = img * 1.08 + np.array([0.06, 0.03, 0], np.float32)
     return img
