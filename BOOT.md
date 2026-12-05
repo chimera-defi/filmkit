@@ -71,7 +71,7 @@ Load in this order:
   profile's download folder at `~/FlowDrop`, a download stays in the Mac's Downloads. Check with `media collect`.
 - ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a fully automatic still with no browser is `media still` ($0.0085).
 
-## Spend rules (12-05 APIMart audit: $70 in over 14 days, 1,165 calls, 70% of the dollars on video, 74% of them with no cost.log row)
+## Spend rules (12-05 audit of two weeks of APIMart spend: video was most of the money, and most early calls had no cost.log row)
 1. **A budget line before the first paid call.** Write it in the film folder (`BUDGET`: dollars and call count for stills, clips, music), read the
    account balance once (`GET /v1/user/balance`, `remain_balance`; the dashboard shows credits, 10 to the dollar), and stop at the line.
    Benchmarks get their own line from the operator. A session never raises its own cap: it asks.
