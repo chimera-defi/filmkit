@@ -37,6 +37,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
 | A reviewer reported a doubled character and late cuts that the frames didn't show | Check each review claim against the frame before acting |
 | A test film at 1920 wide used a caption size meant for 1080 wide: capitals about 7 px tall at phone width | Size captions as a share of the frame width (film-reach 6) |
 | A caveat about who had read a script went on a public page and was wrong | Unknowns go in the report only |
+| A photoreal trailer (Clean Sweep v1, 12-05) prompted "Unreal Engine 5 render, volumetric light, high detail" passed every check and the operator called it "tier 1 AI slop"; a blind read scored its stills 3/10 for live action | Prompt a real camera and stock (Alexa 35, anamorphic, Kodak Vision3), overcast or motivated light, a muted palette with one accent, grime, and repeated figures that differ, and say "not CGI, no glossy plastic, no oversaturation": the same model scored 8-8.5/10. A pricier still model (flare, $0.105 an image) added nothing |
 
 ## The catchy pass (run on the final file before it ships)
 1. Cut the sheets, muted, at phone width:
@@ -58,6 +59,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
          most, about 28 characters a line at 4:5 (40 at 16:9), shown whole, never typed; none sits within 150 px of the
          bottom at full size.
    - [ ] No section reads dim or grey at 390 wide.
+   - [ ] Photoreal films: a blind reviewer (not the builder) scores 8 frames, one per section, at least 8/10 for "live action, not AI-made" and names no tell you can see yourself (plastic sheen, cloned figures, melting hands or faces, fake text, everything glowing).
    - [ ] 4:5 for X; length as asked (45-75 s for a main post when no length was asked).
    - [ ] The last line is short, then a credits card of 3-5 s; no label or caveat anywhere.
 3. Any "no": fix it in the storyboard or the cut, re-render, and cut the sheets again. Put the yes/no list in the
