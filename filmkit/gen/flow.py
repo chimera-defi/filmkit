@@ -107,6 +107,13 @@ def assign(sent, files):
         if hit: out[n] = hit[-1]
     return out
 
+def assign_in_order(done, files):
+    """FlowDrop stamps a file when it reaches the host, seconds after the click, so send windows can mix clips up.
+    done: names in send order that printed DONE; files: [(path, mtime)]. Pairs the k-th DONE with the k-th arrival;
+    None unless the counts match (then fall back to assign())."""
+    arrived = [p for p, _ in sorted(files, key=lambda f: f[1])]
+    return dict(zip(done, arrived)) if len(arrived) == len(done) else None
+
 def parse_log(log):
     """Extract structured events from flow_worker.log."""
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S")))
@@ -154,10 +161,16 @@ def main(argv=None):
     ev = parse_log(log)
     for line in ev["notes"]:
         print(line)
-    files = [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
-             for d, _, fs in os.walk(INBOX) for f in fs
-             if f.lower().endswith(".mp4") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
-    got = assign(ev["sent"], files)
+    done = [n for n, _ in ev["sent"] if n in ev["done"]]
+    def scan():
+        return [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
+                for d, _, fs in os.walk(INBOX) for f in fs
+                if f.lower().endswith(".mp4") and not f.startswith(".") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
+    files = scan()
+    for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
+        if len(files) >= len(done): break
+        time.sleep(5); files = scan()
+    got = assign_in_order(done, files) or assign(ev["sent"], files)
     for q in reqs:
         n = q["name"]
         if n not in got:
