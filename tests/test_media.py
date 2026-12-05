@@ -43,4 +43,57 @@ class MediaTests(unittest.TestCase):
             self.assertEqual((out / "cost.log").read_text(), "c\tgemini-omni-1.2-flash\t0.168188\tmedia clip task_1\n")
             self.assertEqual(len((out / "media.log").read_text().splitlines()), 2)
 
+    def test_budget_gate_and_cache(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            with mock.patch.object(M, "_post", side_effect=AssertionError("no call expected")):
+                with self.assertRaises(M.Refused): M.make("still", "a boat", out)                     # no BUDGET file
+                (out / "BUDGET").write_text("dollars=0.01 calls=1")
+                with self.assertRaises(M.Refused): M.make("clip", "a boat", out, seconds=3, res="720p")  # ~$0.168 > $0.01
+                with self.assertRaises(M.Refused): M.make("still", "a boat", out, model="no-such-model")  # unknown price
+            with mock.patch.object(M, "_post", return_value="t1") as post, \
+                 mock.patch.object(M, "_wait", return_value=("http://x", 0.0085)), \
+                 mock.patch.object(M.requests, "get") as get:
+                get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
+                get.return_value.__enter__.return_value.raise_for_status = lambda: None
+                self.assertTrue(M.make("still", "a boat", out, name="a").startswith("DELIVERED"))
+                self.assertTrue(M.make("still", "a boat", out, name="b").startswith("CACHED"))         # same call, no spend
+                self.assertEqual(post.call_count, 1); self.assertEqual((out / "b.png").read_bytes(), b"png")
+                with self.assertRaises(M.Refused): M.make("still", "a boat", out, name="c", fresh=True)  # calls=1 used up
+
+    def _paid(self, out, **kw):
+        with mock.patch.object(M, "_post", return_value="t1") as post, mock.patch.object(M, "_wait", return_value=("http://x", 0.0085)), \
+             mock.patch.object(M.requests, "get") as get:
+            get.return_value.__enter__.return_value.iter_content = lambda n: iter([kw.pop("body", b"png")])
+            get.return_value.__enter__.return_value.raise_for_status = lambda: None
+            return M.make("still", kw.pop("prompt", "a boat"), out, **kw), post
+
+    def test_cache_key_uses_defaults_and_checks_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            self.assertTrue(self._paid(out, name="a")[0].startswith("DELIVERED"))
+            line, post = self._paid(out, name="b", size="16:9")                       # explicit default = same call
+            self.assertTrue(line.startswith("CACHED")); self.assertEqual(post.call_count, 0)
+            (out / "a.png").write_bytes(b"other")                                      # the cached file was overwritten: not a hit
+            self.assertEqual(self._paid(out, name="c")[1].call_count, 1)
+            (out / "d.png").write_bytes(b"mine")
+            with self.assertRaises(M.Refused): self._paid(out, name="d")               # a different file sits at that name
+
+    def test_budget_edge_cases(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=nan calls=9")
+            with self.assertRaises(M.Refused): M.make("still", "x", out)               # nan cap
+            (out / "BUDGET").write_text("dollars=1 calls=9"); (out / "cost.log").write_text("\n")   # blank row is skipped
+            (out / "media.log").write_text("DELIVERED t still gpt-image-2 task=t0 cost=? 1B sha256=ab f.png\n")
+            with self.assertRaises(M.Refused): M.make("still", "x", out)               # a delivery with no billed cost
+            (out / "cost.log").write_text("f\tgpt-image-2\t0.0085\tmedia still t0\n")     # reconciled by task id: not blocked on that
+            M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+            (out / "cost.log").write_text("\n")
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 task=t0 f.png\n" * 3)   # 3 sent, none delivered
+            (out / "BUDGET").write_text("dollars=0.03 calls=9")
+            with self.assertRaises(M.Refused): M.make("still", "x", out)               # 3 pending at ~$0.0087 + this one > $0.03
+            self.assertGreater(M._price("still", "gpt-image-2.6-flare", {"size": "16:9"}), 0.1)   # billed price, not the stale bench one
+            with self.assertRaises(M.Refused): M.make("clip", "x", out, res="4k")      # unknown resolution
+            with self.assertRaises(M.Refused): M.make("music", "x", out, model="gpt-image-2")   # an image price is not a music price
+
 if __name__ == "__main__": unittest.main()

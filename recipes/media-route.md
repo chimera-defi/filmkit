@@ -10,6 +10,8 @@ python3 -m filmkit.gen.media collect --out DIR --since 'YYYY-MM-DD HH:MM:SS' --n
 # DELIVERED 2026-12-05 14:00:05 still gpt-image-2 task=task_01M9... cost=0.0085 2281713B sha256=ee1870205565 DIR/still_paperboat.png
 ```
 
+A paid call needs `DIR/BUDGET` (`dollars=6 calls=40`) and is refused before it is sent when it would overrun; the same call twice returns `CACHED` (`--fresh` pays again). See `cheap-first.md`.
+
 Key: `~/secrets/apimart_api_key` (APIMart, the route the rest of the kit uses). Check the balance first:
 `GET /v1/user/balance` (402 when out).
 
@@ -24,8 +26,8 @@ Key: `~/secrets/apimart_api_key` (APIMart, the route the rest of the kit uses). 
 - `clip`: 3 to 15 s. Measured 720p: 3 s cost $0.168 ($0.056 a second), 2.95x the 360p rate ($0.019 a second). 8 s at 720p is
   about $0.45 (estimate: rate x 8, not a call). Flow's Veo 3.1 Lite plan credits are cheaper per film clip (10 credits, about
   $0.25 for 4 to 8 s at 720p); use `media clip` when nobody can click. The default is 360p: say `--res 720p` for a film.
-- Spend: `media` appends `TAG<TAB>model<TAB>cost<TAB>note` to `DIR/cost.log` (the kit's cost log format), but it does not
-  enforce the `Gen` spend cap; check the balance (`GET /v1/user/balance`) first.
+- Spend: `media` appends `TAG<TAB>model<TAB>cost<TAB>note` to `DIR/cost.log` (the kit's cost log format) and enforces `DIR/BUDGET`, not
+  the `Gen` spend cap; check the balance (`GET /v1/user/balance`) first.
 - `music`: APIMart ignores `length` (asked for 10 s, got 181.8 s at the same $0.06). Trim with ffmpeg. Instrumental
   wording goes in the prompt.
 - Same engines as Flow (Lyria is Flow Music's model, Omni is Flow's newest video model), billed in dollars, not Flow credits.

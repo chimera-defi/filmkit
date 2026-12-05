@@ -83,7 +83,7 @@ Audio comes from a seeded Python script mixed to about -16 LUFS (`filmkit.cut.au
 ## Motion decision per shot (cheapest that passes)
 Camera move over a still (free) -> code motion in the compositor (rigs, parallax layers, water, particles; free)
 -> a video-model clip only where code motion reads as fake: faces, hands, fabric, animals moving. A clip costs
-8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays.
+8-14x a keyframe; play it as a clip layer so code still owns timing, camera and overlays. Route table, 360p test, stop rules, cache and budget gate: `recipes/cheap-first.md`.
 
 ## Blocking lint
 
