@@ -69,4 +69,21 @@ Load in this order:
   with `FLOW_INBOX=~/drop-inbox` (HOST.md has the host layout). Flow has no API, no MCP and no outbound hook (only Download and public share links), so
   files come out by Chrome download and FlowDrop (Mac `~/FlowDrop` to the host in about 60 s). Until the operator points the green
   profile's download folder at `~/FlowDrop`, a download stays in the Mac's Downloads. Check with `media collect`.
+  Tried 12-05: the extension cannot open `chrome://` pages ("Can't interact with browser-internal or unparseable URLs. Navigate to a web page first."),
+  and nothing on the host can run a command on the Mac (FlowDrop is the Mac pulling over ssh), so that one setting is the operator's (Settings, Downloads,
+  Location, Change, `~/FlowDrop`; "Ask where to save" off). A real Flow download made 12-05 14:32 CET reached nothing in 5 min: the setting is not applied yet.
+  Flow 12-05: `flow.google.com`; Veo 3.1 Lite has no duration choice (8 s, 10 credits); the green browser is the signed-in one (ids change on reconnect).
 - ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a fully automatic still with no browser is `media still` ($0.0085).
+
+## Spend rules (12-05 audit of two weeks of APIMart spend: video was most of the money, and most early calls had no cost.log row)
+1. **A budget line before the first paid call.** Write it in the film folder (`BUDGET`: dollars and call count for stills, clips, music), read the
+   account balance once (`GET /v1/user/balance`, `remain_balance`; the dashboard shows credits, 10 to the dollar), and stop at the line.
+   Benchmarks get their own line from the operator. A session never raises its own cap: it asks.
+2. **No cost.log row, no spend.** Every paid call writes `tag, model, cost, status, task id` in the film's own `cost.log` through the gen layer, not by hand.
+   Don't copy a `cost.log` into worktrees. Before you report a film done, add the log up and compare it with the usage API
+   (`GET /v1/usage?start=..&end=..&group_by=model,date`, 31 days at most); a gap over 5% goes in the report. APIMart keeps task records for about 7 days and
+   the call log for about a day, so the log you wrote is the only record later.
+3. **Cheapest model that passed, price checked first.** Stills are `gpt-image-2` ($0.0085); a pricier still model (wan2.7-image-pro $0.054, gpt-image-2.6-flare about $0.10)
+   or clip model (veo3.1-quality $1.00, seedance-2.5 at 720p $1.74 for 8 s) needs a line in the plan saying what the default failed at.
+   Before a batch of clips, make one probe call and read its billed cost (veo3.1-fast went from $0.14 to $0.60 a clip on 11-26 and nobody saw it for a day).
+   A look comes from the prompt first, not from a dearer model: a real camera-and-stock look prompt took stills from 3/10 to 8/10 on `gpt-image-2` (12-05 blind read).
