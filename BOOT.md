@@ -69,6 +69,10 @@ Load in this order:
   with `FLOW_INBOX=~/drop-inbox` (HOST.md has the host layout). Flow has no API, no MCP and no outbound hook (only Download and public share links), so
   files come out by Chrome download and FlowDrop (Mac `~/FlowDrop` to the host in about 60 s). Until the operator points the green
   profile's download folder at `~/FlowDrop`, a download stays in the Mac's Downloads. Check with `media collect`.
+  Tried 12-05: the extension cannot open `chrome://` pages ("Can't interact with browser-internal or unparseable URLs. Navigate to a web page first."),
+  and nothing on the host can run a command on the Mac (FlowDrop is the Mac pulling over ssh), so that one setting is the operator's (Settings, Downloads,
+  Location, Change, `~/FlowDrop`; "Ask where to save" off). A real Flow download made 12-05 14:32 CET reached nothing in 5 min: the setting is not applied yet.
+  Flow 12-05: `flow.google.com`; Veo 3.1 Lite has no duration choice (8 s, 10 credits); the green browser is the signed-in one (ids change on reconnect).
 - ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a fully automatic still with no browser is `media still` ($0.0085).
 
 ## Spend rules (12-05 audit of two weeks of APIMart spend: video was most of the money, and most early calls had no cost.log row)
