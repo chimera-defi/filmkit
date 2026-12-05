@@ -22,6 +22,27 @@ def make(path, size, circ, colour, seed):
 
 
 class MatchCut(unittest.TestCase):
+    def test_landing(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            for i, (name, size, circ, colour) in enumerate(CASES[:2]):
+                make(t / name, size, circ, colour, i)
+            make(t / "half.png", (450, 350), (150, 125, 60), CASES[0][3], 2)
+            cmd = [sys.executable, matchcut.__file__, "landing", str(t / "a.png")]
+            for other, args, code, offset, ratio in (
+                ("half.png", [], 0, 0.0, 1.0),
+                ("b.png", [], 1, 0.462, 1.458),
+                ("b.png", ["--tol", "0.5"], 0, 0.462, 1.458),
+            ):
+                with self.subTest(other=other, args=args):
+                    result = subprocess.run(cmd + [str(t / other)] + args, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual(len(result.stdout.splitlines()), 1)
+                    status, shift, scale = result.stdout.split()
+                    self.assertEqual(status, "FLAG" if code else "OK")
+                    self.assertAlmostEqual(float(shift.removeprefix("offset=")), offset, delta=0.02)
+                    self.assertAlmostEqual(float(scale.removeprefix("radius_ratio=")), ratio, delta=0.04)
+
     def test_detect_and_render(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)

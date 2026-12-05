@@ -2,6 +2,7 @@
 """Match-cut tool: find the dominant circle in each image, align them to one fixed circle, render hard cuts.
 
   matchcut.py detect IMG
+  matchcut.py landing A.png B.png [--tol 0.04]
   matchcut.py render --manifest manifest.json --out out.mp4 [--seconds 5] [--size 1080x1350] [--dissolve 0.0]
 
 Needs numpy, Pillow, scipy and ffmpeg. Images are opened with Pillow only.
@@ -68,6 +69,12 @@ def circle_for(entry, im):
         cx, cy, r = entry["circle"]
         return float(cx), float(cy), float(r), 1.0
     return detect_circle(im)
+
+
+def normalized_circle(path):
+    im = load(path)
+    side = min(im.size)
+    return tuple(value / side for value in detect_circle(im)[:3])
 
 
 def align(im, circ, size, tcx, tcy, tr):
@@ -150,6 +157,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     d = sub.add_parser("detect"); d.add_argument("image")
+    l = sub.add_parser("landing")
+    l.add_argument("first")
+    l.add_argument("second")
+    l.add_argument("--tol", type=float, default=0.04, help="maximum offset or radius difference as a fraction of the shorter side")
     r = sub.add_parser("render")
     r.add_argument("--manifest", required=True); r.add_argument("--out", required=True)
     r.add_argument("--seconds", type=float, default=5.0); r.add_argument("--size", default="1080x1350")
@@ -159,9 +170,16 @@ def main(argv=None):
     if a.cmd == "detect":
         cx, cy, rad, conf = detect_circle(load(a.image))
         print(f"cx={cx:.1f} cy={cy:.1f} r={rad:.1f} confidence={conf:.2f}")
+    elif a.cmd == "landing":
+        ax, ay, ar = normalized_circle(a.first)
+        bx, by, br = normalized_circle(a.second)
+        offset = math.hypot(bx - ax, by - ay)
+        flagged = offset > a.tol or abs(br - ar) > a.tol
+        print(f"{'FLAG' if flagged else 'OK'} offset={offset:.4f} radius_ratio={br / ar:.4f}")
+        return int(flagged)
     else:
         render(a.manifest, a.out, a.seconds, parse_size(a.size), a.dissolve, a.mask)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
