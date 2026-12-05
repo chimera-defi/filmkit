@@ -33,12 +33,17 @@ git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/f
 *The Lantern Keeper*: 24 s, from a 9-line brief, by a fresh agent that had only this repo. 25 turns, 11 minutes,
 $0.28 of image and video generation, one render.
 
-[![The Lantern Thief: a 59 s story that opens on a circle-locked match cut and runs through many kinds of picture](examples/showcase/lantern_thief_poster.jpg)](examples/showcase/lantern_thief_4x5.mp4)
+[![The Lantern Thief v98: a 68 s story told in a dozen kinds of picture, from a circle-locked match cut to a live-action lake](docs/lantern_thief_v98_poster.jpg)](examples/showcase/v98/lantern_thief_v98.mp4)
 
-*The Lantern Thief* ([watch the 59 s film](examples/showcase/lantern_thief_4x5.mp4), 4:5): it opens on a match cut that keeps one circle
-locked while the object changes, until the lantern lights and its light opens into the story. It uses
-[shader-skills](docs/SHADER_SKILLS.md), the [dot-lattice and clay-sculpt tools](docs/IMAGE.md) and the
-[match-cut skill](skills/match-cut/SKILL.md). How it was made: [examples/showcase](examples/showcase/README.md).
+*The Lantern Thief* ([watch the 68 s film](examples/showcase/v98/lantern_thief_v98.mp4), 4:5): one story, told in more than a dozen
+kinds of picture, and every FilmKit tool has a job in it. It opens on the [match cuts](skills/match-cut/SKILL.md) (a circle held
+locked while the object changes), then runs through psychedelic shader, flat and painted anime, an engraved
+[Vox-style map](docs/styles/vox-map/README.md) that folds out a gull, a 3D-thrown lantern, an
+[ASCII dot lattice](docs/IMAGE.md) drawn in code, a Deep Dream shot where the faces and the lantern melt together
+([frames to judge](examples/showcase/v98/deepdream_frames.jpg)), a live-shader lake, live action and a paper-theatre ending.
+Every shot's builder, the shot-by-shot table and the earlier cuts are in [examples/showcase/v98](examples/showcase/v98/README.md)
+and [v97](examples/showcase/v97/README.md). Questions or fixes for the demo go to the repo owner,
+[chimera-defi](https://github.com/chimera-defi/filmkit/issues).
 
 More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one possessed mug through 29 renderers (56 s, 16:9; [watch](examples/shrek_mug/shrek_mug_v5.mp4)).
 
