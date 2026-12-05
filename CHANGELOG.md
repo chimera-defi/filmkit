@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- Example `tools_v2` (48.5 s, 16:9 and 9:16): the tools demo as a sticker bomb, faster than `tools16` (0.6 s a tool); 16 tools, 12 new pieces and the 29 `shrek_mug` looks as stickers in five finishes (glossy, anime cel, holographic, flat die-cut, linocut) drawn in canvas 2D ([examples/tools_v2](examples/tools_v2/README.md)).
 - `filmkit.gen.media`: a still, a clip or a music track from code (APIMart) with a `media.log` and `cost.log` line per delivery, and `collect` to pick up Flow downloads from a synced folder; `filmkit.gen.flow` waits for the arrivals, pairs the k-th clip with the k-th arrival and names nothing when the counts differ ([recipes/media-route.md](recipes/media-route.md)).
 - Example `shrek_mug` (56 s, 16:9): one possessed ceramic mug through 29 renderers, a dark-horror CRT scene, ooze drool, per-cut camera moves ([examples/shrek_mug](examples/shrek_mug/README.md)); lessons in [docs/LESSONS.md](docs/LESSONS.md).
 - Style `paper-theatre`: a cut-paper set at night in the rain, drawn in code (`filmkit/styles/paper_theatre/paper.js`, `look: paper-theatre`); notes and a "push harder next time" list in [docs/styles/paper-theatre/README.md](docs/styles/paper-theatre/README.md).
