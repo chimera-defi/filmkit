@@ -1,5 +1,6 @@
 """Offline tests for filmkit.gen.media: the pieces that do not call the API (live proof is in recipes/media-route.md)."""
 import os, pathlib, tempfile, time, unittest
+from unittest import mock
 from filmkit.gen import media as M
 
 class MediaTests(unittest.TestCase):
@@ -18,6 +19,17 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(lines[0].startswith("DELIVERED ") and " flowdrop " in lines[0] and "a.mp4" in lines[0])
             self.assertEqual(len((out / "media.log").read_text().splitlines()), 2)
             self.assertTrue((inbox / "a.mp4").exists())                                                   # inbox left alone
+
+    def test_collect_skips_non_media_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            inbox, out = pathlib.Path(d, "in"), pathlib.Path(d, "out"); inbox.mkdir()
+            (inbox / "notes.pdf").write_bytes(b"x"); (inbox / "clip.MP4").write_bytes(b"y")
+            lines = M.collect(out, inbox, since=0, n=1)
+            self.assertEqual(len(lines), 1); self.assertIn("clip.MP4", lines[0]); self.assertFalse((out / "notes.pdf").exists())
+
+    def test_errors_never_carry_the_key(self):
+        with mock.patch.object(M, "load_key", return_value="SECRETKEY"):
+            self.assertEqual(M._red("HTTP 400 echo SECRETKEY end"), "HTTP 400 echo [KEY] end")
 
     def test_empty_download_is_refused(self):
         with tempfile.TemporaryDirectory() as d:

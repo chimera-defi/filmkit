@@ -165,7 +165,7 @@ def main(argv=None):
     def scan():
         return [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
                 for d, _, fs in os.walk(INBOX) for f in fs
-                if f.lower().endswith(".mp4") and not f.startswith(".") and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
+                if f.lower().endswith(".mp4") and not f.startswith(".") and os.path.getmtime(os.path.join(d, f)) >= t0]   # arrival is stamped on this host, after the batch started
     files = scan()
     for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break

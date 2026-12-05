@@ -16,15 +16,21 @@ INBOX = os.environ.get("FLOW_INBOX", str(pathlib.Path.home() / "drop-inbox"))
 DEFAULT = dict(still="gpt-image-2", clip="gemini-omni-1.2-flash", music="flowmusic")
 EXT = {"still": ".png", "clip": ".mp4", "music": ".wav"}
 
+MEDIA = (".mp4", ".mov", ".wav", ".mp3", ".m4a", ".png", ".jpg", ".jpeg", ".webp")   # what `collect` takes from the inbox
+
 def _h():
     return {"Authorization": "Bearer " + load_key("apimart")}
+
+def _red(text):
+    """Strip the API key from any text that can reach a log or the terminal."""
+    return str(text).replace(load_key("apimart"), "[KEY]")
 
 def _post(path, body):
     r = requests.post(BASE + path, headers={**_h(), "Content-Type": "application/json"}, json=body, timeout=120)
     if r.status_code >= 400:
-        raise Refused(f"HTTP {r.status_code} " + r.text[:300].replace(_h()["Authorization"][7:], "[KEY]"))
+        raise Refused(_red(f"HTTP {r.status_code} " + r.text[:300]))
     try: return r.json()["data"][0]["task_id"]
-    except Exception: raise Refused("no task id: " + r.text[:300])
+    except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
 def _wait(tid, kind, timeout=900):
     """Poll the task until done; return (file url, usd cost or None)."""
@@ -36,7 +42,7 @@ def _wait(tid, kind, timeout=900):
         if st in ("completed", "succeeded"):
             return _url(d["result"], kind), d.get("cost")
         if st in ("failed", "error", "cancelled"):
-            raise RuntimeError(f"task {tid} {st}: {str(d.get('error'))[:300]}")
+            raise RuntimeError(_red(f"task {tid} {st}: {str(d.get('error'))[:300]}"))
         time.sleep(5)
     raise TimeoutError(f"task {tid} still pending after {timeout}s")
 
@@ -95,7 +101,7 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     t0 = time.time()
     while True:
         new = sorted((p for p in pathlib.Path(inbox).iterdir()
-                      if p.is_file() and not p.name.startswith(".") and p.stat().st_size > 0 and p.stat().st_mtime >= since),
+                      if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in MEDIA and p.stat().st_size > 0 and p.stat().st_mtime >= since),
                      key=lambda p: p.stat().st_mtime)
         if len(new) >= n or time.time() - t0 >= wait: break
         time.sleep(5)
