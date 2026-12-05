@@ -167,6 +167,41 @@
       g.save(); g.translate(-d, 0); line(g, -46, 0, -40, 0); box(g, c, -40, -16, 26, 32, 8); line(g, -14, -8, -2, -8); line(g, -14, 8, -2, 8); g.restore();
       g.save(); g.translate(d, 0); box(g, c, 8, -20, 36, 40, 8, c.accent); line(g, 14, -8, 24, -8); line(g, 14, 8, 24, 8); g.restore();
     },
+    codeanim(g, c, t) {
+      box(g, c, -44, -30, 88, 60, 6); poly(g, [[-12, -12], [-26, 0], [-12, 12]]); g.stroke(); poly(g, [[12, -12], [26, 0], [12, 12]]); g.stroke();
+      line(g, 5, -17, -5, 17); dot(g, -34, -22, 3, c.accent, false); dot(g, -25, -22, 3, c.accent, false);
+    },
+    grammar(g, c, t) {
+      box(g, c, -40, -14, 80, 50, 4); g.save(); g.translate(-40, -14); g.rotate(-.3 + .12 * Math.sin(t * 3)); box(g, c, 0, -20, 80, 16, 3, c.accent); line(g, 20, -20, 12, -4); line(g, 44, -20, 36, -4); g.restore();
+      line(g, -14, -14, -14, 36); line(g, 12, -14, 12, 36); line(g, -40, 8, 40, 8);
+    },
+    chatimg(g, c, t) {
+      box(g, c, -44, -34, 88, 58, 10); poly(g, [[-22, 24], [-26, 42], [-4, 24]], true); g.fillStyle = c.fg; g.fill(); g.stroke();
+      poly(g, [[-32, 12], [-14, -14], [-2, 2], [10, -8], [32, 12]], true); g.fillStyle = c.accent; g.fill(); g.stroke(); dot(g, 24, -18, 6, c.fg);
+    },
+    gflow(g, c, t) {
+      box(g, c, -44, -30, 88, 60, 8); play(g, -14, 0, 16, c.accent);
+      [-14, 0, 14].forEach((y, i) => dot(g, 32, y, 5, i === Math.floor(t * 2) % 3 ? c.ink : c.accent));
+    },
+    mapx(g, c, t) {
+      poly(g, [[-44, -26], [-15, -34], [15, -26], [44, -34], [44, 26], [15, 34], [-15, 26], [-44, 34]], true); g.fillStyle = c.fg; g.fill(); g.stroke();
+      line(g, -15, -33, -15, 27); line(g, 15, -27, 15, 33); const b = 3 * Math.abs(Math.sin(t * 4));
+      poly(g, [[3, -10 - b], [17, -10 - b], [10, 12 - b]], true); g.fillStyle = c.accent; g.fill(); g.stroke(); dot(g, 10, -14 - b, 8, c.accent);
+    },
+    reach(g, c, t) {
+      box(g, c, -24, -42, 48, 84, 9); [[-15, 14, 10], [-4, 4, 20], [7, -8, 32]].forEach(([x, y, h]) => box(g, c, x, y + 24 - h + 12, 8, h, 2, c.accent));
+      arrow(g, -16, 8, 14, -22, 9); line(g, -8, -34, 8, -34);
+    },
+    matchcut(g, c, t) {
+      const k = 6 * Math.sin(t * 3); dot(g, -17 - k, 0, 25, c.fg); dot(g, 17 + k, 0, 25, c.accent); g.save(); g.beginPath(); g.arc(-17 - k, 0, 25, 0, TAU); g.clip(); dot(g, 17 + k, 0, 25, c.accent); g.restore();
+    },
+    voxmap(g, c, t) {
+      ell(g, 0, 0, 38, 38); g.fillStyle = c.fg; g.fill(); g.stroke(); ell(g, 0, 0, 16, 38); g.stroke(); line(g, -38, 0, 38, 0); line(g, -30, -20, 30, -20); line(g, -30, 20, 30, 20);
+      arrow(g, -34, 30, 30, -24, 9);
+    },
+    cutmusic(g, c, t) {
+      for (let i = 0; i < 7; i++) { const h = 14 + 40 * Math.abs(Math.sin(t * 5 + i * 1.1)) * (1 - Math.abs(i - 3) / 5); box(g, c, -42 + i * 13, -h / 2, 9, h, 3, i % 2 ? c.accent : c.fg); }
+    },
   };
   FK.glyphs = {};
   Object.keys(G).forEach(k => { FK.glyphs[k] = (g, s, c, t) => { g.save(); g.scale(s / 100, s / 100); g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = c.ink; g.fillStyle = c.fg; G[k](g, c, t || 0); g.restore(); }; });

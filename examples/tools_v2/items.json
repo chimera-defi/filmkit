@@ -23,12 +23,22 @@
   },
   {
    "stage": "hook",
-   "id": "n12",
-   "label": "12",
+   "id": "n14",
+   "label": "14",
    "sub": "new",
    "glyph": "",
    "finish": "holo",
    "color": "ink",
+   "big": 1.1
+  },
+  {
+   "stage": "hook",
+   "id": "n7",
+   "label": "7",
+   "sub": "skills",
+   "glyph": "",
+   "finish": "glossy",
+   "color": "cobalt",
    "big": 1.1
   },
   {
@@ -292,6 +302,87 @@
    "glyph": "providers",
    "finish": "flat",
    "color": "orange"
+  },
+  {
+   "stage": "new",
+   "id": "voxmap",
+   "label": "Map style",
+   "sub": "a map film from a script",
+   "glyph": "voxmap",
+   "finish": "anime",
+   "color": "cobalt"
+  },
+  {
+   "stage": "new",
+   "id": "cutmusic",
+   "label": "Code music",
+   "sub": "a bed made in code",
+   "glyph": "cutmusic",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_codeanim",
+   "label": "Code animation",
+   "sub": "the build method",
+   "glyph": "codeanim",
+   "finish": "glossy",
+   "color": "forest"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_grammar",
+   "label": "Cinematic grammar",
+   "sub": "camera, cuts, colour",
+   "glyph": "grammar",
+   "finish": "flat",
+   "color": "mustard"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_chatimg",
+   "label": "ChatGPT images",
+   "sub": "$0 keyframes",
+   "glyph": "chatimg",
+   "finish": "anime",
+   "color": "coral"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_gflow",
+   "label": "Google Flow",
+   "sub": "Veo on plan credits",
+   "glyph": "gflow",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_mapx",
+   "label": "Map explainer",
+   "sub": "any language",
+   "glyph": "mapx",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_reach",
+   "label": "Film reach",
+   "sub": "frame 0, captions, the post",
+   "glyph": "reach",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "skills",
+   "id": "sk_matchcut",
+   "label": "Match cut",
+   "sub": "open-licence stills",
+   "glyph": "matchcut",
+   "finish": "flat",
+   "color": "brass"
   },
   {
    "stage": "looks",
