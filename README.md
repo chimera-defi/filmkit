@@ -33,12 +33,13 @@ git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/f
 *The Lantern Keeper*: 24 s, from a 9-line brief, by a fresh agent that had only this repo. 25 turns, 11 minutes,
 $0.28 of image and video generation, one render.
 
-[![The Lantern Thief: a 59 s story that opens on a circle-locked match cut and runs through many kinds of picture](examples/showcase/lantern_thief_poster.jpg)](examples/showcase/lantern_thief_4x5.mp4)
+[![The Lantern Thief v101: a 59.6 s story told in a dozen kinds of picture, from a circle-locked match cut to a live-action lake](docs/lantern_thief_v101_poster.jpg)](examples/showcase/v101/lantern_thief_v101.mp4)
 
-*The Lantern Thief* ([watch the 59 s film](examples/showcase/lantern_thief_4x5.mp4), 4:5): it opens on a match cut that keeps one circle
-locked while the object changes, until the lantern lights and its light opens into the story. It uses
-[shader-skills](docs/SHADER_SKILLS.md), the [dot-lattice and clay-sculpt tools](docs/IMAGE.md) and the
-[match-cut skill](skills/match-cut/SKILL.md). How it was made: [examples/showcase](examples/showcase/README.md).
+*The Lantern Thief* ([watch the 59.6 s film](examples/showcase/v101/lantern_thief_v101.mp4), 4:5): one story, told in a dozen kinds of
+picture. It opens on a match cut that keeps one circle locked while the object changes, then runs through shader, anime, 3D,
+[dot-lattice](docs/IMAGE.md), real Deep Dream and live-action takes to a calm lake, and ends on a shadow-play credit wall. It uses
+[shader-skills](docs/SHADER_SKILLS.md), the [vox-style map](docs/styles/vox-map/EXTRAS.md) and the
+[match-cut skill](skills/match-cut/SKILL.md). How it was made: [examples/showcase/v101](examples/showcase/v101/README.md).
 
 More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one possessed mug through 29 renderers (56 s, 16:9; [watch](examples/shrek_mug/shrek_mug_v5.mp4)).
 
