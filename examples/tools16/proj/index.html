@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, height=1080">
+  <title>Sixteen tools</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url("./assets/fonts/inter-latin-variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: block;
+    }
+    * { box-sizing: border-box; }
+    html, body, #main { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+    #main { position: relative; background: #17181b; isolation: isolate; }
+    #steel {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      font: 400 190px "Archivo Black", Inter, sans-serif;
+    }
+    .caption, .credit {
+      position: absolute;
+      z-index: 1;
+      margin: 0;
+      color: #f4f1ea;
+      font-family: Inter, sans-serif;
+    }
+    .caption {
+      left: 96px;
+      bottom: 174px;
+      width: 1536px;
+      white-space: nowrap;
+      font-size: 96px;
+      line-height: 1.07;
+      font-weight: 800;
+      letter-spacing: -.01em;
+      text-shadow: 0 4px 24px rgba(0,0,0,.55);
+    }
+    .caption span, .credit > span { display: block; opacity: 0; }
+    #caption-hyperframes span { opacity: 1; }
+    #credits-dim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+    #credits-dim > span { position: absolute; inset: 0; opacity: 0; background: #000; }
+    .credit {
+      z-index: 3;
+      left: 192px;
+      width: 1536px;
+      font-size: 60px;
+      line-height: 1.08;
+      font-weight: 700;
+      letter-spacing: -.015em;
+    }
+    #credit-build { top: 323px; }
+    #credit-tools { top: 414px; }
+    #credit-authors { top: 570px; }
+    #credit-affiliation { top: 661px; }
+  </style>
+</head>
+<body>
+  <main id="main" data-composition-id="main" data-start="0" data-duration="33" data-width="1920" data-height="1080" data-fps="30">
+    <canvas id="steel" class="clip" data-start="0" data-duration="33" data-track-index="0" data-track-kind="graphics" data-layout-allow-overlap data-layout-allow-overflow width="1920" height="1080" aria-hidden="true"></canvas>
+    <p id="caption-hyperframes" class="clip caption" data-start="0" data-duration="3.25" data-track-index="1"><span>Videos that don't look generic</span></p>
+    <p id="caption-three" class="clip caption" data-start="3.55" data-duration="2.20" data-track-index="1"><span>Real light. Real reflections.</span></p>
+    <p id="caption-blender" class="clip caption" data-start="6.05" data-duration="2.20" data-track-index="1"><span>Hero 3D, driven by a prompt</span></p>
+    <p id="caption-rembg" class="clip caption" data-start="8.55" data-duration="2.20" data-track-index="1"><span>Clean cutouts, one command</span></p>
+    <p id="caption-lottie" class="clip caption" data-start="11.05" data-duration="2.20" data-track-index="1"><span>Vector motion that stays crisp</span></p>
+    <p id="caption-impeccable" class="clip caption" data-start="13.55" data-duration="2.20" data-track-index="1"><span>Catches the tells before you ship</span></p>
+    <p id="caption-mengto" class="clip caption" data-start="16.05" data-duration="2.20" data-track-index="1"><span>Film direction as agent skills</span></p>
+    <p id="caption-ffmpeg" class="clip caption" data-start="18.55" data-duration="2.20" data-track-index="1"><span>Grade. Mux. Clean MP4.</span></p>
+    <p id="caption-links" class="clip caption" data-start="24.40" data-duration="3.95" data-track-index="1"><span>All links in the description</span></p>
+    <div id="credits-dim" class="clip" data-start="28.50" data-duration="4.50" data-track-index="2" data-layout-allow-overlap aria-hidden="true"><span></span></div>
+    <p id="credit-build" class="clip credit" data-start="28.50" data-duration="4.50" data-track-index="3"><span>Built with HyperFrames, three.js and FFmpeg</span></p>
+    <p id="credit-tools" class="clip credit" data-start="28.59" data-duration="4.41" data-track-index="4"><span>Also shown: Blender MCP, rembg, lottie-web,<br>Impeccable, MengTo Skills</span></p>
+    <p id="credit-authors" class="clip credit" data-start="28.68" data-duration="4.32" data-track-index="5"><span>Direction: Claude · Build: Codex gpt-6.2-sol</span></p>
+    <p id="credit-affiliation" class="clip credit" data-start="28.77" data-duration="4.23" data-track-index="6"><span>Not affiliated with any tool shown.</span></p>
+  </main>
+  <script type="module" src="./scene.js"></script>
+</body>
+</html>
