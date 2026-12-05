@@ -34,7 +34,7 @@ npm error code EAI_AGAIN
 npm error syscall getaddrinfo
 npm error errno EAI_AGAIN
 npm error request to https://registry.npmjs.org/hyperframes failed, reason: getaddrinfo EAI_AGAIN registry.npmjs.org
-npm error Log files were not written due to an error writing to the directory: /home/agents/.npm/_logs
+npm error Log files were not written due to an error writing to the npm log directory
 npm error You can rerun the command with `--loglevel=verbose` to see the logs in your terminal
 ```
 
