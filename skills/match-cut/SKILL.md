@@ -44,6 +44,9 @@ leave a flat margin. Low confidence (under about 0.7) means check by eye.
 Landing: the last image of the cut should put its circle on the target frame's detected centre and radius, at the
 target's finished state (lit as in the next shot). A landing on a visibly smaller or half-built version reads as a
 miss: check the cut's final frame and the target's first frame side by side.
+
+Run `matchcut.py landing A.png B.png [--tol 0.04]` to report the centre offset and the ratio of B's radius to A's, after normalizing each circle by its image's shorter side.
+It prints `FLAG` and exits 1 if the normalized offset or radius difference exceeds the tolerance, otherwise it prints `OK`.
 See `examples/match_cut/` for a finished six-image cut.
 
 ## Evolution (not built)
