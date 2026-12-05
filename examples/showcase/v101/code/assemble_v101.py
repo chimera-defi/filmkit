@@ -13,7 +13,7 @@ SEG = [("A", 0, 0, 62, 62, "One story. Many styles."), ("B", 0, 62, 26, 26, ""),
        ("E", 0, 264, 67, 67, "Flat cartoon"), ("F", 0, 331, 168, 130, "Painted anime"), ("MAP", 0, 499, 84, 62, "The way to the lake"),
        ("G", 0, 583, 173, 130, "Action anime"), ("H", 0, 756, 32, 32, "3D, thrown in code"), ("I", 0, 788, 40, 40, "ASCII dots, drawn in code"),
        ("J", 0, 828, 96, 72, "Deep Dream look"), ("K", 0, 924, 84, 84, "Shaders, drawn live"), ("L1", 9, 1008, 159, 118, "Live action"),
-       ("L3", 0, 1167, 68, 56, ""), ("L2", 0, 1235, 48, 36, ""), ("L4", 3, 0, 100, 100, ""), ("M", 2, 0, 240, 240, "")]
+       ("L3", 0, 1167, 68, 56, ""), ("L2", 0, 1235, 48, 36, ""), ("L4", 3, 0, 100, 100, ""), ("M", 2, 0, 192, 192, "")]
 fl, lab, starts, t = [], [], {}, 0.0
 for k, (n, inp, s, no, nn, c) in enumerate(SEG):
     sp = f"setpts=PTS*{nn}/{no},fps={FPS}" if nn != no else "setpts=PTS-STARTPTS"

@@ -1,9 +1,9 @@
-# Lantern Thief v101: the FilmKit demo cut (59.6 s, 4:5, 12.7 MB)
+# Lantern Thief v101: the FilmKit demo cut (57.7 s, 4:5, 12.7 MB)
 
 One story (a fox takes a girl's lantern, and gives it back at a real lake) told in many styles, in under a minute. It replaces
 v97 and v98: it is v97's picture with the lantern-on-water take from v98, the long holds and the chase sped up about 1.3x, a
-fixed caption ("Dry lantern. Soaked fox."), and an end card crediting Claude (story, code), Kling v3, gpt-image-2, Flow Music,
-the tools, Iris (the director persona), FilmKit and chimericlabs.xyz. `lantern_thief_v101.mp4` is the film;
+fixed caption ("Dry lantern. Soaked fox."), and a short three-card end credit: Claude Sonnet 5.5 (story, code), Kling v3, gpt-image-2, Flow Music, Iris (director),
+FilmKit and a link to chimericlabs.xyz/research/filmkit. `lantern_thief_v101.mp4` is the film;
 `code/assemble_v101.py` joins the shots, captions and sound; `shots/` holds each shot's builder (text only, no media).
 
 | Shot (film time) | Style | FilmKit piece |
@@ -15,7 +15,7 @@ the tools, Iris (the director persona), FilmKit and chimericlabs.xyz. `lantern_t
 | I-J 28.5-33.2 s | dot lattice, real Deep Dream | `FK.ascii`, `filmkit/image/dream.py` |
 | K 33.2-36.7 s | live-shader lake | `FK.glsl`, shader-skills (`docs/SHADER_SKILLS.md`) |
 | L 36.7-49.6 s | live action | `filmkit.gen` (kling-v3, gpt-image-2) |
-| M 49.6-59.6 s | shadow play, puppet, four credit cards | `FK.rig.walk`, `FK.puppet`, `FK.sprite`, `paper_theatre` |
+| M 49.6-57.6 s | shadow play, puppet, three credit cards | `FK.rig.walk`, `FK.puppet`, `FK.sprite`, `paper_theatre` |
 | captions, music, mix, cue check | code; score from Flow Music | `filmkit.cut`, `python3 -m filmkit.review.cues` |
 
 The score is cut to the shot lengths, never stretched: the quiet bar sits under H-J and the swell lands on K's flare.

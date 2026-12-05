@@ -1,2 +1,2 @@
-{"fps": 24, "w": 1080, "h": 1350, "duration": 10.0,
+{"fps": 24, "w": 1080, "h": 1350, "duration": 8.0,
  "shots": [{"id": "Mc", "start": 0, "end": 9.5, "draw": "shots/Mc.js"}], "cues": {}}

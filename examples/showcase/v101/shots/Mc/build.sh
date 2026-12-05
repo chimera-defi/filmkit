@@ -9,5 +9,5 @@ open('$P/lib/credits.js','w').write('window.CREDITS='+json.dumps(L)+';\n')
 PY
 export PYTHONPATH=$KIT
 bash $KIT/filmkit/canvas/render.sh $P $TMP/m.mp4 3
-ffmpeg -y -loglevel error -i $TMP/m.mp4 -frames:v 240 -r 24 -c:v libx264 -crf 12 -pix_fmt yuv420p -an build/v5/M_c.mp4
+ffmpeg -y -loglevel error -i $TMP/m.mp4 -frames:v 192 -r 24 -c:v libx264 -crf 12 -pix_fmt yuv420p -an build/v5/M_c.mp4
 rm -rf $TMP
