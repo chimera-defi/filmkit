@@ -87,6 +87,13 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(ev["notes"], ["PROJECT https://labs.google/fx/tools/flow/project/x1", "FAIL wolf timeout"])
         self.assertIn("close every tab you opened", F.brief("H.", [{"name": "a", "prompt": "p", "frames": [], "ingredients": []}]))
 
+    def test_assign_in_order_handles_late_flowdrop_arrivals(self):
+        # clip a was clicked at 100 but arrives at 210 (inside b's window); the window rule swaps them, the order rule does not
+        files = [("a.mp4", 210), ("b.mp4", 230)]
+        self.assertNotEqual(F.assign([("a", 100), ("b", 200)], files), {"a": "a.mp4", "b": "b.mp4"})
+        self.assertEqual(F.assign_in_order(["a", "b"], files), {"a": "a.mp4", "b": "b.mp4"})
+        self.assertIsNone(F.assign_in_order(["a", "b"], files[:1]))   # a missing arrival: no names guessed
+
     def test_dry_cli(self):
         with tempfile.TemporaryDirectory() as d:
             req = pathlib.Path(d, "req.txt")

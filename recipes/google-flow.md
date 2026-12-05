@@ -12,7 +12,8 @@
    # Preview the exact worker brief (no browser, no credits):
    python3 -m filmkit.gen.flow clips.txt --out art/flow --credit-cap 30 --dry
 
-   # Live batch (requires FLOW_INBOX pointing at synced Chrome Downloads):
+   # Live batch (requires FLOW_INBOX pointing at synced Chrome Downloads; on our host that is FlowDrop's
+   # ~/drop-inbox, see media-route.md; FLOW_WAIT=180 s is how long it waits for the last file):
    FLOW_INBOX=/path/to/synced/downloads \
    python3 -m filmkit.gen.flow clips.txt --out art/flow [--project URL] [--model "Veo 3.1 Lite"] [--aspect 16:9] [--credit-cap 30]
    ```
