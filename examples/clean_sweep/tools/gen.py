@@ -91,6 +91,11 @@ KEYS = {   # name -> (prompt, refs, size). Eyes: black lenses up to k08, white f
             "them municipal sanitation robots" + SAME + ", eye lenses glowing white, walk calmly away from the camera toward a "
             "huge column of black smoke and fire at the far end of the street; an overturned cart, papers in the air. Handheld "
             "feel, motion blur on the runners." + JANS + NOTXT, [S["jan"]], "16:9"),
+    "k12b": (LOOK + "A grey city street in chaos, camera at head height behind a line of municipal sanitation robots" + SAME +
+             ": we see only their backs, rear armour and the backs of their helmets, brooms in hand, as they walk away from us "
+             "down the middle of the street toward a huge column of black smoke and fire at the far end. Between them, frightened "
+             "people run the other way, toward the camera, faces visible, some looking back over their shoulders; an overturned "
+             "cart, papers in the air. Handheld feel, motion blur on the runners." + JANS + NOTXT, [S["jan"]], "16:9"),
     "k14": (FIRE + "A huge concrete-and-steel municipal depot warehouse on fire at dusk, flames pouring from the open loading "
             "bays and the roof, thick black smoke, heat shimmer; in the foreground a crowd of municipal sanitation robots" + SAME +
             " stand in loose uneven groups watching, backlit by the fire, embers drifting; two robots walk out of the burning "
@@ -139,6 +144,9 @@ CLIPS = {
             "MiniMax-Hailuo-2.3-Fast", 6),
     "c12": ("art/k12.png", "Panicked people sprint toward the camera and past it, papers blowing; the robots keep walking steadily "
             "away from the camera toward the fire and smoke. Handheld camera slowly pushing forward." + CL, "kling-v3", 5),
+    "c12b": ("art/k12b.png", "The robots walk steadily away from the camera toward the fire and smoke, their backs to us; "
+             "panicked people sprint the other way, toward the camera and past it, papers blowing. Handheld camera following "
+             "the robots." + CL, "kling-v3", 5),
     "c14": ("art/k14.png", "Flames roar from the warehouse; the two burning robots walk out of the doorway toward the watching "
             "crowd of robots, which stands still; embers and smoke swirl. Slow camera push-in." + CL, "kling-v3", 5),
     "c15": ("art/k15.png", "The old military robot strides forward out of the fire with heavy steps, firing its rotary gun in "

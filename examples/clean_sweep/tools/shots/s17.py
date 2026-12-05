@@ -6,7 +6,7 @@ anchor=Image.open(ROOT/'art/k18.png').convert('RGB')
 ticker='CAUSE UNKNOWN  •  CYBER ATTACK SUSPECTED  •  THOUSANDS OF CITY ROBOTS STOP WORK  •  '
 def frame(t,n):
     im=Image.new('RGB',(960,540),(8,27,51)); d=ImageDraw.Draw(im)
-    im.paste(Image.fromarray(frames[min(n,len(frames)-1)]).resize((675,380)),(10,55))
+    im.paste(Image.fromarray(frames[min(n*len(frames)//132,len(frames)-1)]).resize((675,380)),(10,55))
     im.paste(cover(anchor,(260,380),1.25+t*.012,(.5,.38)),(690,55))
     d=ImageDraw.Draw(im); slide=int(100*(1-ease(t/.4)))
     d.rectangle((10,55+slide,95,88+slide),fill=(191,24,34)); txt(d,(52,71+slide),'LIVE',25,'white',anchor='mm')
