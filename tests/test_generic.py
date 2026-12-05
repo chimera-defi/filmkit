@@ -9,7 +9,7 @@ BANNED = re.compile(r"(?i)ghibli|\bastra\b|\bcuts?[ _-]?(?:[5-9]|1[0-9])\b(?! ?(
                     r"|/home/|/Users/|/tmp/claude-|~/workspace|kit-oneshot|kit-film|chimericlabs|CUT10_WORK|boy_close|duskboy")
 HOST = re.compile(r"/home/|/Users/|/tmp/claude-|~/workspace|chimericlabs|CUT10_WORK")  # example films may name themselves and their builder model, never a host path
 CREDIT_FILES = {"credits.md", "credits.js", "credits_lines.json"}  # end-card credit files in examples/
-SITE = re.compile(r"(?<![\w.-])chimericlabs\.xyz(?![\w-]|\.\w)")  # the exact domain, not a sub- or look-alike domain
+SITE = re.compile(r"(?<![\w.%-])chimericlabs\.xyz(?![\w%-]|\.\w)")  # the exact domain, not a sub- or look-alike domain
 SHOWCASE = re.compile(r"^\| \[[^\]]+\]\(https://chimericlabs\.xyz/research/[a-z0-9-]+/\) \| [^|]+ \|$")
 
 
@@ -26,6 +26,13 @@ class TestGeneric(unittest.TestCase):
                 if f.startswith("examples/") and pathlib.PurePath(f).name in CREDIT_FILES: line = SITE.sub("", line)  # an example's end-card credit file may name the site
                 if (HOST if f.startswith("examples/") else BANNED).search(line): hits.append(f"{f}:{n}: {line.strip()[:100]}")
         self.assertEqual(hits, [], "film-specific text:\n" + "\n".join(hits))
+
+
+    def test_credit_file_exception_is_exact_domain(self):
+        ok = ['"chimericlabs.xyz/research/filmkit"', "see chimericlabs.xyz, then"]
+        bad = ["chimericlabs.xyz.evil.com", "notchimericlabs.xyz", "sub.chimericlabs.xyz", "https://chimericlabs.xyz%2eevil.com/c", "/home/a chimericlabs.xyz"]
+        for s in ok: self.assertIsNone(HOST.search(SITE.sub("", s)), s)
+        for s in bad: self.assertIsNotNone(HOST.search(SITE.sub("", s)), s)
 
 
 if __name__ == "__main__":
