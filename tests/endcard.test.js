@@ -1,0 +1,20 @@
+// node --test: the standard end card draws nothing before its window, then title, credit lines, repo and org, and no disclaimer
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
+global.window = { FK: { W: 1920, H: 1080, TL: { duration: 10 }, clamp: v => Math.min(1, Math.max(0, v)) } };
+new Function(fs.readFileSync('filmkit/helpers/endcard.js', 'utf8'))();
+const rec = () => { const t = [], g = { font: '', measureText(s) { return { width: s.length * parseFloat(this.font.match(/([\d.]+)px/)[1]) * 0.55 }; }, fillText: s => t.push(s), save() {}, restore() {}, fillRect() {} }; return { g, t }; };
+
+test('nothing before the last o.seconds', () => { const { g, t } = rec(); window.FK.endcard(g, 5, { seconds: 4 }); assert.deepEqual(t, []); });
+test('card: title, credit lines, repo and org; no disclaimer', () => {
+  const { g, t } = rec(); window.FK.endcard(g, 9.5, { seconds: 4, lines: ['Film: Claude Sonnet 5.5', 'Art: GPT Image 2'] });
+  assert.deepEqual(t, ['FilmKit', 'Film: Claude Sonnet 5.5', 'Art: GPT Image 2', 'github.com/chimera-defi/filmkit', 'Chimeric Labs']);
+  assert.ok(!t.join(' ').toLowerCase().includes('affiliated'));
+});
+test('portrait wraps a long credit line in two', () => {
+  window.FK.W = 1080; window.FK.H = 1920; const { g, t } = rec(); window.FK.endcard(g, 9.9, { seconds: 4, lines: ['Stickers, camera and sound: drawn and synthesised in code'] });
+  assert.ok(t.length > 4); window.FK.W = 1920; window.FK.H = 1080;
+});
+test('a short film never gets a card longer than 40% of it', () => {
+  window.FK.TL.duration = 2; let r = rec(); window.FK.endcard(r.g, 1.0, { seconds: 3.5 }); assert.deepEqual(r.t, []);
+  r = rec(); window.FK.endcard(r.g, 1.9, { seconds: 3.5 }); assert.ok(r.t.length > 0); window.FK.TL.duration = 10;
+});

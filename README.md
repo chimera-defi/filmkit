@@ -231,6 +231,8 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 
 ## Credits
 
+**End card on every film.** `filmkit new` writes `"endcard"` into `timeline.json`: the last seconds show the models credited (one line each in `lines`), then `github.com/chimera-defi/filmkit` and Chimeric Labs ([`filmkit/helpers/endcard.js`](filmkit/helpers/endcard.js); `"endcard": false` opts out). No disclaimer line.
+
 Ideas and code we build on. Licences are from each project's repository; full notes in
 [docs/PRIOR_ART.md](docs/PRIOR_ART.md) and [docs/TOOLS.md](docs/TOOLS.md).
 

@@ -31,7 +31,7 @@ Load in this order:
   something must go.
 - **Sound sells hits.** A boom per impact, about 10 dB over the music, with the music ducked under it. Score sections
   follow the story's turns.
-- **End on a short line over a quiet image**, then a credits card of 3-5 s.
+- **End on a short line over a quiet image**, then the standard end card of 3-5 s: `"endcard"` in `timeline.json` (`filmkit new` writes it; `filmkit/helpers/endcard.js`). Fill `lines` with every model credited; the card adds the repo link and Chimeric Labs. No disclaimer line (operator 12-06).
 
 ## Working with the operator
 - Reimagine, don't transcribe. Take the idea and make it better and consistent with earlier parts. Don't quote their
@@ -43,8 +43,7 @@ Load in this order:
 - An explainer series lives on one page, and each new part builds on the parts before it (11-30).
 - Code first, for now, for the explainer series: music and much of the visual work made in code are good enough. The operator saw little uplift from Google
   Flow and finds code more flexible and accurate (11-30).
-- **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell. Keep the end credits and one
-  not-affiliated line (as film v3 does), and checked facts (11-30).
+- **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell. Keep the end credits (no not-affiliated line since 12-06) and checked facts (11-30).
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every
   delegate that built something you kept.
 - Don't put an unchecked "nobody has reviewed this" claim on a page; say in the report what was checked, and only if you know.
