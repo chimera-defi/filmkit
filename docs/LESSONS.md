@@ -182,3 +182,13 @@ From a 56 s film of one mug in 29 styles ([examples/shrek_mug](../examples/shrek
 - **Liquid needs gravity.** Two stiff drool stalks read as sticks; thickness that varies, a bulb that stretches before it detaches, a drop that falls and a pool where it lands read as ooze.
 - **Don't add characters to a one-object brief.** Cartoon and new characters were rejected twice; the object in different renderers plus the one human the operator named was the film.
 - **Brand check at the end.** A jab at a real product and an end card naming other brands came out on the operator's note: credit models and tools only.
+
+## Fitting a long film to one minute (Lantern Thief v101, 2026-12-05)
+From [examples/showcase/v101](../examples/showcase/v101/README.md): 68.5 s cut to 57.7 s over several operator notes.
+- **Read each caption against its frame yourself.** "The fox kept it dry." sat over a soaked fox and dozens of review rounds missed it.
+- **Reviewers see 2 fps stills.** They cannot judge music, sped-up pans or how a cut feels; they can catch a card shown too briefly. After two failed rounds on one beat, keep the better cut.
+- **Measure the score before cutting to it** (RMS envelope). Cut the music to the shot lengths, never stretch it, and land the swell on the planned beat; assert the span between the quiet bar and the swell in the script.
+- **To fit a length, speed holds and code shots about 1.25-1.35x**, leave the hero beats (theft, flare, lake) alone, and scale cue times for every shot you speed.
+- **Credit cards need about 2 s each** (three short lines); 1.7 s failed all three reviewers.
+- **A kit push is not a site publish.** The site kept the old cut because only the repo was pushed; check the live page's duration after landing.
+- **End card:** models and tools, the director persona, the kit and the site.

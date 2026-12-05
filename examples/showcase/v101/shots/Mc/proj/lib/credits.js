@@ -1,0 +1,1 @@
+window.CREDITS=["Story, code: Claude Sonnet 5.5", "Video: Kling v3", "Images: gpt-image-2", "Music: Flow Music (Lyria)", "Public domain: NASA, Qajar coin", "Directed by Iris", "Made with FilmKit", "chimericlabs.xyz/research/filmkit"];

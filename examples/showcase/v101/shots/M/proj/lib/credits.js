@@ -1,0 +1,1 @@
+window.CREDITS=["Jupiter, Sun: NASA, public domain", "Coin: Qajar, public domain", "Story, code: Claude (Anthropic)", "Video: Kling v3", "Images: gpt-image-2", "Music: Flow Music (Lyria)", "Tools: shader-skills, ascii-art,", "match-cut, vox-map, model3d"];
