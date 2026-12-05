@@ -160,11 +160,14 @@ CLIPS = {
 }
 
 def par(jobs, fn):
+    """Run jobs 4 at a time; return the names that failed."""
+    failed = []
     with cf.ThreadPoolExecutor(4) as ex:
         fs = {k: ex.submit(fn, k, *v) for k, v in jobs.items()}
         for k, f in fs.items():
             try: print(k, "->", f.result(), flush=True)
-            except Exception as e: print(k, "FAILED:", e, flush=True)
+            except Exception as e: print(k, "FAILED:", e, flush=True); failed.append(k)
+    return failed
 
 def img(tag, prompt, refs, size): return g.image(tag, prompt, refs=refs, size=size, **IMG)
 def clip(tag, image, prompt, model, seconds):
@@ -174,4 +177,11 @@ if __name__ == "__main__":
     stage, names = sys.argv[1], sys.argv[2:]
     table = {"sheets": SHEETS, "keys": KEYS, "clips": CLIPS}[stage]
     jobs = {k: v for k, v in table.items() if not names or k in names}
-    par(jobs, clip if stage == "clips" else img)
+    # a key whose refs name another key's output (k19b -> art/k19.png) waits for a second pass
+    outs = {f"art/{k}.png" for k in jobs}
+    later = {k: v for k, v in jobs.items() if stage == "keys" and outs & set(v[1])}
+    failed = par({k: v for k, v in jobs.items() if k not in later}, clip if stage == "clips" else img)
+    blocked = [k for k, v in later.items() if any(f"art/{d}.png" in v[1] for d in failed)]
+    if blocked: print("skipped, a reference failed:", ", ".join(blocked), flush=True)
+    failed += blocked + (par({k: v for k, v in later.items() if k not in blocked}, img) if later else [])
+    sys.exit(1 if failed else 0)

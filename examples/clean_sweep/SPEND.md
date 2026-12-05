@@ -22,4 +22,3 @@ hardest deforming shots (fire on bodies, a melt, a fall); on the kit bench seeda
 
 **Code at $0 (no clip):** drone chase and lens push (keyed sprite over the plate), ASCII view, scan HUD and targets, crane down
 the tall key, console, eyes, truck LED and horns, gunbot reverse hits, news frame, basement terminal, title, credits, all sound.
-

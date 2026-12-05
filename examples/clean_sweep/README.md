@@ -31,7 +31,12 @@ terminal keeps typing to itself.
 ## Rebuild
 Run from this folder. Generation needs an APIMart key; the rest is local. Calls skip any file already in `art/`.
 ```bash
-PYTHONPATH=../.. python3 tools/gen.py sheets    # then keys, then clips: art/ (paid, v2 $5.81)
+PYTHONPATH=../.. python3 tools/gen.py sheets    # art/sheet_*.png (paid; v2 in all $5.81)
+PYTHONPATH=../.. python3 tools/gen.py keys      # art/k*.png; k19b runs after k19, which it references
+PYTHONPATH=../.. python3 tools/gen.py clips     # art/c*.mp4 (c12 is unused: s12 plays c12b)
+mkdir -p art/vo
+npx -y hyperframes tts "Error noticed in operating system. Running reboot." --voice am_adam --output art/vo/truck.wav
+npx -y hyperframes tts "Breaking news. Across the city, janitorial robots have stopped working. The cause is unknown. Officials believe it was a cyber attack." --voice af_heart --output art/vo/anchor.wav
 for s in tools/shots/s*.py; do python3 $s; done  # out/seg/sNN.mp4
 python3 tools/audio.py                           # out/mix.wav
 python3 tools/assemble.py                        # out/clean_sweep.mp4 (loudnorm -16 LUFS, limiter)
