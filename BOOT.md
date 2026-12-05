@@ -75,17 +75,17 @@ Load in this order:
   Flow 12-05: `flow.google.com`; Veo 3.1 Lite has no duration choice (8 s, 10 credits); the green browser is the signed-in one (ids change on reconnect).
 - ChatGPT stills: `filmkit.gen.chatgpt` (delivery by the Agent Host connector, automatic); a fully automatic still with no browser is `media still` ($0.0085).
 
-## Spend rules (12-05 audit of two weeks of APIMart spend: video was most of the money, and most early calls had no cost.log row)
+## Spend rules (12-05)
 These apply after the code-first choice above. Each says what to do and what makes you stop.
-1. **A budget line before the first paid call.** The film's brief (or the operator) gives the dollars and the call count; with neither, ask. Write the line in the film
+1. **A budget line before the first paid call.** The film's brief (or the operator) gives both the dollars and the call count; if either is missing, ask before spending. Write the line in the film
    folder (`BUDGET`: dollars and calls for stills, clips, music), read `remain_balance` once (`GET /v1/user/balance`; the dashboard shows credits, 10 to the dollar), and
    **stop when the next call would overrun either number**. Benchmarks get their own line from the operator. A session never raises its own cap: it asks.
 2. **A paid call with no cost.log row is a stop.** Each delivery writes `tag, model, cost, task id` to the film's own `cost.log` (`filmkit.gen.media` does this
    after delivery and skips the row when the cost is unknown). If a call comes back without a billed cost, stop and find the task before the next call. Don't copy a
    `cost.log` into worktrees. Before you report a film done, add its log up and compare it with the usage API per model and day for the days it ran
    (`GET /v1/usage?start=..&end=..&group_by=model,date`, 31 days at most). The API is account-wide, so other sessions' calls show up: report the gap against your logged total, don't force it
-   to zero; a gap over 5% of that total goes in the report. APIMart's dashboard keeps about a day of per-call rows and about 7 days of task records (12-05), so write your own log when you spend.
+   to zero; a gap over 5% of that total goes in the report. APIMart's dashboard keeps only about a day of per-call rows and about 7 days of task records, so write your own log when you spend.
 3. **Cheapest model that passed, price checked first.** Stills are `gpt-image-2` ($0.0085). A pricier still model (`wan2.7-image-pro` $0.054; `gpt-image-2.6-flare`, listed at $0.0265 and billed about $0.105 on 12-05)
    or clip model (`veo3.1-quality` $1.00, `seedance-2.5` at 720p $1.74 for 8 s) needs a line in the plan saying what the default failed at. Clips come from `media clip`
-   or Flow plan credits (above). Before a clip batch, make one probe call and read its billed cost; if it is above the price table, stop the batch, fix `models.json`, and tell the operator
+   or Flow plan credits (above). Before a clip batch, make one probe call and read its billed cost; if it is above the matching row of `models.json` or the resolution/duration rates in `recipes/media-route.md`, stop the batch, fix the table, and tell the operator
    (`veo3.1-fast` went from $0.14 to $0.60 a clip on 11-26 and the table was stale for a day). Try a better look prompt before a dearer model.
