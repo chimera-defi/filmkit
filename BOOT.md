@@ -12,6 +12,8 @@ Load in this order:
    v2: graded by source, not yet measured.
 4. `skills/cinematic-grammar/SKILL.md` before you plan shots; `skills/code-animation/SKILL.md` before you build motion.
 5. `docs/DIRECTOR_BRIEF.md` for budgets and the finish line, and `docs/LESSONS.md` for mistakes already paid for.
+6. Before a new page, mock or film, read the host's inspirations index (`HOST.md` names it) and take one idea if it
+   improves the work. Film and page images come from Flow or ChatGPT images, never code-drawn placeholders.
 
 ## Taste (what people like in these films)
 - **Catchy by default.** A stranger on a phone, sound off, decides in the first 3 s. Open on the strongest frame with a
