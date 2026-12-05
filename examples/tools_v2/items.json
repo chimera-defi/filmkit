@@ -1,0 +1,642 @@
+{
+ "bpm": 150,
+ "items": [
+  {
+   "stage": "hook",
+   "id": "filmkit",
+   "label": "FILMKIT",
+   "sub": "",
+   "glyph": "filmkit",
+   "finish": "glossy",
+   "color": "orange",
+   "big": 1.5
+  },
+  {
+   "stage": "hook",
+   "id": "n16",
+   "label": "16",
+   "sub": "tools",
+   "glyph": "",
+   "finish": "anime",
+   "color": "mustard",
+   "big": 1.1
+  },
+  {
+   "stage": "hook",
+   "id": "n12",
+   "label": "12",
+   "sub": "new",
+   "glyph": "",
+   "finish": "holo",
+   "color": "ink",
+   "big": 1.1
+  },
+  {
+   "stage": "hook",
+   "id": "n29",
+   "label": "29",
+   "sub": "looks",
+   "glyph": "",
+   "finish": "flat",
+   "color": "coral",
+   "big": 1.1
+  },
+  {
+   "stage": "tools",
+   "id": "hyperframes",
+   "label": "HyperFrames",
+   "sub": "",
+   "glyph": "hyperframes",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "tools",
+   "id": "remotion",
+   "label": "Remotion",
+   "sub": "",
+   "glyph": "remotion",
+   "finish": "glossy",
+   "color": "cobalt"
+  },
+  {
+   "stage": "tools",
+   "id": "blender",
+   "label": "Blender MCP",
+   "sub": "",
+   "glyph": "blender",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "tools",
+   "id": "threejs",
+   "label": "three.js",
+   "sub": "",
+   "glyph": "threejs",
+   "finish": "flat",
+   "color": "bone"
+  },
+  {
+   "stage": "tools",
+   "id": "lottie",
+   "label": "Lottie",
+   "sub": "",
+   "glyph": "lottie",
+   "finish": "anime",
+   "color": "brass"
+  },
+  {
+   "stage": "tools",
+   "id": "rembg",
+   "label": "rembg",
+   "sub": "",
+   "glyph": "rembg",
+   "finish": "linocut",
+   "color": "chalk"
+  },
+  {
+   "stage": "tools",
+   "id": "realesrgan",
+   "label": "Real-ESRGAN",
+   "sub": "",
+   "glyph": "realesrgan",
+   "finish": "flat",
+   "color": "forest"
+  },
+  {
+   "stage": "tools",
+   "id": "effectcraft",
+   "label": "EffectCraft",
+   "sub": "",
+   "glyph": "effectcraft",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "tools",
+   "id": "mengto",
+   "label": "MengTo Skills",
+   "sub": "",
+   "glyph": "mengto",
+   "finish": "glossy",
+   "color": "forest"
+  },
+  {
+   "stage": "tools",
+   "id": "unslop",
+   "label": "unslop",
+   "sub": "",
+   "glyph": "unslop",
+   "finish": "anime",
+   "color": "coral"
+  },
+  {
+   "stage": "tools",
+   "id": "comfyui",
+   "label": "ComfyUI",
+   "sub": "",
+   "glyph": "comfyui",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "tools",
+   "id": "remotionskills",
+   "label": "Remotion Skills",
+   "sub": "",
+   "glyph": "remotionskills",
+   "finish": "flat",
+   "color": "mustard"
+  },
+  {
+   "stage": "tools",
+   "id": "impeccable",
+   "label": "Impeccable",
+   "sub": "",
+   "glyph": "impeccable",
+   "finish": "glossy",
+   "color": "oxblood"
+  },
+  {
+   "stage": "tools",
+   "id": "taste",
+   "label": "Taste Skill",
+   "sub": "",
+   "glyph": "taste",
+   "finish": "anime",
+   "color": "orange"
+  },
+  {
+   "stage": "tools",
+   "id": "hallmark",
+   "label": "Hallmark",
+   "sub": "",
+   "glyph": "hallmark",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "tools",
+   "id": "ffmpeg",
+   "label": "FFmpeg",
+   "sub": "",
+   "glyph": "ffmpeg",
+   "finish": "glossy",
+   "color": "cobalt"
+  },
+  {
+   "stage": "new",
+   "id": "mstill",
+   "label": "media still",
+   "sub": "$0.0085 a picture",
+   "glyph": "mstill",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "new",
+   "id": "mclip",
+   "label": "media clip",
+   "sub": "$0.019 a second",
+   "glyph": "mclip",
+   "finish": "anime",
+   "color": "coral"
+  },
+  {
+   "stage": "new",
+   "id": "mmusic",
+   "label": "media music",
+   "sub": "$0.06 a track",
+   "glyph": "mmusic",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "new",
+   "id": "flowdrop",
+   "label": "FlowDrop",
+   "sub": "Flow files to the host",
+   "glyph": "flowdrop",
+   "finish": "flat",
+   "color": "cobalt"
+  },
+  {
+   "stage": "new",
+   "id": "cheapfirst",
+   "label": "Cheap first",
+   "sub": "code, still, then clip",
+   "glyph": "cheapfirst",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "new",
+   "id": "budget",
+   "label": "Budget gate",
+   "sub": "stops at the cap",
+   "glyph": "budget",
+   "finish": "glossy",
+   "color": "oxblood"
+  },
+  {
+   "stage": "new",
+   "id": "cache",
+   "label": "Call cache",
+   "sub": "never pay twice",
+   "glyph": "cache",
+   "finish": "flat",
+   "color": "forest"
+  },
+  {
+   "stage": "new",
+   "id": "paper",
+   "label": "Paper theatre",
+   "sub": "cut-paper style",
+   "glyph": "paper",
+   "finish": "linocut",
+   "color": "chalk"
+  },
+  {
+   "stage": "new",
+   "id": "glsl",
+   "label": "GLSL studies",
+   "sub": "shaders in the cut",
+   "glyph": "glsl",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "new",
+   "id": "loop",
+   "label": "Review loop",
+   "sub": "gated, one redo",
+   "glyph": "loop",
+   "finish": "anime",
+   "color": "mustard"
+  },
+  {
+   "stage": "new",
+   "id": "ingredients",
+   "label": "Ingredients",
+   "sub": "one character, every clip",
+   "glyph": "ingredients",
+   "finish": "glossy",
+   "color": "brass"
+  },
+  {
+   "stage": "new",
+   "id": "providers",
+   "label": "Any provider",
+   "sub": "plug in your API",
+   "glyph": "providers",
+   "finish": "flat",
+   "color": "orange"
+  },
+  {
+   "stage": "looks",
+   "id": "photoreal",
+   "label": "Photoreal ceramic",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/01_photoreal.png",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "looks",
+   "id": "claymation",
+   "label": "Melting claymation",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/02_claymation.png",
+   "finish": "anime",
+   "color": "bone"
+  },
+  {
+   "stage": "looks",
+   "id": "vhs",
+   "label": "Glitch VHS",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/03_vhs.png",
+   "finish": "holo",
+   "color": "mustard"
+  },
+  {
+   "stage": "looks",
+   "id": "bodyhorror",
+   "label": "Body horror mutation",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/04_bodyhorror.png",
+   "finish": "flat",
+   "color": "coral"
+  },
+  {
+   "stage": "looks",
+   "id": "vaporwave",
+   "label": "Vaporwave neon",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/05_vaporwave.png",
+   "finish": "holo",
+   "color": "forest"
+  },
+  {
+   "stage": "looks",
+   "id": "deepfried",
+   "label": "Deepfried meme",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/06_deepfried.png",
+   "finish": "glossy",
+   "color": "brass"
+  },
+  {
+   "stage": "looks",
+   "id": "cosmic",
+   "label": "Cosmic void",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/07_cosmic.png",
+   "finish": "anime",
+   "color": "chalk"
+  },
+  {
+   "stage": "looks",
+   "id": "pixel8",
+   "label": "8-bit pixel art",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/08_pixel8.png",
+   "finish": "flat",
+   "color": "cobalt"
+  },
+  {
+   "stage": "looks",
+   "id": "oilscream",
+   "label": "Oil paint scream",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/09_oilscream.png",
+   "finish": "glossy",
+   "color": "oxblood"
+  },
+  {
+   "stage": "looks",
+   "id": "anime",
+   "label": "Anime explosion",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/10_anime.png",
+   "finish": "anime",
+   "color": "ink"
+  },
+  {
+   "stage": "looks",
+   "id": "stopmotion",
+   "label": "Stop-motion nightmare",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/11_stopmotion.png",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "looks",
+   "id": "cubist",
+   "label": "Cubist fracture",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/12_cubist.png",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "looks",
+   "id": "psyswirl",
+   "label": "Psychedelic swirl",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/13_psyswirl.png",
+   "finish": "holo",
+   "color": "mustard"
+  },
+  {
+   "stage": "looks",
+   "id": "noir",
+   "label": "Noir shadow",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/14_noir.png",
+   "finish": "linocut",
+   "color": "coral"
+  },
+  {
+   "stage": "looks",
+   "id": "cyberchrome",
+   "label": "Cyberpunk chrome",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/15_cyberchrome.png",
+   "finish": "glossy",
+   "color": "forest"
+  },
+  {
+   "stage": "looks",
+   "id": "baroque",
+   "label": "Baroque excess",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/16_baroque.png",
+   "finish": "glossy",
+   "color": "brass"
+  },
+  {
+   "stage": "looks",
+   "id": "rupture",
+   "label": "Abstract rupture",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/17_rupture.png",
+   "finish": "anime",
+   "color": "chalk"
+  },
+  {
+   "stage": "looks",
+   "id": "surreal",
+   "label": "Surreal layers",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/18_surreal.png",
+   "finish": "holo",
+   "color": "cobalt"
+  },
+  {
+   "stage": "looks",
+   "id": "impressionist",
+   "label": "Impressionist blur",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/19_impressionist.png",
+   "finish": "flat",
+   "color": "oxblood"
+  },
+  {
+   "stage": "looks",
+   "id": "expressionist",
+   "label": "Expressionist howl",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/20_expressionist.png",
+   "finish": "linocut",
+   "color": "ink"
+  },
+  {
+   "stage": "looks",
+   "id": "futurist",
+   "label": "Futurist speed",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/21_futurist.png",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "looks",
+   "id": "dada",
+   "label": "Dada collage",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/22_dada.png",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "looks",
+   "id": "maximalist",
+   "label": "Maximalist overload",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/23_maximalist.png",
+   "finish": "holo",
+   "color": "mustard"
+  },
+  {
+   "stage": "looks",
+   "id": "minimalist",
+   "label": "Minimalist void",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/24_minimalist.png",
+   "finish": "flat",
+   "color": "coral"
+  },
+  {
+   "stage": "looks",
+   "id": "found",
+   "label": "Found-footage panic",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/25_found.png",
+   "finish": "linocut",
+   "color": "forest"
+  },
+  {
+   "stage": "looks",
+   "id": "mecha",
+   "label": "Mecha transformation",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/26_mecha.png",
+   "finish": "glossy",
+   "color": "brass"
+  },
+  {
+   "stage": "looks",
+   "id": "holo",
+   "label": "Holographic glitch",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/27_holo.png",
+   "finish": "holo",
+   "color": "chalk"
+  },
+  {
+   "stage": "looks",
+   "id": "pixeldoom",
+   "label": "Pixel doom",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/28_pixeldoom.png",
+   "finish": "flat",
+   "color": "cobalt"
+  },
+  {
+   "stage": "looks",
+   "id": "terror",
+   "label": "Pure existential terror",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/29_terror.png",
+   "finish": "flat",
+   "color": "oxblood"
+  },
+  {
+   "stage": "finish",
+   "id": "f_anime",
+   "label": "Anime cel",
+   "sub": "sticker style",
+   "glyph": "mug",
+   "art": "assets/mugs/10_anime.png",
+   "finish": "anime",
+   "color": "mustard",
+   "big": 1.3
+  },
+  {
+   "stage": "finish",
+   "id": "f_glossy",
+   "label": "Glossy",
+   "sub": "sticker style",
+   "glyph": "mug",
+   "art": "assets/mugs/15_cyberchrome.png",
+   "finish": "glossy",
+   "color": "orange",
+   "big": 1.3
+  },
+  {
+   "stage": "finish",
+   "id": "f_holo",
+   "label": "Holographic",
+   "sub": "sticker style",
+   "glyph": "mug",
+   "art": "assets/mugs/27_holo.png",
+   "finish": "holo",
+   "color": "ink",
+   "big": 1.3
+  },
+  {
+   "stage": "finish",
+   "id": "f_flat",
+   "label": "Flat die-cut",
+   "sub": "sticker style",
+   "glyph": "mug",
+   "art": "assets/mugs/24_minimalist.png",
+   "finish": "flat",
+   "color": "coral",
+   "big": 1.3
+  },
+  {
+   "stage": "finish",
+   "id": "f_linocut",
+   "label": "Linocut",
+   "sub": "sticker style",
+   "glyph": "mug",
+   "art": "assets/mugs/20_expressionist.png",
+   "finish": "linocut",
+   "color": "bone",
+   "big": 1.3
+  }
+ ]
+}
