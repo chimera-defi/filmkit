@@ -18,3 +18,8 @@ test('a short film never gets a card longer than 40% of it', () => {
   window.FK.TL.duration = 2; let r = rec(); window.FK.endcard(r.g, 1.0, { seconds: 3.5 }); assert.deepEqual(r.t, []);
   r = rec(); window.FK.endcard(r.g, 1.9, { seconds: 3.5 }); assert.ok(r.t.length > 0); window.FK.TL.duration = 10;
 });
+test('a long credit list shrinks to stay inside the frame', () => {
+  window.FK.W = 1080; window.FK.H = 1920; const ys = []; const r = rec(); r.g.fillText = (s, x, y) => ys.push(y);
+  window.FK.endcard(r.g, 9.9, { seconds: 4, lines: Array(6).fill('Style frames from our earlier films: GPT-6.2 Astra, GPT Image 2, Kling, Seedance, MiniMax Hailuo') });
+  assert.ok(Math.max(...ys) < 1920 * 0.95); window.FK.W = 1920; window.FK.H = 1080;
+});
