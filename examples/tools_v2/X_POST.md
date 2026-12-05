@@ -1,9 +1,9 @@
 # X post draft (final; x-reach-v2-1206 queues it in X's scheduler, nobody posts it by hand)
 
-Attach `out/tools_v2.mp4` (16:9) or `out/tools_v2_9x16.mp4` (phone) to post 1. Posts 2 to 5 are replies. Each fits 280 characters.
+Attach `out/tools_v2.mp4` (16:9) or `out/tools_v2_9x16.mp4` (phone) to post 1. Posts 2 to 6 are replies. Each fits 280 characters.
 
 **1**
-16 tools, 14 new tricks, 7 agent skills and 29 looks of one cursed mug. 53 seconds of stickers slapped on a wall, every one drawn in code.
+16 tools, 14 new tricks, 7 agent skills, 3 agents, 12 film styles and 29 looks of one cursed mug. 60 seconds of stickers slapped on a wall, cut, scored and mixed in code.
 github.com/chimera-defi/filmkit
 Chimeric Labs
 
@@ -31,3 +31,6 @@ FFmpeg: grade, grain, mix, contact sheets
 
 **5** (new)
 New in FilmKit: a still for $0.0085, a clip for $0.019 a second, music for $0.06. A budget gate, a call cache, FlowDrop, paper theatre, GLSL studies, a review loop, one character across clips, any provider, a map style, music made in code.
+
+**6** (the cast and the looks)
+The agents: Iris directs, Wren writes, Rook orchestrates. The film styles we have shipped: Ghibli, flat cartoon, painted and action anime, live shaders, photoreal, sci-fi trailer, match cut, clay sculpt, dot lattice, engraved map, paper boat.

@@ -3,6 +3,27 @@
  "items": [
   {
    "stage": "hook",
+   "id": "h_mug",
+   "label": "Cursed mug",
+   "sub": "",
+   "glyph": "mug",
+   "art": "assets/mugs/09_oilscream.png",
+   "finish": "anime",
+   "color": "mustard",
+   "big": 1.35
+  },
+  {
+   "stage": "hook",
+   "id": "n14",
+   "label": "14",
+   "sub": "new",
+   "glyph": "",
+   "finish": "holo",
+   "color": "ink",
+   "big": 1.1
+  },
+  {
+   "stage": "hook",
    "id": "filmkit",
    "label": "FILMKIT",
    "sub": "",
@@ -19,16 +40,6 @@
    "glyph": "",
    "finish": "anime",
    "color": "mustard",
-   "big": 1.1
-  },
-  {
-   "stage": "hook",
-   "id": "n14",
-   "label": "14",
-   "sub": "new",
-   "glyph": "",
-   "finish": "holo",
-   "color": "ink",
    "big": 1.1
   },
   {
@@ -383,6 +394,153 @@
    "glyph": "matchcut",
    "finish": "flat",
    "color": "brass"
+  },
+  {
+   "stage": "personas",
+   "id": "p_iris",
+   "label": "Iris",
+   "sub": "the director",
+   "glyph": "iris",
+   "finish": "anime",
+   "color": "coral"
+  },
+  {
+   "stage": "personas",
+   "id": "p_wren",
+   "label": "Wren",
+   "sub": "the writer",
+   "glyph": "wren",
+   "finish": "glossy",
+   "color": "cobalt"
+  },
+  {
+   "stage": "personas",
+   "id": "p_rook",
+   "label": "Rook",
+   "sub": "the orchestrator",
+   "glyph": "rook",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "styles",
+   "id": "st_ghibli",
+   "label": "Ghibli",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/ghibli.jpg",
+   "finish": "glossy",
+   "color": "cobalt"
+  },
+  {
+   "stage": "styles",
+   "id": "st_flat",
+   "label": "Flat cartoon",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/flat.jpg",
+   "finish": "anime",
+   "color": "mustard"
+  },
+  {
+   "stage": "styles",
+   "id": "st_painted",
+   "label": "Painted anime",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/painted.jpg",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "styles",
+   "id": "st_action",
+   "label": "Action anime",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/action.jpg",
+   "finish": "anime",
+   "color": "coral"
+  },
+  {
+   "stage": "styles",
+   "id": "st_shader",
+   "label": "Live shaders",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/shader.jpg",
+   "finish": "glossy",
+   "color": "oxblood"
+  },
+  {
+   "stage": "styles",
+   "id": "st_photoreal",
+   "label": "Photoreal",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/photoreal.jpg",
+   "finish": "flat",
+   "color": "forest"
+  },
+  {
+   "stage": "styles",
+   "id": "st_scifi",
+   "label": "Sci-fi trailer",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/scifi.jpg",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "styles",
+   "id": "st_matchcut",
+   "label": "Match cut",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/matchcut.jpg",
+   "finish": "glossy",
+   "color": "orange"
+  },
+  {
+   "stage": "styles",
+   "id": "st_clay",
+   "label": "Clay sculpt",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/clay.jpg",
+   "finish": "flat",
+   "color": "brass"
+  },
+  {
+   "stage": "styles",
+   "id": "st_dots",
+   "label": "Dot lattice",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/dots.jpg",
+   "finish": "holo",
+   "color": "ink"
+  },
+  {
+   "stage": "styles",
+   "id": "st_vox",
+   "label": "Engraved map",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/vox.jpg",
+   "finish": "linocut",
+   "color": "bone"
+  },
+  {
+   "stage": "styles",
+   "id": "st_paper",
+   "label": "Paper boat",
+   "sub": "",
+   "glyph": "",
+   "swatch": "assets/styles/paper.jpg",
+   "finish": "anime",
+   "color": "mustard"
   },
   {
    "stage": "looks",
