@@ -1,6 +1,7 @@
 # Credits: The Lantern Thief
 
-- Story, direction, code: Claude. Images: gpt-image-2. Video: Kling v3. Music: made in code (`filmkit.cut.music`).
+- Story and code: Claude Sonnet 5.5. Direction: Iris. Images: gpt-image-2. Video: Kling v3. Music: Flow Music (Lyria).
+- Original characters. Not affiliated with any studio or show.
 - Shaders: shader-skills by gokayfem (MIT). Dot lattice: ascii-art by 0xSero (MIT).
 - Clay lantern: image-to-sculpt by gokayfem (MIT), renderer only; the mesh is baked here (`sculpt/make_case.py`).
 - Match cut: the match-cut skill (`skills/match-cut`). Opening images, all public domain:
