@@ -47,6 +47,7 @@ Load in this order:
   delegate that built something you kept.
 - Don't put an unchecked "nobody has reviewed this" claim on a page; say in the report what was checked, and only if you know.
 - Don't add things nobody asked for. Ask yourself whether a viewer would miss it.
+- Make it cheaper and keep the quality: route each shot down the ladder in `recipes/cheap-first.md` (code, Three.js, a still with camera, then a clip) and report what a film cost against its budget line.
 - Use the cheapest builder that works (your host's delegation rules, if it has any). You plan, brief, check frames and decide.
 - Report the finished film in a few short lines: what it is, where it is, its length.
 
@@ -79,7 +80,7 @@ Load in this order:
 These apply after the code-first choice above. Each says what to do and what makes you stop.
 1. **A budget line before the first paid call.** The film's brief (or the operator) gives both the dollars and the call count; if either is missing, ask before spending. Write the line in the film
    folder (`BUDGET`: dollars and calls for stills, clips, music), read `remain_balance` once (`GET /v1/user/balance`; the dashboard shows credits, 10 to the dollar), and
-   **stop when the next call would overrun either number**. Benchmarks get their own line from the operator. A session never raises its own cap: it asks.
+   **stop when the next call would overrun either number** (`media` refuses without a `BUDGET` file and over it; the same call twice returns `CACHED`). Benchmarks get their own line from the operator. A session never raises its own cap: it asks.
 2. **A paid call with no cost.log row is a stop.** Each delivery writes `tag, model, cost, task id` to the film's own `cost.log` (`filmkit.gen.media` does this
    after delivery and skips the row when the cost is unknown). If a call comes back without a billed cost, stop and find the task before the next call. Don't copy a
    `cost.log` into worktrees. Before you report a film done, add its log up and compare it with the usage API per model and day for the days it ran
@@ -89,3 +90,7 @@ These apply after the code-first choice above. Each says what to do and what mak
    or clip model (`veo3.1-quality` $1.00, `seedance-2.5` at 720p $1.74 for 8 s) needs a line in the plan saying what the default failed at. Clips come from `media clip`
    or Flow plan credits (above). Before a clip batch, make one probe call and read its billed cost; if it is above the matching row of `models.json` or the resolution/duration rates in `recipes/media-route.md`, stop the batch, fix the table, and tell the operator
    (`veo3.1-fast` went from $0.14 to $0.60 a clip on 11-26 and the table was stale for a day). Try a better look prompt before a dearer model.
+4. **Fail on the cheap rung.** Animatic from stills before any clip; the first call of a new prompt, model or shot type is one call you read before the batch; a batch stops at its first miss of
+   the same kind (change the route or prompt, not the seed); finalists get 2 seeds at most. A model swap gets the same one-shot test as the old model, with both lines in the plan.
+5. **Code before clips.** Rigid things, text, maps, charts, light, particles and camera moves are code (canvas, HyperFrames with Three.js, `filmkit.paint`) at $0; a clip is for what deforms (faces, hands, cloth, water, fire, animals),
+   tested at 360p first where the route has it. A shot moves to a cheaper route only if it passes the same frame check; cheaper and worse is not a saving. Table and cache: `recipes/cheap-first.md`.

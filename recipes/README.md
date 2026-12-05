@@ -13,6 +13,7 @@ problem, see [../INDEX.md](../INDEX.md).
 | [google-flow.md](google-flow.md) | video clips from plan credits in Google Flow: text, frames or a character sheet (Ingredients) | about $0.25 a clip in plan credits |
 | [video-model-film.md](video-model-film.md) | realistic footage, or the same character across many clips, cut and checked in code | $0.15-0.60 a clip |
 | [port-old-film.md](port-old-film.md) | a film on its own engine moves onto the kit, proven unchanged first | $0 |
+| [cheap-first.md](cheap-first.md) | before any paid call: code or Three.js first, a 360p test before 720p, stop at the first repeat miss, a cache and a budget gate | $0 (rules only) |
 | [shot-tiers.md](shot-tiers.md) | a short brief must become a cheap film that does not read as a slideshow | $0 (rules only) |
 | [method.md](method.md) | the whole hand-built method: reference strip, defects table, keyframes first, per-shot motion, three-reviewer loop | $1.09 (reference film) |
 

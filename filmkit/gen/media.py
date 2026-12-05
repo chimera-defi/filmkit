@@ -3,11 +3,12 @@ python3 -m filmkit.gen.media still PROMPT --out DIR [--name N] [--size 16:9] [--
 python3 -m filmkit.gen.media clip  PROMPT --out DIR [--name N] [--seconds 3] [--res 360p] [--image F] [--model gemini-omni-1.2-flash]
 python3 -m filmkit.gen.media music PROMPT --out DIR [--name N] [--seconds 10] [--bpm 100]
 python3 -m filmkit.gen.media collect --out DIR [--inbox ~/drop-inbox] [--since 'YYYY-MM-DD HH:MM:SS'] [--n K] [--wait S]
-Every delivery appends one line to DIR/media.log:
+A paid call needs DIR/BUDGET (`dollars=6 calls=40`): over it, the call is refused before it is sent. The same call twice is not paid
+twice: it returns "CACHED" and copies the file (`--fresh` to pay again). Every delivery appends one line to DIR/media.log:
   DELIVERED <time> <kind> <model> task=<id> cost=<usd> <bytes>B sha256=<12 hex> <path>
 Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies finished files out of the FlowDrop inbox
 (the inbox is left alone). Recipe: recipes/media-route.md."""
-import argparse, hashlib, os, pathlib, re, shutil, sys, time
+import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, time
 import requests
 from .gen import load_key, Refused
 
@@ -71,29 +72,108 @@ def _log(out, kind, model, tid, cost, n, sha, dest):
         with open(out / "cost.log", "a") as f: f.write(f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
     return line
 
-def make(kind, prompt, out, name=None, model=None, **kw):
-    """Generate one still, clip or music track into out/<name>; returns the log line."""
+RATE = dict(still=0.0085, music=0.06, clip={"360p": 0.019, "720p": 0.056})   # measured 12-05 for the default models (recipes/media-route.md)
+BILLED = {"gpt-image-2.6-flare": 0.105}                                          # billed above its models.json bench price (12-05: 2 calls, $0.2093); the gate uses the larger
+MARGIN = 1.02                                                                   # billed cost runs a little over the measured rate (720p 3 s: $0.168188 vs $0.168)
+
+def _norm(kind, name, kw):
+    """The request fields that are really sent, defaults filled in; this is what makes two calls 'the same'."""
+    secs = kw.get("seconds") or (10 if kind == "music" else 3)
+    if kind == "still": return {"size": kw.get("size") or "16:9"}
+    if kind == "clip": return {"seconds": secs, "res": kw.get("res") or "360p"}
+    return {"seconds": secs, "bpm": str(kw["bpm"]) if kw.get("bpm") else "", "title": name}
+
+def _price(kind, model, p):
+    """Expected USD of one call (an estimate with a margin): measured rate for the default model, else the models.json row; None when unknown."""
+    if kind == "clip" and (p["res"] not in RATE["clip"] or p["seconds"] <= 0): raise Refused(f"clip needs res in {sorted(RATE['clip'])} and seconds > 0")
+    if model == DEFAULT[kind]:
+        return (RATE["clip"][p["res"]] * p["seconds"] if kind == "clip" else RATE[kind]) * MARGIN
+    if kind == "music": return None
+    for m in json.load(open(pathlib.Path(__file__).with_name("models.json"))).get("video" if kind == "clip" else "image", []):
+        if m["model"] == model:
+            return max(m["cost"], BILLED.get(model, 0)) * (p["seconds"] if m["unit"] == "per second" else 1) * MARGIN
+
+def _lines(f): return f.read_text().splitlines() if f.exists() else []
+
+def _budget(out, kind, model, p):
+    """Refuse before submitting when DIR/BUDGET (`dollars=6 calls=40`) is missing or unreadable, the price is unknown, a delivery has no billed
+    cost, or the call would overrun it. Dollars come from cost.log (every kit call); calls count `media` calls. One session per folder."""
+    f = out / "BUDGET"
+    if not f.exists():
+        raise Refused(f"no budget: write '{f}' as 'dollars=D calls=N' (the brief or the operator sets it; a session does not raise it)")
+    try:
+        cap = dict(kv.split("=") for kv in f.read_text().split()); dollars, ncalls = float(cap["dollars"]), int(cap["calls"])
+        rows = [float(l.split("\t")[2]) for l in _lines(out / "cost.log") if l.strip()]
+        spent = sum(rows)
+        assert all(math.isfinite(x) and x >= 0 for x in (dollars, ncalls, spent, *rows))
+    except Exception:
+        raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
+    ml = _lines(out / "media.log")
+    sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
+    done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
+    logged = set("\n".join(_lines(out / "cost.log")).replace("\t", " ").split())
+    for l in done:
+        if " cost=? " in l and re.search(r"task=(\S+)", l).group(1) not in logged:
+            raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+    est = _price(kind, model, p)
+    if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
+    settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
+    pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
+    reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
+    calls = max(len(sub), len(done)) + 1
+    if spent + reserved + est > dollars or calls > ncalls:
+        raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
+
+def _key(kind, prompt, model, p, image):
+    img = hashlib.sha256(open(image, "rb").read()).hexdigest() if image and kind == "clip" else ""
+    return hashlib.sha256(json.dumps([kind, model, prompt, p, img], sort_keys=True).encode()).hexdigest()[:16]
+
+def _sha(path):
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+
+def _cached(out, key, dest, kind, model):
+    """A line when the same call was already paid for and its file is unchanged (media.cache: key, file name, sha256); copies it to dest."""
+    for l in reversed(_lines(out / "media.cache")):
+        k, nm, sha = l.split("\t")
+        src = out / nm
+        if k == key and src.is_file() and _sha(src) == sha:
+            if dest.exists() and not os.path.samefile(src, dest):
+                if _sha(dest) != sha: raise Refused(f"{dest.name} already holds a different file; use another --name")
+            elif not dest.exists(): shutil.copyfile(src, dest)
+            return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
+
+def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
+    """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     model = model or DEFAULT[kind]
     name = name or re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
     dest = out / (name + EXT[kind])
+    p = _norm(kind, name, kw)
+    key = _key(kind, prompt, model, p, kw.get("image"))
+    if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
+    _budget(out, kind, model, p)
     if kind == "still":
-        tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": kw.get("size", "16:9"), "n": 1})
+        tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
     elif kind == "clip":
-        body = {"model": model, "prompt": prompt, "duration": kw.get("seconds", 3), "resolution": kw.get("res", "360p")}
+        body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
         if kw.get("image"):
             with open(kw["image"], "rb") as fh:
                 body["image_urls"] = [requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
                                       files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")}).json()["url"]]
         tid = _post("/v1/videos/generations", body)
     else:
-        body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": kw.get("seconds", 10)}
-        if kw.get("bpm"): body["bpm"] = str(kw["bpm"])
+        body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
+        if p["bpm"]: body["bpm"] = p["bpm"]
         tid = _post("/v1/music/generations", body)
-    url, cost = _wait(tid, kind)
+    with open(out / "media.log", "a") as f: f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # a crash after this line leaves the task id to recover
+    try: url, cost = _wait(tid, kind)
+    except RuntimeError:                              # the task failed on the vendor side (billed nothing)
+        with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
+        raise
     with requests.get(url, stream=True, timeout=300) as r:
         r.raise_for_status()
         n, sha = _save(r.iter_content(1 << 16), dest)
+    with open(out / "media.cache", "a") as f: f.write(f"{key}\t{dest.name}\t{sha}\n")
     return _log(out, kind, model, tid, cost, n, sha, dest)
 
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
@@ -124,7 +204,7 @@ def main(argv=None):
     p.add_argument("--size", default="16:9"); p.add_argument("--seconds", type=int, default=None)
     p.add_argument("--res", default="360p"); p.add_argument("--image"); p.add_argument("--bpm")
     p.add_argument("--inbox", default=INBOX); p.add_argument("--since", help="'YYYY-MM-DD HH:MM:SS' local time")
-    p.add_argument("--n", type=int, default=1); p.add_argument("--wait", type=int, default=0)
+    p.add_argument("--fresh", action="store_true", help="pay again for a call already made"); p.add_argument("--n", type=int, default=1); p.add_argument("--wait", type=int, default=0)
     a = p.parse_args(argv)
     if a.kind == "collect":
         since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
@@ -132,7 +212,8 @@ def main(argv=None):
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
     secs = a.seconds or (10 if a.kind == "music" else 3)
-    print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm))
+    try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
+    except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
     return 0
 
 if __name__ == "__main__": sys.exit(main())
