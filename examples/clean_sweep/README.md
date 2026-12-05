@@ -19,7 +19,7 @@ terminal keeps typing to itself.
   Mix -16.0 LUFS integrated, true peak -0.8 dBFS.
 - **Spend:** $8.67 on APIMart in all: v2 $6.90 in 39 calls against a $9.00 / 40-call budget, v1 $1.54, look probe $0.23.
   Per-shot table and the usage-API reconciliation: [SPEND.md](SPEND.md).
-- **Realism check:** a blind gpt-6.1-sol read of frames from the cut, scoring each 1-10 for "reads as live-action footage".
+- **Realism check ([GATE.md](GATE.md)):** a blind gpt-6.1-sol read of frames from the cut, scoring each 1-10 for "reads as live-action footage".
   Same 8 frames: v1 3.9, v2 6.6; 12 frames including 4 code-heavy shots: 6.8. The remaining tells are in the generated
   motion: robot hands fused to broom handles, loosely built joints, and a game-cinematic look on the gunbot.
   A seedance retake of the broom drop (s07) scored 7/10 on hands against kling 5/10 and is in the cut.
