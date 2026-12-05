@@ -33,9 +33,9 @@ git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/f
 *The Lantern Keeper*: 24 s, from a 9-line brief, by a fresh agent that had only this repo. 25 turns, 11 minutes,
 $0.28 of image and video generation, one render.
 
-[![The Lantern Thief v101: a 59.6 s story told in a dozen kinds of picture, from a circle-locked match cut to a live-action lake](docs/lantern_thief_v101_poster.jpg)](examples/showcase/v101/lantern_thief_v101.mp4)
+[![The Lantern Thief v101: a 57.7 s story told in a dozen kinds of picture, from a circle-locked match cut to a live-action lake](docs/lantern_thief_v101_poster.jpg)](examples/showcase/v101/lantern_thief_v101.mp4)
 
-*The Lantern Thief* ([watch the 59.6 s film](examples/showcase/v101/lantern_thief_v101.mp4), 4:5): one story, told in a dozen kinds of
+*The Lantern Thief* ([watch the 57.7 s film](examples/showcase/v101/lantern_thief_v101.mp4), 4:5): one story, told in a dozen kinds of
 picture. It opens on a match cut that keeps one circle locked while the object changes, then runs through shader, anime, 3D,
 [dot-lattice](docs/IMAGE.md), real Deep Dream and live-action takes to a calm lake, and ends on a shadow-play credit wall. It uses
 [shader-skills](docs/SHADER_SKILLS.md), the [vox-style map](docs/styles/vox-map/EXTRAS.md) and the

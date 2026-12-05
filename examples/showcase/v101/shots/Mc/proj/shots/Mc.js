@@ -65,7 +65,7 @@ FK.shot({id: 'Mc', assets: ['girl', 'fox', 'sit_girl', 'sit_fox'], draw(g, t, u,
   g.restore();
   TH.front(g, t);
   // ---- credits: cut-paper lettering, 2-3 lines at a time, centred in the upper sky (figures sit below y 950)
-  const L = window.CREDITS || [], groups = [[0, 3, 0.5, 2.7], [3, 6, 2.8, 5.0], [6, 9, 5.1, 7.3], [9, 12, 7.4, 9.95]];
+  const L = window.CREDITS || [], groups = [[0, 3, 0.4, 2.7], [3, 5, 2.8, 5.0], [5, 8, 5.1, 7.95]];
   const fs = 60, lh = 84, y0 = 262;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   groups.forEach(([a, b, t0, t1]) => {

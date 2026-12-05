@@ -1,1 +1,1 @@
-window.CREDITS=["Story, code: Claude (Anthropic)", "Video: Kling v3", "Images: gpt-image-2", "Music: Flow Music (Lyria)", "Public domain: NASA, Qajar coin", "Opening cuts: match-cut", "Map: vox-map", "ASCII dots: ascii-art", "Shaders, 3D: shader-skills, model3d", "Directed by Iris (Claude)", "Made with FilmKit", "chimericlabs.xyz"];
+window.CREDITS=["Story, code: Claude Sonnet 5.5", "Video: Kling v3", "Images: gpt-image-2", "Music: Flow Music (Lyria)", "Public domain: NASA, Qajar coin", "Directed by Iris", "Made with FilmKit", "chimericlabs.xyz/research/filmkit"];

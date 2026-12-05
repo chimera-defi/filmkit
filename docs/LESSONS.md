@@ -184,7 +184,7 @@ From a 56 s film of one mug in 29 styles ([examples/shrek_mug](../examples/shrek
 - **Brand check at the end.** A jab at a real product and an end card naming other brands came out on the operator's note: credit models and tools only.
 
 ## Fitting a long film to one minute (Lantern Thief v101, 2026-12-05)
-From [examples/showcase/v101](../examples/showcase/v101/README.md): 68.5 s cut to 59.6 s over several operator notes.
+From [examples/showcase/v101](../examples/showcase/v101/README.md): 68.5 s cut to 57.7 s over several operator notes.
 - **Read each caption against its frame yourself.** "The fox kept it dry." sat over a soaked fox and dozens of review rounds missed it.
 - **Reviewers see 2 fps stills.** They cannot judge music, sped-up pans or how a cut feels; they can catch a card shown too briefly. After two failed rounds on one beat, keep the better cut.
 - **Measure the score before cutting to it** (RMS envelope). Cut the music to the shot lengths, never stretch it, and land the swell on the planned beat; assert the span between the quiet bar and the swell in the script.
