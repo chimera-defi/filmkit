@@ -69,13 +69,16 @@ async function renderRange(page, f0, f1, outFile) {
   const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
   // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
   let pipeError; ff.stdin.on('error', e => { pipeError = e; });
+  const dead = closed.then(c => { throw new Error('ffmpeg exited ' + c); });   // only awaited while writing: an early exit must not hang a drain wait
+  dead.catch(() => {});
   try {
     for (let k = f0; k <= f1; k++) {
       const buf = b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
       if (pipeError) throw pipeError;
-      if (!ff.stdin.write(buf)) await new Promise(resolve => ff.stdin.once('drain', resolve));
+      if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
     }
-  } finally { ff.stdin.end(); }
+  } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
+  ff.stdin.end();
   const code = await closed;
   if (code !== 0) throw new Error('ffmpeg exited ' + code);
 }
