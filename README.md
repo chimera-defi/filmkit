@@ -267,8 +267,10 @@ Ideas and code we build on. Licences are from each project's repository; full no
 
 ## Working on the kit
 
+**Fast loop (12-06).** Python runs through `uv` (scripts carry their own deps: `uv run --script examples/tools_v2/make.py`), the render driver runs under `bun` (`render.sh` picks bun, else node; `FK_JS=node` forces node), and a full render is one browser with `JOBS` workers pulling 30-frame chunks, each encoded at final settings. Where it stays Node: `node --test tests/*.test.js` (`bun test` is a different runner and fails one test) and Playwright itself, which Bun only drives. Measured on 12 threads: tools_v2 `build.sh both` 988.6 s to 309.2 s; a still takes 1.6 s, an 8-frame sheet 2.5 s. Rust: no port; the cost is canvas raster inside Chrome, audio is 1.6 s.
+
 1. Build in your own `git worktree`.
-2. Run the tests: `python3 -m unittest discover -s tests` and `node --test tests/*.test.js` (offline; one renders a 3 s demo).
+2. Run the tests: `uv run --with pillow --with numpy --with requests --with pytest python -m pytest -q tests/` and `node --test tests/*.test.js` (offline; one renders a 3 s demo; Node stays here because `bun test` is a different runner and fails one test).
    CI runs both on every PR ([tests.yml](.github/workflows/tests.yml)).
 3. Land with a visible merge (`git merge --no-ff`, or a PR merged with `--merge`) and add a line to [CHANGELOG.md](CHANGELOG.md).
 

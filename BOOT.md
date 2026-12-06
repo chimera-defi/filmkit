@@ -62,6 +62,10 @@ Load in this order:
    it done.
    Second opinions and review passes go to Neon through agy (or a Codex read), not Fable, to cut burn (operator 12-06); a Fable `reviewer` only as the single final signature.
 
+## Fast loop (12-06, operator row 142)
+- `uv run --script` for python tools with inline deps, `bun filmkit/canvas/render.js ...` for stills and sheets (1.6 s a still, 2.5 s for an 8-frame sheet), `bash filmkit/canvas/render.sh DIR out.mp4 $(nproc) 1 [--x264 "..."] [--grade vf]` for a film. Try many variants as stills and sheets before any model spend.
+- tools_v2 `./build.sh both`: 988.6 s to 309.2 s (render + final encode fused, balanced worker pool, preset medium, audio once). Node stays for `node --test` and as the Playwright host fallback. No Rust: the profile is Chrome raster.
+
 ## Getting pictures, clips and music onto the host (12-05; `recipes/media-route.md`)
 - **Code first, no browser:** `python3 -m filmkit.gen.media still|clip|music PROMPT --out DIR` (APIMart key `~/secrets/apimart_api_key`).
   Measured 12-05: still $0.0085, clip $0.019 a second at 360p and $0.056 a second at 720p (3 s = $0.057 / $0.168; 8 s at 720p is about $0.45, estimated),

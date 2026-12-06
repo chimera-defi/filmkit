@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-const path = require('path'), fs = require('fs'), http = require('http'), cp = require('child_process');
+const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process');
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
   const nx = process.argv[i + 1], k = process.argv[i].slice(2);
@@ -59,22 +59,77 @@ const server = () => http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-  '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '16', '-preset', 'fast',
+  '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' + (A.grade ? ',' + A.grade : ''),
+  '-c:v', 'libx264', ...(A.x264 || '-crf 16 -preset fast').split(/ +/).filter(Boolean),
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-r', String(fps)];
+const b64 = d => Buffer.from(d.split(',')[1], 'base64');
+async function renderRange(page, f0, f1, outFile) {
+  await page.evaluate(([a, b]) => FK.load(a, b), [f0 / fps, f1 / fps]);
+  const ff = cp.spawn('ffmpeg', [...FFMPEG, outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
+  // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
+  let pipeError; ff.stdin.on('error', e => { pipeError = e; });
+  const dead = closed.then(c => { throw new Error('ffmpeg exited ' + c); });   // only awaited while writing: an early exit must not hang a drain wait
+  dead.catch(() => {});
+  try {
+    for (let k = f0; k <= f1; k++) {
+      const buf = b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
+      if (pipeError) throw pipeError;
+      if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
+    }
+  } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
+  ff.stdin.end();
+  const code = await closed;
+  if (code !== 0) throw new Error('ffmpeg exited ' + code);
+}
 (async () => {
-  // render.sh runs --prep once before its parallel chunks, so a chunk (--out) never rewrites the cache others read
-  if (A.prep || !A.out || !fs.existsSync(DIR + '/.fk_cache/clips.json')) prep();
+  const jobs = +(A.jobs || 1), chunk = +(A.chunk || 30);
+  if (!Number.isInteger(jobs) || jobs < 1 || !Number.isInteger(chunk) || chunk < 1) throw new Error('jobs and chunk must be positive integers');
+  const pool = A.out && jobs > 1 && A.from === undefined && A.to === undefined;
+  if (A.prep || pool || !A.out || !fs.existsSync(DIR + '/.fk_cache/clips.json')) prep();
   if (A.prep) return;
   const { chromium } = require(process.env.PW || 'playwright'), srv = server();
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const chrome = process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
   const browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox', '--disable-gpu'] });
-  const page = await browser.newPage(), b64 = d => Buffer.from(d.split(',')[1], 'base64');
-  page.on('console', m => m.type() === 'error' && console.error('[page]', m.text()));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/filmkit/canvas/page.html`);
-  await page.evaluate(([s, k, shot]) => { FK.lock = k; return FK.init({ scale: s, shot }); },
-    [scale, !!A.lock, A.shot === true ? undefined : A.shot]);
+  async function initPage(page) {
+    page.on('console', m => m.type() === 'error' && console.error('[page]', m.text()));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/filmkit/canvas/page.html`);
+    await page.evaluate(([s, k, shot]) => { FK.lock = k; return FK.init({ scale: s, shot }); },
+      [scale, !!A.lock, A.shot === true ? undefined : A.shot]);
+  }
   try {
+    if (pool) {
+      const start = process.hrtime(), total = ~~(TL.duration * fps + 0.5), tmp = fs.mkdtempSync(os.tmpdir() + '/fkr-');
+      try {
+        const chunks = [];
+        for (let f = 0; f < total; f += chunk) chunks.push([f, Math.min(f + chunk - 1, total - 1)]);
+        let next = 0, failed = false;
+        const results = await Promise.allSettled(Array.from({ length: jobs }, async () => {
+          const context = await browser.newContext();
+          try {
+            const page = await context.newPage(); await initPage(page);
+            while (!failed) {
+              const i = next++; if (i >= chunks.length) break;
+              await renderRange(page, ...chunks[i], `${tmp}/c${String(i).padStart(5, '0')}.mp4`);
+            }
+          } catch (e) { failed = true; throw e; } finally { await context.close(); }
+        }));
+        const failure = results.find(r => r.status === 'rejected');
+        if (failure) throw failure.reason;
+        const list = tmp + '/list';
+        fs.writeFileSync(list, chunks.map((_, i) => `file '${tmp}/c${String(i).padStart(5, '0')}.mp4'`).join('\n') + '\n');
+        cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', A.out], { stdio: 'inherit' });
+        const n = cp.execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries',
+          'stream=nb_read_packets', '-of', 'csv=p=0', A.out], { encoding: 'utf8' }).trim().replace(/,$/, '');
+        if (n !== String(total)) throw new Error(`FRAME COUNT MISMATCH: expected ${total}, got ${n}`);
+        console.log(`ok: ${n} frames, as expected`);
+        const [s, ns] = process.hrtime(start), seconds = s + ns / 1e9;
+        console.error(`${seconds.toFixed(1)} seconds, ${(total / seconds).toFixed(1)} frames/s`);
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+      return;
+    }
+    const page = await browser.newPage(); await initPage(page);
     if (A.still) {
       const T = +(A.t || 0); await page.evaluate(T => FK.load(T, T), T);
       fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [T * fps, q])));
@@ -86,14 +141,7 @@ const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', St
       fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
       const f0 = +(A.from || 0), f1 = Math.min(+(A.to ?? 1e9), ~~(TL.duration * fps + 0.5) - 1), t0 = process.hrtime();
-      await page.evaluate(([a, b]) => FK.load(a, b), [f0 / fps, f1 / fps]);
-      const ff = cp.spawn('ffmpeg', [...FFMPEG, A.out], { stdio: ['pipe', 'inherit', 'inherit'] });
-      for (let k = f0; k <= f1; k++) {
-        const buf = b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
-        if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
-      }
-      const code = await new Promise(r => { ff.on('close', r); ff.stdin.end(); });
-      if (code !== 0) throw new Error('ffmpeg exited ' + code);
+      await renderRange(page, f0, f1, A.out);
       const [s, ns] = process.hrtime(t0);
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);
     } else throw new Error('need --still, --sheet, --out or --prep');

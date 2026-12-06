@@ -90,7 +90,7 @@ A small complete film that is 100 % code and switches its layers on one by one: 
 
 | problem | use |
 |---|---|
-| render in parallel chunks; stills and contact sheets | `filmkit/canvas/render.sh DIR out.mp4 [jobs] [scale]`; `node filmkit/canvas/render.js --still/--sheet` |
+| render in parallel chunks; stills and contact sheets | `filmkit/canvas/render.sh DIR out.mp4 [jobs] [scale]` (worker pool); `bun filmkit/canvas/render.js --still/--sheet` |
 | a still or sheet with the camera held still (breathing evidence); one shot alone | `render.js ... --lock`; `--shot ID` |
 | cue-locked sound effects, wind and river beds | `python3 -m filmkit.cut.audio timeline.json events.json out.wav` |
 | film look (bloom, grain, vignette, grade) and audio mux | `filmkit/cut/finish.sh in.mp4 track.wav out.mp4` (`""` for no track); before and after side by side: `python3 -m filmkit.review.strip demo.mp4 final.mp4 compare.jpg` |

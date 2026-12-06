@@ -74,7 +74,7 @@ is pushed:
 1. **Ratchet.** Name the last version he approved or praised (tools_v2: v1, `e9e48fc`, the 12-05 cut; its mp4 is in the
    demo site history) and keep its liked traits unless he asks to change one. Write the list in the report: every change
    against that version, and the operator's words that asked for it. A change he did not ask for is reverted.
-2. **Same-frame sheet.** `python3 bin/ratchet_sheet.py OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for frames 0-3 s
+2. **Same-frame sheet.** `uv run --with pillow bin/ratchet_sheet.py OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for frames 0-3 s
    (the default) and each section change, in both ratios; old on the left, new on the right.
 3. **Quorum.** Two reviewers who are not me, Neon through agy and a Codex read (a Fable `reviewer` only as the single final signature while its weekly quota is tight), each get the operator's verbatim notes and
    the old/new sheets, and answer one question: "anything he would call worse?" Both must pass before the push. One that

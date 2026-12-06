@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# dependencies = ["numpy"]
+# ///
 """Sound for the tools film. Usage: make.py schedule.json out.wav  (numpy + wave only, seeded)."""
 import json, sys, wave
 import numpy as np
