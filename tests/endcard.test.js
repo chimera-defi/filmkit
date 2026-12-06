@@ -7,7 +7,7 @@ const rec = () => { const t = [], g = { font: '', measureText(s) { return { widt
 test('nothing before the last o.seconds', () => { const { g, t } = rec(); window.FK.endcard(g, 5, { seconds: 4 }); assert.deepEqual(t, []); });
 test('card: title, credit lines, repo and org; no disclaimer', () => {
   const { g, t } = rec(); window.FK.endcard(g, 9.5, { seconds: 4, lines: ['Film: Claude Sonnet 5.5', 'Art: GPT Image 2'] });
-  assert.deepEqual(t, ['FilmKit', 'Film: Claude Sonnet 5.5', 'Art: GPT Image 2', 'github.com/chimera-defi/filmkit', 'Chimeric Labs', 'chimericlabs.xyz']);
+  assert.deepEqual(t, ['FilmKit', 'Film: Claude Sonnet 5.5', 'Art: GPT Image 2', 'Chimeric Labs', 'chimericlabs.xyz', 'github.com/chimera-defi/filmkit']);
   assert.ok(t.includes('chimericlabs.xyz'));   // every film's end card shows the site, by default
   assert.ok(!t.join(' ').toLowerCase().includes('affiliated'));
 });

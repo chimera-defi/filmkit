@@ -28,7 +28,7 @@ if SRC:
 GAP = {'tools': (.65, .45), 'new': (.5, .32), 'skills': (.5, .32), 'personas': (1.1, .9), 'styles': (.3, .2)}   # gap after the first and the last sticker of a section
 BEAT = {'tools': .8, 'new': .7, 'skills': .8, 'personas': .8, 'styles': .7}   # an extra beat between one section and the next
 def times():
-    ts = {'hook': [-0.6, 0.3, 0.6, 0.9, 1.2]}   # FILMKIT is already down at frame 0
+    ts = {'hook': [-1.0, 0.3, 0.6, 0.9, 1.2]}   # FILMKIT is already down at frame 0
     nxt = 1.8
     for st in ('tools', 'new', 'skills', 'personas', 'styles'):
         n = sum(1 for i in IT if i['stage'] == st); g0, g1 = GAP[st]; ts[st] = []; x = nxt
