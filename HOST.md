@@ -18,6 +18,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
   good". The next one should beat it: a stronger first 3 s and brighter middle sections.
 - **One continuous story beats a montage.** Style changes happen mid-action on a shared frame, the same characters hold
   across every style, and an object set up early pays off at the end (setup and payoff, cause and effect).
+- **Looks are a library.** "Remember every look we made and reuse them" (12-06): `docs/LOOKS.md` names each one with its palette, texture, light, code recipe (`filmkit/looks_fx.py`) or model clause, and example frames. Pick from it before inventing a look; add a new look there the same turn it is made.
 - **Code first.** Music and much of the picture made in code are good enough, and more flexible and accurate than
   generated video. Pay for generation only where code can't do it (faces, hair, cloth, real places).
 - **Films build on each other.** A sequel keeps the earlier parts' best lines and traits, and its turn lands on the

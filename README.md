@@ -221,6 +221,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 | [docs/DESIGN.md](docs/DESIGN.md) | modules, pipeline, model routing and costs |
 | [docs/CHROME.md](docs/CHROME.md) | your signed-in Chrome as a route: connect, rules, cleanup |
 | [docs/LESSONS.md](docs/LESSONS.md) | what each film and each outside source taught the kit |
+| [docs/LOOKS.md](docs/LOOKS.md) | the look library: 29 mug looks, print looks, sticker finishes and film styles, each reusable on any subject (`filmkit/looks_fx.py`) |
 | [docs/SCORES.md](docs/SCORES.md) | blind gate scores, kit versions against a hand-built reference |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
 | [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |

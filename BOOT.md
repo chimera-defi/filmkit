@@ -14,6 +14,7 @@ Load in this order:
 5. `docs/DIRECTOR_BRIEF.md` for budgets and the finish line, and `docs/LESSONS.md` for mistakes already paid for.
 6. Before a new page, mock or film, read the host's inspirations index (`HOST.md` names it) and take one idea if it
    improves the work. Film and page images come from Flow or ChatGPT images, never code-drawn placeholders.
+7. Choosing how a picture should look: `docs/LOOKS.md`, the look library (the 29 mug looks, print looks, sticker finishes, film styles, each with a code recipe in `filmkit/looks_fx.py` or a model clause). Try the code look first, at no cost (operator 12-06).
 
 ## Taste (what people like in these films)
 - **Catchy by default.** A stranger on a phone, sound off, decides in the first 3 s. Open on the strongest frame with a
