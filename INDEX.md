@@ -107,4 +107,4 @@ A small complete film that is 100 % code and switches its layers on one by one: 
 | is this cut better than the last ones, judged blind | `python3 -m filmkit.review.blind SPEC --out DIR --reviewers a,b,c` (shuffled labels per judge, `KEY.json` kept apart); run the pop scan with an older cut as a control |
 | did a port or a kit change move any pixel | `python3 -m filmkit.review.same A B --times 1,2 [--map new:old] [--tol 2]` |
 
-What changed and when: [CHANGELOG.md](CHANGELOG.md). What each film taught the kit: [docs/LESSONS.md](docs/LESSONS.md).
+A look for any subject (palette, texture, light; code recipe or model clause): [docs/LOOKS.md](docs/LOOKS.md). What changed and when: [CHANGELOG.md](CHANGELOG.md). What each film taught the kit: [docs/LESSONS.md](docs/LESSONS.md).
