@@ -33,4 +33,4 @@ FFmpeg: grade, grain, mix, contact sheets
 New in FilmKit: a still for $0.0085, a clip for $0.019 a second, music for $0.06. A budget gate, a call cache, FlowDrop, paper theatre, GLSL studies, a review loop, one character across clips, any provider, a map style, music made in code.
 
 **6** (the cast and the looks)
-The agents: Iris directs, Wren writes, Rook orchestrates. The film styles we have shipped: Ghibli, flat cartoon, painted and action anime, live shaders, photoreal, sci-fi trailer, match cut, clay sculpt, dot lattice, engraved map, paper boat.
+The agents: Iris directs, Wren writes, Rook orchestrates. The film styles we have shipped: Ghibli, flat cartoon, painted and action anime, live shaders, photoreal, sci-fi trailer, shape cuts, clay sculpt, dot lattice, engraved map, paper boat.
