@@ -3,7 +3,7 @@
 Attach `out/tools_v2.mp4` (16:9) or `out/tools_v2_9x16.mp4` (phone) to post 1. Posts 2 to 6 are replies. Each fits 280 characters.
 
 **1**
-16 tools, 14 new tricks, 7 agent skills, 3 agents, 12 film styles and 29 looks of one cursed mug. 60 seconds of stickers slapped on a wall, cut, scored and mixed in code.
+16 tools, 14 new tricks, 7 agent skills, 3 agents, 12 film styles and 29 looks of one cursed mug. 33 seconds of stickers slapped on a wall, cut, scored and mixed in code.
 github.com/chimera-defi/filmkit
 Chimeric Labs
 
