@@ -53,6 +53,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | a plate with exact perspective, as parallax layers | `image paint-scene NAME OUT [--layers DIR]` ([code painting](docs/IMAGE_TOOLS.md#code-painting)) |
 | brush strokes that follow the forms | `image repaint IN OUT [--labels L.png] [--seed N]` |
 | texture and edges at 1:1 before you accept a frame | `image crop-review IN OUT`; `make` writes `review/crops.jpg` |
+| a product-reveal shot of a flat app or web UI screenshot, macro-lens look | outside tool dolly: `skills/dolly` ([notes](docs/TOOLS.md)) |
 | a rigid 3D prop on a plate's perspective, or turning | `filmkit.model3d` over sand3d, optional ([traps](docs/IMAGE_TOOLS.md#3d-props)) |
 
 ## Motion
