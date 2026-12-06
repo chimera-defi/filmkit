@@ -76,7 +76,7 @@ is pushed:
    against that version, and the operator's words that asked for it. A change he did not ask for is reverted.
 2. **Same-frame sheet.** `uv run --with pillow bin/ratchet_sheet.py OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for frames 0-3 s
    (the default) and each section change, in both ratios; old on the left, new on the right.
-3. **Quorum.** Two reviewers who are not me, Neon through agy and a Codex read (a Fable `reviewer` only as the single final signature while its weekly quota is tight), each get the operator's verbatim notes and
+3. **Quorum.** Two reviewers who are not me, a Codex read and an Opus 5.5 reviewer (Neon/agy only after the launcher says its cap reset; a Fable `reviewer` only as the single final signature while its weekly quota is tight), each get the operator's verbatim notes and
    the old/new sheets, and answer one question: "anything he would call worse?" Both must pass before the push. One that
    cannot be reached is named in the report and an independent Claude reviewer stands in.
 4. **Then the usual:** the catchy pass below, ffprobe, the push, the demo page, the bus post with the paths.

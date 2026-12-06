@@ -60,7 +60,7 @@ Load in this order:
 4. Look at every sheet yourself. A builder's "it rendered" is not "it reads".
 5. Render in full, mux, run the catchy pass (`HOST.md`); for a recut of a film the operator liked, also the ship gate in `HOST.md` (ratchet, `bin/ratchet_sheet.py` old-vs-new sheet, two-reviewer quorum). Then get an independent review of real frames before you call
    it done.
-   Second opinions and review passes go to Neon through agy (or a Codex read), not Fable, to cut burn (operator 12-06); a Fable `reviewer` only as the single final signature.
+   Second opinions and review passes go to a Codex read or an Opus 5.5 reviewer, not Fable, to cut burn (operator 12-06); Neon/agy Gemini is at cap until the launcher says it reset, so route nothing there; a Fable `reviewer` only as the single final signature. Delegate bulk reads to `haiku-scanner`, builds to Codex terra low (ladder in `~/.config/crss/staffing.md`) or `builder`.
 
 ## Fast loop (12-06, operator row 142)
 - `uv run --script` for python tools with inline deps, `bun filmkit/canvas/render.js ...` for stills and sheets (1.6 s a still, 2.5 s for an 8-frame sheet), `bash filmkit/canvas/render.sh DIR out.mp4 $(nproc) 1 [--x264 "..."] [--grade vf]` for a film. Try many variants as stills and sheets before any model spend.
