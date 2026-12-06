@@ -146,10 +146,11 @@
       g.globalCompositeOperation = 'source-atop';
       if (fin === 'holo') {
         const a = T * 70 + it.idx * 30, q = g.createLinearGradient(0, 0, W, H * .7), sh = (T * .35 + it.idx * .13) % 1;
-        for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `hsla(${(a + i * 60) % 360},95%,62%,${st.art ? .28 : .5})`);
+        for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `hsla(${(a + i * 60) % 360},95%,62%,${it.swatch ? .14 : st.art ? .28 : .5})`);
         g.fillStyle = q; g.globalAlpha = 1; g.fillRect(0, 0, W, H);
         g.globalCompositeOperation = 'lighter'; const x = (sh * 2.4 - .7) * W; const b = g.createLinearGradient(x - 90, 0, x + 90, 0);
         b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(.5, 'rgba(255,255,255,.45)'); b.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = b; g.fillRect(0, 0, W, H);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(st.base, 0, 0);   // the additive band must not spill past the sticker
       } else { // a diagonal white glint band crossing the sticker (glossy), or a short bright flash band (anime)
         const x = (ph * 1.8 - .4) * W, b = g.createLinearGradient(x - 70, 0, x + 70, 0);
         g.setTransform(1, 0, -.25, 1, W * .12, 0);

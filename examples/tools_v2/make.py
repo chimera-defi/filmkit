@@ -69,7 +69,8 @@ def layout(W, H, kind, sc):
             ox, oy = OFFSET.get(g, (0, 0)); gx = cx + ox * mw; gy = y + (rows - 1) / 2 * mh * py + oy * mh
             for k, i in enumerate(idx):
                 r, c = divmod(k, nc); c = c if r % 2 == 0 else nc - 1 - c
-                x = gx + (c - (nc - 1) / 2) * mw * px + (r % 2) * mw * 0.18; yy = y + r * mh * py
+                pg = .85 if g in ('hook', 'finish') else px   # wider spacing: the first stickers and the finish names stay whole
+                x = gx + (c - (nc - 1) / 2) * mw * pg + (r % 2) * mw * 0.18; yy = y + r * mh * py
                 x += rnd.uniform(-.14, .14) * mw * px; yy += rnd.uniform(-.2, .2) * mh * py + oy * mh
                 if k and k % 5 == 0: prev = P[idx[k - 1]]; x, yy = prev['x'] * .55 + x * .45, prev['y'] * .55 + yy * .45   # a lap-over inside the group
                 w, h = ws[i]; b = IT[i].get('big', 1)
