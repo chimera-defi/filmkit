@@ -24,13 +24,17 @@ if SRC:
         if a and a not in seen:
             seen.add(a); diecut(os.path.join(SRC, os.path.basename(a)), a)
 
-# times: the film accelerates. Independent outside tools land slowly (0.5 s, readable); our own pieces land fast; the mug looks are a burst.
-GAP = {'tools': .5, 'new': .26, 'skills': .26, 'personas': .34, 'styles': .2}
+# times: outside tools and section changes breathe; inside a section the gaps taper (the film speeds up); the mug looks are a burst.
+GAP = {'tools': (.65, .45), 'new': (.5, .32), 'skills': (.5, .32), 'personas': (1.1, .9), 'styles': (.3, .2)}   # gap after the first and the last sticker of a section
+BEAT = {'tools': .8, 'new': .7, 'skills': .8, 'personas': .8, 'styles': .7}   # an extra beat between one section and the next
 def times():
-    ts = {'hook': [-0.6, -0.3, 0.3, 0.6, 0.9, 1.2]}   # two stickers already down at frame 0
-    nxt = 1.5
+    ts = {'hook': [-0.6, 0.3, 0.6, 0.9, 1.2]}   # FILMKIT is already down at frame 0
+    nxt = 1.8
     for st in ('tools', 'new', 'skills', 'personas', 'styles'):
-        n = sum(1 for i in IT if i['stage'] == st); ts[st] = [round(nxt + GAP[st] * k, 2) for k in range(n)]; nxt = ts[st][-1] + GAP[st]
+        n = sum(1 for i in IT if i['stage'] == st); g0, g1 = GAP[st]; ts[st] = []; x = nxt
+        for k in range(n):
+            ts[st].append(round(x, 2)); x += g0 + (g1 - g0) * k / max(1, n - 1)
+        nxt = ts[st][-1] + g1 + BEAT[st]
     x = nxt; l = []
     for k in range(29):
         l.append(round(x, 2)); x += 0.18 if k < 9 else 0.12 if k < 19 else 0.09
@@ -75,12 +79,14 @@ def layout(W, H, kind, sc):
                 if k and k % 5 == 0: prev = P[idx[k - 1]]; x, yy = prev['x'] * .55 + x * .45, prev['y'] * .55 + yy * .45   # a lap-over inside the group
                 w, h = ws[i]; b = IT[i].get('big', 1)
                 P[i] = dict(IT[i], x=round(x), y=round(yy), w=round(w * sc * b), h=round(h * sc * b), rot=round(rnd.uniform(-8, 8), 1))
+            if g == 'hook':
+                for _ in range(3): rnd.random()   # the hook lost one sticker (3 draws): the rest of the wall keeps its seeded layout
             y += rows * mh * py + gap
         x_off += colw + mw * px * .9
     next(p for p in P if p['id'] == 'filmkit')['rot'] = -3
     x0 = min(p['x'] - p['w'] / 2 for p in P); x1 = max(p['x'] + p['w'] / 2 for p in P)
     y0 = min(p['y'] - p['h'] / 2 for p in P); y1 = max(p['y'] + p['h'] / 2 for p in P)
-    fit = min(W / (x1 - x0), H / (y1 - y0)) * 0.9
+    fit = min(W / (x1 - x0), H / (y1 - y0)) * (0.93 if kind == 'portrait' else 0.9)   # portrait fills the frame height: no empty band
     return dict(items=P, bbox=[x0, y0, x1, y1], fit=round(fit, 3), cx=round((x0 + x1) / 2), cy=round((y0 + y1) / 2))
 
 for name, W, H, kind, sc in [('v169', 1920, 1080, 'landscape', 1.0), ('v916', 1080, 1920, 'portrait', 0.9)]:
@@ -93,9 +99,9 @@ for name, W, H, kind, sc in [('v169', 1920, 1080, 'landscape', 1.0), ('v916', 10
     open(f'{D}/data.js', 'w').write('window.WALL = ' + open(f'{D}/schedule.json').read() + ';\n')
     json.dump({"fps": 30, "w": W, "h": H, "duration": DUR, "shots": [{"id": "wall", "start": 0, "end": DUR, "draw": "shots/wall.js", "in": {"type": "cut"}}],
                "cues": {}, "end_fade": {"start": round(DUR - 0.4, 2), "dur": 0.4},
-               "endcard": {"seconds": 4.5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
-                                       "Style frames, our earlier films: GPT-6.2 Astra, GPT Image 2, Kling, Seedance, MiniMax Hailuo",
-                                       "Shaders and clay lantern: gokayfem; dot lattice: 0xSero (MIT)"]}}, open(f'{D}/timeline.json', 'w'))
+               "endcard": {"seconds": 4.5, "lines": ["Directed by Iris: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: made in code",
+                                       "Style frames from our earlier films: GPT-6.2 Astra, Kling, Seedance, MiniMax Hailuo",
+                                       "Shaders and lantern: gokayfem; dot lattice: 0xSero (MIT)"]}}, open(f'{D}/timeline.json', 'w'))
     arts = sorted({i.get('art') or i['swatch'] for i in IT if i.get('art') or i.get('swatch')})
     json.dump({"helpers": [], "images": {a: {"file": a} for a in arts}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/glyphs.js", "lib/stickers.js"]}, open(f'{D}/manifest.json', 'w'))
     print(D, len(L['items']), 'bbox', L['bbox'], 'fit', L['fit'])

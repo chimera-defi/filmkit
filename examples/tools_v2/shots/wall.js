@@ -6,8 +6,8 @@
   const STAGE = { hook: ['Everything in FilmKit', 0], tools: ['16 tools', 16], new: ['New in FilmKit', 14], skills: ['7 skills', 7], personas: ['3 agents', 3], styles: ['12 film styles', 12], looks: ['29 looks, one mug', 29], finish: ['5 finishes', 5] };
   const FS = portrait ? W * .074 : W * .052, M = portrait ? 56 : 84;
   let ST = null, SLAB = null;
-  const zoomOf = it => ({ hook: (portrait ? .70 : 1.0) * (portrait ? [1.75, 1.75, .95, .8, .75, .75] : [1.4, 1.4, 1.0, .95, .9, .9])[Math.min(5, it.idx)], tools: 1.22, new: 1.25, skills: 1.25, personas: 1.25, styles: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
-  const tgt = (it, z) => [it.x - (portrait ? 0 : .06 * W) / z, it.y - (portrait ? .05 * H : .06 * H) / z];
+  const zoomOf = it => ({ hook: (portrait ? .70 : 1.0) * (portrait ? [1.45, 1.2, 1.0, .9, .85] : [.9, .9, .9, .88, .88])[Math.min(4, it.idx)], tools: 1.22, new: 1.25, skills: 1.25, personas: 1.25, styles: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
+  const tgt = (it, z) => [it.x - (portrait ? 0 : .06 * W) / z, it.y - (portrait ? .22 * H : .06 * H) / z];
   function cam(T) { // [cx, cy, zoom] at T: a hard snap to each new slap (ease-out over <= 0.2 s), then the pull-back
     let k = -1; for (let i = 0; i < ITEMS.length && ITEMS[i].t <= T; i++) k = i;
     const at = i => { const it = ITEMS[Math.max(0, i)], z = zoomOf(it); let [x, y] = tgt(it, z);
