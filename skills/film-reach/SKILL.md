@@ -30,10 +30,11 @@ disagrees.
 ## At the storyboard (for the director): catchy by default
 Use these for every film, not only ones headed to X: a film that holds a stranger on a phone holds everyone else too.
 The numbers are working numbers, set from one re-cut that met them (a 157 s film cut to 73.9 s), not from results.
-1. **Frame 0 is the poster.** Open on the strongest picture: a character, the conflict, a big card. Any title is
+1. **Frame 0 is the poster, and the brand or title.** For a kit or tool film, frame 0 is the title sticker, whole and bright (tools_v2, 12-06: a mug opener, not the title, was called a regression). Otherwise open on the strongest picture: a character, the conflict, a big card. Any title is
    complete at frame 0, never typing on. No black, fade, blur or empty scene. X calls the thumbnail "the first thing
    people see". [X; observed: all three map-film posts opened on a near-blank map, none passed 764 views or 1 like, n = 3]
-2. **Hook inside 3 s: motion plus a line.** Something moves by 0.5 s, and a short caption (at most 6 words, high
+2. **Section changes get a beat.** In a film made of sections (tools, features, agents), leave 0.7-0.8 s between one section and the next, and give a section the viewer has not seen before (agents) about 1 s a sticker. Speed up inside a section, not across the change.
+   Hook inside 3 s: motion plus a line. Something moves by 0.5 s, and a short caption (at most 6 words, high
    contrast, readable muted) is on screen from frame 0: the stake or the promise, not the setting. Name the thumbnail
    moment in the storyboard; a 1-2.5 s cold open on it is the easy way to do both. [code: dwell 0.05, not dwelled -0.02;
    X: text "at a glance"; the 3 s and 6 words are grok; the 0.5 s is opinion; the 1-2.5 s cold open is observed, the

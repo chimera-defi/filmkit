@@ -31,7 +31,7 @@ Load in this order:
   something must go.
 - **Sound sells hits.** A boom per impact, about 10 dB over the music, with the music ducked under it. Score sections
   follow the story's turns.
-- **End on a short line over a quiet image**, then the standard end card of 3-5 s: `"endcard"` in `timeline.json` (`filmkit new` writes it; `filmkit/helpers/endcard.js`). Fill `lines` with every model credited; the card adds the repo link and Chimeric Labs. No disclaimer line (operator 12-06).
+- **End on a short line over a quiet image**, then the standard end card of 3-5 s: `"endcard"` in `timeline.json` (`filmkit new` writes it; `filmkit/helpers/endcard.js`). Fill `lines` with every model credited; the card adds the repo link, Chimeric Labs and `chimericlabs.xyz`. No disclaimer line (operator 12-06). End-credit standard (operator 12-05, 12-06): short; one line `Claude <model>` (the model, not "like Anthropic"), Iris credited as the director persona, third-party licence credits kept, then the repo link, Chimeric Labs and `chimericlabs.xyz`; no not-affiliated line. First frame of a film is its brand or title, never a prop or a joke (tools_v2, 12-06); give a section change a beat (`HOST.md` ship gate, film-reach rule 2). When the operator corrects a film, add it to `HOST.md` and `docs/LESSONS.md` the same turn.
 
 ## Working with the operator
 - Reimagine, don't transcribe. Take the idea and make it better and consistent with earlier parts. Don't quote their
@@ -58,7 +58,7 @@ Load in this order:
 3. Build, then render contact sheets at the exact cue frames (read them from `story_resolved.json`; frame / fps = seconds). They shift whenever
    the script changes, so never reuse old timestamps.
 4. Look at every sheet yourself. A builder's "it rendered" is not "it reads".
-5. Render in full, mux, run the catchy pass (`HOST.md`), then get an independent review of real frames before you call
+5. Render in full, mux, run the catchy pass (`HOST.md`); for a recut of a film the operator liked, also the ship gate in `HOST.md` (ratchet, `bin/ratchet_sheet.py` old-vs-new sheet, two-reviewer quorum). Then get an independent review of real frames before you call
    it done.
 
 ## Getting pictures, clips and music onto the host (12-05; `recipes/media-route.md`)

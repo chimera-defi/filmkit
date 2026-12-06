@@ -94,6 +94,8 @@ Film scripts find the kit through `$FILMKIT_HOME` or `import filmkit`; no path i
 
 ## 5. Review and publish
 
+Every film ends on the standard end card: the credited models, `github.com/chimera-defi/filmkit`, Chimeric Labs and `chimericlabs.xyz` (`filmkit/helpers/endcard.js`; `filmkit new` writes the `"endcard"` block). A recut of a film the operator liked also passes the ship gate in `HOST.md`.
+
 1. **Strips.** `bash myfilm/review/strip.sh [out/film.mp4] [reference.mp4]` writes `review/strip.jpg` (4 fps, timestamps)
    and, with a reference, `review/compare.jpg`. Read them yourself first.
 2. **Automatic checks** on the render:

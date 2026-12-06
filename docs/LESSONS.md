@@ -192,3 +192,12 @@ From [examples/showcase/v101](../examples/showcase/v101/README.md): 68.5 s cut t
 - **Credit cards need about 2 s each** (three short lines); 1.7 s failed all three reviewers.
 - **A kit push is not a site publish.** The site kept the old cut because only the repo was pushed; check the live page's duration after landing.
 - **End card:** models and tools, the director persona, the kit and the site.
+
+## Regression on a praised film (tools_v2, 2026-12-06)
+- **Frame 0 was my pick, reviewed against my own story.** A cursed mug hook went first because STORY.md said so, and two
+  reviews checked the cut against that story. The operator had liked v1, which opened on the FILMKIT title, and he did not
+  know why a mug came first. Fix: first frame = the brand or title sticker; the mug stays in the looks burst. Before a recut,
+  diff against the version he praised ([HOST.md](../HOST.md), "Ship gate for a recut").
+- **Section hand-offs were too fast.** A 33 s cut with 0.26 s stickers read as a blur between sections and agents got
+  almost no time. Fix: outside tools about 0.6 s, a beat of 0.7-0.8 s at every section change, agents 1 s each, about 44 s total,
+  with the speed-up kept inside sections and in the mug burst.

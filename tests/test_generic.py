@@ -13,6 +13,9 @@ SITE = re.compile(r"(?<![\w.%-])chimericlabs\.xyz(?![\w%-]|\.\w)")  # the exact 
 SHOWCASE = re.compile(r"^\| \[[^\]]+\]\(https://chimericlabs\.xyz/research/[a-z0-9-]+/\) \| [^|]+ \|$")
 
 
+END_CARD_FILES = {"README.md", "BOOT.md", "HOST.md", "QUICKSTART.md", "docs/LESSONS.md", "skills/film-reach/SKILL.md", "filmkit/helpers/endcard.js", "tests/endcard.test.js", "tests/test_endcard_site.py", "examples/tools_v2/X_POST.md"}
+
+
 class TestGeneric(unittest.TestCase):
     def test_no_film_names_or_host_paths(self):
         files = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).split("\n")
@@ -24,6 +27,7 @@ class TestGeneric(unittest.TestCase):
             for n, line in enumerate(text.split("\n"), 1):
                 if f == "README.md" and SHOWCASE.match(line.strip()): line = re.sub(r"\[(?:[^\]]*ghibli[^\]]*)\]|https://chimericlabs\.xyz/research/[a-z0-9-]+/|(?i:\bghibli-style\b)", "", line, flags=re.I)
                 if f.startswith("examples/") and pathlib.PurePath(f).name in CREDIT_FILES: line = SITE.sub("", line)  # an example's end-card credit file may name the site
+                if f in END_CARD_FILES: line = SITE.sub("", line)  # the standard end card shows the site, so the files that document and test it name it
                 if (HOST if f.startswith("examples/") else BANNED).search(line): hits.append(f"{f}:{n}: {line.strip()[:100]}")
         self.assertEqual(hits, [], "film-specific text:\n" + "\n".join(hits))
 

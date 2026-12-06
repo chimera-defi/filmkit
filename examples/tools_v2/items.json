@@ -3,27 +3,6 @@
  "items": [
   {
    "stage": "hook",
-   "id": "h_mug",
-   "label": "Cursed mug",
-   "sub": "",
-   "glyph": "mug",
-   "art": "assets/mugs/09_oilscream.png",
-   "finish": "anime",
-   "color": "mustard",
-   "big": 1.35
-  },
-  {
-   "stage": "hook",
-   "id": "n14",
-   "label": "14",
-   "sub": "new",
-   "glyph": "",
-   "finish": "holo",
-   "color": "ink",
-   "big": 1.1
-  },
-  {
-   "stage": "hook",
    "id": "filmkit",
    "label": "FILMKIT",
    "sub": "",
@@ -40,6 +19,16 @@
    "glyph": "",
    "finish": "anime",
    "color": "mustard",
+   "big": 1.1
+  },
+  {
+   "stage": "hook",
+   "id": "n14",
+   "label": "14",
+   "sub": "new",
+   "glyph": "",
+   "finish": "holo",
+   "color": "ink",
    "big": 1.1
   },
   {

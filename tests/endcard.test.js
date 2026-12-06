@@ -7,12 +7,14 @@ const rec = () => { const t = [], g = { font: '', measureText(s) { return { widt
 test('nothing before the last o.seconds', () => { const { g, t } = rec(); window.FK.endcard(g, 5, { seconds: 4 }); assert.deepEqual(t, []); });
 test('card: title, credit lines, repo and org; no disclaimer', () => {
   const { g, t } = rec(); window.FK.endcard(g, 9.5, { seconds: 4, lines: ['Film: Claude Sonnet 5.5', 'Art: GPT Image 2'] });
-  assert.deepEqual(t, ['FilmKit', 'Film: Claude Sonnet 5.5', 'Art: GPT Image 2', 'github.com/chimera-defi/filmkit', 'Chimeric Labs']);
+  assert.deepEqual(t, ['FilmKit', 'Film: Claude Sonnet 5.5', 'Art: GPT Image 2', 'Chimeric Labs', 'chimericlabs.xyz', 'github.com/chimera-defi/filmkit']);
+  assert.ok(t.includes('chimericlabs.xyz'));   // every film's end card shows the site, by default
   assert.ok(!t.join(' ').toLowerCase().includes('affiliated'));
 });
+test('site line is a default and can be replaced', () => { const { g, t } = rec(); window.FK.endcard(g, 9.5, { seconds: 4, site: 'example.org' }); assert.ok(t.includes('example.org') && !t.includes('chimericlabs.xyz')); });
 test('portrait wraps a long credit line in two', () => {
   window.FK.W = 1080; window.FK.H = 1920; const { g, t } = rec(); window.FK.endcard(g, 9.9, { seconds: 4, lines: ['Stickers, camera and sound: drawn and synthesised in code'] });
-  assert.ok(t.length > 4); window.FK.W = 1920; window.FK.H = 1080;
+  assert.ok(t.length > 5); window.FK.W = 1920; window.FK.H = 1080;
 });
 test('a short film never gets a card longer than 40% of it', () => {
   window.FK.TL.duration = 2; let r = rec(); window.FK.endcard(r.g, 1.0, { seconds: 3.5 }); assert.deepEqual(r.t, []);

@@ -24,7 +24,7 @@ def hp(x, fc):
 
 def put(buf, t, s, g=1.0):
     i = int(round(t * SR))
-    if i >= len(buf): return
+    if i < 0 or i >= len(buf): return   # a sticker already down at frame 0 makes no sound
     s = s[:len(buf) - i]
     buf[i:i + len(s)] += g * s
 
@@ -108,6 +108,7 @@ dl = np.exp(-tt(0.12) / 0.05) ; dcurve = 1 - (1 - db(-8)) * np.clip(dl / dl[0], 
 ts = sorted(i["t"] for i in items)
 for it in items:
     t = it["t"]
+    if t < 0: continue
     f = min(110, 60 * 2 ** ((it["idx"] // 2) / 12) * 1.15)
     close = any(abs(o - t) < 0.25 and o != t for o in ts) and it["stage"] == "looks"
     put(slaps, t, smack(f, 0.5 if close else 1.0), 1.0)

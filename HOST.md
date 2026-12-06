@@ -22,7 +22,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
   generated video. Pay for generation only where code can't do it (faces, hair, cloth, real places).
 - **Films build on each other.** A sequel keeps the earlier parts' best lines and traits, and its turn lands on the
   earlier part's promise.
-- **No labels or caveats on the film or its page.** Credit the models on the standard end card (repo link and Chimeric Labs included); no not-affiliated line (operator 12-06).
+- **No labels or caveats on the film or its page.** Credit the models on the standard end card (repo link, Chimeric Labs and chimericlabs.xyz included); no not-affiliated line (operator 12-06).
   What wasn't checked goes in the report, never on the film.
 - **Less ceremony, more taste.** Fewer tests and reports; more time looking at frames.
 
@@ -66,3 +66,17 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
    - [ ] The last line is short, then a credits card of 3-5 s; no label or caveat anywhere.
 3. Any "no": fix it in the storyboard or the cut, re-render, and cut the sheets again. Put the yes/no list in the
    report.
+
+## Ship gate for a recut (added 12-06 after the tools_v2 regression)
+The operator praised tools_v2 v1 on 12-05 ("banger, pacing good, catchy"), and the 12-06 cut shipped with a different opening
+that he had not asked for. A cut was judged against my own STORY.md, not against what he liked or asked. So, before any recut
+is pushed:
+1. **Ratchet.** Name the last version he approved or praised (tools_v2: v1, `e9e48fc`, the 12-05 cut; its mp4 is in the
+   demo site history) and keep its liked traits unless he asks to change one. Write the list in the report: every change
+   against that version, and the operator's words that asked for it. A change he did not ask for is reverted.
+2. **Same-frame sheet.** `python3 bin/ratchet_sheet.py OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for frames 0-3 s
+   (the default) and each section change, in both ratios; old on the left, new on the right.
+3. **Quorum.** Two reviewers who are not me, a Fable `reviewer` and Neon through agy, each get the operator's verbatim notes and
+   the old/new sheets, and answer one question: "anything he would call worse?" Both must pass before the push. One that
+   cannot be reached is named in the report and an independent Claude reviewer stands in.
+4. **Then the usual:** the catchy pass below, ffprobe, the push, the demo page, the bus post with the paths.
