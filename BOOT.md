@@ -60,6 +60,7 @@ Load in this order:
 4. Look at every sheet yourself. A builder's "it rendered" is not "it reads".
 5. Render in full, mux, run the catchy pass (`HOST.md`); for a recut of a film the operator liked, also the ship gate in `HOST.md` (ratchet, `bin/ratchet_sheet.py` old-vs-new sheet, two-reviewer quorum). Then get an independent review of real frames before you call
    it done.
+   Second opinions and review passes go to Neon through agy (or a Codex read), not Fable, to cut burn (operator 12-06); a Fable `reviewer` only as the single final signature.
 
 ## Getting pictures, clips and music onto the host (12-05; `recipes/media-route.md`)
 - **Code first, no browser:** `python3 -m filmkit.gen.media still|clip|music PROMPT --out DIR` (APIMart key `~/secrets/apimart_api_key`).
