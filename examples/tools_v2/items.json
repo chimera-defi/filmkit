@@ -495,7 +495,7 @@
   {
    "stage": "styles",
    "id": "st_matchcut",
-   "label": "Match cut",
+   "label": "Shape cuts",
    "sub": "",
    "glyph": "",
    "swatch": "assets/styles/matchcut.jpg",

@@ -39,7 +39,7 @@ def times():
     for it in IT:
         k = cnt.get(it['stage'], 0); cnt[it['stage']] = k + 1; it['t'] = round(ts[it['stage']][k], 2); it['idx'] = k
     for it in IT: it['n'] = cnt[it['stage']]
-    pull = round(ts['finish'][-1] + 0.8, 2); return pull, round(pull + 4.6, 2), round(pull + 8.6, 2)
+    pull = round(ts['finish'][-1] + 0.8, 2); return pull, round(pull + 4.6, 2), round(pull + 9.1, 2)
 PULL, END, DUR = times()
 
 def nominal(it):
@@ -93,7 +93,7 @@ for name, W, H, kind, sc in [('v169', 1920, 1080, 'landscape', 1.0), ('v916', 10
     open(f'{D}/data.js', 'w').write('window.WALL = ' + open(f'{D}/schedule.json').read() + ';\n')
     json.dump({"fps": 30, "w": W, "h": H, "duration": DUR, "shots": [{"id": "wall", "start": 0, "end": DUR, "draw": "shots/wall.js", "in": {"type": "cut"}}],
                "cues": {}, "end_fade": {"start": round(DUR - 0.4, 2), "dur": 0.4},
-               "endcard": {"seconds": 4, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
+               "endcard": {"seconds": 4.5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
                                        "Style frames, our earlier films: GPT-6.2 Astra, GPT Image 2, Kling, Seedance, MiniMax Hailuo",
                                        "Shaders and clay lantern: gokayfem; dot lattice: 0xSero (MIT)"]}}, open(f'{D}/timeline.json', 'w'))
     arts = sorted({i.get('art') or i['swatch'] for i in IT if i.get('art') or i.get('swatch')})

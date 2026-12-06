@@ -6,12 +6,12 @@
   const STAGE = { hook: ['Everything in FilmKit', 0], tools: ['16 tools', 16], new: ['New in FilmKit', 14], skills: ['7 skills', 7], personas: ['3 agents', 3], styles: ['12 film styles', 12], looks: ['29 looks, one mug', 29], finish: ['5 finishes', 5] };
   const FS = portrait ? W * .074 : W * .052, M = portrait ? 56 : 84;
   let ST = null, SLAB = null;
-  const zoomOf = it => ({ hook: (portrait ? .70 : 1.0) * (portrait ? [1.3, 1.15, .9, .8, .75, .75] : [1.55, 1.55, 1.3, 1.1, 1.0, 1.0])[Math.min(5, it.idx)], tools: 1.22, new: 1.25, skills: 1.25, personas: 1.25, styles: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
+  const zoomOf = it => ({ hook: (portrait ? .70 : 1.0) * (portrait ? [1.75, 1.75, .95, .8, .75, .75] : [1.4, 1.4, 1.0, .95, .9, .9])[Math.min(5, it.idx)], tools: 1.22, new: 1.25, skills: 1.25, personas: 1.25, styles: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
   const tgt = (it, z) => [it.x - (portrait ? 0 : .06 * W) / z, it.y - (portrait ? .05 * H : .06 * H) / z];
   function cam(T) { // [cx, cy, zoom] at T: a hard snap to each new slap (ease-out over <= 0.2 s), then the pull-back
     let k = -1; for (let i = 0; i < ITEMS.length && ITEMS[i].t <= T; i++) k = i;
     const at = i => { const it = ITEMS[Math.max(0, i)], z = zoomOf(it); let [x, y] = tgt(it, z);
-      if (portrait && it.stage === 'hook') { const hs = ITEMS.slice(0, Math.max(0, i) + 1); x = hs.reduce((a, o) => a + o.x, 0) / hs.length; y = hs.reduce((a, o) => a + o.y, 0) / hs.length; } return [x, y, z]; };
+      if (it.stage === 'hook') { const hs = ITEMS.slice(0, Math.max(0, i) + 1); x = hs.reduce((a, o) => a + o.x, 0) / hs.length; y = hs.reduce((a, o) => a + o.y, 0) / hs.length; } return [x, y, z]; };
     let [x, y, z] = at(k);
     if (k > 0) { const gap = ITEMS[k].t - ITEMS[k - 1].t, d = Math.min(.2, gap * .9), e = FK.ease.out3(FK.clamp((T - ITEMS[k].t) / d)), p = at(k - 1);
       x = FK.lerp(p[0], x, e); y = FK.lerp(p[1], y, e); z = FK.lerp(p[2], z, e); }
@@ -34,7 +34,7 @@
     if (a > 0) {
       const [cap, n] = STAGE[it.stage]; const u = T - it.t, first = it.idx === 0 && it.stage !== 'hook' ? FK.clamp(u / .12) : 1;
       const sc = g.createRadialGradient(0, 0, 0, 0, 0, W * (portrait ? .85 : .7)); sc.addColorStop(0, 'rgba(8,8,10,.92)'); sc.addColorStop(.6, 'rgba(8,8,10,.75)'); sc.addColorStop(1, 'rgba(8,8,10,0)');
-      g.save(); g.globalAlpha = a; g.fillStyle = sc; g.fillRect(0, 0, W, H);
+      g.save(); g.globalAlpha = a * (it.stage === 'hook' ? .35 : 1); g.fillStyle = sc; g.fillRect(0, 0, W, H);   // a light scrim while the hook is up: the mug must not dim
       const rise = (1 - FK.ease.out3(first)) * FS * .5; g.globalAlpha = a * first; text(g, cap, M, M + FS * .9 + rise, FS);
       g.globalAlpha = a;
       if (n) { const pop = 1 + .22 * Math.exp(-Math.max(0, u) * 12), px = FS * 1.5; g.save(); g.translate(M, M + FS * 2.5); g.scale(pop, pop);
