@@ -25,11 +25,11 @@ LICENSE or COPYING file). Nothing here is bundled or installed by the kit.
 | [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) | MIT (wrapper; the bundled FFmpeg core has its own licence) | ffmpeg compiled for the browser | encoding in a browser tab with no server | us: native ffmpeg is on the host and much faster | none; skip |
 | [FFmpeg](https://github.com/FFmpeg/FFmpeg) | LGPL-2.1-or-later (LICENSE.md: most files LGPL v2.1+; optional parts GPL v2+ when built with `--enable-gpl`; GitHub reports NOASSERTION) | encode, mix, filters (`noise`, `gblur`, `amix`, `sidechaincompress`, `reverb`-style `aecho`) | always: encode, audio mix, grain, a cheap bloom | nothing; check the build's licence flags before shipping a binary | already the encoder; use it for the sound bed and finishing |
 
-## Added later
+## Added 2026-12-07
 
 | tool | licence (SPDX) | what it gives | reach for it when | not when | fit with our stack |
 |---|---|---|---|---|---|
-| [dolly](https://github.com/0xBreadguy/dolly) | MIT | flat @2x/@4x screenshots mounted on a virtual display and filmed with a simulated macro lens (shallow focus, RGB subpixels, camera keyframes); deterministic 4K 60 fps, ffmpeg export | a UI product-reveal shot, a code-rung shot in [cheap-first](../recipes/cheap-first.md) | anything that is not a flat screen; a host with no GL stack | build from source (Zig 0.14.1 exactly, Mesa EGL/GLES3, libpng, zlib, SDL3, ffmpeg); output is a clip for the manifest. `dolly capture` loads live URLs and `dolly mcp` is unaudited, so do not run it. Verdict: document only. See `skills/dolly` |
+| [dolly](https://github.com/0xBreadguy/dolly) | MIT | flat @2x/@4x screenshots mounted on a virtual display and filmed with a simulated macro lens (shallow focus, RGB subpixels, camera keyframes); deterministic 4K 60 fps, ffmpeg export | a UI product-reveal shot, a code-rung shot in [cheap-first](../recipes/cheap-first.md) | anything that is not a flat screen | build from source (Zig 0.14.1 exactly, Mesa EGL/GLES3, libpng, zlib, SDL3, ffmpeg); output is a clip for the manifest. `dolly capture` loads live URLs and `dolly mcp` is unaudited, so do not run it. Verdict: document only. See `skills/dolly` |
 
 ## Real gaps these could fill
 
