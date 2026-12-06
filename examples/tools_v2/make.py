@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# dependencies = ["pillow"]
+# ///
 """make.py [--src DIR_WITH_KEYED_MUGS]: die-cut the 29 mug PNGs, then write v169/ and v916/ (timeline.json, manifest.json,
 data.js, symlinks to lib/ shots/ assets/) from items.json. Layout is a seeded snake over a grid so each sticker laps its neighbours."""
 import json, math, os, random, sys

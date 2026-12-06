@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- Fast loop: `render.js --jobs N` is a worker pool (one browser, N pages pulling 30-frame chunks; `--x264` and `--grade` encode the final in the worker), `render.sh` runs it under bun else node, tools_v2 `build.sh` is one fused pass with uv script headers: `build.sh both` 988.6 s to 309.2 s, same frames (SSIM 0.98 against the old build, grain differs), -16.1 LUFS.
 - End card shrinks its text to stay inside the frame (long credit lists, 9:16).
 - Standard end card: `filmkit/helpers/endcard.js`, drawn by the engine over the last `seconds` of any film whose `timeline.json` has an `"endcard"` (models credited, `github.com/chimera-defi/filmkit`, Chimeric Labs); `filmkit new` writes one by default; test `tests/endcard.test.js`.
 - Example `tools_v2` (43.9 s, 16:9 and 9:16: outside tools 0.45-0.65 s each, a beat between sections, agents about 1 s, the mug looks a fast burst; groups of tools, new, skills, 3 agents and 12 film-style swatches from our earlier films, then the mug looks; opens on the FILMKIT title; the end card also shows chimericlabs.xyz): the tools demo as a sticker bomb, faster than `tools16` (2.5 s a tool there); 16 tools, 14 new pieces, 7 skills and the 29 `shrek_mug` looks as stickers in five finishes (glossy, anime cel, holographic, flat die-cut, linocut) drawn in canvas 2D ([examples/tools_v2](examples/tools_v2/README.md)).
