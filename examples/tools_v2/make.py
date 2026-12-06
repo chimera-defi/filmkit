@@ -24,22 +24,22 @@ if SRC:
         if a and a not in seen:
             seen.add(a); diecut(os.path.join(SRC, os.path.basename(a)), a)
 
-# times (multiples of 0.2 s, 150 bpm): each stage starts one gap after the previous stage's last slap; the mug run accelerates
-GAP = {'tools': .6, 'new': .8, 'skills': .6, 'personas': .6, 'styles': .4}
+# times: the film accelerates. Independent outside tools land slowly (0.5 s, readable); our own pieces land fast; the mug looks are a burst.
+GAP = {'tools': .5, 'new': .26, 'skills': .26, 'personas': .34, 'styles': .2}
 def times():
-    ts = {'hook': [-0.6, -0.3, 0.4, 0.8, 1.2, 1.6]}   # two stickers already down at frame 0
-    nxt = 2.0
+    ts = {'hook': [-0.6, -0.3, 0.3, 0.6, 0.9, 1.2]}   # two stickers already down at frame 0
+    nxt = 1.5
     for st in ('tools', 'new', 'skills', 'personas', 'styles'):
         n = sum(1 for i in IT if i['stage'] == st); ts[st] = [round(nxt + GAP[st] * k, 2) for k in range(n)]; nxt = ts[st][-1] + GAP[st]
     x = nxt; l = []
     for k in range(29):
-        l.append(round(x, 2)); x += 0.6 if k < 9 else 0.4 if k < 19 else 0.2
-    ts['looks'] = l; ts['finish'] = [round(l[-1] + 0.2 + 0.8 * k, 2) for k in range(5)]
+        l.append(round(x, 2)); x += 0.18 if k < 9 else 0.12 if k < 19 else 0.09
+    ts['looks'] = l; ts['finish'] = [round(l[-1] + 0.2 + 0.3 * k, 2) for k in range(5)]
     cnt = {}
     for it in IT:
         k = cnt.get(it['stage'], 0); cnt[it['stage']] = k + 1; it['t'] = round(ts[it['stage']][k], 2); it['idx'] = k
     for it in IT: it['n'] = cnt[it['stage']]
-    pull = round(ts['finish'][-1] + 0.8, 2); return pull, round(pull + 5.8, 2), round(pull + 10.8, 2)
+    pull = round(ts['finish'][-1] + 0.8, 2); return pull, round(pull + 4.6, 2), round(pull + 8.6, 2)
 PULL, END, DUR = times()
 
 def nominal(it):
@@ -93,7 +93,7 @@ for name, W, H, kind, sc in [('v169', 1920, 1080, 'landscape', 1.0), ('v916', 10
     open(f'{D}/data.js', 'w').write('window.WALL = ' + open(f'{D}/schedule.json').read() + ';\n')
     json.dump({"fps": 30, "w": W, "h": H, "duration": DUR, "shots": [{"id": "wall", "start": 0, "end": DUR, "draw": "shots/wall.js", "in": {"type": "cut"}}],
                "cues": {}, "end_fade": {"start": round(DUR - 0.4, 2), "dur": 0.4},
-               "endcard": {"seconds": 5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
+               "endcard": {"seconds": 4, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
                                        "Style frames, our earlier films: GPT-6.2 Astra, GPT Image 2, Kling, Seedance, MiniMax Hailuo",
                                        "Shaders and clay lantern: gokayfem; dot lattice: 0xSero (MIT)"]}}, open(f'{D}/timeline.json', 'w'))
     arts = sorted({i.get('art') or i['swatch'] for i in IT if i.get('art') or i.get('swatch')})

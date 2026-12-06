@@ -1,12 +1,12 @@
 # tools_v2: "Sticker bomb" tools demo (2026-12-05)
 
-59.8 s, 1920x1080 and a 1080x1920 phone cut, 30 fps, code-made sound. One wall of brushed steel gets a sticker slapped on it every
-0.2 to 0.8 s: the 16 tools of `../../FILMKIT_16_TOOLS.md`, 14 new FilmKit pieces (media still, clip and music, FlowDrop, cheap-first,
+32.8 s, 1920x1080 and a 1080x1920 phone cut, 30 fps, code-made sound. One wall of brushed steel gets a sticker slapped on it every
+0.09 to 0.5 s, and the film accelerates: the 16 outside tools land slowly (0.5 s) so they can be read, our own pieces land fast, the mug looks are a burst. The stickers: the 16 tools of `../../FILMKIT_16_TOOLS.md`, 14 new FilmKit pieces (media still, clip and music, FlowDrop, cheap-first,
 the budget gate, the call cache, paper theatre, GLSL studies, the review loop, Ingredients, any provider, the map style, code music),
 the 7 agent skills, 3 agents (Iris, Wren, Rook), 12 film styles (a frame of each earlier film's look with its name, no mugs) and the 29 looks of the `shrek_mug` film.
 Stickers are grouped by kind (tools, new, skills, agents, styles, looks), each group a block on the wall with a small gap, the styles block set slightly off the grid. They lap over each other in five finishes: glossy, anime cel, holographic, flat die-cut, linocut.
 The film opens on the cursed mug and the 14 NEW burst already down.
-The camera snaps to each slap, the last act pulls back to the whole wall. v1 (`../tools16`) gave a tool 2.5 s; v2 gives it 0.6 s.
+The camera snaps to each slap, the last act pulls back to the whole wall. v1 (`../tools16`) gave a tool 2.5 s; v2 gives an outside tool 0.5 s and our own stickers 0.1 to 0.3 s.
 
 ## Make it
 ```bash
