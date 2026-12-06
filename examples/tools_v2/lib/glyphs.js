@@ -195,6 +195,18 @@
     matchcut(g, c, t) {
       const k = 6 * Math.sin(t * 3); dot(g, -17 - k, 0, 25, c.fg); dot(g, 17 + k, 0, 25, c.accent); g.save(); g.beginPath(); g.arc(-17 - k, 0, 25, 0, TAU); g.clip(); dot(g, 17 + k, 0, 25, c.accent); g.restore();
     },
+    iris(g, c, t) { // the director bot: one lens eye, a clapper antenna
+      box(g, c, -34, -22, 68, 54, 12); line(g, 0, -22, 0, -34); box(g, c, -12, -46, 24, 12, 2, c.ink); hatch(g, -12, -46, 24, 12, 8);
+      dot(g, -15, 0, 8, c.ink); ell(g, 14, 0, 14, 14); g.fillStyle = c.ink; g.fill(); g.stroke(); star(g, 14, 0, 9, 4, 6, pulse(t) * .6); g.fillStyle = c.accent; g.fill(); line(g, -14, 22, 14, 22);
+    },
+    wren(g, c, t) { // the writer bot: a quill, round eyes
+      box(g, c, -34, -18, 68, 52, 14); line(g, -6, -18, -10, -30); line(g, 6, -18, 10, -30); dot(g, -14, 2, 7, c.ink); dot(g, 14, 2, 7, c.ink); line(g, -10, 22, 10, 22);
+      poly(g, [[22, -22], [50, -54], [44, -28]], true); g.fillStyle = c.accent; g.fill(); g.stroke(); line(g, 22, -22, 34, -38);
+    },
+    rook(g, c, t) { // the orchestrator bot: a battlement head, square eyes
+      box(g, c, -34, -20, 68, 54, 6); for (let i = 0; i < 3; i++) box(g, c, -34 + i * 25, -38, 18, 18, 2, i === 1 ? c.accent : c.fg);
+      box(g, c, -20, -4, 12, 12, 2, c.ink); box(g, c, 8, -4, 12, 12, 2, c.ink); line(g, -12, 20, 12, 20);
+    },
     voxmap(g, c, t) {
       ell(g, 0, 0, 38, 38); g.fillStyle = c.fg; g.fill(); g.stroke(); ell(g, 0, 0, 16, 38); g.stroke(); line(g, -38, 0, 38, 0); line(g, -30, -20, 30, -20); line(g, -30, 20, 30, 20);
       arrow(g, -34, 30, 30, -24, 9);

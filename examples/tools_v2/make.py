@@ -24,13 +24,14 @@ if SRC:
         if a and a not in seen:
             seen.add(a); diecut(os.path.join(SRC, os.path.basename(a)), a)
 
-# times (multiples of 0.2 s, 150 bpm)
+# times (multiples of 0.2 s, 150 bpm): each stage starts one gap after the previous stage's last slap; the mug run accelerates
+GAP = {'tools': .6, 'new': .8, 'skills': .6, 'personas': .6, 'styles': .4}
 def times():
-    ts = {'hook': [-0.3, 0.4, 0.8, 1.2, 1.6]}
-    ts['tools'] = [2.0 + 0.6 * k for k in range(16)]
-    ts['new'] = [11.6 + 0.8 * k for k in range(14)]
-    ts['skills'] = [22.8 + 0.6 * k for k in range(7)]
-    x = 27.0; l = []
+    ts = {'hook': [-0.6, -0.3, 0.4, 0.8, 1.2, 1.6]}   # two stickers already down at frame 0
+    nxt = 2.0
+    for st in ('tools', 'new', 'skills', 'personas', 'styles'):
+        n = sum(1 for i in IT if i['stage'] == st); ts[st] = [round(nxt + GAP[st] * k, 2) for k in range(n)]; nxt = ts[st][-1] + GAP[st]
+    x = nxt; l = []
     for k in range(29):
         l.append(round(x, 2)); x += 0.6 if k < 9 else 0.4 if k < 19 else 0.2
     ts['looks'] = l; ts['finish'] = [round(l[-1] + 0.2 + 0.8 * k, 2) for k in range(5)]
@@ -46,27 +47,44 @@ def nominal(it):
         w, h = Image.open(it['art']).size; return w, h
     if it['id'] == 'filmkit': return 760, 460
     if it['stage'] == 'hook': return 400, 400
+    if it['stage'] == 'styles': return 500, 400
+    if it['stage'] == 'personas': return 420, 420
     return (520, 360) if it['stage'] == 'tools' else (560, 390)
 
-def layout(W, H, cols, sc):
-    rnd = random.Random(7); px, py = 0.60, 0.64
+# one block per group (tools stack together, skills together, ...), a small gap between groups, space order = time order
+GROUP_COLS = {'hook': 5, 'tools': 7, 'new': 7, 'skills': 7, 'personas': 3, 'styles': 7, 'looks': 7, 'finish': 5}
+COLUMNS = {'landscape': [['hook', 'tools', 'new', 'skills'], ['personas', 'styles', 'looks', 'finish']],
+           'portrait': [['hook', 'tools', 'new', 'skills', 'personas', 'styles', 'looks', 'finish']]}
+OFFSET = {'styles': (.34, .12)}   # styles are just another group, nudged off the grid
+
+def layout(W, H, kind, sc):
+    rnd = random.Random(7); px, py = 0.60, 0.64; cols = GROUP_COLS
     ws = [nominal(i) for i in IT]; mw = sum(w for w, h in ws) / len(ws) * sc; mh = sum(h for w, h in ws) / len(ws) * sc
-    rows = math.ceil(len(IT) / cols); P = []
-    for i, it in enumerate(IT):
-        r, c = divmod(i, cols); c = c if r % 2 == 0 else cols - 1 - c
-        x = (c - (cols - 1) / 2) * mw * px + (r % 2) * mw * 0.18; y = (r - (rows - 1) / 2) * mh * py
-        x += rnd.uniform(-.14, .14) * mw * px; y += rnd.uniform(-.2, .2) * mh * py
-        if i and i % 5 == 0: x, y = P[-1]['x'] * .55 + x * .45, P[-1]['y'] * .55 + y * .45   # a lap-over: lands half on its neighbour
-        w, h = ws[i]; b = it.get('big', 1)
-        P.append(dict(it, x=round(x), y=round(y), w=round(w * sc * b), h=round(h * sc * b), rot=round(rnd.uniform(-8, 8), 1)))
-    P[0]['rot'] = -3
+    gap = mh * 0.32; P = [None] * len(IT)
+    colw = max(cols[g] for g in cols) * mw * px; x_off = 0
+    for col in COLUMNS[kind]:
+        y = 0; cx = x_off + colw / 2
+        for g in col:
+            idx = [i for i, it in enumerate(IT) if it['stage'] == g]; nc = cols[g]; rows = math.ceil(len(idx) / nc)
+            ox, oy = OFFSET.get(g, (0, 0)); gx = cx + ox * mw; gy = y + (rows - 1) / 2 * mh * py + oy * mh
+            for k, i in enumerate(idx):
+                r, c = divmod(k, nc); c = c if r % 2 == 0 else nc - 1 - c
+                pg = .85 if g in ('hook', 'finish') else px   # wider spacing: the first stickers and the finish names stay whole
+                x = gx + (c - (nc - 1) / 2) * mw * pg + (r % 2) * mw * 0.18; yy = y + r * mh * py
+                x += rnd.uniform(-.14, .14) * mw * px; yy += rnd.uniform(-.2, .2) * mh * py + oy * mh
+                if k and k % 5 == 0: prev = P[idx[k - 1]]; x, yy = prev['x'] * .55 + x * .45, prev['y'] * .55 + yy * .45   # a lap-over inside the group
+                w, h = ws[i]; b = IT[i].get('big', 1)
+                P[i] = dict(IT[i], x=round(x), y=round(yy), w=round(w * sc * b), h=round(h * sc * b), rot=round(rnd.uniform(-8, 8), 1))
+            y += rows * mh * py + gap
+        x_off += colw + mw * px * .9
+    next(p for p in P if p['id'] == 'filmkit')['rot'] = -3
     x0 = min(p['x'] - p['w'] / 2 for p in P); x1 = max(p['x'] + p['w'] / 2 for p in P)
     y0 = min(p['y'] - p['h'] / 2 for p in P); y1 = max(p['y'] + p['h'] / 2 for p in P)
     fit = min(W / (x1 - x0), H / (y1 - y0)) * 0.9
     return dict(items=P, bbox=[x0, y0, x1, y1], fit=round(fit, 3), cx=round((x0 + x1) / 2), cy=round((y0 + y1) / 2))
 
-for name, W, H, cols, sc in [('v169', 1920, 1080, 10, 1.0), ('v916', 1080, 1920, 5, 0.9)]:
-    L = layout(W, H, cols, sc); D = name
+for name, W, H, kind, sc in [('v169', 1920, 1080, 'landscape', 1.0), ('v916', 1080, 1920, 'portrait', 0.9)]:
+    L = layout(W, H, kind, sc); D = name
     os.makedirs(D, exist_ok=True)
     for ln in ('lib', 'shots', 'assets'):
         p = f'{D}/{ln}'
@@ -75,7 +93,9 @@ for name, W, H, cols, sc in [('v169', 1920, 1080, 10, 1.0), ('v916', 1080, 1920,
     open(f'{D}/data.js', 'w').write('window.WALL = ' + open(f'{D}/schedule.json').read() + ';\n')
     json.dump({"fps": 30, "w": W, "h": H, "duration": DUR, "shots": [{"id": "wall", "start": 0, "end": DUR, "draw": "shots/wall.js", "in": {"type": "cut"}}],
                "cues": {}, "end_fade": {"start": round(DUR - 0.4, 2), "dur": 0.4},
-               "endcard": {"seconds": 5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code"]}}, open(f'{D}/timeline.json', 'w'))
-    arts = sorted({i['art'] for i in IT if i.get('art')})
+               "endcard": {"seconds": 5, "lines": ["Film, code and direction: Claude Sonnet 5.5", "Mug art: GPT Image 2", "Stickers, camera and sound: drawn and synthesised in code",
+                                       "Style frames, our earlier films: GPT-6.2 Astra, GPT Image 2, Kling, Seedance, MiniMax Hailuo",
+                                       "Shaders and clay lantern: gokayfem; dot lattice: 0xSero (MIT)"]}}, open(f'{D}/timeline.json', 'w'))
+    arts = sorted({i.get('art') or i['swatch'] for i in IT if i.get('art') or i.get('swatch')})
     json.dump({"helpers": [], "images": {a: {"file": a} for a in arts}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/glyphs.js", "lib/stickers.js"]}, open(f'{D}/manifest.json', 'w'))
     print(D, len(L['items']), 'bbox', L['bbox'], 'fit', L['fit'])

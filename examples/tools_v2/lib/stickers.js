@@ -30,7 +30,17 @@
   const grain = (g, w, h, seed, a) => { for (let i = 0; i < 900; i++) { const x = (FK.hash(i, seed) - .5) * w, y = (FK.hash(i, seed + 9) - .5) * h;
     g.fillStyle = `rgba(60,40,20,${a * FK.hash(i, seed + 3)})`; g.fillRect(x, y, 2, 2); } };
   const label = (g, it, fin, w, h, c) => { // glyph + text of a card sticker, drawn in sticker space
-    const ink = DARK.has(it.color) ? '#efe9dc' : '#0e0f12', hook = !it.glyph;
+    const ink = DARK.has(it.color) ? '#efe9dc' : '#0e0f12', hook = !it.glyph && !it.swatch;
+    if (it.swatch) { // a film-style card: a frame of that film's look over a name plate
+      const im = FK.A[it.swatch].el, fw = w - 36, fh = h * .76, fx = -w / 2 + 18, fy = -h / 2 + 18, sc = Math.max(fw / im.width, fh / im.height);
+      g.save(); g.beginPath(); g.roundRect(fx, fy, fw, fh, fin === 'flat' ? 30 : 14); g.clip(); g.drawImage(im, fx + (fw - im.width * sc) / 2, fy + (fh - im.height * sc) / 2, im.width * sc, im.height * sc); g.restore();
+      g.lineWidth = 6; g.strokeStyle = '#0e0f12'; g.beginPath(); g.roundRect(fx, fy, fw, fh, fin === 'flat' ? 30 : 14); g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; const ly = h / 2 - (h - 18 - fh) / 2 - 6, s = fit(g, it.label, w * .86, h * .15, 30, 900, fin === 'anime');
+      if (fin === 'anime' || fin === 'holo') { g.lineJoin = 'round'; g.lineWidth = s * .22; g.strokeStyle = '#0e0f12'; g.strokeText(it.label, 0, ly); g.fillStyle = '#fff'; }
+      else if (fin === 'linocut') { g.fillStyle = '#ff5a1f'; g.globalCompositeOperation = 'multiply'; g.fillText(it.label, 4, ly + 3); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0e0f12'; }
+      else g.fillStyle = ink;
+      g.fillText(it.label, 0, ly); return;
+    }
     const gc = { ink: fin === 'linocut' ? '#0e0f12' : ink, fg: DARK.has(it.color) ? shade(PAL[it.color], 1.5) : '#fffaf0',
       accent: fin === 'linocut' ? '#ff5a1f' : DARK.has(it.color) ? PAL.mustard : (it.color === 'orange' ? '#0e0f12' : '#c1331b') };
     if (it.id === 'n16' || hook) { // big number
@@ -136,10 +146,11 @@
       g.globalCompositeOperation = 'source-atop';
       if (fin === 'holo') {
         const a = T * 70 + it.idx * 30, q = g.createLinearGradient(0, 0, W, H * .7), sh = (T * .35 + it.idx * .13) % 1;
-        for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `hsla(${(a + i * 60) % 360},95%,62%,${st.art ? .28 : .5})`);
+        for (let i = 0; i <= 6; i++) q.addColorStop(i / 6, `hsla(${(a + i * 60) % 360},95%,62%,${it.swatch ? .14 : st.art ? .28 : .5})`);
         g.fillStyle = q; g.globalAlpha = 1; g.fillRect(0, 0, W, H);
         g.globalCompositeOperation = 'lighter'; const x = (sh * 2.4 - .7) * W; const b = g.createLinearGradient(x - 90, 0, x + 90, 0);
         b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(.5, 'rgba(255,255,255,.45)'); b.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = b; g.fillRect(0, 0, W, H);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(st.base, 0, 0);   // the additive band must not spill past the sticker
       } else { // a diagonal white glint band crossing the sticker (glossy), or a short bright flash band (anime)
         const x = (ph * 1.8 - .4) * W, b = g.createLinearGradient(x - 70, 0, x + 70, 0);
         g.setTransform(1, 0, -.25, 1, W * .12, 0);

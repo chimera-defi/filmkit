@@ -2,11 +2,11 @@
 // a running counter, a pull-back that shows the wall, and the standard FilmKit end card (timeline.json "endcard"). Everything is a pure function of T (seconds).
 (() => {
   const D = window.WALL, W = D.W, H = D.H, portrait = H > W, TAU = Math.PI * 2;
-  const ITEMS = D.items, ARTS = [...new Set(ITEMS.filter(i => i.art).map(i => i.art))];
-  const STAGE = { hook: ['Everything in FilmKit', 0], tools: ['16 tools', 16], new: ['New in FilmKit', 14], skills: ['7 skills', 7], looks: ['29 looks, one mug', 29], finish: ['5 sticker styles', 5] };
+  const ITEMS = D.items, ARTS = [...new Set(ITEMS.filter(i => i.art || i.swatch).map(i => i.art || i.swatch))];
+  const STAGE = { hook: ['Everything in FilmKit', 0], tools: ['16 tools', 16], new: ['New in FilmKit', 14], skills: ['7 skills', 7], personas: ['3 agents', 3], styles: ['12 film styles', 12], looks: ['29 looks, one mug', 29], finish: ['5 finishes', 5] };
   const FS = portrait ? W * .074 : W * .052, M = portrait ? 56 : 84;
   let ST = null, SLAB = null;
-  const zoomOf = it => ({ hook: portrait ? .84 : 1.0, tools: 1.22, new: 1.25, skills: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
+  const zoomOf = it => ({ hook: (portrait ? .70 : 1.0) * (portrait ? [1.3, 1.15, .9, .8, .75, .75] : [1.55, 1.55, 1.3, 1.1, 1.0, 1.0])[Math.min(5, it.idx)], tools: 1.22, new: 1.25, skills: 1.25, personas: 1.25, styles: 1.25, looks: 1.3 + .3 * it.idx / it.n, finish: 1.3 }[it.stage]) * (portrait ? .9 : 1);
   const tgt = (it, z) => [it.x - (portrait ? 0 : .06 * W) / z, it.y - (portrait ? .05 * H : .06 * H) / z];
   function cam(T) { // [cx, cy, zoom] at T: a hard snap to each new slap (ease-out over <= 0.2 s), then the pull-back
     let k = -1; for (let i = 0; i < ITEMS.length && ITEMS[i].t <= T; i++) k = i;
@@ -33,7 +33,7 @@
     const a = 1 - FK.prog(T, D.pull, D.pull + .25);
     if (a > 0) {
       const [cap, n] = STAGE[it.stage]; const u = T - it.t, first = it.idx === 0 && it.stage !== 'hook' ? FK.clamp(u / .12) : 1;
-      const sc = g.createRadialGradient(0, 0, 0, 0, 0, W * .62); sc.addColorStop(0, 'rgba(8,8,10,.86)'); sc.addColorStop(.55, 'rgba(8,8,10,.55)'); sc.addColorStop(1, 'rgba(8,8,10,0)');
+      const sc = g.createRadialGradient(0, 0, 0, 0, 0, W * (portrait ? .85 : .7)); sc.addColorStop(0, 'rgba(8,8,10,.92)'); sc.addColorStop(.6, 'rgba(8,8,10,.75)'); sc.addColorStop(1, 'rgba(8,8,10,0)');
       g.save(); g.globalAlpha = a; g.fillStyle = sc; g.fillRect(0, 0, W, H);
       const rise = (1 - FK.ease.out3(first)) * FS * .5; g.globalAlpha = a * first; text(g, cap, M, M + FS * .9 + rise, FS);
       g.globalAlpha = a;
@@ -67,7 +67,7 @@
       if (T > wave) { const gp = (T - wave - ((it.x - D.bbox[0]) / (D.bbox[2] - D.bbox[0]) * .8 + (it.y - D.bbox[1]) / (D.bbox[3] - D.bbox[1]) * .4) * 1.6); // glint wave across the wall
         if (gp > 0 && gp < .5 && it.finish !== 'holo') { g.save(); g.translate(it.x, it.y); g.rotate(it.rot * Math.PI / 180); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35 * Math.sin(gp / .5 * Math.PI); g.drawImage(st.sil, -st.w / 2, -st.h / 2, st.w, st.h); g.restore(); } }
     });
-    const rs = D.pull + 2.4; if (T >= rs) { const st0 = ST[0], c0 = Object.assign({}, st0, { it: Object.assign({}, st0.it, { t: rs }) }); FK.sticker.draw(g, c0, T, { dim: 0 }); }
+    const rs = D.pull + 2.4; if (T >= rs) { const st0 = ST[ITEMS.findIndex(i => i.id === 'filmkit')], c0 = Object.assign({}, st0, { it: Object.assign({}, st0.it, { t: rs }) }); FK.sticker.draw(g, c0, T, { dim: 0 }); }
     g.restore();
     const vg = g.createRadialGradient(W / 2, H / 2, H * .55, W / 2, H / 2, H * 1.15); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
     hud(g, T);
