@@ -11,11 +11,12 @@ else. This skill covers what to decide at the storyboard, what to check before u
 test a change so the result means something. Posting, tagging and replying from someone's
 account always need that person's yes.
 
-Status: v2 (2026-12-02). **Nothing here is measured as a result yet.** The only numbers from real posts are one
-account's baseline: five weak posts, three of them map films that all opened on a near-blank frame (n = 5, too small to
-show which part caused it). The first test of these rules is read on 2026-12-07; until then every rule below is graded
-by where it came from, and the **grok** grade marks the rules that rest on Grok's advice alone. `evidence.md` holds the
-dated sources and the test log. Revise after each read.
+Status: v2 (2026-12-02), first read 2026-12-07: **LOW REACH, no rule shown to work yet.** The first test (the 4:5 recut,
+three standalone posts at 17:00 UTC) got 99, 64 and 56 views at 48 h, median 64, against a locked baseline median of 237
+and best of 815 (n = 3; format and hour changed together, so it cannot say which did nothing). All three stayed under 200,
+which points at the account's reach and not at the films, as a hypothesis. Every rule below keeps its grade: this run
+neither confirmed nor cleared them. The **grok** grade marks the rules that rest on Grok's advice alone. `evidence.md`
+holds the dated sources and the test log. Revise after each read.
 
 ## Evidence grades
 Each rule carries one. Keep it when you repeat the rule; the low grades go first if a test
@@ -32,7 +33,7 @@ Use these for every film, not only ones headed to X: a film that holds a strange
 The numbers are working numbers, set from one re-cut that met them (a 157 s film cut to 73.9 s), not from results.
 1. **Frame 0 is the poster, and the brand or title.** For a kit or tool film, frame 0 is the title sticker, whole and bright (tools_v2, 12-06: a mug opener, not the title, was called a regression). Otherwise open on the strongest picture: a character, the conflict, a big card. Any title is
    complete at frame 0, never typing on. No black, fade, blur or empty scene. X calls the thumbnail "the first thing
-   people see". [X; observed: all three map-film posts opened on a near-blank map, none passed 764 views or 1 like, n = 3]
+   people see". [X; observed: all three map-film posts opened on a near-blank map, none passed 815 views or 2 likes, n = 3 (2026-12-02 re-read)]
 2. **Section changes get a beat.** In a film made of sections (tools, features, agents), leave 0.7-0.8 s between one section and the next, and give a section the viewer has not seen before (agents) about 1 s a sticker. Speed up inside a section, not across the change.
    Hook inside 3 s: motion plus a line. Something moves by 0.5 s, and a short caption (at most 6 words, high
    contrast, readable muted) is on screen from frame 0: the stake or the promise, not the setting. Name the thumbnail

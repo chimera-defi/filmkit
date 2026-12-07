@@ -30,7 +30,7 @@ warm, plain, short. Say what the film is, where it is, how long, and what is nex
 ## Mistakes already paid for
 | What happened | What to do instead |
 |---|---|
-| Three map films opened on a near-blank grey map with the title still typing; none passed 764 views or 1 like (n = 3) | Frame 0 is the strongest picture with a complete title (film-reach 1) |
+| Three map films opened on a near-blank grey map with the title still typing; none passed 815 views or 2 likes (n = 3, 12-02 re-read) | Frame 0 is the strongest picture with a complete title (film-reach 1) |
 | A 157 s film reached its conflict at 51-58 s and held setup for 50 s; a re-cut to 73.9 s brought it to 13.9 s | Conflict by 15 s, setup at most about 15 % of the runtime (film-reach 3, 5) |
 | Small captions typed on a strip at the bottom: unreadable at phone width, slow to finish | Big whole captions, about 54 px at 1080 wide (film-reach 6) |
 | A link card instead of the video got 40 views | Upload the video itself |

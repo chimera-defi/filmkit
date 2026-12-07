@@ -24,14 +24,14 @@ Read this when you need to check a rule's source, or when you log a test result.
 ## Test log
 | Date (UTC) | Account | Change tested | n | Result | Verdict |
 |---|---|---|---|---|---|
-| 2026-11-20 to 11-30 | one account, 1,409 followers, an unrelated topic (finance) | none (baseline): native 16:9, posted 23:30–02:10 UTC. The three map films opened on a blank map; the painted film did not. Mixed: 1 Spanish video, 3 quote posts, 1 link card | 5 | views 754, 73, 184, 40 (link card) and 264 (painted film); 2 likes in total. Map films read at 13–16 h old | baseline median 184 (provisional; re-read 2026-12-02 before the first new post) |
-| planned, judge 2026-12-07 | same | "4:5 recut" judged as one change: 4:5, cold open on the strongest frame, large captions. Hour also changed (to 17:00 UTC, the owner's call), so format and hour are confounded in this run. Parts posted standalone (the baseline mixed quotes, so post shape also differs; noted) | 3 | | rule: median at least 920 (5x 184) and above 754 |
-| 2026-12-07 (slot) | same | first read of the bundle above; fill in from the 48 h reads, then revise SKILL.md v2 (which rules held, which to drop) | 3 | | |
+| 2026-11-20 to 11-30 | one account, 1,409 followers, an unrelated topic (finance) | none (baseline): native 16:9, posted 23:30–02:10 UTC. The three map films opened on a blank map; the painted film did not. Mixed: 1 Spanish video, 3 quote posts, 1 link card | 5 | views 754, 73, 184, 40 (link card) and 264 (painted film); 2 likes in total. Map films read at 13–16 h old | provisional median 184. Signed-out re-read 2026-12-02 16:00 UTC, before the first new post: 815, 73, 237, 44 (link card), 265. Locked median 237, best 815 |
+| planned, judge 2026-12-07 | same | "4:5 recut" judged as one change: 4:5, cold open on the strongest frame, large captions. Hour also changed (to 17:00 UTC, the owner's call), so format and hour are confounded in this run. Parts posted standalone (the baseline mixed quotes, so post shape also differs; noted). Part 3 was the 73.7 s v3 short recut, so its length and pace also changed | 3 | 48 h views (public counter): 99, 64, 56 | locked rule: median at least 1185 (5x 237) and above 815. Median 64, all three under 200: LOW REACH (a pointer to the account, not proof) |
+| 2026-12-07 (read) | same | first read of the bundle above. Reads: 2 h 59 / 34 / 38 views, 48 h 99 / 64 / 56, replies 0, reposts 0, likes 1 / 0 / 0. Retention and bookmarks not collected | 3 | median 64; no post above 200 at 2 h or 48 h; part 3 (shorter, faster cut) lowest | LOW REACH. No rule is confirmed or dropped by this run. Next: the operator's analytics split and account status (H3, H2) before any new film test |
 
 ## Where the v2 numbers come from (2026-12-02)
 | Rule | Number | Source |
 |---|---|---|
-| frame 0, title complete | three posts opened on a blank map: 764 (re-read at 43 h), 184 and 73 views | observed, n = 3 |
+| frame 0, title complete | three posts opened on a blank map: 815, 237 and 73 views (2026-12-02 re-read) | observed, n = 3 |
 | conflict early, setup share, re-hook | the 157 s film: conflict at 51-58 s, setup 1-50 s; its 73.9 s re-cut: conflict at 13.9 s, setup 2.5-13.9 s, armada parked by 16.7 s | observed (timings of our own cuts, not views) |
 | hook in 3 s, 6 words, holds, 45-75 s, teaser 15-30 s, punchy closer | Grok's 14 recommendations on the 157 s film (3 met, 4 partly, 7 not; the re-cut met 10, partly 4) | grok |
 | captions 3 words a second at most | the re-cut's fastest caption read at 3.1 words a second | observed (our cut) |
