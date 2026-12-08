@@ -96,4 +96,43 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(M.Refused): M.make("clip", "x", out, res="4k")      # unknown resolution
             with self.assertRaises(M.Refused): M.make("music", "x", out, model="gpt-image-2")   # an image price is not a music price
 
+    def test_wait_retries_transient_5xx_and_network_errors(self):
+        r502 = mock.Mock(status_code=502)
+        rok = mock.Mock(status_code=200)
+        rok.raise_for_status = lambda: None
+        rok.json.return_value = {"data": {"status": "succeeded", "result": {"images": [{"url": ["http://ok"]}]}, "cost": 0.0085}}
+        with mock.patch.object(M, "_h", return_value={}), \
+             mock.patch.object(M.requests, "get", side_effect=[r502, M.requests.ConnectionError("reset"), rok]):
+            url, cost = M._wait("t_retry", "still", timeout=10, poll_interval=0)
+            self.assertEqual((url, cost), ("http://ok", 0.0085))
+
+    def test_make_resumes_pending_task_id_without_reposting(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=0.01 calls=1")
+            with mock.patch.object(M, "_post", return_value="t_resume") as post, \
+                 mock.patch.object(M, "_wait", side_effect=TimeoutError("poll aborted")):
+                with self.assertRaises(TimeoutError):
+                    M.make("still", "a lighthouse", out, name="lh")
+                self.assertEqual(post.call_count, 1)
+            # Re-run: must resume t_resume without calling _post again or tripping calls=1 budget
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not resubmit")) as post2, \
+                 mock.patch.object(M, "_wait", return_value=("http://ok", 0.0085)) as wait2, \
+                 mock.patch.object(M.requests, "get") as get:
+                get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
+                get.return_value.__enter__.return_value.raise_for_status = lambda: None
+                line = M.make("still", "a lighthouse", out, name="lh")
+                self.assertTrue(line.startswith("DELIVERED "))
+                self.assertEqual(post2.call_count, 0)
+                wait2.assert_called_once_with("t_resume", "still")
+
+    def test_gen_honors_shared_budget_file(self):
+        from filmkit.gen.gen import Gen, CapRefused
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            (out / "BUDGET").write_text("dollars=0.05 calls=5")
+            g = Gen(provider=mock.Mock(), out=out)
+            self.assertAlmostEqual(g.cap, 0.05)
+            with self.assertRaises(CapRefused):
+                g.image("k1", "prompt", model="gpt-image-2", est=0.10)
+
 if __name__ == "__main__": unittest.main()

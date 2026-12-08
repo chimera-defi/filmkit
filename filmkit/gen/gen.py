@@ -5,7 +5,7 @@ A Provider maps filmkit's neutral calls onto one HTTP API. Shipped: `ApiMart` (a
 GEN_PROVIDER=module:Class; no kit edit needed (docs/EXTEND.md).
 Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
 """
-import os, time, json, base64, pathlib, threading
+import os, time, json, math, base64, pathlib, threading
 import requests
 
 class Provider:
@@ -27,6 +27,19 @@ class Refused(RuntimeError):
 
 class CapRefused(RuntimeError):
     """A spend cap (total or video) refused the call before it was submitted."""
+
+def read_budget(folder):
+    """Parse `<folder>/BUDGET` ('dollars=D calls=N') -> (dollars, ncalls). Raises Refused if missing or invalid."""
+    f = pathlib.Path(folder) / "BUDGET"
+    if not f.exists():
+        raise Refused(f"no budget: write '{f}' as 'dollars=D calls=N' (the brief or the operator sets it; a session does not raise it)")
+    try:
+        cap = dict(kv.split("=") for kv in f.read_text().split())
+        dollars, ncalls = float(cap["dollars"]), int(cap["calls"])
+        assert math.isfinite(dollars) and dollars >= 0 and ncalls >= 0
+        return dollars, ncalls
+    except Exception:
+        raise Refused("BUDGET unreadable: need 'dollars=D calls=N' (finite, not negative); fix it before spending")
 
 def never_sent(e):
     """True only for errors that prove the POST never reached the provider (connect failed); a ReadTimeout or reset may have."""
@@ -115,6 +128,9 @@ class Gen:
         # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
         self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
         self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0]
+        if self.cap is None and (self.log.parent / "BUDGET").exists():
+            try: self.cap, _ = read_budget(self.log.parent)
+            except Refused as e: raise CapRefused(str(e)) from e
     @property
     def p(self):
         return self._explicit_p if self._explicit_p is not None else self._provider_for(None)
