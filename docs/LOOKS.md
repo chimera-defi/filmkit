@@ -113,11 +113,11 @@ Their recipes live with the film that made them:
 
 | style | where it is defined |
 |---|---|
-| Ghibli, Flat cartoon, Painted anime, Action anime, Live shaders, Photoreal, Clay sculpt, Shape cuts, Dot lattice | `examples/showcase/README.md` (the lantern thief in five styles); `skills/match-cut/SKILL.md`; `examples/showcase/endmark` |
+| Painted storybook, Flat cartoon, Painted anime, Action anime, Live shaders, Photoreal, Clay sculpt, Shape cuts, Dot lattice | `examples/showcase/README.md` (the lantern thief in five styles); `skills/match-cut/SKILL.md`; `examples/showcase/endmark` |
 | Sci-fi trailer | `examples/clean_sweep/BRIEF.md`; the prompt rule is in HOST.md (real camera and stock, not "Unreal Engine") |
 | Engraved map | `filmkit/styles/vox_map`, `docs/styles/vox-map/` |
 | Paper boat | `filmkit/styles/paper_theatre`, `docs/styles/paper-theatre/README.md`, and `paper-theatre` in `looks.json` |
-| Ghibli (spirit train) | `examples/astra62/` |
+| Storybook anime (spirit train) | `examples/astra62/` |
 
 ## Add a look
 Code: one function in `filmkit/looks_fx.py` and a key in `LOOKS` (one smoke test covers every key). Model: one row in `looks.json`
