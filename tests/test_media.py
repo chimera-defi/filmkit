@@ -143,6 +143,15 @@ class MediaTests(unittest.TestCase):
             g2 = Gen(provider=mock.Mock(), out=out)
             with self.assertRaises(CapRefused):
                 g2.image("k3", "prompt", model="gpt-image-2", est=0.01)
+            # Mixed media.log (legacy DELIVERED without SUBMITTED + new SUBMITTED) counts distinct task IDs
+            (out / "BUDGET").write_text("dollars=10 calls=2")
+            (out / "media.log").write_text(
+                "DELIVERED t still gpt-image-2 task=t_old cost=0.0085 1B sha256=ab a.png\n"
+                "SUBMITTED t still gpt-image-2 key=k1 task=t_new est=0.0087 b.png\n"
+            )
+            g3 = Gen(provider=mock.Mock(), out=out)
+            with self.assertRaises(CapRefused):
+                g3.image("k4", "prompt", model="gpt-image-2", est=0.01)
 
     def test_wait_fails_fast_on_4xx(self):
         r404 = mock.Mock(status_code=404, text="not found")

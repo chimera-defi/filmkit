@@ -196,7 +196,9 @@ class Gen:
         settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
         pend = [l for l in sub for m in [re.search(r"task=(\S+)", l)] if m and m.group(1) not in settled]
         reserved = sum(float(m.group(1)) for l in pend for m in [re.search(r"est=(\S+)", l)] if m)
-        return reserved, max(len(sub), len(done))
+        tids = {m.group(1) for l in sub + done for m in [re.search(r"task=(\S+)", l)] if m}
+        unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
+        return reserved, len(tids) + unkeyed
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
         dest = self.out / f"{tag}.{ext}"
