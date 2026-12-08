@@ -24,10 +24,10 @@
       const rx = 800 - (800 - 540) * slam;
       const rot = 0.03 * (1 - slam);
 
-      // Left card: 3/3 = 0.999…
+      // Left card: 3 × 0.333… = 0.999…
       K.note(g, lx, 470, 415, 290, C.green, { border: 11, r: 22, rot: -rot });
-      K.txt(g, '3/3 =', lx, 412, 58, C.dark);
-      K.txt(g, '0.999…', lx, 542, 92, C.dark);
+      K.txt(g, '3 × 0.333…', lx, 412, 54, C.dark);
+      K.txt(g, '= 0.999…', lx, 540, 82, C.dark);
 
       // Right card: 3/3 = 1
       K.note(g, rx, 470, 415, 290, C.orange, { border: 11, r: 22, rot: rot });
@@ -37,7 +37,7 @@
       // Sub-labels fade out as they slam
       const subA = 1 - slam;
       if (subA > 0.02) {
-        K.txt(g, '3 × 0.333…', 280, 720, 44, C.ink, { a: subA });
+        K.txt(g, 'sum of decimals', 280, 720, 44, C.ink, { a: subA });
         K.txt(g, 'three thirds = whole', 800, 720, 44, C.ink, { a: subA });
       }
     } else {

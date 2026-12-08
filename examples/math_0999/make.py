@@ -13,7 +13,7 @@ SCENES = [
     ('s01', 4.5, 'Why 0.999\u2026 = 1|Three thirds tell it', O),
     ('s02', 4.5, 'One third is|0.333\u2026 forever', B),
     ('s03', 4.5, 'Add another third:|2/3 = 0.666\u2026', M),
-    ('s04', 5.5, '3/3 = 0.999\u2026 and 1|They snap together', G),
+    ('s04', 5.5, '3 \u00d7 0.333\u2026 = 0.999\u2026 = 1|They snap together', G),
     ('s05', 7.0, 'Gap = 0.000\u2026 = 0|Same point on the line', R),
 ]
 TAIL = 4.0
@@ -28,9 +28,9 @@ DUR = round(END + TAIL, 3)
 
 os.makedirs(D, exist_ok=True)
 for ln in ('shots', 'lib', 'scenes'):
-    dst = f'{D}/{ln}'
+    dst = os.path.join(D, ln)
     if not os.path.islink(dst):
-        os.symlink(f'../{ln}', dst)
+        os.symlink(os.path.relpath(os.path.abspath(ln), os.path.abspath(D)), dst)
 
 data = dict(shots=shots, bpm=120, dur=DUR, end=END)
 json.dump(data, open(f'{D}/schedule.json', 'w'), indent=2)

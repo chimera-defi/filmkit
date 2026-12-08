@@ -12,7 +12,12 @@
     g.translate(W / 2, y0 + 36);
     g.scale(.94 + .06 * pop, .94 + .06 * pop);
     g.translate(-W / 2, -(y0 + 36));
-    lines.forEach((s, k) => K.txt(g, s, W / 2, y0 + k * 92, px, K.C.ink));
+    lines.forEach((s, k) => {
+      g.font = `900 ${px}px Inter, sans-serif`;
+      const mw = g.measureText(s).width;
+      const sz = mw > 960 ? Math.floor(px * 960 / mw) : px;
+      K.txt(g, s, W / 2, y0 + k * 92, sz, K.C.ink);
+    });
     const ly = y0 + (lines.length - 1) * 92 + 30;
     K.line(g, 120, ly, 960, ly, 9, sh.tint || K.C.orange, isFirst ? 1 : cl(w / .55), 77);
     g.restore();
