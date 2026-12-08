@@ -6,7 +6,7 @@ import pathlib, re, subprocess, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BANNED = re.compile(r"(?i)ghibli|\bastra\b|\bcuts?[ _-]?(?:[5-9]|1[0-9])\b(?! ?(?:s|sec|secs|seconds)\b)"
-                    r"|/home/|/Users/|/tmp/claude-|~/workspace|kit-oneshot|kit-film|chimericlabs|CUT10_WORK|boy_close|duskboy|\b--model\s+fable\b")
+                    r"|/home/|/Users/|/tmp/claude-|~/workspace|~/.config/crss|~/agent-memory|kit-oneshot|kit-film|chimericlabs|CUT10_WORK|boy_close|duskboy|\b--model\s+fable\b")
 HOST = re.compile(r"/home/|/Users/|/tmp/claude-|~/workspace|chimericlabs|CUT10_WORK")  # example films may name themselves and their builder model, never a host path
 CREDIT_FILES = {"credits.md", "credits.js", "credits_lines.json"}  # end-card credit files in examples/
 SITE = re.compile(r"(?<![\w.%-])chimericlabs\.xyz(?![\w%-]|\.\w)")  # the exact domain, not a sub- or look-alike domain
