@@ -13,6 +13,7 @@
   FK.shot({ id: 'film', assets: [], draw(g, T) {
     K.setT(T); const i = idx(T), sh = F.shots[i], w = T - sh.s;
     g.drawImage(K.bg(), 0, 0);
+    if (T >= F.end - 1e-9) return;   // end card owns the last seconds on a clean panel
     const punch = 1 + .045 * (1 - e3(cl(w / .22)));        // each cut lands with a small zoom-out
     g.save(); g.beginPath(); g.rect(0, 0, W, 1040); g.clip(); g.translate(W / 2, 520); g.scale(punch, punch); g.translate(-W / 2, -520);
     const sc = window.SCENES[sh.id]; if (sc) sc(g, w, K); else { K.txt(g, sh.id, W / 2, 500, 160, K.C.white); }

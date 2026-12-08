@@ -40,7 +40,7 @@ open(f'{D}/data.js', 'w').write('window.FILM = ' + json.dumps(data) + ';\n')
 json.dump({"fps": 30, "w": 1080, "h": 1350, "duration": DUR,
            "shots": [{"id": "film", "start": 0, "end": DUR, "draw": "shots/film.js", "in": {"type": "cut"}}], "cues": {},
            "end_fade": {"start": DUR - 0.4, "dur": 0.4},
-           "endcard": {"seconds": DUR - END, "lines": ["Directed by Iris: Claude Sonnet 5.5", "Scenes built by Neon (Gemini 4); sound made in code", "Source: vibemathlab.com, December 7-8, 2026"]}},
+           "endcard": {"seconds": DUR - END, "lines": ["Directed by Iris: Claude Sonnet 5.5", "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code", "Source: vibemathlab.com, December 7-8, 2026"]}},
           open(f'{D}/timeline.json', 'w'))
 scn = sorted(f[:-3] for f in os.listdir('scenes') if f.endswith('.js') and (ONLY is None or f[:-3] in ONLY))
 json.dump({"helpers": [], "images": {}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/kit.js"] + [f'scenes/{s}.js' for s in scn]}, open(f'{D}/manifest.json', 'w'))
