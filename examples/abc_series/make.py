@@ -38,7 +38,7 @@ P7 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 7: what others say
  ('j01', 'abc: c stays near rad.|Proved? Who agrees?', O), ('j02', 'Alpöge: "proved it."|His 41 files: no proofs', B), ('j03', 'News sites: no paper,|nobody has checked', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
  ('j05', 'Nov Riemann proof: Lean|groups certified it', R), ('j06', 'A math group: no human|understands that proof', O), ('j07', 'Mochizuki claimed abc;|2018: "no proof"', B), ('j08', 'Would answer old puzzles.|No outside check yet.', G)])
 P8 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 8 / film "The 1+4374=4375 triple": our own count, labelled ours; the claim labelled claimed
- ('k01', '136,785,886 sums.|Which beat rad?', O), ('k02', 'Almost always,|rad beats c', B), ('k03', 'Only 234|beat it', G), ('k04', 'The top five,|best first', V),
+ ('k01', 'One sum in 136,785,886.|Can c beat rad?', O), ('k02', 'Almost always,|rad beats c', B), ('k03', 'Only 234|beat it', G), ('k04', 'The top five,|best first', V),
  ('k05', 'The winner:|1 + 4374 = 4375', O), ('k06', 'c is 20.8 times rad.|About rad^1.57', R), ('k07', 'Our count. Their claim:|not yet checked', M)])
 P = {8: P8, 0: P0, 1: P1, 2: P2, 3: P3, 4: P4, 5: P5, 6: P6, 7: P7}[PART]
 D = A[A.index('--dir') + 1] if '--dir' in A else f'p{PART}'
