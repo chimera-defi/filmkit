@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make.py --part 1|2 [--dir D]: write p<N>/ (timeline.json, manifest.json, data.js, schedule.json, symlinks to shots/ lib/ scenes/) for one part of the abc series (4:5)."""
+"""make.py --part 0..6 [--dir D]: write p<N>/ (timeline.json, manifest.json, data.js, schedule.json, symlinks to shots/ lib/ scenes/) for one part of the abc series (4:5)."""
 import json, os, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 A = sys.argv; PART = int(A[A.index('--part') + 1]) if '--part' in A else 1
@@ -16,11 +16,31 @@ P2 = dict(bpm=96, sec=5, tail=5, shots=[   # 5 s scenes at 96 bpm = 8 beats each
  ('e09', 'Here c = 11.|rad is 66.', O), ('e10', 'Another sum:|1 + 8 = 9', B), ('e11', 'rad here:|just 2 and 3, so 6', G), ('e12', 'This time c = 9|beats rad = 6', R),
  ('e13', 'Repeated primes:|c outgrows rad', V), ('e14', 'The puzzle: how far|can c beat rad?', O), ('e15', 'Claimed: c stays|near rad, with slack', B), ('e16', 'The power can sit|as near 1 as you like', G),
  ('e17', 'K: a number too|big to ever use', V), ('e18', 'Many old theorems:|finite, no bound', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed, promised.|Not yet checked.', R)])
-P0 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 0: why should I care? 5 s scenes, one idea each, for a stranger with no maths
- ('z01', 'Math people|are buzzing', O), ('z02', 'Equation puzzles:|each its own lock', B), ('z03', 'Claimed: one key opens|many locks, not all', G), ('z04', 'Adding scrambles|the ingredients', V),
- ('z05', 'Claimed: “look only|up to here”', R), ('z06', 'Passwords? No link|found to code-breaking', O), ('z07', 'Some "if" guarantees|would become sure', B), ('z08', 'Would answer: does a|number pattern hit 0?', V),
- ('z09', 'A piece missing for|most of a century', G), ('z10', 'Claimed, promised.|Not yet checked.', R)])
-P = {0: P0, 1: P1, 2: P2}[PART]
+P0 = dict(bpm=120, sec=3, tail=4, shots=[   # Part 0 v2: why care? ONE example (3 + 125 = 128) drawn and repeated, 3 s scenes like the teaser
+ ('w01', 'Take one sum:|3 + 125 = 128', O), ('w02', 'Every number is|built from primes', B), ('w03', 'Count the kinds|of blocks used', G), ('w04', 'Just three kinds:|2, 3 and 5', V),
+ ('w05', 'Multiply them:|2 x 3 x 5 = 30', R), ('w06', '128 beats 30.|Call it a win', O), ('w07', 'Usually the other|way: 130 beats 13', B), ('w08', 'Claimed: past a point,|big wins stop', G),
+ ('w09', 'Sounds small.|Why care?', M), ('w10', 'Old puzzles ask:|how big can answers be?', V), ('w11', 'One size limit|could answer many', R), ('w12', 'Fermat, big powers:|would be a second route', O),
+ ('w13', 'Would, if true.|Claimed, not checked.', B), ('w14', 'Next: the claim,|in plain steps', G)])
+P3 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 3: sums that break the pattern (our own counts, labelled ours)
+ ('f01', 'Pick a sum with no|shared factors', O), ('f02', 'Normally rad is|far bigger than c', B), ('f03', 'Rarely, c beats|rad', G), ('f04', 'How rare?|Very rare', V),
+ ('f05', 'Our count: 234 of|137 million', R), ('f06', 'Biggest gap we found:|1 + 4374 = 4375', O), ('f07', 'Claimed: past a point,|big wins stop', B), ('f08', 'Our best, up to 30,000:|c is rad to the 1.57', G),
+ ('f09', 'Claimed. Not yet|independently checked.', R)])
+P4 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 4: number fields
+ ('g01', 'So far:|whole numbers', O), ('g02', 'Add a new number:|i times i = -1', B), ('g03', 'Now 2 + 3i is|a number too', G), ('g04', 'Primes can split:|5 = (2+i)(2-i)', V),
+ ('g05', '13 splits too.|3 and 7 do not', R), ('g06', 'Claimed: abc holds|here too', O), ('g07', 'Size is measured|by "height"', B), ('g08', 'Same story,|more numbers', G)])
+P5 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 5: what it would unlock
+ ('h01', 'Would, if it holds:|a ripple effect', O), ('h02', 'Fermat, big powers:|would be a second route', B), ('h03', 'Curves with holes:|would give a size limit', G), ('h04', 'Close fractions:|would show how close', V),
+ ('h05', 'Would help: does a|pattern ever hit 0?', R), ('h06', 'Some "if" guarantees|would become sure', O), ('h07', 'Not covered:|Goldbach, twin primes', B), ('h08', 'Would. Claimed.|Not checked.', G)])
+P6 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 6: what could still go wrong
+ ('i01', 'So what could|go wrong?', O), ('i02', 'Proofs: promised,|not posted', B), ('i03', 'Lean must accept|every step', G), ('i04', 'Statements must|match the famous ones', V),
+ ('i05', '"Explicit" means|a tower of 2s', R), ('i06', 'An earlier abc proof|was not accepted', O), ('i07', 'Wait for the|independent checks', B)])
+P7 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 7: what others say
+ ('j01', 'abc: c stays near rad.|Proved? Who agrees?', O), ('j02', 'Alpöge: "proved it."|His 41 files: no proofs', B), ('j03', 'News sites: no paper,|nobody has checked', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
+ ('j05', 'Nov Riemann proof: Lean|groups certified it', R), ('j06', 'A math group: no human|understands that proof', O), ('j07', 'Mochizuki claimed abc;|2018: "no proof"', B), ('j08', 'Would answer old puzzles.|No outside check yet.', G)])
+P8 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 8 / film "The 1+4374=4375 triple": our own count, labelled ours; the claim labelled claimed
+ ('k01', 'One sum in 136,785,886.|Can c beat rad?', O), ('k02', 'Almost always,|rad beats c', B), ('k03', 'Only 234 have|c bigger than rad', G), ('k04', 'The top five,|best first', V),
+ ('k05', 'The winner:|1 + 4374 = 4375', O), ('k06', 'c is 20.8 times rad.|About rad^1.57', R), ('k07', 'Our count. Their claim:|not yet checked', M)])
+P = {8: P8, 0: P0, 1: P1, 2: P2, 3: P3, 4: P4, 5: P5, 6: P6, 7: P7}[PART]
 D = A[A.index('--dir') + 1] if '--dir' in A else f'p{PART}'
 S = P['sec']; DUR = S * len(P['shots']) + P['tail']; END = DUR - P['tail']
 shots = [dict(s=i * S, e=(i + 1) * S, id=i_, cap=c, tint=t) for i, (i_, c, t) in enumerate(P['shots'])]
@@ -31,7 +51,7 @@ data = dict(shots=shots, bpm=P['bpm'], dur=DUR, end=END, part=PART)
 json.dump(data, open(f'{D}/schedule.json', 'w')); open(f'{D}/data.js', 'w').write('window.FILM = ' + json.dumps(data) + ';\n')
 json.dump({"fps": 30, "w": 1080, "h": 1350, "duration": DUR, "shots": [{"id": "film", "start": 0, "end": DUR, "draw": "shots/film.js", "in": {"type": "cut"}}], "cues": {},
            "end_fade": {"start": DUR - 0.4, "dur": 0.4},
-           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART == 0 else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
+           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART in (0, 3, 4, 5, 6, 7, 8) else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
 scn = sorted(f[:-3] for f in os.listdir('scenes') if f.endswith('.js') and f[:-3] in {s[0] for s in P['shots']})
 json.dump({"helpers": [], "images": {}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/kit.js"] + [f'scenes/{s}.js' for s in scn]}, open(f'{D}/manifest.json', 'w'))
 print(D, 'ok', DUR, 's', len(shots), 'scenes; built:', scn)
