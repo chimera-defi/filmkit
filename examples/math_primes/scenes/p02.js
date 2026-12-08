@@ -28,7 +28,7 @@
 
     const footP = ob(cl((t - 3.0) / 0.35));
     if (footP > 0.02) {
-      K.tag(g, 'Every whole number: one unique recipe', 540, 915, 920, 96, C.steel, 44, { bc: C.cobalt, border: 9, sc: footP });
+      K.tag(g, 'Every integer > 1: one unique recipe', 540, 915, 920, 96, C.steel, 44, { bc: C.cobalt, border: 9, sc: footP });
     }
   };
 })();

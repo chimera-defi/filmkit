@@ -9,11 +9,11 @@
     const bp = e3(cl((t + 0.25) / 1.1));
     K.line(g, 80, B, 1000, B, 8, C.ink);
 
-    // Left bar: rad = 210 (height to scale: 210/4375 * 740 ≈ 36px)
+    // Left bar: rad(abc) = 210 (height to scale: 210/4375 * 740 ≈ 36px)
     const hRad = 36 * bp;
     g.fillStyle = C.sky;
     g.fillRect(120, B - hRad, 175, hRad);
-    K.txt(g, 'rad = 210', 208, B - 60, 44, C.sky);
+    K.txt(g, 'rad(abc) = 210', 225, B - 56, 38, C.sky);
     K.txt(g, '2 · 3 · 5 · 7', 208, B + 52, 34, C.grey);
 
     // Right bar: c = 4375 (height 740px)

@@ -8,7 +8,7 @@
     K.note(g, 540, 225, 940, 310, C.steel, { bc: C.grey, border: 10 });
     K.tag(g, 'TYPICAL SUM', 235, 130, 300, 58, C.grey, 34);
     K.txt(g, '5 + 8 = 13', 540, 240, 84, C.ink);
-    K.txt(g, 'rad = 2 × 5 × 13 = 130   (10× bigger than 13)', 540, 330, 40, C.sky);
+    K.txt(g, 'rad(abc) = 2 × 5 × 13 = 130  (10× bigger)', 540, 330, 38, C.sky);
 
     // Bottom hero panel: 1 + 4374 = 4375 (slams in at t = 1.1)
     const p = ob(cl((t - 1.1) / 0.36));
@@ -26,7 +26,7 @@
       // Distinct primes summary pill
       const rp = ob(cl((t - 2.65) / 0.35));
       if (rp > 0.02) {
-        K.tag(g, 'Only 4 primes: 2 · 3 · 5 · 7  →  rad = 210', 540, 835, 860, 94, C.steel, 41, { bc: C.white, border: 8, sc: rp });
+        K.tag(g, '4 primes: 2 · 3 · 5 · 7  →  rad(abc) = 210', 540, 835, 880, 94, C.steel, 38, { bc: C.white, border: 8, sc: rp });
       }
     }
   };

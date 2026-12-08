@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""make.py: build timeline.json, manifest.json, data.js, schedule.json in build/ for Math Short B (35s, 4:5)."""
-import json, os
+"""make.py [--dir D]: build timeline.json, manifest.json, data.js, schedule.json in D (default build/) for Math Short B (35s, 4:5)."""
+import json, os, sys
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+A = sys.argv
+D = A[A.index('--dir') + 1] if '--dir' in A else 'build'
 O, G, R, B, V, M = '#ff5a1f', '#2fb36d', '#ff6f61', '#1f43c9', '#6a3fd0', '#f2c230'
 
 SHOTS = [
@@ -20,12 +22,16 @@ DUR = SEC * len(SHOTS) + TAIL   # 35 s
 END = DUR - TAIL                # 30 s
 BPM = 96
 
-D = 'build'
 os.makedirs(D, exist_ok=True)
 for ln in ('shots', 'lib', 'scenes'):
-    p = f'{D}/{ln}'
-    if not os.path.islink(p):
-        os.symlink(f'../{ln}', p)
+    p = os.path.join(D, ln)
+    target = os.path.relpath(os.path.abspath(ln), os.path.abspath(D))
+    if os.path.islink(p):
+        if os.readlink(p) != target:
+            os.unlink(p)
+            os.symlink(target, p)
+    elif not os.path.exists(p):
+        os.symlink(target, p)
 
 shots = [dict(s=i * SEC, e=(i + 1) * SEC, id=sid, cap=cap, tint=tint)
          for i, (sid, cap, tint) in enumerate(SHOTS)]
