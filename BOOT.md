@@ -42,8 +42,9 @@ Load in this order:
 - Same story, same length. Every language version starts every beat on the original's frame (vox-map: story `"match"`, same `"tail"`).
 - Show it where they look. A finished film goes on the site by the usual route; a local path is not "done".
 - An explainer series lives on one page, and each new part builds on the parts before it (11-30).
-- Code first, for now, for the explainer series: music and much of the visual work made in code are good enough. The operator saw little uplift from Google
-  Flow and finds code more flexible and accurate (11-30).
+- The demo page shows only the latest cut of each film, one entry per film (operator 12-08: "there should only be 1"); a re-cut replaces its entry and its watch page. Put every finished film on it the same turn, and land ChatGPT-requested items fully.
+- Code first for the explainer series: code music and visuals beat Google Flow (11-30).
+- Opening and pace (12-06 D): frame 0 is the FILMKIT title sticker, never the cursed mug or a NEW burst; give beats more time when the film moves between agents or sections ("a little too fast"). His praise reference is the 02:30Z re-cut ("back to being a banger"). After each correction, edit this card that turn.
 - **No labels or caveats.** No "made-up", "AI-made", "not verified" or "this is a parody" strips. People can tell. Keep the end credits (no not-affiliated line since 12-06) and checked facts (11-30).
   Credit the models instead, on the end card: "Story, map and music: Claude ...; boats and cannon fire: Grok". Name every
   delegate that built something you kept.
