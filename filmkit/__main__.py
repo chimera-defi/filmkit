@@ -2,6 +2,8 @@
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--pick K] [--dry]: brief to film.
 python -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]: gated review loop.
 python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
+python -m filmkit sheet FILM.mp4 [--out DIR] [--w 390]: cut Catchy Pass phone-width sheets (first3.png, all.png).
+python -m filmkit ratchet OLD.mp4 NEW.mp4 OUT.png [--old t,t,..] [--new t,t,..] [--w 320]: side-by-side recut sheet.
 python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
 python -m filmkit import SRC_MANIFEST FILM_DIR [ids ...] [--all] [--shots PATH] [--keep]: art from another film.
@@ -66,6 +68,12 @@ def main(a=None):
         if len(a) != 2: sys.exit("usage: filmkit blocking FILM")
         from . import blocking, make
         return blocking.main(make.load_plan(pathlib.Path(a[1])))
+    if a[:1] == ["sheet"]:
+        from .review import sheets
+        return sheets.main_sheet(a[1:])
+    if a[:1] == ["ratchet"]:
+        from .review import sheets
+        return sheets.main_ratchet(a[1:])
     if a[:1] == ["tier"]:
         from . import make, tier
         ap = argparse.ArgumentParser(prog="filmkit tier"); ap.add_argument("film"); ap.add_argument("--escalate", metavar="SHOT")
