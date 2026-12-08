@@ -1,0 +1,90 @@
+"""Contact sheets for the Catchy Pass (`filmkit sheet`) and recut comparison (`filmkit ratchet`)."""
+import argparse, io, math, pathlib, subprocess, sys
+from PIL import Image, ImageDraw
+
+DEFAULT_RATCHET = "0,0.5,1,1.5,2,2.5,3"
+
+def _probe_duration(video):
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(video)],
+        capture_output=True, text=True,
+    )
+    if r.returncode != 0 or not r.stdout.strip():
+        return 0.0
+    try: return float(r.stdout.strip())
+    except ValueError: return 0.0
+
+def make_sheet(video, out_dir=None, width=390):
+    """Cut phone-width Catchy Pass sheets (`first3.png` and `all.png`) from `video`."""
+    vp = pathlib.Path(video)
+    if not vp.is_file():
+        raise FileNotFoundError(f"video not found: {vp}")
+    out = pathlib.Path(out_dir) if out_dir else vp.parent
+    out.mkdir(parents=True, exist_ok=True)
+    first3, all_png = out / "first3.png", out / "all.png"
+    dur = _probe_duration(vp)
+    step = 2.999 if dur > 80.0 else 1.999
+    rows = max(5, math.ceil((dur / step + 1) / 8)) if dur > 0 else 5
+    tile = f"8x{rows}"
+    cmds = [
+        (["ffmpeg", "-y", "-v", "error", "-i", str(vp), "-t", "3.05",
+          "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,0.499)',scale={width}:-2,tile=7x1",
+          "-frames:v", "1", str(first3)], first3),
+        (["ffmpeg", "-y", "-v", "error", "-i", str(vp),
+          "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step})',scale={width}:-2,tile={tile}",
+          "-frames:v", "1", str(all_png)], all_png),
+    ]
+    for cmd, target in cmds:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0 or not target.is_file():
+            raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
+    return first3, all_png
+
+def _grab_frame(video, t, width):
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(video),
+         "-frames:v", "1", "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "png", "-"],
+        capture_output=True,
+    )
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {r.stderr.decode(errors='replace').strip()}")
+    return Image.open(io.BytesIO(r.stdout)).convert("RGB")
+
+def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
+    """Side-by-side OLD vs NEW frame sheet for recut review."""
+    to = [float(x) for x in (old_times or DEFAULT_RATCHET).split(",")]
+    tn = [float(x) for x in (new_times or DEFAULT_RATCHET).split(",")]
+    if len(to) != len(tn) or not to:
+        raise ValueError("same non-zero number of --old and --new times required")
+    rows = [(_grab_frame(old_f, x, width), _grab_frame(new_f, y, width), x, y) for x, y in zip(to, tn)]
+    h = max(max(o.height, n.height) for o, n, _, _ in rows)
+    sheet = Image.new("RGB", (2 * width + 6, len(rows) * (h + 4)), (20, 20, 20))
+    d = ImageDraw.Draw(sheet)
+    for i, (o, n, x, y) in enumerate(rows):
+        y0 = i * (h + 4)
+        sheet.paste(o, (0, y0)); sheet.paste(n, (width + 6, y0))
+        d.text((4, y0 + 3), f"OLD {x:g}s", fill=(255, 255, 0))
+        d.text((width + 10, y0 + 3), f"NEW {y:g}s", fill=(0, 255, 255))
+    out_p = pathlib.Path(out); out_p.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_p)
+    return out_p, sheet.size
+
+def main_sheet(argv=None):
+    ap = argparse.ArgumentParser(prog="filmkit sheet", description="Cut phone-width Catchy Pass sheets (first3.png, all.png).")
+    ap.add_argument("video"); ap.add_argument("--out", default=None, help="output directory (default: beside video)")
+    ap.add_argument("--w", type=int, default=390, help="tile width in px (default: 390)")
+    a = ap.parse_args(argv)
+    f3, fa = make_sheet(a.video, a.out, a.w)
+    print(f"wrote {f3} and {fa}")
+    return 0
+
+def main_ratchet(argv=None):
+    ap = argparse.ArgumentParser(prog="filmkit ratchet", description="Side-by-side OLD vs NEW frame sheet for recuts.")
+    ap.add_argument("old"); ap.add_argument("new"); ap.add_argument("out")
+    ap.add_argument("--old", dest="old_times", default=DEFAULT_RATCHET, help="comma-separated seconds for OLD")
+    ap.add_argument("--new", dest="new_times", default=DEFAULT_RATCHET, help="comma-separated seconds for NEW")
+    ap.add_argument("--w", type=int, default=320, help="per-frame width in px (default: 320)")
+    a = ap.parse_args(argv)
+    out_p, sz = make_ratchet(a.old, a.new, a.out, a.old_times, a.new_times, a.w)
+    print("wrote", out_p, sz)
+    return 0

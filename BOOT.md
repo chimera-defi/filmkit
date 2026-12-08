@@ -52,9 +52,7 @@ Always prototype at **$0 code, stills, or low-res (360p–480p) clips first**. U
 | Photoreal prompt ("Unreal Engine 5, volumetric light") read as tier-1 AI slop (3/10 blind) | Prompt real camera/stock (Alexa 35, anamorphic, Kodak Vision3), motivated light, muted palette + one accent, grime, non-cloned figures, "not CGI, no glossy plastic" (scored 8–8.5/10) |
 
 ## The Catchy Pass + Sound-On Pass (run on the final file before shipping)
-1. Cut 390-wide phone sheets:
-   - First 3 s (0.5 s steps): `ffmpeg -v error -i film.mp4 -t 3.05 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,0.499)',scale=390:-2,tile=7x1" -frames:v 1 first3.png`
-   - Whole film (2 s steps; use `2.999` + `tile=8x8` over 80 s): `ffmpeg -v error -i film.mp4 -vf "select='isnan(prev_selected_t)+gte(t-prev_selected_t\,1.999)',scale=390:-2,tile=8x5" -frames:v 1 all.png`
+1. Cut 390-wide phone sheets (`first3.png` + `all.png`): `filmkit sheet film.mp4` (or `python3 -m filmkit sheet film.mp4`).
 2. Watch once **muted** at phone size and once **sound-on**, answering yes/no with frame/time:
    - [ ] Frame 0 is a stop-worthy picture with any title complete; something moves by 0.5 s.
    - [ ] Conflict is clear by 3 s (<30 s) or 15 s (longer); over 40 s, a turn lands at 15–20 s; setup ≤15%.
@@ -67,5 +65,5 @@ Always prototype at **$0 code, stills, or low-res (360p–480p) clips first**. U
 
 ## Recut ratchet (for any revision of a praised film)
 1. **Ratchet:** Name the last praised version, keep its liked traits, and list every change against the user's verbatim words. Revert any unasked change.
-2. **Side-by-side sheet:** `uv run --with pillow bin/ratchet_sheet.py OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for 0–3 s and every section change.
+2. **Side-by-side sheet:** `filmkit ratchet OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for 0–3 s and every section change.
 3. **Quorum:** Two independent reviewers (not the maker) read the user's verbatim notes + old/new sheets and answer: *"anything they would call worse?"* Both must pass before shipping.
