@@ -1,5 +1,5 @@
 """Contact sheets for the Catchy Pass (`filmkit sheet`) and recut comparison (`filmkit ratchet`)."""
-import argparse, io, pathlib, subprocess, sys
+import argparse, io, math, pathlib, subprocess, sys
 from PIL import Image, ImageDraw
 
 DEFAULT_RATCHET = "0,0.5,1,1.5,2,2.5,3"
@@ -23,7 +23,9 @@ def make_sheet(video, out_dir=None, width=390):
     out.mkdir(parents=True, exist_ok=True)
     first3, all_png = out / "first3.png", out / "all.png"
     dur = _probe_duration(vp)
-    step, tile = ("2.999", "8x8") if dur > 80.0 else ("1.999", "8x5")
+    step = 2.999 if dur > 80.0 else 1.999
+    rows = max(5, math.ceil((dur / step + 1) / 8)) if dur > 0 else 5
+    tile = f"8x{rows}"
     cmds = [
         (["ffmpeg", "-y", "-v", "error", "-i", str(vp), "-t", "3.05",
           "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,0.499)',scale={width}:-2,tile=7x1",
