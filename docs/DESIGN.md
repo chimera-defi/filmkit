@@ -6,11 +6,9 @@ one that passes: (1) code (deterministic compositing, rigs, camera moves), (2) i
 Origin: a 2026-11 hand-built anime-style short (canvas engine + ChatGPT keyframes + veo clips). The film
 engine stays as it is; filmkit extracts only the generic parts.
 
-## Line budget
-Python part under about 800 lines (+ one JSON data file); the canvas compositor has its own budget (`docs/CANVAS.md`: core 445, helpers 282 in `filmkit/helpers/`, opt-in). One module = one idea, max
-~250 lines. If a module grows past that, split it or cut features. No framework, no plugin system.
-Dependencies: Python 3.10+, `requests`, Pillow, ffmpeg/ffprobe. Canvas only: Node 18+, Playwright, Chrome or Chromium.
-Current size: Python 473 lines (`wc -l filmkit/*.py filmkit/*/*.py`).
+## Architecture & dependencies
+One module = one idea, kept small and composable. Each route (provider, look, style pack, judge, shader) has a single extension seam (`docs/EXTEND.md`).
+Dependencies: Python 3.10+, `requests`, Pillow, NumPy, SciPy, ffmpeg/ffprobe. Canvas only: Node 18+ or Bun, Playwright, Chrome or Chromium.
 
 ## Modules
 | module | job | budget | state |
@@ -104,8 +102,7 @@ CC0 textures; record the licence next to each asset). No film-specific art or st
   rail trains (`helpers/rail.js`), the paper-bird fold (`helpers/fold.js`: `bakeCycle` + `fold`, no seal specifics), face strokes
   (`helpers/face.js`; all opt-in via the manifest `"helpers"` key) and pre-blurred plates for rack focus (`FK.plate({blur})`, `FK.blurred`). Left in the film: its shot
   tables, sprite-name regexes, the seal engraving and the per-character sad-face coordinates.
-- Only one provider adapter exists: every model in `models.json` is served through ApiMart, so a second adapter
-  waits for a model that is not. The adapter shape is untested against a second API.
+- Two provider adapters ship (`ApiMart` default and `google.Gemini` via `GEN_PROVIDER=gemini`); custom providers subclass `Provider` (`docs/EXTEND.md`).
 - `Gen.image` ran live on 2026-11-22 (gpt-image-2, 1672x941 PNG, 19.7 s, $0.0085 logged) with no changes;
   `Gen.video` ran live on 2026-11-23 (veo3.1-fast, 8 s from a 3 MB PNG key, 1280x720 24 fps 7.93 s with audio, 86 s,
   $0.14 logged) with no changes. Offline tests cover routing, validator, render, strip.
