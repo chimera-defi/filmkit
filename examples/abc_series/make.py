@@ -16,7 +16,11 @@ P2 = dict(bpm=96, sec=5, tail=5, shots=[   # 5 s scenes at 96 bpm = 8 beats each
  ('e09', 'Here c = 11.|rad is 66.', O), ('e10', 'Another sum:|1 + 8 = 9', B), ('e11', 'rad here:|just 2 and 3, so 6', G), ('e12', 'This time c = 9|beats rad = 6', R),
  ('e13', 'Repeated primes:|c outgrows rad', V), ('e14', 'The puzzle: how far|can c beat rad?', O), ('e15', 'Claimed: c stays|near rad, with slack', B), ('e16', 'The power can sit|as near 1 as you like', G),
  ('e17', 'K: a number too|big to ever use', V), ('e18', 'Many old theorems:|finite, no bound', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed, promised.|Not yet checked.', R)])
-P = {1: P1, 2: P2}[PART]
+P0 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 0: why should I care? 5 s scenes, one idea each, for a stranger with no maths
+ ('z01', 'Math people|are buzzing', O), ('z02', 'Equation puzzles:|each its own lock', B), ('z03', 'Claimed: one key opens|many locks, not all', G), ('z04', 'Adding scrambles|the ingredients', V),
+ ('z05', 'Claimed: “look only|up to here”', R), ('z06', 'Passwords? No link|found to code-breaking', O), ('z07', 'Some "if" guarantees|would become sure', B), ('z08', 'Would answer: does a|number pattern hit 0?', V),
+ ('z09', 'A piece missing for|most of a century', G), ('z10', 'Claimed, promised.|Not yet checked.', R)])
+P = {0: P0, 1: P1, 2: P2}[PART]
 D = A[A.index('--dir') + 1] if '--dir' in A else f'p{PART}'
 S = P['sec']; DUR = S * len(P['shots']) + P['tail']; END = DUR - P['tail']
 shots = [dict(s=i * S, e=(i + 1) * S, id=i_, cap=c, tint=t) for i, (i_, c, t) in enumerate(P['shots'])]
@@ -27,7 +31,7 @@ data = dict(shots=shots, bpm=P['bpm'], dur=DUR, end=END, part=PART)
 json.dump(data, open(f'{D}/schedule.json', 'w')); open(f'{D}/data.js', 'w').write('window.FILM = ' + json.dumps(data) + ';\n')
 json.dump({"fps": 30, "w": 1080, "h": 1350, "duration": DUR, "shots": [{"id": "film", "start": 0, "end": DUR, "draw": "shots/film.js", "in": {"type": "cut"}}], "cues": {},
            "end_fade": {"start": DUR - 0.4, "dur": 0.4},
-           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code", "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
+           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART == 0 else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
 scn = sorted(f[:-3] for f in os.listdir('scenes') if f.endswith('.js') and f[:-3] in {s[0] for s in P['shots']})
 json.dump({"helpers": [], "images": {}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/kit.js"] + [f'scenes/{s}.js' for s in scn]}, open(f'{D}/manifest.json', 'w'))
 print(D, 'ok', DUR, 's', len(shots), 'scenes; built:', scn)
