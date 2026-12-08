@@ -15,7 +15,7 @@ P2 = dict(bpm=96, sec=5, tail=5, shots=[   # 5 s scenes at 96 bpm = 8 beats each
  ('e05', 'rad: list each|prime only once', O), ('e06', 'A sum to test:|2 + 9 = 11', B), ('e07', 'Find the primes|inside each number', G), ('e08', 'rad(2 · 9 · 11)|is 2 · 3 · 11 = 66', V),
  ('e09', 'Here c = 11.|rad is 66.', O), ('e10', 'Another sum:|1 + 8 = 9', B), ('e11', 'rad here:|just 2 and 3, so 6', G), ('e12', 'This time c = 9|beats rad = 6', R),
  ('e13', 'Repeated primes:|c outgrows rad', V), ('e14', 'The puzzle: how far|can c beat rad?', O), ('e15', 'Claimed: c stays|near rad, with slack', B), ('e16', 'The power can sit|as near 1 as you like', G),
- ('e17', 'K: a number too|big to ever use', V), ('e18', 'Old: finitely many.|Where? Unknown.', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed, promised.|Not yet checked.', R)])
+ ('e17', 'K: a number too|big to ever use', V), ('e18', 'Many old theorems:|finite, no bound', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed, promised.|Not yet checked.', R)])
 P = {1: P1, 2: P2}[PART]
 D = A[A.index('--dir') + 1] if '--dir' in A else f'p{PART}'
 S = P['sec']; DUR = S * len(P['shots']) + P['tail']; END = DUR - P['tail']
