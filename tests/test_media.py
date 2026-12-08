@@ -96,4 +96,68 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(M.Refused): M.make("clip", "x", out, res="4k")      # unknown resolution
             with self.assertRaises(M.Refused): M.make("music", "x", out, model="gpt-image-2")   # an image price is not a music price
 
+    def test_wait_retries_transient_5xx_and_network_errors(self):
+        r502 = mock.Mock(status_code=502)
+        rok = mock.Mock(status_code=200)
+        rok.raise_for_status = lambda: None
+        rok.json.return_value = {"data": {"status": "succeeded", "result": {"images": [{"url": ["http://ok"]}]}, "cost": 0.0085}}
+        with mock.patch.object(M, "_h", return_value={}), \
+             mock.patch.object(M.requests, "get", side_effect=[r502, M.requests.ConnectionError("reset"), rok]):
+            url, cost = M._wait("t_retry", "still", timeout=10, poll_interval=0)
+            self.assertEqual((url, cost), ("http://ok", 0.0085))
+
+    def test_make_resumes_pending_task_id_without_reposting(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=0.01 calls=1")
+            with mock.patch.object(M, "_post", return_value="t_resume") as post, \
+                 mock.patch.object(M, "_wait", side_effect=TimeoutError("poll aborted")):
+                with self.assertRaises(TimeoutError):
+                    M.make("still", "a lighthouse", out, name="lh")
+                self.assertEqual(post.call_count, 1)
+            # Re-run: must resume t_resume without calling _post again or tripping calls=1 budget
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not resubmit")) as post2, \
+                 mock.patch.object(M, "_wait", return_value=("http://ok", 0.0085)) as wait2, \
+                 mock.patch.object(M.requests, "get") as get:
+                get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
+                get.return_value.__enter__.return_value.raise_for_status = lambda: None
+                line = M.make("still", "a lighthouse", out, name="lh")
+                self.assertTrue(line.startswith("DELIVERED "))
+                self.assertEqual(post2.call_count, 0)
+                wait2.assert_called_once_with("t_resume", "still")
+
+    def test_gen_honors_shared_budget_file(self):
+        from filmkit.gen.gen import Gen, CapRefused
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            (out / "BUDGET").write_text("dollars=0.05 calls=5")
+            g = Gen(provider=mock.Mock(), out=out, cap=10.0)       # BUDGET tightens explicit cap
+            self.assertAlmostEqual(g.cap, 0.05)
+            with self.assertRaises(CapRefused):
+                g.image("k1", "prompt", model="gpt-image-2", est=0.10)
+            # Pending media.log reservation counts against Gen's dollar cap
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=abc task=t_pend est=0.04 x.png\n")
+            with self.assertRaises(CapRefused):
+                g.image("k2", "prompt", model="gpt-image-2", est=0.02)
+            # calls=0 in BUDGET blocks Gen even when dollars=10
+            (out / "BUDGET").write_text("dollars=10 calls=0")
+            g2 = Gen(provider=mock.Mock(), out=out)
+            with self.assertRaises(CapRefused):
+                g2.image("k3", "prompt", model="gpt-image-2", est=0.01)
+            # Mixed media.log (legacy DELIVERED without SUBMITTED + new SUBMITTED) counts distinct task IDs
+            (out / "BUDGET").write_text("dollars=10 calls=2")
+            (out / "media.log").write_text(
+                "DELIVERED t still gpt-image-2 task=t_old cost=0.0085 1B sha256=ab a.png\n"
+                "SUBMITTED t still gpt-image-2 key=k1 task=t_new est=0.0087 b.png\n"
+            )
+            g3 = Gen(provider=mock.Mock(), out=out)
+            with self.assertRaises(CapRefused):
+                g3.image("k4", "prompt", model="gpt-image-2", est=0.01)
+
+    def test_wait_fails_fast_on_4xx(self):
+        r404 = mock.Mock(status_code=404, text="not found")
+        with mock.patch.object(M, "_h", return_value={}), \
+             mock.patch.object(M.requests, "get", return_value=r404):
+            with self.assertRaises(RuntimeError):
+                M._wait("t_404", "still", timeout=10, poll_interval=0)
+
 if __name__ == "__main__": unittest.main()

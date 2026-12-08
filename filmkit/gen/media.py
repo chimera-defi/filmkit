@@ -10,7 +10,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, time
 import requests
-from .gen import load_key, Refused
+from .gen import load_key, read_budget, Refused
 
 BASE = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
 INBOX = os.environ.get("FLOW_INBOX", str(pathlib.Path.home() / "drop-inbox"))
@@ -33,18 +33,29 @@ def _post(path, body):
     try: return r.json()["data"][0]["task_id"]
     except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
-def _wait(tid, kind, timeout=900):
-    """Poll the task until done; return (file url, usd cost or None)."""
+def _wait(tid, kind, timeout=900, poll_interval=5):
+    """Poll the task until done; return (file url, usd cost or None). Retries transient 5xx/429/network errors."""
     path = f"/v1/music/tasks/{tid}" if kind == "music" else f"/v1/tasks/{tid}"
     t0 = time.time()
     while time.time() - t0 < timeout:
-        d = requests.get(BASE + path, headers=_h(), timeout=60).json().get("data") or {}
+        try:
+            resp = requests.get(BASE + path, headers=_h(), timeout=60)
+        except requests.RequestException:
+            time.sleep(poll_interval); continue
+        if resp.status_code >= 500 or resp.status_code == 429:
+            time.sleep(poll_interval); continue
+        if resp.status_code >= 400:
+            raise RuntimeError(_red(f"task {tid} HTTP {resp.status_code}: {resp.text[:300]}"))
+        try:
+            d = resp.json().get("data") or {}
+        except ValueError:
+            time.sleep(poll_interval); continue
         st = d.get("status")
         if st in ("completed", "succeeded"):
             return _url(d["result"], kind), d.get("cost")
         if st in ("failed", "error", "cancelled"):
             raise RuntimeError(_red(f"task {tid} {st}: {str(d.get('error'))[:300]}"))
-        time.sleep(5)
+        time.sleep(poll_interval)
     raise TimeoutError(f"task {tid} still pending after {timeout}s")
 
 def _url(res, kind):
@@ -68,7 +79,7 @@ def _log(out, kind, model, tid, cost, n, sha, dest):
     line = (f"DELIVERED {time.strftime('%F %T')} {kind} {model} task={tid} "
             f"cost={'?' if cost is None else cost} {n}B sha256={sha[:12]} {dest}")
     with open(out / "media.log", "a") as f: f.write(line + "\n")
-    if cost is not None:                                    # the kit's cost.log row (tag, model, cost, note); `Gen` caps do not gate media calls
+    if cost is not None:                                    # shared cost.log row (tag, model, cost, note); both `Gen` and `media` read BUDGET + cost.log
         with open(out / "cost.log", "a") as f: f.write(f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
     return line
 
@@ -98,14 +109,11 @@ def _lines(f): return f.read_text().splitlines() if f.exists() else []
 def _budget(out, kind, model, p):
     """Refuse before submitting when DIR/BUDGET (`dollars=6 calls=40`) is missing or unreadable, the price is unknown, a delivery has no billed
     cost, or the call would overrun it. Dollars come from cost.log (every kit call); calls count `media` calls. One session per folder."""
-    f = out / "BUDGET"
-    if not f.exists():
-        raise Refused(f"no budget: write '{f}' as 'dollars=D calls=N' (the brief or the operator sets it; a session does not raise it)")
+    dollars, ncalls = read_budget(out)
     try:
-        cap = dict(kv.split("=") for kv in f.read_text().split()); dollars, ncalls = float(cap["dollars"]), int(cap["calls"])
         rows = [float(l.split("\t")[2]) for l in _lines(out / "cost.log") if l.strip()]
         spent = sum(rows)
-        assert all(math.isfinite(x) and x >= 0 for x in (dollars, ncalls, spent, *rows))
+        assert all(math.isfinite(x) and x >= 0 for x in (spent, *rows))
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
     ml = _lines(out / "media.log")
@@ -142,6 +150,17 @@ def _cached(out, key, dest, kind, model):
             elif not dest.exists(): shutil.copyfile(src, dest)
             return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
+def _pending_task(out, key):
+    """Return the task_id of an unsettled SUBMITTED call matching `key` so a crashed poll resumes instead of paying twice."""
+    ml = _lines(out / "media.log")
+    settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
+    for l in reversed(ml):
+        if l.startswith("SUBMITTED ") and f" key={key} " in l:
+            m = re.search(r"task=(\S+)", l)
+            if m and m.group(1) not in settled:
+                return m.group(1)
+    return None
+
 def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
@@ -151,21 +170,26 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     p = _norm(kind, name, kw)
     key = _key(kind, prompt, model, p, kw.get("image"))
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-    _budget(out, kind, model, p)
-    if kind == "still":
-        tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
-    elif kind == "clip":
-        body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
-        if kw.get("image"):
-            with open(kw["image"], "rb") as fh:
-                body["image_urls"] = [requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
-                                      files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")}).json()["url"]]
-        tid = _post("/v1/videos/generations", body)
-    else:
-        body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
-        if p["bpm"]: body["bpm"] = p["bpm"]
-        tid = _post("/v1/music/generations", body)
-    with open(out / "media.log", "a") as f: f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # a crash after this line leaves the task id to recover
+    tid = None if fresh else _pending_task(out, key)
+    if tid is None:
+        _budget(out, kind, model, p)
+        if kind == "still":
+            tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
+        elif kind == "clip":
+            body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
+            if kw.get("image"):
+                with open(kw["image"], "rb") as fh:
+                    up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
+                                       files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
+                    up.raise_for_status()
+                    body["image_urls"] = [up.json()["url"]]
+            tid = _post("/v1/videos/generations", body)
+        else:
+            body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
+            if p["bpm"]: body["bpm"] = p["bpm"]
+            tid = _post("/v1/music/generations", body)
+        with open(out / "media.log", "a") as f:
+            f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
     try: url, cost = _wait(tid, kind)
     except RuntimeError:                              # the task failed on the vendor side (billed nothing)
         with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")

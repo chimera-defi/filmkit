@@ -136,7 +136,7 @@ async function renderRange(page, f0, f1, outFile) {
     } else if (A.sheet) {
       const a = parseFloat(A.from || 0), b = parseFloat(A.to || TL.duration), n = parseInt(A.n || 6);
       const times = A.times ? A.times.split(',').map(Number)
-        : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1));
+        : (n <= 1 ? [a] : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1)));
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
       fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
