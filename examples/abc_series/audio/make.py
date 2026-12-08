@@ -45,6 +45,13 @@ slaps = np.zeros(N)
 for k, sh in enumerate(shots):
     t = sh['s']; put(slaps, t, pop(180 + 14 * (k % 8)), .55)
     i = int(t * SR); seg = duck[i:i + len(dc)]; np.minimum(seg, dc[:len(seg)], out=seg)
+def boom():  # impact: falling sine + noise burst
+    t = tt(.7); return (np.sin(2 * np.pi * np.cumsum(32 + 90 * np.exp(-t / .08)) / SR) * np.exp(-t / .22) + lp(rng.standard_normal(len(t)), 900) * np.exp(-t / .03) * .7)
+BOOM = {'k01': .0, 'k03': .0, 'k05': .85}   # hook, the 234 pop, the winner bar landing (film 8 only)
+for sh in shots:
+    if sch.get('part') == 8 and sh['id'] in BOOM:
+        t = sh['s'] + BOOM[sh['id']]; put(slaps, t, boom(), 1.6)
+        i = int(t * SR); seg = duck[i:i + len(dc)]; np.minimum(seg, dc[:len(seg)], out=seg)
 mix = (bed + hats + bass + lead) * duck + slaps
 g = np.ones(N); i0 = int((END - .4) * SR); i1 = min(N, i0 + 2 * SR); g[i0:i1] = np.linspace(1, 0, i1 - i0) ** 2; g[i1:] = 0; mix *= g
 tp = tt(DUR - END); pad = np.zeros(N); a = int(END * SR)
