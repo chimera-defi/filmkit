@@ -40,11 +40,15 @@ def _wait(tid, kind, timeout=900, poll_interval=5):
     while time.time() - t0 < timeout:
         try:
             resp = requests.get(BASE + path, headers=_h(), timeout=60)
-            if resp.status_code >= 500 or resp.status_code == 429:
-                time.sleep(poll_interval); continue
-            resp.raise_for_status()
+        except requests.RequestException:
+            time.sleep(poll_interval); continue
+        if resp.status_code >= 500 or resp.status_code == 429:
+            time.sleep(poll_interval); continue
+        if resp.status_code >= 400:
+            raise RuntimeError(_red(f"task {tid} HTTP {resp.status_code}: {resp.text[:300]}"))
+        try:
             d = resp.json().get("data") or {}
-        except (requests.RequestException, ValueError):
+        except ValueError:
             time.sleep(poll_interval); continue
         st = d.get("status")
         if st in ("completed", "succeeded"):

@@ -59,7 +59,7 @@ Always prototype at **$0 code, stills, or low-res (360p–480p) clips first**. U
    - [ ] Frame 0 is a stop-worthy picture with any title complete; something moves by 0.5 s.
    - [ ] Conflict is clear by 3 s (<30 s) or 15 s (longer); over 40 s, a turn lands at 15–20 s; setup ≤15%.
    - [ ] Nothing holds still >2.5 s; section changes get a readable beat.
-   - [ ] Every caption reads at 390 wide (≥5% width, ≤2 lines, whole not typed, ≥3 words/s pacing, ≥150 px from bottom).
+   - [ ] Every caption reads at 390 wide (≥5% width, ≤2 lines, whole not typed, ≤3 words/s pacing, ≥150 px from bottom).
    - [ ] No section reads dim/grey at 390 wide; photoreal films score ≥8/10 blind for "live action, no AI tells".
    - [ ] **Sound-on:** Impact booms land on frame (~10 dB over ducked music), music turns with the story, no dead air or clipping.
    - [ ] Ending pays off the setup, last line is short, 3–5 s credits card with zero labels/caveats.

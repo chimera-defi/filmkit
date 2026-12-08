@@ -5,7 +5,7 @@ A Provider maps filmkit's neutral calls onto one HTTP API. Shipped: `ApiMart` (a
 GEN_PROVIDER=module:Class; no kit edit needed (docs/EXTEND.md).
 Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
 """
-import os, time, json, math, base64, pathlib, threading
+import os, re, time, json, math, base64, pathlib, threading
 import requests
 
 class Provider:
@@ -127,10 +127,13 @@ class Gen:
         self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
         # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
         self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
-        self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0]
-        if self.cap is None and (self.log.parent / "BUDGET").exists():
-            try: self.cap, _ = read_budget(self.log.parent)
+        self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0, 0]
+        self.cap_calls = None
+        if (self.log.parent / "BUDGET").exists():
+            try: b_dollars, b_calls = read_budget(self.log.parent)
             except Refused as e: raise CapRefused(str(e)) from e
+            self.cap = b_dollars if self.cap is None else min(self.cap, b_dollars)
+            self.cap_calls = b_calls
     @property
     def p(self):
         return self._explicit_p if self._explicit_p is not None else self._provider_for(None)
@@ -183,6 +186,17 @@ class Gen:
             except requests.RequestException: continue   # transient network error: keep polling
             if st != "pending": return st, url, cost
         return "timeout", None, None
+    def _pending_media(self):
+        """Return (reserved_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
+        mf = self.log.parent / "media.log"
+        if not mf.exists(): return 0.0, 0
+        ml = mf.read_text().splitlines()
+        sub = [l for l in ml if l.startswith("SUBMITTED ")]
+        done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
+        settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
+        pend = [l for l in sub for m in [re.search(r"task=(\S+)", l)] if m and m.group(1) not in settled]
+        reserved = sum(float(m.group(1)) for l in pend for m in [re.search(r"est=(\S+)", l)] if m)
+        return reserved, max(len(sub), len(done))
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
         dest = self.out / f"{tag}.{ext}"
@@ -192,17 +206,23 @@ class Gen:
         except BaseException:
             if tid is None: mark.unlink(missing_ok=True)
             raise
-        res = [0.0, 0.0]                                    # this call's reservation: [total, video]
+        res = [0.0, 0.0, 0]                                 # this call's reservation: [total, video, calls]
         if tid is None:                                     # a resumed task is already paid: no cap gates
             try:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
-                    spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0]
+                    m_res, m_calls = self._pending_media()
+                    spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0] + m_res
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
+                    if self.cap_calls is not None:
+                        g_calls = sum(1 for l in (self.log.read_text().splitlines() if self.log.exists() else []) if l.strip() and "\tmedia " not in l)
+                        if g_calls + m_calls + self._res[2] + 1 > self.cap_calls:
+                            raise CapRefused(f"{tag}: call cap {self.cap_calls} reached; not submitted")
                     isv = model in video_models() or model.partition("@")[0] in video_models()
                     if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
                         raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
+                    self._res[2] += 1; res[2] = 1
                     if isv: self._res[1] += est; res[1] = est
             except BaseException: pl.unlink(missing_ok=True); mark.unlink(missing_ok=True); raise
         done = False                                        # marker stays on timeout/Ctrl-C/unknown submit error: the task may be live
@@ -234,7 +254,7 @@ class Gen:
                 data = r.content
             tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(data); os.replace(tmp, dest); done = True; return dest
         finally:
-            with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]
+            with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]; self._res[2] -= res[2]
             pl.unlink(missing_ok=True)
             if done: mark.unlink(missing_ok=True)
     def _logged(self, tid):

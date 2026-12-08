@@ -130,9 +130,25 @@ class MediaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d)
             (out / "BUDGET").write_text("dollars=0.05 calls=5")
-            g = Gen(provider=mock.Mock(), out=out)
+            g = Gen(provider=mock.Mock(), out=out, cap=10.0)       # BUDGET tightens explicit cap
             self.assertAlmostEqual(g.cap, 0.05)
             with self.assertRaises(CapRefused):
                 g.image("k1", "prompt", model="gpt-image-2", est=0.10)
+            # Pending media.log reservation counts against Gen's dollar cap
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=abc task=t_pend est=0.04 x.png\n")
+            with self.assertRaises(CapRefused):
+                g.image("k2", "prompt", model="gpt-image-2", est=0.02)
+            # calls=0 in BUDGET blocks Gen even when dollars=10
+            (out / "BUDGET").write_text("dollars=10 calls=0")
+            g2 = Gen(provider=mock.Mock(), out=out)
+            with self.assertRaises(CapRefused):
+                g2.image("k3", "prompt", model="gpt-image-2", est=0.01)
+
+    def test_wait_fails_fast_on_4xx(self):
+        r404 = mock.Mock(status_code=404, text="not found")
+        with mock.patch.object(M, "_h", return_value={}), \
+             mock.patch.object(M.requests, "get", return_value=r404):
+            with self.assertRaises(RuntimeError):
+                M._wait("t_404", "still", timeout=10, poll_interval=0)
 
 if __name__ == "__main__": unittest.main()
