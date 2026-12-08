@@ -1,7 +1,7 @@
 // f02: 5 + 8 = 13, rad = 130 bar tall, c bar short, check.
 (() => { window.SCENES = window.SCENES || {};
   window.SCENES.f02 = function (g, t, K) {
-    const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, B = 890, S = 4;
+    const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, B = 890, S = 3.2;
     K.txt(g, '5 + 8 = 13', 540, 150, 100, C.ink, { a: P(0, .4, 'out3') });
     K.txt(g, 'rad = 2·5·13 = 130', 540, 255, 72, C.ink, { a: P(.3, .8, 'out3') });
     const bar = (x, h, col, p, id, lab, val) => { const hh = h * p; if (p <= .01) return; g.fillStyle = col; g.fillRect(x - 130 + 9, B - hh + 7, 260, hh); K.rect(g, x, B - hh / 2, 260, hh, 7, C.ink, 1, id, { amp: 1.5 });

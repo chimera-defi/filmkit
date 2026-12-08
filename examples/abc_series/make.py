@@ -37,7 +37,10 @@ P6 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 6: what could still go wrong
 P7 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 7: what others say
  ('j01', 'abc: c stays near rad.|Proved? Who agrees?', O), ('j02', 'Alpöge: "proved it."|His 41 files: no proofs', B), ('j03', 'News sites: no paper,|nobody has checked', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
  ('j05', 'Nov Riemann proof: Lean|groups certified it', R), ('j06', 'A math group: no human|understands that proof', O), ('j07', 'Mochizuki claimed abc;|2018: "no proof"', B), ('j08', 'Would answer old puzzles.|No outside check yet.', G)])
-P = {0: P0, 1: P1, 2: P2, 3: P3, 4: P4, 5: P5, 6: P6, 7: P7}[PART]
+P8 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 8 / film "The 1+4374=4375 triple": our own count, labelled ours; the claim labelled claimed
+ ('k01', '136,785,886 sums.|Which beat rad?', O), ('k02', 'Almost always,|rad beats c', B), ('k03', 'Only 234|beat it', G), ('k04', 'The top five,|best first', V),
+ ('k05', 'The winner:|1 + 4374 = 4375', O), ('k06', 'c is 20.8 times rad.|About rad^1.57', R), ('k07', 'Our count. Their claim:|not yet checked', M)])
+P = {8: P8, 0: P0, 1: P1, 2: P2, 3: P3, 4: P4, 5: P5, 6: P6, 7: P7}[PART]
 D = A[A.index('--dir') + 1] if '--dir' in A else f'p{PART}'
 S = P['sec']; DUR = S * len(P['shots']) + P['tail']; END = DUR - P['tail']
 shots = [dict(s=i * S, e=(i + 1) * S, id=i_, cap=c, tint=t) for i, (i_, c, t) in enumerate(P['shots'])]
@@ -48,7 +51,7 @@ data = dict(shots=shots, bpm=P['bpm'], dur=DUR, end=END, part=PART)
 json.dump(data, open(f'{D}/schedule.json', 'w')); open(f'{D}/data.js', 'w').write('window.FILM = ' + json.dumps(data) + ';\n')
 json.dump({"fps": 30, "w": 1080, "h": 1350, "duration": DUR, "shots": [{"id": "film", "start": 0, "end": DUR, "draw": "shots/film.js", "in": {"type": "cut"}}], "cues": {},
            "end_fade": {"start": DUR - 0.4, "dur": 0.4},
-           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART in (0, 3, 4, 5, 6, 7) else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
+           "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART in (0, 3, 4, 5, 6, 7, 8) else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
 scn = sorted(f[:-3] for f in os.listdir('scenes') if f.endswith('.js') and f[:-3] in {s[0] for s in P['shots']})
 json.dump({"helpers": [], "images": {}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/kit.js"] + [f'scenes/{s}.js' for s in scn]}, open(f'{D}/manifest.json', 'w'))
 print(D, 'ok', DUR, 's', len(shots), 'scenes; built:', scn)
