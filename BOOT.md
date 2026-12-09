@@ -60,7 +60,7 @@ Always prototype at **$0 code, stills, or 360p–480p clips first**. Upgrade to 
    - [ ] No section reads dim/grey at 390 wide; photoreal films score ≥8/10 blind for "live action, no AI tells".
    - [ ] **Sound-on:** Impact booms land on frame (~10 dB over ducked music), music turns with the story, no dead air or clipping.
    - [ ] Ending pays off the setup, last line is short, 3–5 s credits card with zero labels/caveats.
-3. Revising from a note: give the timestamp and a moment where the same thing looks right, say what else stays, save under a new name; fix every named fault in one pass. A general note ("the storm approach") sent a builder to rework an unrelated scene.
+3. Revising from a note: give the timestamp and a moment where the same thing looks right, say what else stays, save under a new name; fix every named fault in one pass.
 4. Any "no": fix in storyboard or cut, re-render, re-check, and include the yes/no list in the report.
 
 ## Recut ratchet (for any revision of a praised film)
