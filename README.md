@@ -116,6 +116,16 @@ Mix routes inside one film: a shot can be pure code, a shader, a painted keyfram
 
 The two signed-in routes (ChatGPT, Flow) are optional and drive your own Chrome: connect it and keep the rules in [docs/CHROME.md](docs/CHROME.md).
 
+### Operator Chrome
+
+Use the `operator-chrome` skill (via Claude in Chrome) **only** when a route requires a signed-in site such as ChatGPT Instant or Google Flow; for everything else, use the headless browser or code/API routes.
+
+- **Stop at login pages.** Never type, read, or save passwords, 2FA codes, or tokens, and never click through CAPTCHAs or consent walls. Report the page and wait for the operator.
+- **Never overwrite drafts.** Wait for the composer to settle and read its text before typing; if anything is already there, stop and report it instead of clearing or editing it.
+- **Close tabs when done.** Reuse one tab group per session, close every tab you opened when the task finishes (on success, failure, or stop), and delete temporary chats or projects you created unless asked to keep them.
+
+Full setup, worker flags, and cleanup checklist: [docs/CHROME.md](docs/CHROME.md).
+
 ![A GLSL study as a layer: a marbled book cover drawn by a shader in real time, $0](docs/img/glsl_study_sheet.jpg)
 
 *A shader route: one of the 210 GLSL studies drawn on a book cover, in real time, for $0.*
