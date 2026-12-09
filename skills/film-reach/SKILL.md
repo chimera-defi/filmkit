@@ -70,6 +70,7 @@ Grok advice we did not take: cutting the end credits (owner's rule), 9:16 over 4
 second account (inauthentic engagement; never).
 
 ## Before upload
+- X copy: H.264 CRF 17, max 18 Mbps, AAC 256 kbps, tagged bt709.
 - Upload the file natively. A link to the site posts as a card that doesn't autoplay.
   [observed: link-card posts got 40 and 161 views, n = 2; that X shows the video rather than the card
   when both are present is third-party, cited by Grok]

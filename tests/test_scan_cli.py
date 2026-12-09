@@ -1,0 +1,32 @@
+"""`filmkit scan`: flags a local flash and a still stretch, passes moving clips and hard cuts, skips the end card, exit codes."""
+import pathlib, subprocess, tempfile, unittest
+from filmkit import __main__ as cli
+from filmkit.review import scan
+
+def clip(path, src, vf="null", d=8, fps=30):
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", src.format(d=d, fps=fps), "-vf", vf,
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+MOVE = "testsrc2=s=160x240:r={fps}:d={d}"
+
+class ScanTests(unittest.TestCase):
+    def test_all(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            clip(t / "move.mp4", MOVE)
+            clip(t / "low.mp4", MOVE, fps=12)
+            clip(t / "flash.mp4", MOVE, "drawbox=x=0:y=0:w=60:h=80:color=white:t=fill:enable='between(t,2,2.1)'")
+            clip(t / "still.mp4", "color=c=gray:s=160x240:r=30:d={d}", d=8)
+            clip(t / "endcard.mp4", "color=c=gray:s=160x240:r=30:d={d}", d=3)  # whole clip within the tail
+            self.assertEqual(scan.scan(t / "move.mp4")["flash_candidates_s"], [])
+            self.assertEqual(scan.scan(t / "low.mp4")["fps"], 12.0)
+            self.assertTrue(scan.scan(t / "flash.mp4")["flash_candidates_s"])
+            self.assertTrue(scan.scan(t / "still.mp4")["still_from_s"])
+            self.assertEqual(scan.scan(t / "endcard.mp4")["still_from_s"], [])
+            self.assertEqual(cli.main(["scan", str(t / "move.mp4")]), 0)
+            self.assertEqual(cli.main(["scan", str(t / "still.mp4")]), 1)
+            self.assertEqual(cli.main(["scan", str(t / "missing.mp4")]), 2)
+
+if __name__ == "__main__":
+    unittest.main()

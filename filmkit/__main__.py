@@ -3,6 +3,7 @@ python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [-
 python -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]: gated review loop.
 python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit sheet FILM.mp4 [--out DIR] [--w 390]: cut Catchy Pass phone-width sheets (first3.png, all.png).
+python -m filmkit scan FILM.mp4 [--fps 30] [--still 2.5]: first-second motion, flashes, still stretches (exit 1 on a flash or still).
 python -m filmkit ratchet OLD.mp4 NEW.mp4 OUT.png [--old t,t,..] [--new t,t,..] [--w 320]: side-by-side recut sheet.
 python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
@@ -71,6 +72,9 @@ def main(a=None):
     if a[:1] == ["sheet"]:
         from .review import sheets
         return sheets.main_sheet(a[1:])
+    if a[:1] == ["scan"]:
+        from .review import scan
+        return scan.main_scan(a[1:])
     if a[:1] == ["ratchet"]:
         from .review import sheets
         return sheets.main_ratchet(a[1:])
