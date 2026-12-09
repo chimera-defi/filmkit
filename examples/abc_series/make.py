@@ -33,7 +33,7 @@ P5 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 5: what it would unlock
  ('h05', 'His list adds: does a|pattern ever hit 0?', R), ('h06', 'Some "if" guarantees|would become sure', O), ('h07', 'Not covered:|Goldbach, twin primes', B), ('r02', 'Why care: it would|reach four puzzles', R), ('h08', 'Would. Claimed.|Not checked.', G)])
 P6 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 6: what could still go wrong
  ('r01', 'abc, in one line: c|can\'t go far past rad', M), ('i01', 'So what could|go wrong?', O), ('i02', 'Alpöge promised proofs,|none posted yet', B), ('i03', 'Lean, a proof checker,|must accept each step', G), ('i04', 'Statements must|match the famous ones', V),
- ('i05', 'Claimed limit: a|tower of 2s, huge', R), ('i06', 'An earlier abc proof|is not widely accepted', O), ('r02', 'If it checks out, new|routes to four puzzles', R), ('i07', 'Wait for the|independent checks', B)])
+ ('i05', 'Limit: towers of 2s,|Ackermann in some files', R), ('i06', 'An earlier abc proof|is not widely accepted', O), ('r02', 'If it checks out, new|routes to four puzzles', R), ('i07', 'Wait for the|independent checks', B)])
 P7 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 7: what others say
  ('j01', 'abc: c can\'t go far|past rad. Who agrees?', O), ('j02', 'Alpöge claims a proof.|His 41 files: no proofs', B), ('j03', 'News sites: no paper,|no check reported', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
  ('j05', 'Nov, a different result:|Riemann proof, certified', R), ('j06', 'Human Math group: none|can claim to grasp it', O), ('j07', 'Mochizuki claimed abc.|2018: critics see a gap', B), ('j08', 'Would reach old puzzles.|No outside check yet.', G)])
