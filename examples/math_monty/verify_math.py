@@ -19,18 +19,24 @@ def exact_monty(n_doors: int) -> tuple[Fraction, Fraction]:
 
 
 def monte_carlo_monty(n_doors: int, trials: int = 100_000, seed: int = 20261208) -> tuple[float, float]:
-    """Seeded Monte Carlo simulation of Monty Hall."""
+    """Seeded Monte Carlo simulation of Monty Hall modeling the host opening (n_doors - 2) goat doors."""
     rng = random.Random(seed)
     stay_wins = 0
     switch_wins = 0
     for _ in range(trials):
         car = rng.randrange(n_doors)
         pick = rng.randrange(n_doors)
+        # Host may only open doors that are neither the player's pick nor the car.
         if pick == car:
-            # Host leaves one arbitrary goat door; staying wins, switching loses.
-            stay_wins += 1
+            # (n_doors - 1) goat doors available; host opens (n_doors - 2), leaving 1 goat door closed.
+            other_doors = [d for d in range(n_doors) if d != pick]
+            switch_door = rng.choice(other_doors)
         else:
-            # Host opens all (n_doors - 2) remaining goat doors; only `car` stays closed.
+            # Exactly (n_doors - 2) goat doors available; host opens all of them, leaving `car` closed.
+            switch_door = car
+        if pick == car:
+            stay_wins += 1
+        if switch_door == car:
             switch_wins += 1
     return stay_wins / trials, switch_wins / trials
 

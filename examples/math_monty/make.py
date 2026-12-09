@@ -27,10 +27,12 @@ END = round(t, 3)
 DUR = round(END + TAIL, 3)
 
 os.makedirs(D, exist_ok=True)
+abs_d = os.path.abspath(D)
 for ln in ('shots', 'lib', 'scenes'):
-    dst = f'{D}/{ln}'
-    if not os.path.islink(dst):
-        os.symlink(f'../{ln}', dst)
+    dst = os.path.join(D, ln)
+    if os.path.islink(dst):
+        os.unlink(dst)
+    os.symlink(os.path.relpath(os.path.abspath(ln), abs_d), dst)
 
 data = dict(shots=shots, bpm=120, dur=DUR, end=END)
 json.dump(data, open(f'{D}/schedule.json', 'w'), indent=2)
