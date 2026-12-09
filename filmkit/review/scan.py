@@ -8,8 +8,10 @@ def _fps(video):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
                         "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
     try:
-        a, b = r.stdout.strip().split("/"); return float(a) / float(b)
-    except ValueError:
+        a, b = r.stdout.strip().split("/"); fps = float(a) / float(b)
+        if fps <= 0: raise ValueError
+        return fps
+    except (ValueError, ZeroDivisionError):
         raise RuntimeError(f"no video stream in {video}")
 
 def frame_stats(video):
@@ -27,7 +29,9 @@ def frame_stats(video):
         if prev is not None:
             diffs.append(float(np.abs(f - prev).mean()))
         prev = f
-    p.stdout.close(); p.wait()
+    p.stdout.close()
+    if p.wait() != 0:
+        raise RuntimeError(f"ffmpeg failed decoding {video}")
     if len(blocks) < 5:
         raise RuntimeError("video has fewer than 5 frames")
     return np.array(diffs), np.array(blocks), fps
@@ -45,7 +49,7 @@ def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
     for i, v in enumerate(d):
         run = run + 1 if v < still_eps else 0
         if run == int(still_s * fps):
-            t0 = (i - run + 2) / fps
+            t0 = (i - run + 1) / fps
             if t0 < total - tail_s:   # the end card holds still by design
                 still.append(round(t0, 2))
     return {"seconds": round(total, 2), "fps": round(fps, 2), "first_s_motion": round(first, 2), "median_motion": round(rest, 2),
