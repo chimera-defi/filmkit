@@ -1,0 +1,34 @@
+// l08.js: Classic conditional algorithms drop "if ERH" and flip from CONDITIONAL to UNCONDITIONAL.
+(() => {
+  window.SCENES = window.SCENES || {};
+  window.SCENES.l08 = (g, t, K) => {
+    const C = K.C, cl = FK.clamp, ob = FK.ease.outBack;
+    K.dust(g, t, 40);
+
+    K.tag(g, 'IF ERH HOLDS  ·  THE PAYOFF', 540, 118, 820, 84, C.cobalt, 42, { border: 10 });
+
+    const rows = [
+      { y: 325, title: 'Miller Primality Test',    sub: 'Fast deterministic prime check',  flipAt: 1.05 },
+      { y: 560, title: 'Class Group Bounds',       sub: 'Effective structure of Cl(F)',    flipAt: 1.75 },
+      { y: 795, title: 'Chebotarev Density',       sub: 'Tight prime splitting error',     flipAt: 2.45 },
+    ];
+
+    rows.forEach((r, i) => {
+      const enter = ob(cl((t - i * 0.2) / 0.36));
+      if (enter <= 0.01) return;
+      const flipped = t >= r.flipAt;
+      const pulse = flipped && t - r.flipAt < 0.35 ? 1 + 0.045 * Math.sin(((t - r.flipAt) / 0.35) * Math.PI) : 1;
+
+      K.note(g, 540, r.y, 900, 182, C.paper, { sc: enter * pulse, border: 11, rot: (i % 2 === 0 ? -0.01 : 0.01) });
+      K.txt(g, r.title, 340, r.y - 8, 44, C.dark, { sc: enter * pulse });
+      K.txt(g, r.sub, 340, r.y + 44, 30, C.steel, { sc: enter * pulse });
+
+      // Status pill on right side of card
+      const pillCol = flipped ? C.green : C.mustard;
+      const pillTxt = flipped ? 'UNCONDITIONAL' : 'IF ERH';
+      K.tag(g, pillTxt, 810, r.y, 290, 84, pillCol, flipped ? 28 : 38, { sc: enter * pulse, border: 7, r: 14 });
+    });
+
+    K.txt(g, '(STILL CONTINGENT ON VERIFYING THE PROOF)', 540, 955, 32, C.grey, { a: cl((t - 2.9) / 0.4) });
+  };
+})();
