@@ -46,12 +46,12 @@ Always prototype at **$0 code, stills, or 360p–480p clips first**. Upgrade to 
 | Shader section read dim and grey at 390 px phone width | Check every section's brightness on the 390-wide sheet, not only first 3 s |
 | 16:9 paid clip cropped for 4:5 lost main character; stray tail lingered | Verify aspect ratio and trim last frame of every paid clip before cutting in |
 | Reviewer claimed a doubled character the frames didn't show | Verify every review claim against the actual frame before acting |
-| Single-frame review passed a flashing cloud and drifting jitter (took 3 attempts to fix) | Run `filmkit scan` and watch the cut, not only sheets |
+| Agent frame review missed flashing, jitter and slow drift (Jimosax, 250 attempts; a cloud flash fixed only by diffing motion-compensated frames) | Run `filmkit scan` and watch the cut, not only sheets |
 | Photoreal prompt ("Unreal Engine 5, volumetric light") read as AI slop (3/10 blind) | Prompt real camera/stock (Alexa 35, anamorphic, Kodak Vision3), motivated light, muted palette + one accent, grime, non-cloned figures, "not CGI, no glossy plastic" (8–8.5/10) |
 
 ## The Catchy Pass + Sound-On Pass (run on the final file before shipping)
 1. Run `python3 -m filmkit.check film.mp4 [--style steel] [--dir DIR]` and cut 390-wide sheets: `filmkit sheet film.mp4`.
-   Then `filmkit scan film.mp4` (CPU): first-second motion should be several times the film's median (liked films ran ~5x); it lists flashes and still stretches over 2.5 s (exit 1). Sheets cannot show flashing, jitter or drift; for one scan cannot name, subtract camera motion between frames and diff.
+   Then `filmkit scan film.mp4` (CPU): reports first-second motion against the film's median (ours: ABC parts run 7-16x; in the article, liked films moved ~5x more in the first second than his other films) and lists flash candidates (confirm on the frame; a stylised hard cut can read as one) and still stretches over 2.5 s (exit 1). Sheets cannot show flashing, jitter or drift; for one scan cannot name, subtract camera motion between frames and diff.
 2. Watch once **muted** at phone size and once **sound-on**, answering yes/no with frame/time:
    - [ ] Frame 0 is a stop-worthy picture with any title complete; something moves by 0.5 s.
    - [ ] Conflict is clear by 3 s (<30 s) or 15 s (longer); over 40 s, a turn lands at 15–20 s; setup ≤15%.
@@ -60,7 +60,7 @@ Always prototype at **$0 code, stills, or 360p–480p clips first**. Upgrade to 
    - [ ] No section reads dim/grey at 390 wide; photoreal films score ≥8/10 blind for "live action, no AI tells".
    - [ ] **Sound-on:** Impact booms land on frame (~10 dB over ducked music), music turns with the story, no dead air or clipping.
    - [ ] Ending pays off the setup, last line is short, 3–5 s credits card with zero labels/caveats.
-3. Revising from a note: one change at a time, give the timestamp and a moment where the same thing looks right, say what else stays, save under a new name. A vague note ("the storm") sent a builder to change an unrelated scene.
+3. Revising from a note: give the timestamp and a moment where the same thing looks right, say what else stays, save under a new name; fix every named fault in one pass. A general note ("the storm approach") sent a builder to rework an unrelated scene.
 4. Any "no": fix in storyboard or cut, re-render, re-check, and include the yes/no list in the report.
 
 ## Recut ratchet (for any revision of a praised film)
