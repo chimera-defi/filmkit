@@ -28,6 +28,10 @@ script, or realistic footage from video models, all cut, mixed and checked in co
 git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
 ```
 
+`doctor` exits with status 1 if any check reports `MISS`. A missing API key
+alone is fine for the free story film. If Playwright is missing, point `PW`
+at its installed package directory (`node_modules/playwright`) before rendering.
+
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
 
 *The Lantern Keeper*: 24 s, from a 9-line brief, by a fresh agent that had only this repo. 25 turns, 11 minutes,
@@ -65,7 +69,7 @@ More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one pos
 
 You need:
 - Python 3.10+ with Pillow, numpy and requests
-- ffmpeg
+- ffmpeg and ffprobe
 - Node 18+ with Playwright, and Chrome or Chromium
 
 No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
