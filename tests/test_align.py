@@ -31,7 +31,9 @@ def render(out, pan, slide, size=40, p0=(40, 60)):
 
 class Align(unittest.TestCase):
     def setUp(self):
-        self.d = pathlib.Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = pathlib.Path(tmp.name)
 
     def run_c(self, **kw):
         c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100], **kw)

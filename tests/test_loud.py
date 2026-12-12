@@ -3,15 +3,16 @@ import math, pathlib, shutil, struct, sys, tempfile, unittest, wave
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from filmkit.cut import audio, loud
 
-def wav(path, vals):
-    audio.write(vals, path)
 def sr(path):
     with wave.open(str(path)) as w: return w.getframerate()
 
 class Loud(unittest.TestCase):
-    def setUp(self): self.d = pathlib.Path(tempfile.mkdtemp())
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = pathlib.Path(tmp.name)
     def test_fades_and_peak_scale(self):
-        wav(self.d / "one.wav", [1.0] * 4410)
+        audio.write([1.0] * 4410, self.d / "one.wav")
         buf = audio.mix({"duration": 0.5, "cues": {"a": 0.1}}, [{"cue": "a", "kind": "wav", "file": "one.wav"}], str(self.d))
         o = int(.1 * audio.SR); self.assertAlmostEqual(buf[o], 0, 2); self.assertAlmostEqual(buf[o + 4409], 0, 2)
         self.assertGreater(buf[o + 2000], .9)
