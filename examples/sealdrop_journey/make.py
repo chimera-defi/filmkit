@@ -8,7 +8,8 @@ import json, math, os, sys, random, glob
 from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
-KIT = '/home/agents/workspace/sealdrop-work/journey-kit'
+# Set JOURNEY_KIT for build.sh when the demo art is outside the sibling checkout.
+KIT = os.environ.get('JOURNEY_KIT') or os.path.abspath('../../../sealdrop-work/journey-kit')
 SRC, LAND = arg('--src', KIT + '/rooms/img'), arg('--land', KIT + '/land.svgpath')
 W, H = 1080, 1350
 
