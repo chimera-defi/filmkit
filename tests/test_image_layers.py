@@ -26,7 +26,7 @@ def test_pin_mismatch_and_missing_checkout(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='fetch'):
         ascii_art.SOURCE.tree(['LICENSE'])
     commit_license(tmp_path)
-    with pytest.raises(ValueError, match='pinned'):
+    with pytest.raises(ValueError, match='not the pinned commit'):
         ascii_art.SOURCE.tree(['LICENSE'])
 
 
