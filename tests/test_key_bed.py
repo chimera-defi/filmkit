@@ -1,12 +1,17 @@
 """filmkit.cut.key (chroma key, alpha fade) and audio beds."""
-import os, unittest, tempfile, pathlib, sys
+import unittest, tempfile, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
-from PIL import Image
-from filmkit.cut import key, audio
+from PIL import Image, ImageDraw
+from filmkit.cut import key, audio, cells
+
+def temp_path(case):
+    tmp = tempfile.TemporaryDirectory()
+    case.addCleanup(tmp.cleanup)
+    return pathlib.Path(tmp.name)
 
 class KeyBed(unittest.TestCase):
     def test_key_and_fade(self):
-        d = pathlib.Path(tempfile.mkdtemp()); im = Image.new("RGB", (100, 100), (255, 0, 255))
+        d = temp_path(self); im = Image.new("RGB", (100, 100), (255, 0, 255))
         im.paste((200, 120, 40), (30, 30, 70, 70)); im.save(d / "a.png")
         size = key.key(d / "a.png", d / "b.png", pad=0); out = Image.open(d / "b.png")
         self.assertLessEqual(size[0], 44); self.assertEqual(out.getpixel((size[0] // 2, size[1] // 2))[3], 255)
@@ -14,7 +19,7 @@ class KeyBed(unittest.TestCase):
         o = Image.open(d / "d.png"); self.assertEqual(o.getpixel((5, 0))[3], 0); self.assertEqual(o.getpixel((5, 9))[3], 255)
     def test_spill(self):
         """A dark gap tinted by the key (90,20,90) keeps full alpha by default and is cleared with spill; skin is kept."""
-        d = pathlib.Path(tempfile.mkdtemp()); im = Image.new("RGB", (60, 20), (255, 0, 255))
+        d = temp_path(self); im = Image.new("RGB", (60, 20), (255, 0, 255))
         im.paste((90, 20, 90), (10, 5, 25, 15)); im.paste((236, 180, 150), (30, 5, 50, 15)); im.save(d / "a.png")
         key.key(d / "a.png", d / "b.png", pad=0, trim=False); key.key(d / "a.png", d / "c.png", pad=0, trim=False, spill=40)
         b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
@@ -27,8 +32,7 @@ class KeyBed(unittest.TestCase):
 class Cells(unittest.TestCase):
     def test_cells_and_strip_usage(self):
         import subprocess
-        from filmkit.cut import cells
-        d = pathlib.Path(tempfile.mkdtemp()); sh = Image.new("RGB", (200, 100), (255, 0, 255))
+        d = temp_path(self); sh = Image.new("RGB", (200, 100), (255, 0, 255))
         for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20 + i * 2, i * 50 + 40, 70))
         sh.save(d / "s.png"); c = cells.build(d / "s.png", d, "f", cols=4, rows=1)
         self.assertEqual(len(c["frames"]), 4); self.assertGreater(c["stride"], 0)
@@ -37,7 +41,7 @@ class Cells(unittest.TestCase):
         self.assertIn("Usage", r.stderr); self.assertNotIn("Traceback", r.stderr)
 
     def test_feather_fades_cut_edges_but_not_kept_ones(self):   # a plant cut at the image edge showed a hard line in frame
-        d = pathlib.Path(tempfile.mkdtemp()); im = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+        d = temp_path(self); im = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
         im.paste((40, 160, 60, 255), (0, 0, 100, 100)); im.save(d / "a.png")
         cuts = key.feather(d / "a.png", d / "b.png", keep=("bottom", "right")); out = Image.open(d / "b.png")
         self.assertEqual(sorted(cuts), ["left", "top"])
@@ -46,8 +50,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(out.getpixel((50, 50))[3], 255)
 
     def test_ref_registration_and_key_edge(self):
-        from filmkit.cut import cells, key
-        d = pathlib.Path(tempfile.mkdtemp())
+        d = temp_path(self)
         ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0)); ref.paste((200, 100, 30, 255), (0, 10, 120, 80)); ref.save(d / "ref.png")
         sh = Image.new("RGB", (200, 100), (255, 0, 255))
         for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20, i * 50 + 40, 70 - i * 6))   # pose cells of differing height
@@ -60,8 +63,7 @@ class Cells(unittest.TestCase):
         im.save(d / "e.png"); key.key(d / "e.png", d / "e_out.png", trim=False); self.assertTrue((d / "e_out.png").exists())
 
     def test_align_feet_on_hind_paw(self):
-        from filmkit.cut import cells
-        d = pathlib.Path(tempfile.mkdtemp()); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
+        d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
         ref.paste((100, 60, 20, 255), (20, 60, 32, 80)); ref.paste((200, 100, 30, 255), (10, 10, 110, 60)); ref.save(d / "ref.png")
         sh = Image.new("RGB", (400, 100), (255, 0, 255))
         for i, hx in enumerate((10, 30, 22, 40)):                              # same fox, hind paw planted at a different x per cell
@@ -72,12 +74,10 @@ class Cells(unittest.TestCase):
         self.assertLess(max(hind) - min(hind), 1.5, hind)                      # hind paw on one anchor-relative x in every cell
         self.assertGreater(max(abs(v) for v in c["align_dx"]), 5)              # and the shift was needed
 
-class OnKeyTest(__import__("unittest").TestCase):
+class OnKeyTest(unittest.TestCase):
     def test_scene_in_vignette_scores_low(self):
-        import tempfile, os
-        from PIL import Image, ImageDraw
         from filmkit.cut.key import on_key
-        d = tempfile.mkdtemp(); a, b = os.path.join(d, "a.png"), os.path.join(d, "b.png")
+        d = temp_path(self); a, b = d / "a.png", d / "b.png"
         im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([150, 120, 250, 380], fill=(200, 90, 30))
         im.save(a)                                                   # a small sprite on the key
         im = Image.new("RGB", (400, 400), (255, 0, 255)); ImageDraw.Draw(im).ellipse([20, 20, 380, 380], fill=(90, 160, 80))
@@ -86,14 +86,14 @@ class OnKeyTest(__import__("unittest").TestCase):
 
     def test_key_refuses_an_image_without_the_key_colour(self):
         from filmkit.cut.key import key
-        with tempfile.TemporaryDirectory() as tmp:
-            a = os.path.join(tmp, "a.png"); Image.new("RGB", (64, 64), (10, 10, 10)).save(a)
-            with self.assertRaises(ValueError): key(a, os.path.join(tmp, "b.png"))
-            key(a, os.path.join(tmp, "b.png"), require=0)                  # cells pass require=0 on purpose
+        d = temp_path(self)
+        a = d / "a.png"; Image.new("RGB", (64, 64), (10, 10, 10)).save(a)
+        with self.assertRaises(ValueError): key(a, d / "b.png")
+        key(a, d / "b.png", require=0)                  # cells pass require=0 on purpose
 
     def test_transparent_background_counts_as_key(self):            # a model answering a keyed ref with alpha
         from filmkit.cut.key import key, on_key
-        with tempfile.TemporaryDirectory() as tmp:
-            a = os.path.join(tmp, "a.png"); im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); im.paste((200, 90, 30, 255), (20, 20, 44, 44))
-            im.save(a); self.assertGreater(on_key(a), .55)
-            key(a, os.path.join(tmp, "b.png")); self.assertEqual(Image.open(os.path.join(tmp, "b.png")).getpixel((0, 0))[3], 0)
+        d = temp_path(self)
+        a = d / "a.png"; im = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); im.paste((200, 90, 30, 255), (20, 20, 44, 44))
+        im.save(a); self.assertGreater(on_key(a), .55)
+        key(a, d / "b.png"); self.assertEqual(Image.open(d / "b.png").getpixel((0, 0))[3], 0)
