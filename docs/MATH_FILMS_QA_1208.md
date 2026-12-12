@@ -3,11 +3,11 @@
 Method: `filmkit sheet` on each MP4 (390-wide), every caption/number read from frames; numbers re-derived by code. Sound not audited (no listening pass yet).
 
 ## 1. Inventory
-Only one math series exists: the VibeMath **abc** work. No math film in `/home/agents/research-artifacts/` (only 2 unrelated Flow proofs). Other films (lantern, spirit-train, tools, etc.) are not math.
+Only one math series exists: the VibeMath **abc** work. The research archive had no additional math films. Other films (lantern, spirit-train, tools, etc.) are not math.
 
 | Film | File | Len | Status |
 |---|---|---|---|
-| abc-claim (sticker wall, 4:5) | `chimericlabs-llc/research/filmkit/abc-claim.mp4` | 75 s | published on demo page |
+| abc-claim (sticker wall, 4:5) | `research/filmkit/abc-claim.mp4` on the demo site | 75 s | published on demo page |
 | abc Part 0 "why care" (paper+marker) | `examples/abc_series/out/part0.mp4` | 55 s | final 1080x1350, not on demo page |
 | Part 3 "how rare is c > rad" | `out/p3_draft_480.mp4` | 50 s | 480p draft |
 | Part 4 Gaussian integers | `out/p4_draft_480.mp4` | 45 s | 480p draft |
