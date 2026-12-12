@@ -13,25 +13,25 @@ from filmkit.image import ascii_art, sculpt
 from filmkit.image._source import Source
 
 
+def commit_license(root, text='MIT License'):
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    (root / 'LICENSE').write_text(text)
+    subprocess.run(['git', '-C', str(root), 'add', 'LICENSE'], check=True)
+    subprocess.run(['git', '-C', str(root), '-c', 'user.name=Test', '-c',
+                    'user.email=test', 'commit', '-qm', 'fixture'], check=True)
+
+
 def test_pin_mismatch_and_missing_checkout(tmp_path, monkeypatch):
     monkeypatch.setenv('FILMKIT_ASCII_ART', str(tmp_path))
     with pytest.raises(ValueError, match='fetch'):
         ascii_art.SOURCE.tree(['LICENSE'])
-    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
-    (tmp_path / 'LICENSE').write_text('MIT License')
-    subprocess.run(['git', '-C', str(tmp_path), 'add', 'LICENSE'], check=True)
-    subprocess.run(['git', '-C', str(tmp_path), '-c', 'user.name=Test', '-c',
-                    'user.email=test', 'commit', '-qm', 'fixture'], check=True)
+    commit_license(tmp_path)
     with pytest.raises(ValueError, match='pinned'):
         ascii_art.SOURCE.tree(['LICENSE'])
 
 
 def test_exact_pin_rejects_modified_required_file(tmp_path, monkeypatch):
-    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
-    (tmp_path / 'LICENSE').write_text('MIT License')
-    subprocess.run(['git', '-C', str(tmp_path), 'add', 'LICENSE'], check=True)
-    subprocess.run(['git', '-C', str(tmp_path), '-c', 'user.name=Test', '-c',
-                    'user.email=test', 'commit', '-qm', 'fixture'], check=True)
+    commit_license(tmp_path)
     sha = subprocess.check_output(['git', '-C', str(tmp_path), 'rev-parse', 'HEAD'], text=True).strip()
     source = Source('fixture', 'https://example.invalid/repo', sha, 'FILMKIT_TEST_SOURCE')
     monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(tmp_path))
@@ -169,12 +169,7 @@ def test_downloads_is_never_an_output(monkeypatch, tmp_path):
 
 def test_fetch_from_local_git_transport_is_pinned_and_reusable(tmp_path, monkeypatch):
     origin = tmp_path / 'origin'
-    origin.mkdir()
-    subprocess.run(['git', 'init', '-q', str(origin)], check=True)
-    (origin / 'LICENSE').write_text('MIT License\nfixture\n')
-    subprocess.run(['git', '-C', str(origin), 'add', 'LICENSE'], check=True)
-    subprocess.run(['git', '-C', str(origin), '-c', 'user.name=Test', '-c', 'user.email=test',
-                    'commit', '-qm', 'fixture'], check=True)
+    commit_license(origin, 'MIT License\nfixture\n')
     sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
     source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
     dest = tmp_path / 'cache'
