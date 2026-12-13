@@ -1,5 +1,5 @@
 // Whale breach over a Cloud Lab sky: three.js whale + spray composited on the WebGL cloud render.
-//   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
+//   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
 //   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]      PNG stills at those seconds (fast look loop)
 // Time is a pure function of t, so frames split across workers. Cloud Lab is never vendored (no licence file).
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -20,10 +20,10 @@ function serve() {
 }
 async function open() {
   const srv = await serve(), { chromium } = require(process.env.PW || 'playwright');
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: W, height: H } });
   p.on('pageerror', e => { console.error('[page]', e); process.exit(1); }); p.on('console', m => m.type() === 'error' && console.error('[console]', m.text()));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}&T=${T}&${opt.q || ""}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
   return { p, close: async () => { await b.close(); srv.close(); } };
 }
 const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));

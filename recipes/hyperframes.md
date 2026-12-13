@@ -1,6 +1,6 @@
 # HyperFrames next to FilmKit (optional lane)
 
-[HyperFrames](https://github.com/heygen-com/hyperframes) renders HTML compositions to video (titles, captions, kinetic type, overlays). FilmKit already carries the agent skills `hyperframes`, `hyperframes-cli` and `hyperframes-registry` (in `~/.claude/skills`); the kit itself bundles nothing from it (see [PRIOR_ART](../docs/PRIOR_ART.md)).
+[HyperFrames](https://github.com/heygen-com/hyperframes) renders HTML compositions to video (titles, captions, kinetic type, overlays). Its agent skills (`hyperframes`, `hyperframes-cli`, `hyperframes-registry`) are installed separately and are optional; the kit itself bundles nothing from it (see [PRIOR_ART](../docs/PRIOR_ART.md)).
 
 Reach for it when a film needs a title card, caption track or kinetic-type overlay faster than `FK.*` text. Keep painted shots, parallax and the render pool in FilmKit.
 

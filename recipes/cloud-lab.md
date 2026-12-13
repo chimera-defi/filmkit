@@ -17,6 +17,6 @@ Recipe for a hero object in front of a Cloud Lab sky:
 - Colour spray and cloud puffs by sampling the sky canvas, so they match the grade.
 - Gate the pause frame numerically: `window.report()` returns the apex bounding box, its margins and whether the sun lies inside the body box.
 
-Cost is CPU only: about 1 s per 960x540 sky frame and 12 s per 1080p frame in one process; 10 workers on 12 cores render the 240-frame film in about an hour.
+Cost is CPU only. Measured 12-13 on a 12-core host with SwiftShader (no GPU): about 1 s per 960x540 sky frame and 12 s per 1080p frame in one process; 10 workers rendered the 240-frame film in about 55 minutes.
 
 Use it when: a shot needs real volumetric light (backlit cumulus, sun through a gap) that painted plates fake badly. Not when: the look is flat paper or gouache.
