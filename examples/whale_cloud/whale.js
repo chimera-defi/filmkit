@@ -1,5 +1,5 @@
-// Procedural humpback for three.js: lofted body, two pectorals, dorsal fin, notched fluke. No downloaded model, no licence.
-// Rest pose: nose +x, back +y, length 1. pose() bends/twists it in place; the shader gives wet skin, sun rim and cloud bounce.
+// Procedural humpback for three.js: lofted body with ventral pleats, two pectorals rooted in the flank, dorsal fin, notched fluke with real thickness.
+// No downloaded model, no licence. Rest pose: nose +x, back +y, length 1. pose() bends/twists it in place; the shader gives wet skin, sun rim and cloud bounce.
 import * as THREE from 'three';
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // body half-girth along the length (u: 0 tail tip .. 1 nose), smooth via Catmull-Rom through hand-set points
@@ -25,78 +25,106 @@ function loft(NU, NP, frame, sec, col) {
     idx.push(a, c, b, b, c, d);
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); g.setIndex(idx);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+  g.setAttribute('rp', new THREE.BufferAttribute(pos.slice(), 3)); g.setIndex(idx);          // rp: rest position, for the skin bump
   g.userData.rest = pos.slice(); return g;
 }
 const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const DARK = [.075, .095, .125], CREAM = [.86, .8, .72];
+const DARK = [.075, .095, .125], CREAM = [.86, .8, .72], GREY = [.34, .35, .42];
 const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+const PLEAT = 46;                                                  // pleat periods round the girth (about 20 on the belly)
+const pleatZone = (u, s) => sm(-.08, -.5, s) * sm(.3, .38, u) * (1 - sm(.9, .95, u));
+const pleatV = phi => Math.pow(.5 - .5 * Math.cos(phi * PLEAT), 2);       // 0 on a ridge, 1 in a groove
 function bodyGeo() {
-  const NU = 150, NP = 96;
+  const NU = 170, NP = 192;
   const sec = (u, phi) => {
     const r = girth(u), s = Math.sin(phi), c = Math.cos(phi);
     let h = r * (s > 0 ? .9 : 1.0) * s, w = r * 1.06 * c;
     const bump = u > .82 ? .01 * r * Math.sin(u * 140 + phi * 3) * Math.sin(phi * 5 + u * 60) : 0;   // head tubercles
-    if (s < -.15 && u > .3 && u < .93) h -= r * .03 * sm(.3, .4, u) * (1 - sm(.88, .93, u)) * Math.max(0, Math.cos(phi * 18)) * sm(-.15, -.6, s);   // ventral pleats
-    return [h * (1 + bump * 5), w * (1 + bump * 5)];
+    const k = (1 + bump * 5) * (1 - .095 * pleatZone(u, s) * pleatV(phi));                           // ventral pleats cut into the girth
+    return [h * k, w * k];
   };
   const col = (u, phi) => {
-    const s = Math.sin(phi), belly = sm(-.25, -.62, s) * sm(.3, .42, u) * (1 - sm(.93, .985, u));
+    const s = Math.sin(phi), z = pleatZone(u, s), belly = sm(-.25, -.62, s) * sm(.3, .42, u) * (1 - sm(.93, .985, u));
     let c = mix(DARK, CREAM, belly * .92);
-    if (s < -.15 && u > .3 && u < .93 && Math.cos(phi * 18) < -.55) c = mix(c, [.3, .3, .34], .22);   // pleat grooves
+    c = mix(c, GREY, z * pleatV(phi) * .75);                                                         // dark grooves
     const jaw = Math.exp(-Math.pow((phi - 3.4) / .09, 2)) * sm(.8, .86, u); c = mix(c, [.02, .02, .03], jaw * .8);        // mouth line
     const eye = Math.exp(-(Math.pow((u - .86) / .012, 2) + Math.pow((Math.abs(Math.cos(phi) * 1) - .85) / .12, 2) * (Math.sin(phi) > -.7 && Math.sin(phi) < -.1 ? 1 : 9)));
     return mix(c, [.01, .01, .012], Math.min(1, eye * .9));
   };
   return loft(NU, NP, u => ({ p: [u - .5, 0, 0], a: [0, 1, 0], b: [0, 0, 1] }), sec, col);
 }
-function flukeGeo() {                                   // horizontal, swept, trailing-edge notch
+function flukeGeo() {                                   // horizontal, swept, upturned tips, notch, scalloped trailing edge, thick root ridge
   const sec = (u, phi) => {
-    const w = 2 * u - 1, aw = Math.abs(w), c = .064 * (1 - .62 * aw ** 1.2) + .006, t = .0105 * (1 - .65 * aw) + .002;
-    let da = Math.cos(phi) * c; if (da < 0) da *= 1 - .5 * Math.exp(-((w / .14) ** 2));      // notch on trailing edge (x-)
+    const w = 2 * u - 1, aw = Math.abs(w), cs = Math.cos(phi), c = .066 * (1 - .6 * aw ** 1.2) + .006;
+    let da = cs * c;
+    if (da < 0) da *= (1 - .5 * Math.exp(-((w / .14) ** 2))) * (1 + .07 * Math.sin(w * 26) * -cs);       // notch and scallops on the trailing edge (x-)
+    const t = (.017 * (1 - .72 * aw) + .003) * (1 + .8 * Math.exp(-((w / .07) ** 2))) * (.55 + .45 * (1 + cs) / 2 + .0);   // thicker at the root and leading edge
     return [da, Math.sin(phi) * t];
   };
-  return loft(60, 24, u => { const w = 2 * u - 1, aw = Math.abs(w); return { p: [-.5 - .02 - .07 * aw ** 1.6, .012 * aw ** 2, w * .185], a: [1, 0, 0], b: [0, 1, 0] }; }, sec,
-    (u, phi) => mix(DARK, CREAM, Math.sin(phi) < 0 ? .45 : 0));
+  return loft(110, 40, u => { const w = 2 * u - 1, aw = Math.abs(w); return { p: [-.5 - .02 - .07 * aw ** 1.6, .036 * aw ** 2.2, w * .185], a: [1, 0, 0], b: [0, 1, 0] }; }, sec,
+    (u, phi) => { const w = Math.abs(2 * u - 1), cs = Math.cos(phi), te = sm(-.2, 1, -cs);        // underside paler with a dark rim and a ragged dark trailing edge
+    const ragged = Math.sin(w * 26 + 1) > .2 ? .25 : 0;
+    return mix(DARK, CREAM, Math.sin(phi) < 0 ? Math.max(0, .62 * (1 - .55 * sm(.75, 1, w)) * (.3 + .7 * sm(-1, .3, -cs)) - te * ragged) : .06 * te); });
 }
 function dorsalGeo() {
   return loft(14, 14, u => ({ p: [-.12 - .028 * u * u, .082 + u * .036, 0], a: [1, 0, 0], b: [0, 0, 1] }),
     (u, phi) => [Math.cos(phi) * .038 * (1 - .8 * u) * (1 + .25 * u), Math.sin(phi) * .007 * (1 - .75 * u)], () => DARK);
 }
-function pecGeo(side, spread) {                         // long scalloped pectoral; spread 0 tucked .. 1 out
-  const sp = .25 + .75 * spread, root = [.2, -.07, side * .1];
+function pecGeo(side, spread) {                         // long scalloped pectoral, spread 0 tucked .. 1 out; the root is buried in the flank
+  const sp = .25 + .75 * spread, ROOT = [.19, -.062, side * .086], L = .23, S0 = -.06;
   const d = norm([-.28 * (1 - .3 * spread), -.62 * (1 - .55 * spread), side * (.55 + .9 * sp)]);
-  const a0 = norm([1 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2]]), b0 = norm(cross(d, a0)), L = .18;
-  return loft(40, 20, u => ({ p: root.map((x, i) => x + d[i] * u * L + (i === 0 ? -.09 * u * u : i === 1 ? -.03 * u * u : 0)), a: a0, b: b0 }),
-    (u, phi) => {
-      const c = .046 * Math.sin(Math.min(1, u * 1.1 + .1) * Math.PI * .85) ** .7 * (1 - .45 * u), lead = Math.cos(phi) > 0 ? 1 + .12 * Math.sin(u * 40) * u : 1;
-      return [Math.cos(phi) * c * lead + .01, Math.sin(phi) * .0065 * (1 - .5 * u)];
-    }, (u, phi) => mix(DARK, [.42, .4, .42], Math.sin(phi) * side < 0 ? .6 : .05 + .2 * u));
+  const a0 = norm([1 - d[0] * d[0], -d[0] * d[1], -d[0] * d[2]]), b0 = norm(cross(d, a0));
+  const at = u => S0 + u * (L - S0);                    // distance along the fin axis; negative = inside the body
+  return loft(48, 24, u => { const s = at(u), r = Math.max(0, s) / L;
+    return { p: ROOT.map((x, i) => x + d[i] * s + (i === 0 ? -.09 * r * r : i === 1 ? -.03 * r * r : 0) + b0[i] * -.03 * r * r), a: a0, b: b0 }; },
+  (u, phi) => {
+    const s = at(u), r = Math.max(0, s) / L, root = 1 - sm(0, .55, r);
+    const c = .07 * (1 - .52 * sm(0, .9, r)) * Math.sqrt(Math.max(0, 1 - Math.pow(r, 7))) + .003;           // broad base, tapering, rounded tip
+    const lead = Math.cos(phi) > 0 ? 1 + .1 * Math.sin(s * 80) * sm(.05, .3, r) : 1;                        // scalloped leading edge
+    const t = (.019 * root + .006) * Math.sqrt(Math.max(0, 1 - Math.pow(r, 7))) + .0015;
+    return [Math.cos(phi) * c * lead + .008, Math.sin(phi) * t * (.6 + .4 * (1 + Math.cos(phi)) / 2)];
+  }, (u, phi) => {                                                                                       // dark leading edge, paler trailing edge, bone ridges
+    const r = Math.max(0, at(u)) / L, te = sm(-.3, 1, -Math.cos(phi)), under = Math.sin(phi) * side < 0;
+    const tone = (under ? .62 : .14 + .26 * sm(.2, 1, r)) * (.35 + .8 * te) * (1 + .1 * Math.sin(u * 95 + Math.cos(phi) * 6));
+    return mix(DARK, [.52, .5, .5], Math.min(1, tone)); });
 }
-const VERT = `varying vec3 vN, vP, vC; varying float vA; uniform float deckY, deckSoft, H;
-void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vP = mv.xyz; vN = normalize(normalMatrix * normal); vC = color; gl_Position = projectionMatrix * mv;
+const VERT = `attribute vec3 rp; varying vec3 vN, vP, vC, vR, vW; varying float vA;
+void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vP = mv.xyz; vW = (modelMatrix * vec4(position,1.)).xyz; vN = normalize(normalMatrix * normal); vC = color; vR = rp; gl_Position = projectionMatrix * mv;
   vA = 1.; }`;
-const FRAG = `varying vec3 vN, vP, vC; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol; uniform float thin, deckY, deckSoft, H;
+const FRAG = `varying vec3 vN, vP, vC, vR, vW; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol; uniform float thin, bumpAmt, objScale, deckY, deckSoft, H, deckW, deckWY, deckWSoft;
+float h31(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
+             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z); }
 void main(){
-  vec3 N = normalize(vN); if(!gl_FrontFacing) N = -N; vec3 V = normalize(-vP), L = normalize(sunDir);
-  float ndl = dot(N,L), ndv = max(dot(N,V),0.), fres = pow(1.-ndv, 1.9);
-  float up = N.y*.5+.5;
-  vec3 amb = mix(bounceCol, skyCol, up) * (.55 + .45*ndv*.5);
+  vec3 N = normalize(vN); if(!gl_FrontFacing) N = -N;
+  float hh = (vn(vR*vec3(70.,260.,260.))*.6 + vn(vR*vec3(240.,720.,720.))*.4) * bumpAmt;        // skin grain, stretched along the body
+  vec3 P = vP/objScale, dpx = dFdx(P), dpy = dFdy(P); float dhx = dFdx(hh), dhy = dFdy(hh);
+  vec3 r1 = cross(dpy,N), r2 = cross(N,dpx); float det = dot(dpx,r1);
+  if(abs(det) > 1e-14){ vec3 gr = sign(det)*(dhx*r1 + dhy*r2); N = normalize(abs(det)*N - gr); }
+  vec3 V = normalize(-vP), L = normalize(sunDir);
+  float ndl = dot(N,L), ndv = max(dot(N,V),0.), fres = pow(1.-ndv, 2.2);
+  float up = N.y*.5+.5, sunSide = smoothstep(-.15,.55,ndl);
+  vec3 amb = mix(bounceCol, skyCol, up) * (.5 + .45*ndv*.5);
   vec3 key = sunCol * (max(ndl,0.)*.9 + max(ndl+.35,0.)*.25);
-  vec3 rim = sunCol * fres * (.3 + 2.2*smoothstep(-.4,.6,ndl)) * 2.1;
-  vec3 H2 = normalize(L+V); float spec = pow(max(dot(N,H2),0.), 70.) * smoothstep(-.2,.5,ndl) * .9;
-  vec3 glowT = sunCol * thin * pow(max(dot(-N,L)*.5+.5,0.),2.) * .2 * (1.-ndv*.6);
-  vec3 c = vC * (amb*1.15 + key*.95) + rim * (.6 + vC*1.1) + spec*sunCol + glowT*(.5+vC);
+  vec3 rim = (sunCol*1.15 + vec3(.25,.22,.18)) * fres * (.2 + 3.4*sunSide);                      // bright edge on the side facing the sun
+  float edge = pow(1.-ndv, 5.) * sunSide; rim += vec3(1.1,.9,.7) * edge * 2.2;                      // thin hot line on the silhouette
+  vec3 H2 = normalize(L+V); float spec = (pow(max(dot(N,H2),0.), 70.)*.9 + pow(max(dot(N,H2),0.), 14.)*.12) * smoothstep(-.2,.5,ndl);
+  vec3 glowT = sunCol * thin * pow(max(dot(-N,L)*.5+.5,0.),2.) * .16 * (1.-ndv*.6);
+  float mott = .9 + .2*vn(vR*vec3(9.,26.,26.));
+  vec3 c = vC*mott * (amb*1.15 + key*.95) + rim * (.55 + vC*1.1) + spec*sunCol + glowT*(.5+vC);
   c = mix(c, hazeCol, .07);
   float below = gl_FragCoord.y;                            // screen px from bottom; whale dissolves into the cloud deck
   float a = smoothstep(H - deckY - deckSoft, H - deckY + deckSoft, below);
+  if(deckW > .5) a = smoothstep(deckWY - deckWSoft, deckWY + deckWSoft, vW.y);   // live page: the deck is a height in the scene, not a screen row
   gl_FragColor = vec4(c, a);
 }`;
 export function makeWhale(uniforms) {
-  const mat = (thin) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, transparent: true, uniforms: { ...uniforms, thin: { value: thin } } });
+  const mat = (thin, bump) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, vertexColors: true, side: THREE.DoubleSide, transparent: true, uniforms: { ...uniforms, thin: { value: thin }, bumpAmt: { value: bump } } });
   const body = bodyGeo(), fluke = flukeGeo(), dorsal = dorsalGeo(), pecs = [pecGeo(1, .5), pecGeo(-1, .5)];
-  const mB = mat(0), mT = mat(1), root = new THREE.Group();
-  const parts = [[body, mB], [fluke, mT], [dorsal, mB], [pecs[0], mT], [pecs[1], mT]].map(([g, m]) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; root.add(me); return me; });
+  const mB = mat(0, .0011), mF = mat(.6, .0005), mT = mat(.35, .0005), root = new THREE.Group();
+  const parts = [[body, mB], [fluke, mF], [dorsal, mB], [pecs[0], mT], [pecs[1], mT]].map(([g, m]) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; root.add(me); return me; });
   function bend(P, o, r, q) {                          // rest point -> posed point (twist about the body axis, arch in the plane, lateral sway)
     const x = r[o], rho = q.roll + q.tau * x, cs = Math.cos(rho), sn = Math.sin(rho);
     let y = r[o + 1] * cs - r[o + 2] * sn, z = r[o + 1] * sn + r[o + 2] * cs;

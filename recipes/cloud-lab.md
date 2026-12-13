@@ -7,13 +7,17 @@ git clone --depth 1 https://github.com/lovisdotio/cloud-lab.git /somewhere/cloud
 export CLOUDLAB=/somewhere/cloud-lab PW=<playwright path>
 node examples/whale_cloud/render.js out.mp4 --workers 8          # 1920x1080, 24 fps, 10 s
 node examples/whale_cloud/render.js --stills 1.3,4.5,7 --dir out --w 1280 --h 720 [--report 1]   # fast look loop
+node examples/whale_cloud/render.js --serve                      # prints a URL: the same scene as a live page
 ```
+
+Live page (`/?live=1`, smooth on a GPU browser; `--views` runs it headless): drag to orbit, wheel to zoom, right-drag or the sliders to move the sun, the `section` slider cuts open the volume (engine `pass: 2`), `time` scrubs the 10 s breach. `--views views.json --dir out` renders such views headless (`[{"yaw":.5,"zoom":.45,"sunB":120,"sunE":30,"slice":.5,"t":4.5}]`, yaw and pitch are offsets in radians from the home camera, `zoom` scales its distance). The film camera swings about the whale and returns to the home view at the pause (t=3.5); `?orbit=0` pins it to the home camera for the old framing.
 
 How: `examples/whale_cloud/` serves the clone at `/cloudlab/` and the vendored three.js at `/three/`. The sky is `createCloudRenderer(canvas).draw(scene, camera, t, {accumulate:false})` on an offscreen WebGL2 canvas (headless Chrome, `--use-angle=swiftshader`, no GPU). A three.js layer (transparent canvas, same camera) draws a lit 3D mesh over it, and 2D canvas draws the sun disc and spray. Time is a pure function of `t`, so frames split across workers like any FilmKit shot and ffmpeg encodes the JPEGs. Frames land in `frames_tmp` beside the output: delete it after encoding.
 
 Recipe for a hero object in front of a Cloud Lab sky:
 - Pin the sun on screen with the engine's own emitter maths (`plane = 2 tan(fov/2)`, then `x`, `y`, `depth` from the camera basis). Keep the home camera height and override only `pitch`; a different `orbit()` pitch moves the camera into the clouds.
-- Build the object in camera space (`to3(px, py, z)` maps screen pixels to world) so it sits on the same camera as the sky; light it with a shader that has a fresnel rim from the sun direction, cloud-bounce ambient and a fade into the cloud deck by screen y.
+- Build the object in the home camera's space (`to3(px, py, z)` maps screen pixels to it). To let the camera move, express each engine camera in that frame (position and basis `r,u,f` to `(v.r, v.u, -v.f)`; the engine is left-handed, so z flips) and hand it to the three.js camera; the film then swings about the object and the live page is the same code. Light it with a shader that has a fresnel rim from the sun direction (in view space, recomputed per camera), cloud-bounce ambient and a fade into the cloud deck by world height (screen row only when the camera is pinned).
+- Skin that is not plastic: per-fragment bump from derivatives of a noise field on the rest position, grooves cut into the mesh itself (ventral pleats), thickness and a root where parts join (fins start inside the body), a hot silhouette line on the sun side.
 - Colour spray and cloud puffs by sampling the sky canvas, so they match the grade.
 - Gate the pause frame numerically: `window.report()` returns the apex bounding box, its margins and whether the sun lies inside the body box.
 
