@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Ethereum Validator Keys — Deep Explainer</title>
+<style>
+:root {
+  --bg: #0f1013;
+  --card: #1a1b1f;
+  --card2: #22232a;
+  --border: #2e3038;
+  --ink: #f4f1ea;
+  --grey: #9a968c;
+  --orange: #ff5a1f;
+  --cobalt: #1f43c9;
+  --cobalt-light: #4a6edd;
+  --green: #2fb36d;
+  --mustard: #f2c230;
+  --violet: #6a3fd0;
+  --coral: #ff6f61;
+  --red: #e53935;
+  --teal: #00b4a0;
+  --radius: 12px;
+  --gap: 1.5rem;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 2rem 1rem;
+  max-width: 820px;
+  margin: 0 auto;
+}
+h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: -.03em; color: var(--orange); margin-bottom: .5rem; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 2rem 0 .75rem; color: var(--ink); border-left: 3px solid var(--orange); padding-left: .75rem; }
+h3 { font-size: 1.05rem; font-weight: 600; margin: 1.25rem 0 .4rem; color: var(--mustard); }
+p { margin-bottom: .75rem; color: #ccc; }
+strong { color: var(--ink); }
+a { color: var(--cobalt-light); }
+small { font-size: .82rem; color: var(--grey); }
+
+/* TL;DR */
+.tldr {
+  background: linear-gradient(135deg, #1a2b1a, #1a1a2b);
+  border: 1.5px solid var(--green);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2rem;
+}
+.tldr-label {
+  font-size: .75rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  color: var(--green);
+  margin-bottom: .6rem;
+}
+.tldr ul { list-style: none; }
+.tldr li {
+  padding: .3rem 0 .3rem 1.2rem;
+  position: relative;
+  color: #d8f5e8;
+  font-size: .95rem;
+}
+.tldr li::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 700; }
+
+/* Myth box */
+.myths {
+  background: #1f1414;
+  border: 1.5px solid var(--red);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 2rem;
+}
+.myth-label { font-size: .75rem; font-weight: 800; letter-spacing: .12em; color: var(--red); margin-bottom: .6rem; }
+.myth-item { display: flex; align-items: flex-start; gap: .6rem; margin-bottom: .6rem; }
+.myth-x { color: var(--red); font-weight: 800; font-size: 1.1rem; flex-shrink: 0; }
+.myth-text { font-size: .92rem; color: #f5d0cc; }
+.myth-truth { color: #ccc; font-size: .88rem; margin-top: .15rem; }
+
+/* Cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  margin-bottom: var(--gap);
+}
+.card-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: var(--gap); }
+.card-row .card { flex: 1; min-width: 200px; margin-bottom: 0; }
+
+/* Tag pill */
+.tag {
+  display: inline-block;
+  padding: .15rem .6rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  margin-right: .3rem;
+  margin-bottom: .2rem;
+}
+.tag-00 { background: #3d1a16; color: var(--coral); border: 1px solid var(--coral); }
+.tag-01 { background: #0f1a3d; color: #80a0ff; border: 1px solid var(--cobalt); }
+.tag-02 { background: #0f2b1a; color: var(--green); border: 1px solid var(--green); }
+.tag-warn { background: #2a2000; color: var(--mustard); border: 1px solid var(--mustard); }
+.tag-draft { background: #2a1a00; color: #e09000; border: 1px solid #e09000; font-size: .7rem; }
+
+/* SVG diagrams */
+.diagram { background: var(--card2); border-radius: var(--radius); padding: 1rem; margin-bottom: var(--gap); overflow-x: auto; }
+.diagram svg { display: block; margin: 0 auto; }
+
+/* Checklist */
+.checklist { list-style: none; }
+.checklist li {
+  display: flex; align-items: flex-start; gap: .6rem;
+  padding: .5rem .6rem;
+  border-radius: 8px;
+  margin-bottom: .4rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: .93rem;
+}
+.check-num {
+  background: var(--orange);
+  color: #fff;
+  border-radius: 999px;
+  width: 1.4rem; height: 1.4rem;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .78rem; font-weight: 800;
+  flex-shrink: 0;
+  margin-top: .05rem;
+}
+
+/* Fact badge */
+.fact-row { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-bottom: 1px solid var(--border); }
+.fact-row:last-child { border-bottom: none; }
+.fact-src { font-size: .75rem; color: var(--grey); flex-shrink: 0; }
+.fact-val { font-size: .9rem; color: var(--ink); flex: 1; }
+.check-mark { color: var(--green); font-weight: 700; }
+
+/* Risk box */
+.risk-box {
+  background: #1a1a0f;
+  border: 1px solid var(--mustard);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: var(--gap);
+}
+.risk-label { font-size: .75rem; font-weight: 800; letter-spacing: .1em; color: var(--mustard); margin-bottom: .6rem; }
+
+/* Source list */
+.sources { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.sources a { display: block; font-size: .82rem; padding: .25rem 0; color: var(--cobalt-light); }
+
+/* Highlight quote */
+blockquote {
+  border-left: 3px solid var(--violet);
+  padding: .5rem 1rem;
+  margin: .75rem 0;
+  color: #d8d2f5;
+  font-style: italic;
+  font-size: .93rem;
+  background: #16132b;
+  border-radius: 0 8px 8px 0;
+}
+blockquote cite { display: block; font-style: normal; font-size: .78rem; color: var(--grey); margin-top: .3rem; }
+
+/* Info callout */
+.callout {
+  background: #101e2a;
+  border: 1px solid var(--cobalt);
+  border-radius: var(--radius);
+  padding: .9rem 1.1rem;
+  font-size: .9rem;
+  margin-bottom: var(--gap);
+  color: #c0d8ff;
+}
+.callout strong { color: #80a8ff; }
+</style>
+</head>
+<body>
+
+<h1>Your Ethereum Validator Keys</h1>
+<p style="color:var(--grey); font-size:.85rem; margin-bottom:1.5rem;">
+  Deep explainer · Iris/FilmKit · 2026-12-13 · val-iris-1213 · <span style="color:var(--orange)">DRAFT — not for publication</span>
+</p>
+
+<!-- TL;DR -->
+<div class="tldr">
+  <div class="tldr-label">TL;DR — 60-second version</div>
+  <ul>
+    <li><strong>0x00 / 0x01 / 0x02</strong> are withdrawal credential prefixes, not keys and not curves. They say where your rewards go.</li>
+    <li><strong>No exit needed</strong> to migrate. 0x00→0x01 = one message. 0x01→0x02 = one consolidation request.</li>
+    <li><strong>Two threats, two timescales:</strong> (1) Drake's Dec 3 claim — AI-found improved classical attack on EC discrete log, speculative, no paper yet; "significant hit, not necessarily existential." (2) Shor's quantum attack — no CRQC exists. Drake: "Do not panic. Do not rush." Under $10M: no action now.</li>
+    <li><strong>Verdict: rotate within weeks, not panic.</strong> 0x00→0x01 by early January (free, no downtime). 0x01→0x02 in January, after Dec 17 and Dec 22 core-dev calls. Register PQ keys when EIP-8483 contract is live. Firm rule: <em>not 0x00</em>. EIP text requires 0x02; specs PR #5975 also accepts 0x01 — in flux.</li>
+    <li><strong>Big new reason to consolidate: signature count</strong>. With PQ crypto, BLS aggregation is gone. 1M validators × 3 KB each = impossible blocks. Consolidating helps the whole network, not just you.</li>
+  </ul>
+</div>
+
+<!-- Myths -->
+<div class="myths">
+  <div class="myth-label">✗ WHAT IS NOT TRUE</div>
+  <div class="myth-item">
+    <span class="myth-x">✗</span>
+    <div>
+      <div class="myth-text"><strong>"All validators must EXIT and ROTATE keys because of AI and encryption issues."</strong></div>
+      <div class="myth-truth">Wrong on every word. No exit needed. Keys don't rotate yet. EIPs 8365/8483 are scheduled for Hegotá (ACD Dec 10); 8530 is DRAFT. No fork date set.</div>
+    </div>
+  </div>
+  <div class="myth-item">
+    <span class="myth-x">✗</span>
+    <div>
+      <div class="myth-text"><strong>"0x02 is quantum-safe."</strong></div>
+      <div class="myth-truth">No. 0x02 validators use the same BLS12-381 signing key as 0x01 and 0x00. 0x02 is the PREREQUISITE to register a future PQ key (EIP-8483 draft). It doesn't fix quantum on its own.</div>
+    </div>
+  </div>
+  <div class="myth-item">
+    <span class="myth-x">≈</span>
+    <div>
+      <div class="myth-text"><strong>"Classical AI threatens BLS12-381 or secp256k1 — that's what Drake said."</strong></div>
+      <div class="myth-truth">Partially right, but with heavy caveats. Drake's Dec 3 claim is that an AI-found improved classical algorithm <em>narrowed</em> the safety margin — not that it broke these curves. His figures are "speculative best guesses." No paper has been published. The EF Dec 6 blog is silent on BLS12-381/secp256k1; it only formally warned on BN254 (the ZK proof curve, not your validator key). Drake: "Do not panic. Do not rush." Independent researchers (The Block, Ethlabs) say "nothing is broken."</div>
+    </div>
+  </div>
+  <div class="myth-item">
+    <span class="myth-x">✗</span>
+    <div>
+      <div class="myth-text"><strong>"There's an emergency right now — act today or lose funds."</strong></div>
+      <div class="myth-truth">No CRQC (cryptographically relevant quantum computer) exists. The PQ migration fork has no date. 0x00→0x01→0x02 is the right direction, but there is no drop-dead deadline in days or weeks.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 1: Prefixes -->
+<h2>1. What are 0x00 / 0x01 / 0x02?</h2>
+
+<div class="card-row">
+  <div class="card" style="border-color:var(--coral)">
+    <span class="tag tag-00">0x00</span>
+    <h3 style="color:var(--coral); margin-top:.4rem">BLS key hash</h3>
+    <p>Created before Capella (Shapella, April 2023). The withdrawal destination is derived from your BLS withdrawal key. <strong>No execution address is set</strong> — no auto-sweep of rewards.</p>
+    <p><strong>~9,290 validators</strong> still on 0x00 as of Aug 2026 (down from ~600k at Capella).</p>
+    <p>EIP-8365 (draft): new 0x00 deposits are already blocked on mainnet.</p>
+    <small>Source: EIP-8365; ethereum.org</small>
+  </div>
+  <div class="card" style="border-color:var(--cobalt)">
+    <span class="tag tag-01">0x01</span>
+    <h3 style="color:#80a0ff; margin-top:.4rem">ETH execution address</h3>
+    <p>An Ethereum address controls withdrawals. Rewards above 32 ETH are auto-swept. Standard since Shapella.</p>
+    <p><strong>~687k validators</strong> as of Dec 2026.</p>
+    <p>Perfectly fine for most use cases. All you need for quantum PQ prep is to consolidate to 0x02.</p>
+    <small>Source: ethereum.org/withdrawal-credentials; donnoh_eth X 2026-12-12</small>
+  </div>
+  <div class="card" style="border-color:var(--green)">
+    <span class="tag tag-02">0x02</span>
+    <h3 style="color:var(--green); margin-top:.4rem">Compounding (Pectra)</h3>
+    <p>EIP-7251. Rewards compound in-place. Max effective balance: <strong>2,048 ETH</strong>. Fewer validators, more ETH each.</p>
+    <p><strong>~28k validators</strong> but <strong>more active stake than 0x01</strong> as of Dec 2026 — concentration is the story.</p>
+    <p><span class="tag tag-draft">DRAFT EIP-8483</span> Only 0x02 validators can register PQ key material before the migration fork.</p>
+    <small>Source: EIP-7251; EIP-8483 (draft); donnoh_eth X 2026-12-12</small>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>Key distinction:</strong> These are <strong>withdrawal credential prefixes</strong>. They say where rewards and principal go when a validator exits. They are NOT the signing key (BLS12-381), NOT the curve, and NOT the cryptographic primitive that Shor's algorithm would attack.
+</div>
+
+<!-- Section 2: What is an elliptic curve -->
+<h2>2. What is an elliptic curve and how does signing work?</h2>
+
+<div class="diagram">
+<svg width="680" height="200" viewBox="0 0 680 200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L0,8 L8,4 z" fill="#9a968c"/>
+    </marker>
+    <marker id="arrow-g" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L0,8 L8,4 z" fill="#2fb36d"/>
+    </marker>
+    <marker id="arrow-r" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M0,0 L0,8 L8,4 z" fill="#ff5a1f"/>
+    </marker>
+  </defs>
+
+  <!-- Curve shape -->
+  <path d="M 60 160 C 70 60, 100 30, 140 60 C 180 90, 160 150, 180 100 C 200 50, 230 40, 260 90" stroke="#4a6edd" stroke-width="2.5" fill="none" opacity="0.7"/>
+
+  <!-- Points on curve -->
+  <circle cx="90" cy="90" r="6" fill="#f2c230"/>
+  <text x="82" y="82" font-size="12" fill="#f2c230" font-weight="700">G</text>
+  <circle cx="150" cy="80" r="6" fill="#f2c230"/>
+  <text x="158" y="78" font-size="12" fill="#f2c230" font-weight="700">k·G</text>
+
+  <!-- Arrow G -> kG with label "easy" -->
+  <line x1="97" y1="88" x2="142" y2="81" stroke="#2fb36d" stroke-width="2" marker-end="url(#arrow-g)" stroke-dasharray="5,3"/>
+  <text x="108" y="68" font-size="11" fill="#2fb36d" font-weight="600">× k = easy</text>
+
+  <!-- Right side: signing box -->
+  <rect x="320" y="20" width="160" height="70" rx="8" fill="#0f2b1a" stroke="#2fb36d" stroke-width="1.5"/>
+  <text x="400" y="45" font-size="13" fill="#2fb36d" font-weight="700" text-anchor="middle">Private key (k)</text>
+  <text x="400" y="65" font-size="11" fill="#aaa" text-anchor="middle">sign(message, k)</text>
+  <text x="400" y="82" font-size="11" fill="#aaa" text-anchor="middle">↓</text>
+  <rect x="320" y="95" width="160" height="45" rx="8" fill="#0d1a2b" stroke="#4a6edd" stroke-width="1.5"/>
+  <text x="400" y="120" font-size="13" fill="#80a0ff" font-weight="700" text-anchor="middle">Signature (96 B)</text>
+  <text x="400" y="136" font-size="10" fill="#888" text-anchor="middle">anyone can verify with pub key</text>
+
+  <!-- BLS aggregation box -->
+  <rect x="510" y="20" width="150" height="145" rx="8" fill="#1a0a30" stroke="#6a3fd0" stroke-width="1.5"/>
+  <text x="585" y="40" font-size="11" fill="#c0a0ff" font-weight="700" text-anchor="middle">BLS MAGIC</text>
+  <text x="585" y="58" font-size="10" fill="#aaa" text-anchor="middle">1,000 validators</text>
+  <text x="585" y="72" font-size="10" fill="#aaa" text-anchor="middle">sign the same msg</text>
+  <line x1="560" y1="80" x2="560" y2="110" stroke="#6a3fd0" stroke-width="1" stroke-dasharray="3,2"/>
+  <line x1="575" y1="80" x2="575" y2="110" stroke="#6a3fd0" stroke-width="1" stroke-dasharray="3,2"/>
+  <line x1="590" y1="80" x2="590" y2="110" stroke="#6a3fd0" stroke-width="1" stroke-dasharray="3,2"/>
+  <line x1="560" y1="110" x2="610" y2="110" stroke="#6a3fd0" stroke-width="1.5"/>
+  <line x1="585" y1="110" x2="585" y2="128" stroke="#6a3fd0" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="548" y="130" width="74" height="28" rx="6" fill="#2b1a5c" stroke="#6a3fd0"/>
+  <text x="585" y="148" font-size="11" fill="#c0a0ff" font-weight="700" text-anchor="middle">96 bytes</text>
+  <text x="585" y="165" font-size="9.5" fill="#888" text-anchor="middle">still just 96 B</text>
+
+  <!-- Label left -->
+  <text x="30" y="175" font-size="11" fill="#888">y² = x³ − 3x + 3</text>
+  <text x="30" y="192" font-size="10" fill="#666">BLS12-381 (validators)</text>
+</svg>
+</div>
+
+<p>An elliptic curve is a set of points obeying an equation like <code>y² = x³ + ax + b</code>. You can "add" two points and get a third. Doing this k times from a base point G gives you k·G (your public key). That multiplication is <strong>easy to do</strong> but <strong>impossible to reverse</strong> on a classical computer — given k·G, you can't find k. This is the discrete logarithm problem.</p>
+
+<p>Ethereum validators use <strong>BLS12-381</strong> for signing (blocks, attestations). Wallets use <strong>secp256k1</strong> (ECDSA). Both rest on the same mathematical hardness.</p>
+
+<p><strong>BLS has a superpower:</strong> aggregation. No matter how many validators sign the same message, all their signatures collapse to a single <strong>96-byte</strong> signature. This is why a beacon block today is manageable even with 900k+ validators.</p>
+
+<!-- Section 3: Quantum threat -->
+<h2>3. What would a quantum computer do?</h2>
+
+<div class="diagram">
+<svg width="680" height="130" viewBox="0 0 680 130" xmlns="http://www.w3.org/2000/svg">
+  <!-- Classical computer -->
+  <rect x="20" y="20" width="140" height="90" rx="10" fill="#1a1b1f" stroke="#444" stroke-width="1.5"/>
+  <text x="90" y="50" font-size="12" fill="#aaa" text-anchor="middle" font-weight="600">Classical</text>
+  <text x="90" y="68" font-size="11" fill="#aaa" text-anchor="middle">k from k·G</text>
+  <text x="90" y="88" font-size="11" fill="#2fb36d" text-anchor="middle" font-weight="700">≈ impossible</text>
+  <text x="90" y="104" font-size="9" fill="#f2c230" text-anchor="middle">see §3.5 — Drake's AI claim</text>
+
+  <!-- Quantum computer -->
+  <rect x="200" y="20" width="160" height="90" rx="10" fill="#200a30" stroke="#6a3fd0" stroke-width="2"/>
+  <text x="280" y="50" font-size="12" fill="#c0a0ff" text-anchor="middle" font-weight="600">Quantum (CRQC)</text>
+  <text x="280" y="68" font-size="11" fill="#aaa" text-anchor="middle">Shor's algorithm</text>
+  <text x="280" y="88" font-size="11" fill="#ff5a1f" text-anchor="middle" font-weight="700">breaks it</text>
+  <text x="280" y="104" font-size="9" fill="#888" text-anchor="middle">needs ~1,200 logical qubits</text>
+
+  <!-- Today badge -->
+  <rect x="400" y="30" width="260" height="80" rx="10" fill="#0f2b0f" stroke="#2fb36d" stroke-width="1.5"/>
+  <text x="530" y="58" font-size="13" fill="#2fb36d" text-anchor="middle" font-weight="700">TODAY: No CRQC exists.</text>
+  <text x="530" y="78" font-size="11" fill="#aaa" text-anchor="middle">Best: ~1,000 physical qubits</text>
+  <text x="530" y="96" font-size="11" fill="#aaa" text-anchor="middle">Need: ~1,200 logical (millions physical)</text>
+</svg>
+</div>
+
+<p>Shor's algorithm — a quantum algorithm — can factor large numbers and solve the discrete log problem in polynomial time. This would let an attacker compute your private key from your public key. It breaks <strong>both</strong> BLS12-381 (validators) and secp256k1 (wallets).</p>
+
+<p>No CRQC (cryptographically relevant quantum computer) exists today. Google's Willow chip has ~105 physical qubits. Breaking a 256-bit elliptic curve requires an estimated ~1,200 <em>logical</em> qubits, which at current error rates would take millions of physical qubits. We are years away.</p>
+
+<blockquote>
+  "Ethereum could become post-quantum secure in a matter of months if developers agreed to make it their top priority."
+  <cite>— Justin Drake (Ethereum Foundation), Unchained interview, Nov 2026</cite>
+</blockquote>
+
+<!-- Section 3.5: Drake's Dec 3 claim + BN254 / "AI and encryption" story -->
+<h2>3.5 Drake's AI claim, BN254, and what it means for your validator</h2>
+
+<div class="card" style="border-color:var(--mustard); background:#1a1500">
+  <p><span class="tag tag-warn">Dec 2, 2026</span> NSA, CISA and the White House ONCD stated that AI companies "disclosed discoveries impacting the security of some cryptographic systems currently in use." They said these "do not present an immediate and widespread threat." Amazon, Cloudflare, Google and others issued a joint two-sentence statement. No algorithms were named.</p>
+  <p><span class="tag tag-warn">Dec 3, 2026</span> Justin Drake (<strong><a href="https://x.com/drakefjustin/status/2128545577956782355">@drakefjustin</a></strong>) posted (1.4M views; post read in operator's Chrome Dec 13): <em>"cryptographic war mode."</em> Key claims: a "frontier mathematical superintelligence" found an improved classical attack on the elliptic-curve discrete log problem — <strong>no quantum computer required.</strong> Drake says secp256k1 is no longer "unconditionally safe"; BLS12-381 and BN254, with their pairing structure, are "even more exposed." Drake's own caveats: <strong>"Do not panic. Do not rush."</strong> Under $10M held: "no action currently required, sit tight, beware scams." Attack runtime not public; Drake's numbers are <em>"speculative best guesses"</em> (maybe 2^{n/3}: secp256k1 at ~85 bits, "significant hit, not necessarily existential"). His migration advocacy: "within weeks, e.g. 8–12 weeks" — <strong>this is Drake's personal advocacy, not an EF policy or official deadline.</strong> Window to act: <em>"measured in months at most."</em> He called for Ethereum L1 to focus exclusively on "PQAI." <small>[Primary source: operator's Chrome, Dec 13 2026. The Block, Ethlabs: "nothing is broken." Drake explicitly labels figures speculative.]</small></p>
+  <p><span class="tag tag-warn">Dec 6, 2026</span> The EF blog (Drake + Antonio Sanso) published a formal warning: <strong>"BN254 should now be treated as insecure, including against classical, non-quantum attackers."</strong> The post explicitly says "L1, ETH and ordinary wallets not at risk." It is <strong>silent on BLS12-381, secp256k1 and validators.</strong></p>
+  <p><span class="tag tag-warn">Dec 6, 2026</span> Vitalik Buterin (X, opener read Dec 13): <strong>"No one with direct knowledge is yet willing to come out and say useful things directly."</strong> [Thread tail not read. Via press: BN254 "already ~78 bits"; BLS12-381 "maybe within nation-state reach, no longer comfortably safe" — corroborated secondary only.]</p>
+  <p><span class="tag tag-warn">KEY DISTINCTION</span> Three curves with different security levels and uses:</p>
+</div>
+
+<div class="card-row">
+  <div class="card" style="border-color:var(--red)">
+    <span class="tag" style="background:#3d1a16;color:var(--coral);border-color:var(--coral)">BN254 (alt_bn128)</span>
+    <h3 style="color:var(--coral); margin-top:.4rem">⚠ Classical concern</h3>
+    <p>Used in: ZK proofs (Groth16, Plonk), Tornado Cash, some L2 proofs. EF advisory applies HERE.</p>
+    <p><strong>~78–100 bits</strong> classical security (possibly lower). EF declared insecure Dec 6.</p>
+    <p>If you use Tornado Cash or any protocol whose ZK proofs use BN254/alt_bn128: consider withdrawing promptly.</p>
+  </div>
+  <div class="card" style="border-color:var(--mustard)">
+    <span class="tag tag-02">BLS12-381</span>
+    <h3 style="color:var(--mustard); margin-top:.4rem">⚠ Under discussion</h3>
+    <p>Used for: <strong>Ethereum validator signing keys and BLS withdrawal keys</strong>.</p>
+    <p>Published estimates: ~2^120 instruction cost for a classical break (Botrel/Twisted Towers). The EF blog Dec 6 is <strong>silent</strong> on BLS12-381. Drake (via press): "more exposed." Vitalik (via press): "maybe within nation-state reach, no longer comfortably safe."</p>
+    <p>Still threatened by quantum Shor's — but no CRQC exists. Ethereum adopted BLS12-381 in part <em>because</em> of BN254's weaker margin.</p>
+    <small>No published attack has broken BLS12-381. Drake's claim is "speculative best guesses" per his own words.</small>
+  </div>
+  <div class="card" style="border-color:var(--cobalt)">
+    <span class="tag tag-01">secp256k1</span>
+    <h3 style="color:#80a0ff; margin-top:.4rem">✓ Classical: safe</h3>
+    <p>Used for: <strong>Ethereum wallet/EOA signatures (ECDSA), transaction signing</strong>. Your MetaMask key uses this.</p>
+    <p><strong>~128 bits</strong> classical security. NOT affected by the BN254 advisory. Still threatened by quantum Shor's — but no CRQC.</p>
+  </div>
+</div>
+
+<div class="callout">
+  <strong>What the "AI and encryption" concern is:</strong> Drake's Dec 3 claim is that an AI-found improved classical algorithm lowered the cost of breaking the elliptic-curve discrete log problem. The EF blog Dec 6 formally warned on BN254 only. BLS12-381 and secp256k1 are <em>not explicitly named</em> in the EF blog — but Drake and Vitalik each raised a concern about BLS12-381's safety margin. Charles Guillemet (<strong>@P3b7_</strong>, Dec 6): <em>"BN254 isn't the curve that secures Bitcoin or Ethereum accounts (that's secp256k1)"</em> and <em>"a practical attack with limited resources in the short term looks very unlikely."</em> Bottom line: <strong>no published paper confirms a break of BLS12-381 or secp256k1 today</strong>; the Vitalik/Drake concern is about a narrowed safety margin, not a confirmed attack.
+</div>
+
+
+<!-- Section 3.6: Exposure-per-step analysis -->
+<h2>3.6 Who is exposed to Drake's claim — step by step</h2>
+<p><em>(Our analysis — labeled as such. Drake's claim is speculative and unverified by independent researchers.)</em></p>
+
+<div class="card" style="border-color:var(--mustard)">
+  <h3>BLS signing key (all validators, all prefixes)</h3>
+  <p>Your validator's BLS signing pubkey is <strong>public on-chain</strong> — it's in the validator record from deposit. If Drake's improved classical attack on BLS12-381 is real, the signing key's safety margin is narrowed. This applies equally to 0x00, 0x01, and 0x02 validators.</p>
+  <p>Drake's caveat: figures are "speculative best guesses." No published attack has demonstrated a break.</p>
+</div>
+
+<div class="card" style="border-color:var(--cobalt)">
+  <h3>BLS withdrawal key (0x00 validators only)</h3>
+  <p>0x00 credentials store the <strong>hash of the BLS withdrawal pubkey</strong>, not the pubkey itself. The withdrawal pubkey is <strong>not revealed</strong> until you broadcast a BLSToExecutionChange message. Until you do, it stays hidden — Drake's improved classical attack cannot target what it cannot see.</p>
+  <p><span class="tag tag-00">Bunker mode</span> If you're on 0x00 and uncomfortable with the uncertainty: delay signing BLSToExecutionChange until you're confident about the safety margin. You can wait.</p>
+  <p><span class="tag tag-warn">Tradeoff</span> Waiting keeps the withdrawal key hidden but leaves you on 0x00 — which is locked at the PQ fork (EIP-8530). Don't wait forever.</p>
+</div>
+
+<div class="card" style="border-color:var(--green)">
+  <h3>secp256k1 withdrawal address (0x01 and 0x02 validators)</h3>
+  <p>0x01 and 0x02 credentials point to an ordinary Ethereum execution-layer address (secp256k1). That address's pubkey is <strong>hidden until its first transaction</strong>. A BLSToExecutionChange, a consolidation request, a partial withdrawal, or any EL transaction from that address reveals the pubkey. After that, Drake's claim would apply to it too.</p>
+  <p>Drake's Dec 3 advice for secp256k1: "bunker mode" = rotate to a fresh address with every spend; treat pubkey as sensitive. secp256k1 is at ~128 bits classical (~85 bits at 2^{n/3} per Drake's speculative estimate). EF Dec 6 blog says "ordinary wallets not at risk."</p>
+</div>
+
+<!-- Section 4: Signature explosion -->
+<h2>4. The signature explosion problem (why validator COUNT matters)</h2>
+
+<div class="diagram">
+<svg width="680" height="210" viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+  <!-- BLS side -->
+  <rect x="10" y="10" width="310" height="190" rx="12" fill="#0f1f0f" stroke="#2fb36d" stroke-width="1.5"/>
+  <text x="165" y="35" font-size="13" fill="#2fb36d" text-anchor="middle" font-weight="700">TODAY: BLS (aggregated)</text>
+
+  <!-- many validators -->
+  <text x="30" y="58" font-size="10" fill="#aaa">validator ×900,000</text>
+  <!-- many small circles -->
+  <g opacity="0.7">
+    <circle cx="30" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="45" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="60" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="75" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="90" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="105" cy="80" r="4" fill="#4a6edd"/>
+    <circle cx="120" cy="80" r="4" fill="#4a6edd"/>
+    <text x="135" y="83" font-size="12" fill="#666">...</text>
+  </g>
+
+  <line x1="30" y1="92" x2="250" y2="92" stroke="#2fb36d" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="165" y="88" font-size="10" fill="#2fb36d" text-anchor="middle">aggregate</text>
+
+  <rect x="80" y="100" width="170" height="40" rx="8" fill="#0a2a0a" stroke="#2fb36d" stroke-width="1.5"/>
+  <text x="165" y="124" font-size="14" fill="#2fb36d" font-weight="700" text-anchor="middle">96 bytes total</text>
+
+  <text x="165" y="160" font-size="11" fill="#888" text-anchor="middle">beacon block: manageable</text>
+  <text x="165" y="176" font-size="11" fill="#888" text-anchor="middle">home node: fine</text>
+  <text x="165" y="195" font-size="10" fill="#666" text-anchor="middle">Source: ethereum.org; leanXMSS paper</text>
+
+  <!-- XMSS side -->
+  <rect x="360" y="10" width="310" height="190" rx="12" fill="#200a0a" stroke="#ff5a1f" stroke-width="1.5"/>
+  <text x="515" y="35" font-size="13" fill="#ff5a1f" text-anchor="middle" font-weight="700">PQ: XMSS (no aggregation)</text>
+
+  <text x="380" y="58" font-size="10" fill="#aaa">validator ×900,000</text>
+  <g opacity="0.7">
+    <circle cx="380" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="395" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="410" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="425" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="440" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="455" cy="80" r="4" fill="#ff5a1f"/>
+    <circle cx="470" cy="80" r="4" fill="#ff5a1f"/>
+    <text x="485" y="83" font-size="12" fill="#666">...</text>
+  </g>
+
+  <text x="515" y="98" font-size="10" fill="#ff5a1f" text-anchor="middle">NO aggregation → each stands alone</text>
+  <rect x="380" y="102" width="270" height="40" rx="8" fill="#2a0a0a" stroke="#ff5a1f" stroke-width="1.5"/>
+  <text x="515" y="126" font-size="13" fill="#ff5a1f" font-weight="700" text-anchor="middle">3,112 bytes × 900,000 ≈ 2.7 GB</text>
+
+  <text x="515" y="160" font-size="11" fill="#e09090" text-anchor="middle">beacon block: impossible</text>
+  <text x="515" y="176" font-size="11" fill="#e09090" text-anchor="middle">home node: crushed</text>
+  <text x="515" y="195" font-size="10" fill="#888" text-anchor="middle">Source: leanXMSS paper; jchaskin22 X 2026-12-12</text>
+</svg>
+</div>
+
+<p>This is the new critical angle. <strong>BLS aggregation is the backbone of Ethereum's scalability today.</strong> No matter how many validators attest in a slot, their signatures aggregate to 96 bytes.</p>
+
+<p>Post-quantum signature schemes like leanXMSS have <strong>no native aggregation</strong>. One leanXMSS signature is ~3,112 bytes (~32× a BLS sig). EIP-8530 proposes replacing aggregated BLS with XMSS + STARK proofs for aggregation, but:</p>
+
+<ul style="color:#ccc; padding-left:1.5rem; margin-bottom:.75rem">
+  <li>STARK aggregation proofs are 128–377 KB each — far larger than today's signature data</li>
+  <li>With 900k validators, blocks become physically impossible to propagate</li>
+  <li>Justin Drake's estimate: ~32,000 signatures per slot from ~1M validators → 64 MB blocks if unbundled</li>
+</ul>
+
+<div class="callout">
+  <strong>The network-health case for consolidation:</strong> Every time a staker consolidates many 32-ETH validators into one 2,048-ETH validator, the total validator count drops. With fewer validators, PQ signatures (even without aggregation) are physically feasible. <strong>Consolidation is a gift to every node operator, not just a personal upgrade.</strong>
+</div>
+
+<blockquote>
+  "Large stakers should accelerate consolidations. With PQ each signature is ~23× larger AND aggregation is lost, so hundreds of thousands of redundant validator signatures become a real problem for people running a node at home."
+  <cite>— jchaskin22 (Ethereum researcher), X, 2026-12-12</cite>
+</blockquote>
+
+<blockquote>
+  "0x02 stake just passed 0x01 in active stake with only 28k validators vs 687k; as consolidations continue PQ and fast-finality designs get simpler and can ship faster."
+  <cite>— donnoh_eth, X, 2026-12-12</cite>
+</blockquote>
+
+<p><span class="tag tag-warn">NOTE</span> The "23×" figure in jchaskin22's tweet may refer to a specific parameter set; leanXMSS paper cites ~3,112 bytes vs 96 bytes = ~32×. Both point to the same order of magnitude problem.</p>
+
+<!-- Section 5: Migration paths -->
+<h2>5. How to migrate — 0x00 → 0x01 → 0x02</h2>
+
+<div class="diagram">
+<svg width="680" height="130" viewBox="0 0 680 130" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arr2" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
+      <path d="M0,0 L0,10 L10,5 z" fill="#f2c230"/>
+    </marker>
+  </defs>
+
+  <!-- 0x00 box -->
+  <rect x="10" y="30" width="140" height="70" rx="10" fill="#200a0a" stroke="#ff6f61" stroke-width="2"/>
+  <text x="80" y="62" font-size="13" fill="#ff6f61" text-anchor="middle" font-weight="700">0x00</text>
+  <text x="80" y="80" font-size="10" fill="#aaa" text-anchor="middle">BLS key hash</text>
+  <text x="80" y="94" font-size="10" fill="#888" text-anchor="middle">pre-Capella</text>
+
+  <!-- Arrow 1 -->
+  <line x1="152" y1="65" x2="195" y2="65" stroke="#f2c230" stroke-width="2" marker-end="url(#arr2)"/>
+  <text x="173" y="56" font-size="10" fill="#f2c230" text-anchor="middle">BLSToExecution</text>
+  <text x="173" y="68" font-size="9" fill="#888" text-anchor="middle">1 msg, no exit</text>
+
+  <!-- 0x01 box -->
+  <rect x="200" y="30" width="140" height="70" rx="10" fill="#0a1020" stroke="#4a6edd" stroke-width="2"/>
+  <text x="270" y="62" font-size="13" fill="#80a0ff" text-anchor="middle" font-weight="700">0x01</text>
+  <text x="270" y="80" font-size="10" fill="#aaa" text-anchor="middle">execution address</text>
+  <text x="270" y="94" font-size="10" fill="#888" text-anchor="middle">rewards auto-sweep</text>
+
+  <!-- Arrow 2 -->
+  <line x1="342" y1="65" x2="385" y2="65" stroke="#f2c230" stroke-width="2" marker-end="url(#arr2)"/>
+  <text x="363" y="56" font-size="10" fill="#f2c230" text-anchor="middle">consolidation</text>
+  <text x="363" y="68" font-size="9" fill="#888" text-anchor="middle">no pause, no exit</text>
+
+  <!-- 0x02 box -->
+  <rect x="390" y="30" width="140" height="70" rx="10" fill="#0a1a0a" stroke="#2fb36d" stroke-width="2"/>
+  <text x="460" y="62" font-size="13" fill="#2fb36d" text-anchor="middle" font-weight="700">0x02</text>
+  <text x="460" y="80" font-size="10" fill="#aaa" text-anchor="middle">compounding</text>
+  <text x="460" y="94" font-size="10" fill="#888" text-anchor="middle">max 2048 ETH</text>
+
+  <!-- Arrow 3 -->
+  <line x1="532" y1="65" x2="575" y2="65" stroke="#6a3fd0" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr2)"/>
+  <text x="553" y="56" font-size="10" fill="#c0a0ff" text-anchor="middle">PQ key reg.</text>
+  <text x="553" y="68" font-size="9" fill="#888" text-anchor="middle">EIP-8483 (draft)</text>
+
+  <!-- PQ future box -->
+  <rect x="580" y="30" width="90" height="70" rx="10" fill="#16102a" stroke="#6a3fd0" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="625" y="62" font-size="11" fill="#c0a0ff" text-anchor="middle" font-weight="700">PQ key</text>
+  <text x="625" y="78" font-size="9" fill="#888" text-anchor="middle">XMSS/STARK</text>
+  <text x="625" y="93" font-size="9" fill="#888" text-anchor="middle">no date yet</text>
+</svg>
+</div>
+
+<p><strong>0x00 → 0x01:</strong> Send a <code>BLSToExecutionChange</code> message on-chain. Signed by your BLS withdrawal key. No exit, no downtime, validator stays active throughout. One-way, cannot be undone. EIP-8365 (draft) has already blocked new 0x00 deposits.</p>
+
+<p><strong>0x01 → 0x02 (self-consolidation / switch to compounding):</strong> Send a switch request from the withdrawal address to the EIP-7251 contract. <strong>No exit. No reward pause.</strong> (Preston's "brief pause" refers to merging separate validators, where the source exits — not to a switch.) Max effective balance rises to 2,048 ETH. Small EL gas fee.</p>
+
+<p><strong>0x01 or 0x02 → PQ key registration:</strong> <span class="tag tag-draft">IN FLUX</span></p>
+<ul style="color:#ccc; padding-left:1.5rem; margin-bottom:.75rem">
+  <li><strong>EIP-8483 text</strong> (and earlier specs PR #5809, merged Dec 1): 0x02 only</li>
+  <li><strong>consensus-specs PR #5975</strong> (jtraglia, merged Dec 8): also accepts 0x01 — "accepts requests from validators with 0x01 withdrawal credentials again"</li>
+  <li><strong>Bottom line</strong>: the firm requirement is <em>not 0x00</em>. The EIP text and the specs are in conflict as of Dec 13. This may be resolved before Hegotá activates.</li>
+</ul>
+<p><span class="tag" style="background:#3d1a16;color:var(--coral);border-color:var(--coral)">0x00 at any point</span> Cannot register PQ keys at all until BLSToExecutionChange is done.</p>
+
+<!-- Section 5.5: Throughput bottleneck -->
+<h2>5.5 The queue bottleneck — why timing matters</h2>
+
+<div class="card" style="border-color:var(--mustard)">
+  <p><strong>How fast can validators switch?</strong> Credential changes (0x00→0x01, 0x01→0x02) share a network-wide cap of <strong>2 requests per block</strong> (EIP-7251). At ~7,200 blocks/day:</p>
+  <ul style="color:#ccc; padding-left:1.5rem; margin:.5rem 0">
+    <li>Hard cap: 14,400 switches/day</li>
+    <li><strong>687,000 validators</strong> currently on 0x01 × ÷ 14,400 = <strong>~48 days</strong> at absolute maximum throughput</li>
+    <li>At the EIP-7251 target rate (~half cap): <strong>~95 days</strong></li>
+  </ul>
+  <p><small style="color:var(--grey)">[Fable arithmetic, Dec 13 2026. Labeled as derived estimate.]</small></p>
+  <p>If a large announcement (fork date, attack confirmation) triggers a rush, the queue backs up. Early movers avoid congestion. <strong>Consolidation fee at Dec 13 2026: 606 wei</strong> (live read at block 26,620,750). Fee rises exponentially under EIP-7251's fee market when demand spikes.</p>
+</div>
+
+<!-- Section 6: Solo vs pooled -->
+<h2>6. Solo stakers vs. pooled stakers — different situations</h2>
+
+<div class="card-row">
+  <div class="card">
+    <h3>Solo staker with 1–2 validators (32–64 ETH)</h3>
+    <p>You <strong>already control your withdrawal key</strong>. Main action: check your prefix on beaconcha.in.</p>
+    <ul style="color:#ccc; padding-left:1.5rem">
+      <li>If 0x00: sign BLSToExecutionChange — keep your withdrawal key offline and safe</li>
+      <li>If 0x01: consolidation to 0x02 is optional but recommended for PQ readiness</li>
+      <li>If only 32 ETH, consolidation merges into one 2,048-max validator — but you still benefit from 0x02 for PQ key registration later</li>
+    </ul>
+    <small>Signing key never changes in any of these steps.</small>
+  </div>
+  <div class="card">
+    <h3>Solo staker with many validators (many × 32 ETH)</h3>
+    <p>You should <strong>consolidate</strong>. Fewer validators → lower correlation slashing risk, lower hardware load, and you contribute to PQ feasibility for the whole network.</p>
+    <ul style="color:#ccc; padding-left:1.5rem">
+      <li>Consolidate all into 2,048-ETH validators (or as many as your ETH allows)</li>
+      <li>Churn limit: consolidations are rate-limited — plan ahead, don't rush</li>
+      <li>Tool: Ethereum Staking Launchpad or your client's native tool</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Pooled / liquid stakers (Lido, Rocket Pool, etc.)</h3>
+    <p>The <strong>pool controls the withdrawal address</strong>. Lido is migrating ~265k validators into ~4k 0x02 validators.</p>
+    <ul style="color:#ccc; padding-left:1.5rem">
+      <li>You don't sign anything — the pool operator does</li>
+      <li>Your individual stETH/rETH position is unaffected</li>
+      <li>Check your pool's migration status and timeline</li>
+    </ul>
+    <small>Source: stakefish blog; Lido governance posts</small>
+  </div>
+</div>
+
+<!-- Section 7: EIP status -->
+<h2>7. EIP status — what is real, what is a draft</h2>
+
+<div class="card">
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-7251</strong> — MaxEB compounding (Pectra, LIVE)</span>
+    <span class="fact-src"><span class="check-mark">✅ LIVE</span></span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-7002</strong> — Execution layer exits (Pectra, LIVE)</span>
+    <span class="fact-src"><span class="check-mark">✅ LIVE</span></span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-8365</strong> — Block new 0x00 deposits (created 2026-07-18)</span>
+    <span class="fact-src"><span class="tag tag-draft">Scheduled for Hegotá</span> ACD Dec 10; EIP page still shows DRAFT</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-8483</strong> — PQ material registration, 0x02 required (created 2026-11-02). EIP text: 0x02 only; specs PR #5975 (Dec 8) also accepts 0x01 — in flux.</span>
+    <span class="fact-src"><span class="tag tag-draft">Scheduled for Hegotá</span> ACD Dec 10; EIP page still shows DRAFT; no fork date</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-8433</strong> — Retire remaining 0x00 validators before Izar fork. BLSToExecutionChange becomes insecure once BLS12-381 is broken (the message reveals the BLS withdrawal pubkey). Slated for Izar fork.</span>
+    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> Izar fork, no date</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-8530</strong> — BLS → XMSS + STARKs, needs hard fork (created 2026-12-03). At fork: 0x00 = exited + funds <strong>LOCKED</strong>; 0x01/0x02 unregistered = exited but <strong>withdrawable</strong>; registered = keep going with XMSS key.</span>
+    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> no fork date</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>Companion to 8365</strong> — planned EIP to exit remaining 0x00 at capped rate</span>
+    <span class="fact-src">discussed, no EIP# yet</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>Hegotá fork</strong> — EIP-8365 and EIP-8483 scheduled for inclusion (ACD Dec 10 2026). EF targets Q1 2027. ACDC #251 on Dec 17 decides final scope. <strong>No exact fork date.</strong></span>
+    <span class="fact-src">source: ACD Dec 10 [P via Fable]; EF blog Q1 2027 target [P]</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>I* fork</strong> — Full PQ upgrade (XMSS + STARKs, leanXMSS), targeting ~mid-2028</span>
+    <span class="fact-src">rough target, no date</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>EIP-8502</strong> (Elowsson, created 2026-11-18) — per-epoch consolidation incentive deducted from every validator below 2,048 ETH, rising while validator count exceeds a falling target (2^19 to 2^17 over ~1.5 years). Makes slow consolidators pay progressively more.</span>
+    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> FORK_EPOCH TBD</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>PQ-Orbit proposal</strong> (Dec 10, 2026) — cap finality votes to 6,144 validators ranked by stake; raise max balance to 8,192 ETH; orbit of 2,048 random validators also attest but don't decide finality. <em>Controversial</em> — concentrates voting power among largest stakers.</span>
+    <span class="fact-src"><span class="tag tag-draft">PROPOSAL</span> not adopted; dev nets only</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>Glamsterdam</strong> — mainnet target Jan 26, 2027 (Hoodi testnet Dec 15, ACDC Dec 10)</span>
+    <span class="fact-src">source: crypto.news (secondary)</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>Hegotá</strong> — EIP-8483 + EIP-8365 scheduled. EF favors Q1 2027 / March discussed. ACDE #251 Dec 17 decides final scope.</span>
+    <span class="fact-src">source: pq.ethereum.org [P]; crypto.news [S]</span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>consensus-specs #5975</strong> (jtraglia, merged Dec 8) — relaxes PQ registration to accept 0x01 validators; conflicts with EIP-8483 text</span>
+    <span class="fact-src"><a href="https://github.com/ethereum/consensus-specs/pull/5975">PR #5975</a></span>
+  </div>
+  <div class="fact-row">
+    <span class="fact-val"><strong>consensus-specs #5987</strong> (potuz, open Dec 11) — PQ registration + consolidation in one request; not yet approved</span>
+    <span class="fact-src"><a href="https://github.com/ethereum/consensus-specs/pull/5987">PR #5987</a></span>
+  </div>
+</div>
+
+<p>The post-quantum roadmap is real and moving faster than expected. Justin Drake pulled the target forward to ~end of 2028. But as of today <strong>no migration fork has a date</strong>. All the PQ EIPs are drafts.</p>
+
+<!-- Section 8: Risks of 0x02 -->
+<h2>8. Risks and nuances of 0x02 consolidation</h2>
+
+<div class="risk-box">
+  <div class="risk-label">⚠ RISKS — read before consolidating</div>
+
+  <h3>Correlated slashing</h3>
+  <p>A single 2,048-ETH validator has 64× the stake of a 32-ETH validator. If it gets slashed, the correlation penalty scales with how many other validators are slashed in the same window. For large professional operators, the expected loss is higher per-validator with 0x02 than with many small validators. <em>Solo stakers with one validator: this risk is similar to before.</em></p>
+
+  <h3>Lost withdrawal key = everything gone</h3>
+  <p>With 0x02, your withdrawal address controls all 2,048 ETH. With 0x01 and many small validators, losing one key loses one validator (32 ETH). The concentration risk is real. <strong>Back up your withdrawal key before consolidating.</strong></p>
+
+  <h3>Consolidation is irreversible</h3>
+  <p>You cannot split a consolidated validator back. If you send funds to a validator you don't control — a misconfiguration — they are unrecoverable.</p>
+
+  <h3>Who controls the withdrawal address in pools?</h3>
+  <p>For Lido, Rocket Pool, and similar protocols, the pool's smart contract or multisig controls the withdrawal address. You are trusting the pool's governance. This was always true for 0x01; 0x02 concentrates more ETH under fewer addresses, making the pool's security model more critical.</p>
+
+  <h3>EOA secp256k1 key exposure on first transaction</h3>
+  <p>The 0x02 switch, any consolidation merge, any partial withdrawal, or any PQ registration — all require a transaction <strong>from</strong> the withdrawal address. The first such transaction from an ordinary wallet (EOA) permanently publishes the wallet's secp256k1 public key on-chain. After that, Drake's marginal-narrowing claim applies to that key.</p>
+  <p><strong>If you're concerned about secp256k1 exposure:</strong> use a contract wallet (Safe multisig or EIP-4337 smart account) as your withdrawal address. A contract wallet does not have a single secp256k1 keypair at the execution layer — the signer can be rotated before the key is exposed. This avoids the conflict of "switch to 0x02 to be PQ-ready" vs "switching exposes the key I'm trying to protect."</p>
+  <p><small style="color:var(--grey)">Fable review note, Dec 13 2026. Normal stakers: the exposure risk from Drake's claim is speculative. EF Dec 6 blog: "ordinary wallets not at risk."</small></p>
+
+  <h3>Reward timing in consolidation</h3>
+  <p><strong>Self-consolidation (switch to compounding, source == target):</strong> No exit, no reward pause. You are switching your own validator to 0x02 compounding — the validator stays active throughout.</p>
+  <p><strong>Merge (source ≠ target):</strong> The source validator exits and its balance transfers to the target after ~256 epochs. This is the "brief pause" quoted elsewhere — it applies only to the source that is exiting, not to a simple switch.</p>
+</div>
+
+<!-- Section 9: What to do -->
+<h2>9. What to do — step-by-step (read-only first)</h2>
+
+<ul class="checklist">
+  <li>
+    <span class="check-num">1</span>
+    <div>
+      <strong>Check your prefix (read-only)</strong><br>
+      <span style="color:#aaa">Go to beaconcha.in → your validator index → Deposits tab → see "withdrawal_credentials"</span><br>
+      <small>Or: beacon API: <code>GET /eth/v1/beacon/states/head/validators/{index}</code>. 0x00 starts with <code>0x0000...</code>; 0x01 with <code>0x0100...</code>; 0x02 with <code>0x0200...</code></small>
+    </div>
+  </li>
+  <li>
+    <span class="check-num">2</span>
+    <div>
+      <strong>If 0x00: sign BLSToExecutionChange</strong><br>
+      <span style="color:#aaa">Use Ethereum Staking Launchpad (launchpad.ethereum.org). No exit required. Signed by your BLS withdrawal key.</span><br>
+      <small style="color:var(--coral)">WARNING: Verify every field on-screen before signing. Have your withdrawal key safe. This is one-way.</small>
+    </div>
+  </li>
+  <li>
+    <span class="check-num">3</span>
+    <div>
+      <strong>If 0x01 (or after completing step 2): consolidate to 0x02</strong><br>
+      <span style="color:#aaa">Recommended for compounding and PQ readiness. <strong>No exit. No reward pause</strong> (switch to compounding only; a merge of separate validators does pause the source). EIP text requires 0x02; specs PR #5975 also accepts 0x01 — in flux.</span><br>
+      <small>Signed from the withdrawal address. Use launchpad.ethereum.org or your client's staking tool.</small>
+    </div>
+  </li>
+  <li>
+    <span class="check-num">4</span>
+    <div>
+      <strong>Wait for EIP-8483 activation (no date yet)</strong><br>
+      <span style="color:#aaa">Once EIP-8483 activates in a future fork, 0x02 validators will be able to register post-quantum key material. Only then does the actual PQ signing key register.</span><br>
+      <small style="color:var(--green)">No action needed today beyond getting to 0x02. No emergency.</small>
+    </div>
+  </li>
+</ul>
+
+<div class="callout">
+  <strong>What NOT to do:</strong>
+  &nbsp;Do NOT exit validators to migrate.
+  &nbsp;Do NOT confuse withdrawal credentials with signing keys.
+  &nbsp;Do NOT treat 0x02 as a quantum fix — it isn't yet.
+  &nbsp;Do NOT sign anything until you have verified validator index, source, and destination on-screen.
+</div>
+
+<!-- Section 10: Network health -->
+<h2>10. The network-health angle (the new reason everyone should consolidate)</h2>
+
+<div class="card" style="border-color:var(--violet)">
+  <p>The Ethereum PQ upgrade (EIP-8530) replaces BLS with XMSS + STARKs. The STARK aggregation proof for PQ is 128–377 KB — vastly larger than today's 96-byte aggregate sig. With ~900k validators, this is physically unworkable.</p>
+  <p><strong>The fix is fewer validators.</strong> Justin Drake has proposed a two-tier validator system: 4,000–8,000 validators at 2,048 ETH each for the core attesting set. Lido alone is consolidating ~265k validators into ~4k. As of Dec 2026, 0x02 validators (28k) hold <em>more active stake</em> than 0x01 (687k) — consolidation is working.</p>
+  <p>When you consolidate, you:</p>
+  <ul style="color:#ccc; padding-left:1.5rem">
+    <li>Reduce the validator signature count the network must handle</li>
+    <li>Make PQ designs (EIP-8530) more feasible to ship</li>
+    <li>Speed up fast-finality designs that also depend on a smaller validator set</li>
+    <li>Help every home node operator who would be crushed by 900k × 3 KB/sig</li>
+  </ul>
+  <blockquote style="margin-top:.8rem">"I think the incentives weren't there... It costs time and there was a short outage where the ETH was not earning rewards during the consolidation. Now the incentive is PQ threat."<cite>— Preston Van Loon (Prysm team lead), X, 2026-12-12 (primary read)</cite></blockquote>
+</div>
+
+<!-- Credits -->
+<h2>Who Said What — Credits</h2>
+<div class="card" style="border-color:var(--violet)">
+  <p style="font-size:.82rem; color:var(--grey); margin-bottom:.75rem">
+    Posts read at primary source Dec 13 2026: Drake (full), Preston Van Loon (full), donnoh_eth, jchaskin22 (opener), Vitalik (opener), Guillemet (opener). Thread tails not read where noted.
+  </p>
+
+  <div class="fact-row">
+    <span class="fact-val"><strong>Justin Drake</strong> <a href="https://x.com/drakefjustin">@drakefjustin</a> (Ethereum Foundation researcher)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • <strong>X, <a href="https://x.com/drakefjustin/status/2128545577956782355">Dec 3 2026</a> (primary — read in operator's Chrome Dec 13):</strong> "cryptographic war mode." AI-found improved classical attack on EC discrete log. secp256k1 no longer "unconditionally safe"; BLS12-381 and BN254 "even more exposed" (pairing structure). "Do not panic. Do not rush." Under $10M: no action needed. 8–12 weeks = Drake's personal migration advocacy (not EF policy). Figures: "speculative best guesses." Window: "measured in months at most." Called for Ethereum to focus on "PQAI." [1.4M views]<br>
+    • EF blog post (with Antonio Sanso), Dec 6 2026: BN254 "should now be treated as insecure, including against classical, non-quantum attackers" [corroborated by multiple secondary sources; exact text at blog.ethereum.org/2026/12/06/bn254-security-warning]<br>
+    • Unchained interview, Nov 2026: "Ethereum could become PQ secure in a matter of months if developers prioritized it" [web-corroborated]<br>
+    • Devcon 8, Nov 2026: 2028 target for PQ upgrade [web-corroborated]<br>
+    • PQ-Orbit proposal: cap finality to 6,144 validators, raise max balance to 8,192 ETH [web-corroborated, Dec 10 2026]
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>jtraglia</strong> <a href="https://github.com/jtraglia">github.com/jtraglia</a> (consensus-specs contributor)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • <a href="https://github.com/ethereum/consensus-specs/pull/5975">consensus-specs PR #5975</a> (merged Dec 8, 2026): relaxed PQ key registration requirement to also accept 0x01 validators, not 0x02 only as EIP-8483 text states.
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>potuz</strong> <a href="https://github.com/potuz">github.com/potuz</a> (consensus-specs contributor)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • <a href="https://github.com/ethereum/consensus-specs/pull/5987">consensus-specs PR #5987</a> (open Dec 11, 2026): proposes combining PQ key registration + consolidation in one request. Not yet approved.
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>Preston Van Loon</strong> <a href="https://x.com/preston_vanloon">@preston_vanloon</a> (Prysm team lead)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • X, Dec 12 2026 (primary — full text read): <em>"I think the incentives weren't there... It costs time and there was a short outage where the ETH was not earning rewards during the consolidation. Now the incentive is PQ threat."</em>
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>jchaskin22</strong> <a href="https://x.com/jchaskin22">@jchaskin22</a> (Ethereum researcher)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • X, Dec 12 2026 (opener read): <em>"large stakers should accelerate consolidations ... hundreds of thousands of redundant validator signatures become a real problem for people running a node at home"</em>; tagged Coinbase, Figment, Blockdaemon, Everstake, Upbit, Rocket Pool, Binance. Cited "~23×" signature size increase. [Thread tail not read.]<br>
+    <small style="color:var(--grey)">The "23×" figure is from jchaskin22 and cited in the Ethlabs/pq-orbit paper. leanXMSS paper at different parameters gives ~3,112 B vs 96 B = ~32×. Both are order-of-magnitude consistent.</small>
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>donnoh_eth</strong> <a href="https://x.com/donnoh_eth">@donnoh_eth</a></span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • X, Dec 12 2026 (primary read): <em>"0x02 stake just passed 0x01 in active stake with only 28k validators vs 687k; as consolidations continue PQ and fast-finality designs get simpler and can ship faster and more securely."</em>
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>Vitalik Buterin</strong> <a href="https://x.com/VitalikButerin">@VitalikButerin</a></span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • X, Dec 6 2026 (opener read): <em>"No one with direct knowledge is yet willing to come out and say useful things directly."</em> [Thread tail not read. Via press: BN254 "already ~78 bits"; BLS12-381 safety concern — corroborated secondary only.]<br>
+    • X, Dec 10 2026: discussed PQ-Orbit proposal [web-corroborated]
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>Charles Guillemet</strong> <a href="https://x.com/P3b7_">@P3b7_</a> (cryptographer)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • X, Dec 6 2026 (opener read): <em>"BN254 isn't the curve that secures Bitcoin or Ethereum accounts (that's secp256k1)."</em> Also posted: <em>"a practical attack with limited resources in the short term looks very unlikely."</em> [Thread tail not read.]
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>Antonio Sanso</strong> (Ethereum Foundation cryptographer)</span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
+    • EF blog post (with Justin Drake), Dec 6 2026: BN254 insecurity advisory [corroborated; X handle not found by this session]
+  </div>
+
+  <div class="fact-row" style="margin-top:.5rem">
+    <span class="fact-val"><strong>Lighter</strong> <a href="https://x.com/Lighter_xyz">@Lighter_xyz</a></span>
+    <span class="fact-src"></span>
+  </div>
+  <div style="padding:.3rem 0 .3rem 1.2rem; font-size:.88rem; color:#ccc">
+    • Dec 11 2026: moved their ZK proofs from BN254 to BLS12-381 in response to EF warning [X: unverified; quoted in Rook's Update 4; @ethbeat_org praised it]
+  </div>
+</div>
+
+<div class="sources">
+  <h2>Sources</h2>
+  <a href="https://ethereum.org/en/staking/withdrawals/">ethereum.org — Staking Withdrawals (withdrawal credential prefixes)</a>
+  <a href="https://eips.ethereum.org/EIPS/eip-7251">EIP-7251 — Increase the MAX_EFFECTIVE_BALANCE (Pectra, LIVE)</a>
+  <a href="https://eips.ethereum.org/EIPS/eip-8365">EIP-8365 — Disallow new 0x00 validators (DRAFT, 2026-07-18)</a>
+  <a href="https://eips.ethereum.org/EIPS/eip-8483">EIP-8483 — Post-quantum material registration (DRAFT, 2026-11-02)</a>
+  <a href="https://eips.ethereum.org/EIPS/eip-8530">EIP-8530 — Post-quantum consensus signatures (DRAFT, 2026-12-03)</a>
+  <a href="https://pq.ethereum.org">pq.ethereum.org — EF Post-Quantum Team</a>
+  <a href="https://hackmd.io/@goatresearch/H1G2tOCwGx">HackMD: From Aggregate Signatures to Aggregate Proofs (leanXMSS sizes)</a>
+  <a href="https://arxiv.org/html/2606.23337v1">arxiv 2606.23337 — When Staking Rewards Compound (Pectra/EIP-7251 analysis)</a>
+  <a href="https://arxiv.org/pdf/2512.13333">arxiv 2512.13333 — Quantum Disruption: SOK of PQ blockchain security</a>
+  <a href="https://blog.lambdaclass.com/ethereum-signature-schemes-explained-ecdsa-bls-xmss-and-post-quantum-leansig-with-rust-code-examples/">LambdaClass — BLS vs XMSS signature sizes</a>
+  <a href="https://blog.stake.fish/ethereum-validator-consolidation-2026/">stakefish — Ethereum validator consolidation 2026</a>
+  <a href="https://www.cryptotimes.io/2026/12/10/ethereum-devs-cut-upgrade-scope-to-fast-track-quantum-security/">CryptoTimes 2026-12-10 — Hegota scope, PQ fast-track</a>
+  <a href="https://www.cryptotimes.io/2026/11/04/justin-drake-says-ethereums-quantum-upgrade-is-being-held-back-by-fork-timing/">CryptoTimes 2026-11-04 — Justin Drake on fork timing</a>
+  <a href="https://techreport.com/news/business/ethereum-researcher-pulls-quantum-resistance-target-forward-a-year-and-the-schedule-is-tight/">TechReport — Drake's 2028 PQ target</a>
+  <a href="https://christinedkim.substack.com/p/acdc-193">Christine D. Kim — What Ethereum Needs for a Successful PQ Transition</a>
+  <a href="https://forklog.com/en/ethereum-foundation-says-bn254-curve-behind-tornado-cash-is-insecure/">Forklog — EF declares BN254 insecure (Dec 2026)</a>
+  <a href="https://www.techtimes.com/articles/332287/20261207/tornado-cash-users-told-withdraw-ethereum-foundation-calls-bn254-elliptic-curve-insecure.htm">TechTimes — Tornado Cash / BN254 advisory</a>
+  <a href="https://www.tokenpost.com/news/technology/69930">TokenPost — Vitalik warns BN254 security could fall to ~60 bits</a>
+  <a href="https://chainscorelabs.com/differences/consensus-and-finality-models/attestation-and-voting-aggregation/bls12-381-vs-bn254-curve-for-signature-aggregation-key-differences">ChainscoreLabs — BLS12-381 vs BN254 security comparison (~123 vs ~100 bits)</a>
+  <a href="https://www.tokenpost.com/news/technology/72941">TokenPost — PQ-Orbit: raise validator cap to 8,192 ETH (Dec 2026)</a>
+  <a href="https://cryptoslate.com/ethereums-quantum-proposal-could-leave-smaller-validators-without-a-vote-on-transaction-finality/">CryptoSlate — PQ-Orbit: smaller validators excluded from finality</a>
+  <a href="https://ethereum-magicians.org/t/the-fastest-path-to-pqai-consensus-pq-orbit/30718">Ethereum Magicians — PQ-Orbit discussion thread</a>
+  <small style="display:block; margin-top:.75rem; color:var(--grey)">
+    Posts read at primary source (operator's Chrome, Dec 13 2026): Drake Dec 3 (full); Preston Van Loon Dec 12 (full); donnoh_eth Dec 12; jchaskin22 Dec 12 (opener); EF BN254 Dec 6 (opener); Vitalik Dec 6 (opener); Guillemet Dec 6 (opener). Thread tails for Vitalik, Guillemet, jchaskin22 not read (truncated).
+    jtraglia (consensus-specs #5975 Dec 8): 0x01 also accepted for PQ registration. potuz (consensus-specs #5987 Dec 11): combined registration+consolidation, open.
+    EIPs 8365 and 8483: Scheduled for Hegotá inclusion (ACD Dec 10 2026); EIP pages still show DRAFT. EIP-8530: DRAFT. No PQ migration fork date is set.
+  </small>
+</div>
+
+</body>
+</html>
