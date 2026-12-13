@@ -1,24 +1,52 @@
-// node examples/whale_cloud/render.js OUT.mp4 [fps] -- CLOUDLAB=/path/to/clone of lovisdotio/cloud-lab, PW=path to playwright
+// Whale breach over a Cloud Lab sky: three.js whale + spray composited on the WebGL cloud render.
+//   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
+//   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]      PNG stills at those seconds (fast look loop)
+// Time is a pure function of t, so frames split across workers. Cloud Lab is never vendored (no licence file).
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
-const [, , OUT, FPS = '24'] = process.argv, CL = process.env.CLOUDLAB, HERE = __dirname, T = 8;
-if (!OUT || !CL) throw new Error('usage: CLOUDLAB=<cloud-lab clone> node render.js out.mp4 [fps]');
+const argv = process.argv.slice(2), opt = {}, pos = [];
+for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), T = 10, CL = process.env.CLOUDLAB, HERE = __dirname;
+const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
+if (!CL) throw new Error('set CLOUDLAB=<cloud-lab clone>');
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
-const srv = http.createServer((q, r) => {
-  const u = decodeURIComponent(q.url.split('?')[0]);
-  const f = u.startsWith('/cloudlab/') ? path.join(CL, u.slice(10)) : path.join(HERE, u === '/' ? 'index.html' : u);
-  if (!f.startsWith(CL) && !f.startsWith(HERE) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-  r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
-});
-(async () => {
-  await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const { chromium } = require(process.env.PW || 'playwright');
+function serve() {
+  const srv = http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0]);
+    const f = u.startsWith('/cloudlab/') ? path.join(CL, u.slice(10)) : u.startsWith('/three/') ? path.join(THREE, u.slice(7)) : path.join(HERE, u === '/' ? 'index.html' : u);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
+  });
+  return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+async function open() {
+  const srv = await serve(), { chromium } = require(process.env.PW || 'playwright');
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
-  p.on('pageerror', e => console.error('[page]', e));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/`); await p.waitForFunction('window.ready', null, { timeout: 120000 });
-  const fps = +FPS, n = T * fps;
-  const ff = cp.spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const done = new Promise(r => ff.on('close', r));
-  for (let i = 0; i < n; i++) { ff.stdin.write(Buffer.from(await p.evaluate(t => window.drawAt(t), i / fps), 'base64')); if (i % 24 === 0) console.log('frame', i, '/', n); }
-  ff.stdin.end(); const code = await done; await b.close(); srv.close(); if (code) throw new Error('ffmpeg ' + code);
+  const p = await b.newPage({ viewport: { width: W, height: H } });
+  p.on('pageerror', e => { console.error('[page]', e); process.exit(1); }); p.on('console', m => m.type() === 'error' && console.error('[console]', m.text()));
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}&T=${T}&${opt.q || ""}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
+  return { p, close: async () => { await b.close(); srv.close(); } };
+}
+const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
+(async () => {
+  if (opt.worker) {                                         // child: frames [a,b) -> DIR/f%05d.jpg
+    const [a, b] = opt.worker.split(',').map(Number), { p, close } = await open();
+    for (let i = a; i < b; i++) save(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`), await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS));
+    return close();
+  }
+  if (opt.stills) {
+    const { p, close } = await open(); fs.mkdirSync(opt.dir, { recursive: true });
+    for (const t of opt.stills.split(',')) { save(path.join(opt.dir, `still_${t}.png`), await p.evaluate(t => window.drawAt(t, 'png'), +t)); console.log('still', t); }
+    if (opt.report) console.log(JSON.stringify(await p.evaluate(() => window.report())));
+    return close();
+  }
+  const OUT = pos[0], N = Math.round(T * FPS), K = +(opt.workers || 6), dir = opt.dir || path.join(path.dirname(path.resolve(OUT)), 'frames_tmp');
+  fs.mkdirSync(dir, { recursive: true });
+  const per = Math.ceil(N / K), kids = [];
+  for (let k = 0; k < K; k++) {
+    const a = k * per, b = Math.min(N, a + per); if (a >= b) break;
+    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS], { stdio: 'inherit', env: process.env }); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
+  }
+  await Promise.all(kids);
+  cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
+  console.log('wrote', OUT, '(frames kept in', dir + ')');
 })().catch(e => { console.error(e); process.exit(1); });
