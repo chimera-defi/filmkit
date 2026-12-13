@@ -13,8 +13,8 @@ const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/jav
 function serve() {
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
-    const f = u.startsWith('/cloudlab/') ? path.join(CL, u.slice(10)) : u.startsWith('/three/') ? path.join(THREE, u.slice(7)) : path.join(HERE, u === '/' ? 'index.html' : u);
-    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+    const [root, rel] = u.startsWith('/cloudlab/') ? [CL, u.slice(10)] : u.startsWith('/three/') ? [THREE, u.slice(7)] : [HERE, u === '/' ? 'index.html' : u], f = path.resolve(root, '.' + path.sep + rel);
+    if (!f.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
