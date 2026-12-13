@@ -8,6 +8,7 @@ Use for the slop-maxxed beat or sticker: deliberate over-render, melting, everyt
 | `cf_burn.mp4` (private reference, 57 s) | our own cartoon-caricature film | unhinged-by-brief reference from 12-04 |
 | https://x.com/timo_rf/status/2131519821665976405 (operator's reply: https://x.com/ChimeraDefi/status/2131551085047235004) | @timo_rf video, "if dax responds to you here DO NOT go to the interview", quoting @thdxr "would you work at our company" | "this is gold" (12-12) |
 | https://x.com/banteg/status/2131497583852061153 (operator's reply: https://x.com/ChimeraDefi/status/2131642314476953836) | @banteg reports making a 4K music video in one pass with GPT-6.3 (181 shots, six cuts, 02:32) | Operator filed it under unhinged AI slop (12-12). Shot-count and cut-count are the thing to study |
+| https://github.com/anomalyco (the tear repo; operator reply https://x.com/ChimeraDefi/status/2131822245609640136, parent https://x.com/anomalyco/status/2131079724319506701) | @anomalyco open-sources "tear", which runs a program in simulated environments under many conditions to find bugs | Operator 12-12: put it in the unhinged inspo vault and try it on our projects. Link only; repo path not captured, use the parent post. |
 
 Rule of use: slop is a chosen look with a clean twin beside it (one clean, one maxxed), never an accident and never labelled on the piece.
 
