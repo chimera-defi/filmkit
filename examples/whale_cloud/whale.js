@@ -92,32 +92,38 @@ function pecGeo(side, spread) {                         // long scalloped pector
 const VERT = `attribute vec3 rp; varying vec3 vN, vP, vC, vR, vW; varying float vA;
 void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vP = mv.xyz; vW = (modelMatrix * vec4(position,1.)).xyz; vN = normalize(normalMatrix * normal); vC = color; vR = rp; gl_Position = projectionMatrix * mv;
   vA = 1.; }`;
-const FRAG = `varying vec3 vN, vP, vC, vR, vW; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol; uniform float thin, bumpAmt, objScale, deckY, deckSoft, H, deckW, deckWY, deckWSoft;
+const FRAG = `varying vec3 vN, vP, vC, vR, vW; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol, upV; uniform float thin, bumpAmt, objScale, deckY, deckSoft, H, deckW, deckWY, deckWSoft;
 float h31(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
   return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
              mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x), f.y), f.z); }
+vec3 shoulder(vec3 c){ vec3 k = max(c-.78, 0.); return min(c, .78) + .3*(1.-exp(-k/.3)); }   // soft roll-off so the hot rim never clips to flat white
 void main(){
-  vec3 N = normalize(vN); if(!gl_FrontFacing) N = -N;
+  vec3 N0 = normalize(vN); if(!gl_FrontFacing) N0 = -N0; vec3 N = N0;
   float hh = (vn(vR*vec3(70.,260.,260.))*.6 + vn(vR*vec3(240.,720.,720.))*.4) * bumpAmt;        // skin grain, stretched along the body
   vec3 P = vP/objScale, dpx = dFdx(P), dpy = dFdy(P); float dhx = dFdx(hh), dhy = dFdy(hh);
   vec3 r1 = cross(dpy,N), r2 = cross(N,dpx); float det = dot(dpx,r1);
   if(abs(det) > 1e-14){ vec3 gr = sign(det)*(dhx*r1 + dhy*r2); N = normalize(abs(det)*N - gr); }
   vec3 V = normalize(-vP), L = normalize(sunDir);
-  float ndl = dot(N,L), ndv = max(dot(N,V),0.), fres = pow(1.-ndv, 2.2);
-  float up = N.y*.5+.5, sunSide = smoothstep(-.15,.55,ndl);
-  vec3 amb = mix(bounceCol, skyCol, up) * (.5 + .45*ndv*.5);
-  vec3 key = sunCol * (max(ndl,0.)*.9 + max(ndl+.35,0.)*.25);
-  vec3 rim = (sunCol*1.15 + vec3(.25,.22,.18)) * fres * (.2 + 3.4*sunSide);                      // bright edge on the side facing the sun
-  float edge = pow(1.-ndv, 5.) * sunSide; rim += vec3(1.1,.9,.7) * edge * 2.2;                      // thin hot line on the silhouette
-  vec3 H2 = normalize(L+V); float spec = (pow(max(dot(N,H2),0.), 70.)*.9 + pow(max(dot(N,H2),0.), 14.)*.12) * smoothstep(-.2,.5,ndl);
-  vec3 glowT = sunCol * thin * pow(max(dot(-N,L)*.5+.5,0.),2.) * .16 * (1.-ndv*.6);
-  float mott = .9 + .2*vn(vR*vec3(9.,26.,26.));
-  vec3 c = vC*mott * (amb*1.15 + key*.95) + rim * (.55 + vC*1.1) + spec*sunCol + glowT*(.5+vC);
-  c = mix(c, hazeCol, .07);
+  float ndl = dot(N,L), ndv = max(dot(N,V),0.), f1 = 1.-max(dot(N0,V),0.), up = dot(N,upV)*.5+.5;
+  float back = pow(max(dot(L,-V),0.), 1.3);                                                    // 1 when the sun sits behind the whale
+  vec2 ls = L.xy, ns = N0.xy; float dirf = mix(1., smoothstep(-.35,.75, dot(normalize(ns+1e-5), normalize(ls+1e-5))), clamp(length(ls)*2.5,0.,1.));
+  // form: warm cloud bounce from below, cool sky above, key with a soft wrap
+  vec3 amb = mix(bounceCol*1.05, skyCol*.62, smoothstep(.15,.85,up));
+  vec3 key = sunCol * (max(ndl,0.)*.85 + max((ndl+.35)/1.35,0.)*.18);
+  // backlight: a broad glow that reaches in from the silhouette plus a hot line on it, strongest on the edges facing the sun
+  vec3 rim = sunCol * (pow(f1,1.7)*1.25*back + pow(f1,4.5)*2.8*(.25+.75*back) + pow(f1,2.2)*max(ndl,0.)*.9) * dirf;
+  vec3 trans = sunCol * thin * back * (.45 + .8*f1) * 1.5;                                         // fins and fluke glow through when backlit
+  // wet skin: sky/cloud reflection by fresnel and a sun glint
+  vec3 R = reflect(-V,N); float ry = dot(R,upV), F = .04 + .96*pow(1.-ndv,5.);
+  vec3 env = mix(bounceCol*1.2, skyCol*.9, smoothstep(-.25,.35,ry));
+  vec3 H2 = normalize(L+V); float spec = (pow(max(dot(N,H2),0.), 90.)*.9 + pow(max(dot(N,H2),0.), 16.)*.1) * smoothstep(-.2,.5,ndl) + pow(max(dot(R,L),0.),160.)*1.6;
+  float mott = .9 + .2*vn(vR*vec3(9.,26.,26.)), ao = mix(.62, 1., smoothstep(.05, .5, dot(vC, vec3(.33))));   // grooves and dark skin hold less bounce
+  vec3 c = vC*mott*(amb*ao + key) + env*F*.85 + rim*(.55 + vC) + trans*(.5 + vC) + spec*sunCol;
+  c = shoulder(mix(c, hazeCol, .05));
   float below = gl_FragCoord.y;                            // screen px from bottom; whale dissolves into the cloud deck
   float a = smoothstep(H - deckY - deckSoft, H - deckY + deckSoft, below);
-  if(deckW > .5) a = smoothstep(deckWY - deckWSoft, deckWY + deckWSoft, vW.y);   // live page: the deck is a height in the scene, not a screen row
+  if(deckW > .5) a = smoothstep(deckWY - deckWSoft, deckWY + deckWSoft, vW.y);   // moving camera: the deck is a height in the scene, not a screen row
   gl_FragColor = vec4(c, a);
 }`;
 export function makeWhale(uniforms) {
