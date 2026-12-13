@@ -1,0 +1,8 @@
+<!doctype html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=1920, height=1080"/>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>*{margin:0;padding:0}html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
+#root{width:1920px;height:1080px;position:relative;font-family:sans-serif}
+#lt{position:absolute;left:80px;bottom:120px;background:#f3ead2;color:#111;font-size:56px;font-weight:900;padding:18px 36px;box-shadow:10px 10px 0 #000}</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1920" data-height="1080">
+<div id="lt" class="clip" data-start="0" data-duration="3" data-track-index="0">LOWER THIRD OVER ANY CUT</div></div>
+<script>const tl=gsap.timeline({paused:true});tl.fromTo("#lt",{x:-900},{x:0,duration:.35,ease:"power4.out"},0);window.__timelines["main"]=tl;tl.seek(0);</script></body></html>

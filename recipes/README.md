@@ -16,7 +16,7 @@ problem, see [../INDEX.md](../INDEX.md).
 | [cheap-first.md](cheap-first.md) | before any paid call: code or Three.js first, a 360p test before 720p, stop at the first repeat miss, a cache and a budget gate | $0 (rules only) |
 | [shot-tiers.md](shot-tiers.md) | a short brief must become a cheap film that does not read as a slideshow | $0 (rules only) |
 | [cloud-lab.md](cloud-lab.md) | a shot needs real volumetric clouds and light (a lit 3D object in a backlit sky); Cloud Lab is cloned, never vendored | $0 (CPU only) |
-| [hyperframes.md](hyperframes.md) | a title card, caption track or kinetic-type overlay is faster as HTML than `FK.*` text | $0 |
+| [hyperframes.md](hyperframes.md) | a title card, caption track, lower third or kinetic-type overlay is faster as HTML than `FK.*` text; has the render pipeline, alpha overlay and the upstream gap list | $0 |
 | [method.md](method.md) | the whole hand-built method: reference strip, defects table, keyframes first, per-shot motion, three-reviewer loop | $1.09 (reference film) |
 
 - Camera and shot grammar (depth layers, focus, continuity): [../docs/CINEMATIC_GRAMMAR.md](../docs/CINEMATIC_GRAMMAR.md).
