@@ -89,10 +89,10 @@ function pecGeo(side, spread) {                         // long scalloped pector
     const tone = (under ? .62 : .14 + .26 * sm(.2, 1, r)) * (.35 + .8 * te) * (1 + .1 * Math.sin(u * 95 + Math.cos(phi) * 6));
     return mix(DARK, [.52, .5, .5], Math.min(1, tone)); });
 }
-const VERT = `attribute vec3 rp; varying vec3 vN, vP, vC, vR; varying float vA;
-void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vP = mv.xyz; vN = normalize(normalMatrix * normal); vC = color; vR = rp; gl_Position = projectionMatrix * mv;
+const VERT = `attribute vec3 rp; varying vec3 vN, vP, vC, vR, vW; varying float vA;
+void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vP = mv.xyz; vW = (modelMatrix * vec4(position,1.)).xyz; vN = normalize(normalMatrix * normal); vC = color; vR = rp; gl_Position = projectionMatrix * mv;
   vA = 1.; }`;
-const FRAG = `varying vec3 vN, vP, vC, vR; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol; uniform float thin, bumpAmt, objScale, deckY, deckSoft, H;
+const FRAG = `varying vec3 vN, vP, vC, vR, vW; varying float vA; uniform vec3 sunDir, sunCol, skyCol, bounceCol, hazeCol; uniform float thin, bumpAmt, objScale, deckY, deckSoft, H, deckW, deckWY, deckWSoft;
 float h31(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
   return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x), f.y),
@@ -117,6 +117,7 @@ void main(){
   c = mix(c, hazeCol, .07);
   float below = gl_FragCoord.y;                            // screen px from bottom; whale dissolves into the cloud deck
   float a = smoothstep(H - deckY - deckSoft, H - deckY + deckSoft, below);
+  if(deckW > .5) a = smoothstep(deckWY - deckWSoft, deckWY + deckWSoft, vW.y);   // live page: the deck is a height in the scene, not a screen row
   gl_FragColor = vec4(c, a);
 }`;
 export function makeWhale(uniforms) {
