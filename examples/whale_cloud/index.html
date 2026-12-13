@@ -28,7 +28,7 @@ R.setSize(W, H, false); R.setClearColor(0x000000, 0); R.outputColorSpace = THREE
 const cam3 = new THREE.PerspectiveCamera(cam.fov, W / H, .1, 1000), sc = new THREE.Scene();
 const D = 100, kz = z => plane * z / H, to3 = (px, py, z = D) => [(px - W / 2) * kz(z), -(py - H / 2) * kz(z), -z];
 const uni = { sunDir: { value: new THREE.Vector3(sx, sy, -sdepth).normalize() }, sunCol: { value: new THREE.Vector3(1.5, 1.0, .6) }, skyCol: { value: new THREE.Vector3(.38, .32, .5) },
-  bounceCol: { value: new THREE.Vector3(.9, .66, .6) }, hazeCol: { value: new THREE.Vector3(.8, .5, .4) }, deckY: { value: 0 }, deckSoft: { value: 70 * U }, H: { value: H } };
+  bounceCol: { value: new THREE.Vector3(.9, .66, .6) }, hazeCol: { value: new THREE.Vector3(.8, .5, .4) }, deckY: { value: 0 }, deckSoft: { value: 70 * U }, H: { value: H }, objScale: { value: 1 } };
 const whale = makeWhale(uni); sc.add(whale.root);
 // ---- timeline (seconds). The centre of the whale follows a parabola x1 -> x2 with its apex on the sun; s(t) dwells there.
 const T = 10, TM = 3.5, HALF = 3.35, X1 = .2 * W, X2 = .8 * W, YD = .86 * H, YA = SUN[1], LEN = 860 * U;
@@ -118,7 +118,7 @@ function poseAt(t) {
   whale.pose({ kappa, roll, tau, lat: .06 * Math.sin(t * 1.4), flap, finL: finOut, finR: clamp(finOut * .85 + .1) });
   const g = whale.root, pos = to3(p.x, p.y, D - 6 * Math.sin(Math.PI * clamp((t - 1) / 6)));
   g.position.set(...pos); g.rotation.set(0, -.5 + .25 * (p.tau > 0 ? sm(0, 1, p.tau) : 0), p.heading, 'ZYX');
-  g.scale.setScalar(LEN * kz(D)); g.updateMatrixWorld(true);
+  g.scale.setScalar(LEN * kz(D)); uni.objScale.value = g.scale.x; g.updateMatrixWorld(true);
   return p;
 }
 function drawSun() {                                // disc wider than the body is thick, shorter than it is long
