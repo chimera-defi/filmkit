@@ -1,6 +1,6 @@
 # "Numbers are shadows": toddler-on-LSD explainer (operator ask 12-12, X status 2131686409933074542)
 Spine: a number is a shadow; step UP into the bigger space, count there, step back down. Said in a line: "The number line is a shadow of a bigger room."
-Form: 4:5, ~65 s, unhinged-maxxed trip shots each followed by a CLEAN flat twin card that states the one true fact (BOOT: slop is a chosen look with a clean twin, never labelled). Ant mascot (examples out of antseed_art_1212/out/base/ant_base_1.png, keyed) is the toddler-guide. Sound in code. No posting.
+Form: 4:5, ~66 s, unhinged-maxxed trip shots each followed by a CLEAN flat twin card that states the one true fact (BOOT: slop is a chosen look with a clean twin, never labelled). Ant mascot (examples out of antseed_art_1212/out/base/ant_base_1.png, keyed) is the toddler-guide. Sound in code. No posting.
 Opening (frame 0): giant melting rainbow 5 casting a flat black shadow on a wall, caption "NUMBERS ARE SHADOWS" complete.
 
 ## Beats (every claim below is verified; verify_math.py = the numeric ones; sources in CLAIMS.md)

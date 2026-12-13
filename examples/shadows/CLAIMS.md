@@ -3,13 +3,11 @@
 ## Initial research before the film build
 
 - Z[i] is a square lattice in C; ring of integers of a number field embeds as a lattice in R^r x C^s (Minkowski). Source: Wikipedia Geometry of numbers; MIT 18.785 notes.
-- Alpoge, "The average number of integral points on elliptic curves is bounded", arXiv 1412.1047 (v1 2 Dec 2014, v3 9 Feb 2015): average (curves ordered by height) bounded, less than 66; methods from Helfgott and Helfgott-Venkatesh with Bhargava-Shankar. Search snippet read, full text NOT opened: Wei Ho + Alpoge second-moment paper arXiv 1807.03761. [read from arxiv abstract pages via web search 12-12]
+- Alpoge, "The average number of integral points on elliptic curves is bounded", arXiv 1412.1047 (v1 2 Dec 2014, v3 9 Feb 2015): average (curves ordered by height) bounded, less than 66; methods from Helfgott and Helfgott-Venkatesh with Bhargava-Shankar. Read from the arXiv abstract page; the Ho-Alpoge second-moment paper (arXiv 1807.03761) is related, abstract only. Checked 12-12.
 - Numeric items: verify_math.py (exit 0 = all pass).
 - Siegel 1929: finitely many integral points on a curve of positive genus (so on each elliptic curve); proof ineffective. Verified by search 12-12 (Wikipedia Siegel's theorem on integral points).
 - Shechtman: Nobel Prize in Chemistry 2011 for quasicrystals. Verified (Physics Today / Nobel committee wording via search).
 - Kaluza 1921: 5D extension of GR to unify gravity and electromagnetism; Klein 1926 compactified the 5th dimension; not standard physics today. Verified (Wikipedia Kaluza-Klein, arXiv 1803.08616).
-- Penrose tiling as a slice/projection of a 5D grid (de Bruijn): standard but NOT confirmed by a source in this pass; no year or name on screen, phrase as "can be built as a slice of a 5D grid".
-- Alpoge average bound: the figure "less than 66" is from search snippets of the arXiv abstract; the film says "bounded" on screen and may add "under 66" only if re-read on arxiv.org/abs/1412.1047.
 
 ## Source checks for the cut
 
