@@ -105,7 +105,7 @@ void main(){
   vec3 r1 = cross(dpy,N), r2 = cross(N,dpx); float det = dot(dpx,r1);
   if(abs(det) > 1e-14){ vec3 gr = sign(det)*(dhx*r1 + dhy*r2); N = normalize(abs(det)*N - gr); }
   vec3 V = normalize(-vP), L = normalize(sunDir);
-  float ndl = dot(N,L), ndv = max(dot(N,V),0.), f1 = 1.-max(dot(N0,V),0.), up = dot(N,upV)*.5+.5;
+  float ndl = dot(N,L), ndv = clamp(dot(N,V),0.,1.), f1 = 1.-clamp(dot(N0,V),0.,1.), up = dot(N,upV)*.5+.5;
   float back = pow(max(dot(L,-V),0.), 1.3);                                                    // 1 when the sun sits behind the whale
   vec2 ls = L.xy, ns = N0.xy; float dirf = mix(1., smoothstep(-.35,.75, dot(normalize(ns+1e-5), normalize(ls+1e-5))), clamp(length(ls)*2.5,0.,1.));
   // form: warm cloud bounce from below, cool sky above, key with a soft wrap
@@ -117,7 +117,7 @@ void main(){
   // wet skin: sky/cloud reflection by fresnel and a sun glint
   vec3 R = reflect(-V,N); float ry = dot(R,upV), F = .04 + .96*pow(1.-ndv,5.);
   vec3 env = mix(bounceCol*1.2, skyCol*.9, smoothstep(-.25,.35,ry));
-  vec3 H2 = normalize(L+V); float spec = (pow(max(dot(N,H2),0.), 90.)*.9 + pow(max(dot(N,H2),0.), 16.)*.1) * smoothstep(-.2,.5,ndl) + pow(max(dot(R,L),0.),160.)*1.6;
+  vec3 hv = L+V; vec3 H2 = length(hv) > 1e-4 ? normalize(hv) : N;   // sun dead behind: no half vector float spec = (pow(max(dot(N,H2),0.), 90.)*.9 + pow(max(dot(N,H2),0.), 16.)*.1) * smoothstep(-.2,.5,ndl) + pow(max(dot(R,L),0.),160.)*1.6;
   float mott = .9 + .2*vn(vR*vec3(9.,26.,26.)), ao = mix(.62, 1., smoothstep(.05, .5, dot(vC, vec3(.33))));   // grooves and dark skin hold less bounce
   vec3 c = vC*mott*(amb*ao + key) + env*F*.85 + rim*(.55 + vC) + trans*(.5 + vC) + spec*sunCol;
   c = shoulder(mix(c, hazeCol, .05));

@@ -77,13 +77,13 @@ function bakePuffs() {
 const pgeo = new THREE.InstancedBufferGeometry(), pbase = new THREE.PlaneGeometry(1, 1), iPos = new Float32Array(PMAX * 3), iP = new Float32Array(PMAX * 4), iQ = new Float32Array(PMAX * 4);
 pgeo.index = pbase.index; pgeo.setAttribute('position', pbase.attributes.position); pgeo.setAttribute('uv', pbase.attributes.uv);
 for (const [n, arr, k] of [['iPos', iPos, 3], ['iP', iP, 4], ['iQ', iQ, 4]]) pgeo.setAttribute(n, new THREE.InstancedBufferAttribute(arr, k).setUsage(THREE.DynamicDrawUsage));
-const puffMesh = new THREE.Mesh(pgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { atlas: { value: bakePuffs() }, sunDir: uni.sunDir, sunCol: uni.sunCol },
+const puffMesh = new THREE.Mesh(pgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { atlas: { value: bakePuffs() }, sunDir: uni.sunDir, sunCol: uni.sunCol, upV: uni.upV },
   vertexShader: `attribute vec3 iPos; attribute vec4 iP, iQ; varying vec2 vUv; varying vec4 vP, vQ;
 void main(){ vUv = uv; vP = iP; vQ = iQ; vec4 mv = modelViewMatrix * vec4(iPos,1.); float c = cos(iP.w), s = sin(iP.w); mv.xy += mat2(c,s,-s,c) * position.xy * iP.x; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform sampler2D atlas; uniform vec3 sunDir, sunCol; varying vec2 vUv; varying vec4 vP, vQ;
+  fragmentShader: `uniform sampler2D atlas; uniform vec3 sunDir, sunCol, upV; varying vec2 vUv; varying vec4 vP, vQ;
 vec4 tx(float k, vec2 uv){ return texture2D(atlas, vec2((k + clamp(uv.x,.004,.996))/${PV}., uv.y)); }
 void main(){
-  float mist = step(9.5, vQ.w), k = mod(vQ.w, 10.), e = 1.5/${PS}.; vec4 s = tx(k, vUv);
+  float mist = step(9.5, vQ.w), k = floor(vQ.w - mist*10. + .5), e = 1.5/${PS}.; vec4 s = tx(k, vUv);
   vec4 sx1 = tx(k, vUv+vec2(e,0.)), sx0 = tx(k, vUv-vec2(e,0.)), sy1 = tx(k, vUv+vec2(0.,e)), sy0 = tx(k, vUv-vec2(0.,e));
   vec2 g = vec2(sx1.g - sx0.g + .35*(sx1.r - sx0.r), sy1.g - sy0.g + .35*(sy1.r - sy0.r));          // billow normals: smooth body plus the noisy density
   float c = cos(vP.w), sn = sin(vP.w); g = mat2(c,sn,-sn,c) * g;
@@ -94,7 +94,7 @@ void main(){
   float back = pow(max(-L.z, 0.), 1.2), dif = clamp(dot(n, L)*.55 + .45, 0., 1.);
   float dirf = mix(1., smoothstep(-.4, .8, dot(normalize(-g+1e-6), normalize(L.xy+1e-6))), clamp(length(L.xy)*2.5, 0., 1.));
   float edge = 1. - smoothstep(th, th + .5, s.g);
-  float lit = clamp(smoothstep(-.45, .75, n.y)*.6 + dif*.4, 0., 1.) * (.68 + .64*s.b);                // billow detail from the baked noise
+  float lit = clamp(smoothstep(-.45, .75, dot(n, upV))*.6 + dif*.4, 0., 1.) * (.68 + .64*s.b);                // billow detail from the baked noise
   vec3 col = mix(vQ.rgb * vec3(.72,.57,.68), vQ.rgb * vec3(1.22,1.1,1.02), lit) + sunCol * (edge*back*.5*dirf*(1.-mist) + mist*back*.3);   // peach tops, mauve undersides, soft silver lining
   gl_FragColor = vec4(min(col, vec3(1.)), a * vP.y);
 }` }));
