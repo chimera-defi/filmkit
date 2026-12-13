@@ -117,7 +117,7 @@ void main(){
   // wet skin: sky/cloud reflection by fresnel and a sun glint
   vec3 R = reflect(-V,N); float ry = dot(R,upV), F = .04 + .96*pow(1.-ndv,5.);
   vec3 env = mix(bounceCol*1.2, skyCol*.9, smoothstep(-.25,.35,ry));
-  vec3 hv = L+V; vec3 H2 = length(hv) > 1e-4 ? normalize(hv) : N;   // sun dead behind: no half vector float spec = (pow(max(dot(N,H2),0.), 90.)*.9 + pow(max(dot(N,H2),0.), 16.)*.1) * smoothstep(-.2,.5,ndl) + pow(max(dot(R,L),0.),160.)*1.6;
+  vec3 hv = L+V; vec3 H2 = length(hv) > 1e-4 ? normalize(hv) : N; float spec = (pow(max(dot(N,H2),0.), 90.)*.9 + pow(max(dot(N,H2),0.), 16.)*.1) * smoothstep(-.2,.5,ndl) + pow(max(dot(R,L),0.),160.)*1.6;
   float mott = .9 + .2*vn(vR*vec3(9.,26.,26.)), ao = mix(.62, 1., smoothstep(.05, .5, dot(vC, vec3(.33))));   // grooves and dark skin hold less bounce
   vec3 c = vC*mott*(amb*ao + key) + env*F*.85 + rim*(.55 + vC) + trans*(.5 + vC) + spec*sunCol;
   c = shoulder(mix(c, hazeCol, .05));
