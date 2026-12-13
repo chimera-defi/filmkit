@@ -34,7 +34,7 @@ timeline = dict(fps=30, w=1080, h=1350, duration=data["dur"], cues={},
                         "draw": "shots/film.js", "in": {"type": "cut"}}],
                 endcard=False)  # The film draws the returning ant and exact credit in shots/film.js.
 manifest = dict(images={"ant": {"file": "assets/ant.png"}}, helpers=[], cycles={}, clips={},
-                libs=["data.js", "lib/kit.js", "lib/shapes.js"] +
+                libs=["data.js", "lib/kit.js", "lib/shapes.js", "lib/credits.js"] +
                      [f"scenes/{sh['id']}.js" for sh in shots])
 for name, obj in (("timeline", timeline), ("manifest", manifest), ("schedule", data)):
     (project / f"{name}.json").write_text(json.dumps(obj, indent=2))
