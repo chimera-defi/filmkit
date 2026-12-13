@@ -135,3 +135,21 @@ fill these rows into the `{CHECKLIST}` slot of `review_tmpl.txt`.
   notices in its `THIRD_PARTY_NOTICES.md`). It is the one source here whose code a film may run. It is not vendored:
   `filmkit glsl` fetches a pinned commit, and `add` copies a single study into a film with its licence and credit in
   `glsl/NOTICE.md`. See [GLSL_STUDIES.md](GLSL_STUDIES.md).
+
+## Tools named in the X pic (operator ask, 12-13; @0xfflock thread, https://x.com/0xfflock/status/2131940899672510570)
+The image is an AI's answer to "what framework would you prefer for motion graphics video made from code". Status per tool:
+
+| Tool in the pic | Status | Why |
+|---|---|---|
+| HyperFrames (named in the thread, not the pic) | recipe + demo added: [recipes/hyperframes.md](../recipes/hyperframes.md), [examples/hyperframes_demo](../examples/hyperframes_demo/) | HTML to video, deterministic; fills the title, caption and overlay gap |
+| Remotion | not worth adding | React video; source-available with a paid company licence, wrong for an MIT kit; HyperFrames covers the same job |
+| Motion Canvas | already compared (row above) | TS canvas animation; our compositor has the depth camera, rigs and water it lacks |
+| Manim | already compared (row above), not used | math scenes; we draw maths in our own code looks (abc series) |
+| Three.js + Remotion | Three.js already in (whale_cloud, [cloud-lab](../recipes/cloud-lab.md)); Remotion part not worth adding | Three.js is our 3D rung; the Remotion wrapper adds only the licence problem |
+| FFrames (Rust video generation) | not worth adding | ffmpeg plus our Python and bun render pool already do it; no repo found to verify a licence |
+| React + SVG components | not worth adding | `FK.*` canvas and HyperFrames HTML already cover reusable visuals; a React layer is a second runtime |
+| Skia | not worth adding | canvas 2D and `filmkit.paint` already draw; Skia is native dependency weight |
+| React Three Fiber | not worth adding | a React wrapper over Three.js, which we use directly |
+| Remotion springs and interpolation | not worth adding | GSAP easing in HyperFrames and our own tweens give deterministic motion without Remotion |
+
+Only HyperFrames was added; the rest are duplicates of what the kit has or carry a licence or runtime cost with no gain.
