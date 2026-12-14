@@ -145,7 +145,7 @@ The image is an AI's answer to "what framework would you prefer for motion graph
 | Remotion | not worth adding | React video; source-available with a paid company licence, wrong for an MIT kit; HyperFrames covers the same job |
 | Motion Canvas | already compared (row above) | TS canvas animation; our compositor has the depth camera, rigs and water it lacks |
 | Manim | already compared (row above), not used | math scenes; we draw maths in our own code looks (abc series) |
-| Three.js + Remotion | Three.js already in (whale_cloud, [cloud-lab](../recipes/cloud-lab.md)); Remotion part not worth adding | Three.js is our 3D rung; the Remotion wrapper adds only the licence problem |
+| Three.js + Remotion | Three.js already in (whale_cloud, [cloud-sea](../recipes/cloud-sea.md)); Remotion part not worth adding | Three.js is our 3D rung; the Remotion wrapper adds only the licence problem |
 | FFrames (Rust video generation) | not worth adding | ffmpeg plus our Python and bun render pool already do it; no repo found to verify a licence |
 | React + SVG components | not worth adding | `FK.*` canvas and HyperFrames HTML already cover reusable visuals; a React layer is a second runtime |
 | Skia | not worth adding | canvas 2D and `filmkit.paint` already draw; Skia is native dependency weight |

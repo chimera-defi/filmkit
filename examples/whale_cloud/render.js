@@ -1,20 +1,18 @@
-// Whale breach over a Cloud Lab sky: three.js whale + spray composited on the WebGL cloud render.
-//   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
-//   node render.js --serve                                       prints a URL: the same scene as an interactive page (orbit, zoom, sun, section)
-//   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]      PNG stills at those seconds (fast look loop)
-//   --spp N (film and stills): average N sky samples per frame; 1 shows the engine's dither at 1:1, 3 reduces it (still visible to a reviewer on a 1:1 crop)
-// Time is a pure function of t, so frames split across workers. Cloud Lab is never vendored (no licence file).
+// Whale breach over a volumetric cloud sea (our own raymarcher, clouds.js): the film and the live page are the same scene (scene.js).
+//   PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6 --spp 8]
+//   node render.js --serve                                      prints a URL: the interactive page (orbit, pinch, sun)
+//   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]  PNG stills at those seconds (fast look loop); --report prints the framing gate
+// --spp N: jittered cloud passes accumulated per frame. Time is a pure function of t, so frames split across workers.
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
-const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 1), T = 10, CL = process.env.CLOUDLAB, HERE = __dirname;
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = 10, HERE = __dirname;
 const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
-if (!CL) throw new Error('set CLOUDLAB=<cloud-lab clone>');
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
 function serve() {
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
-    const [root, rel] = u.startsWith('/cloudlab/') ? [CL, u.slice(10)] : u.startsWith('/three/') ? [THREE, u.slice(7)] : [HERE, u === '/' ? 'index.html' : u], f = path.resolve(root, '.' + path.sep + rel);
+    const [root, rel] = u.startsWith('/three/') ? [THREE, u.slice(7)] : [HERE, u === '/' ? 'index.html' : u], f = path.resolve(root, '.' + path.sep + rel);
     if (!f.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
   });
@@ -25,7 +23,7 @@ async function open(extra = '') {
   const b = await chromium.launch({ executablePath: process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: W, height: H } });
   p.on('pageerror', e => { console.error('[page]', e); process.exit(1); }); p.on('console', m => m.type() === 'error' && console.error('[console]', m.text()));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}&spp=${SPP}&${extra}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?${extra || `film=1&w=${W}&h=${H}&spp=${SPP}`}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
   return { p, close: async () => { await b.close(); srv.close(); } };
 }
 const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
@@ -35,12 +33,7 @@ const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
     for (let i = a; i < b; i++) save(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`), await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS));
     return close();
   }
-  if ('serve' in opt) { const srv = await serve(); console.log(`open http://127.0.0.1:${srv.address().port}/?live=1  (ctrl-c to stop)`); return; }
-  if (opt.views) {                                          // live page at given views: [{yaw,pitch,zoom,sunB,sunE,t,slice}] (yaw/pitch offsets in rad from the film camera)
-    const { p, close } = await open('live=1'); fs.mkdirSync(opt.dir, { recursive: true });
-    for (const [i, v] of JSON.parse(fs.readFileSync(opt.views, 'utf8')).entries()) { save(path.join(opt.dir, `view_${i}.png`), await p.evaluate(v => window.live.shot(v), v)); console.log('view', i); }
-    return close();
-  }
+  if ('serve' in opt) { const srv = await serve(); console.log(`open http://127.0.0.1:${srv.address().port}/  (ctrl-c to stop)`); return; }
   if (opt.stills) {
     const { p, close } = await open(); fs.mkdirSync(opt.dir, { recursive: true });
     for (const t of opt.stills.split(',')) { save(path.join(opt.dir, `still_${t}.png`), await p.evaluate(t => window.drawAt(t, 'png'), +t)); console.log('still', t); }

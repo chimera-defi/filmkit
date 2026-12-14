@@ -1,5 +1,4 @@
-// Procedural humpback for three.js: lofted body with ventral pleats, two pectorals rooted in the flank, dorsal fin, notched fluke with real thickness.
-// No downloaded model, no licence. Rest pose: nose +x, back +y, length 1. pose() bends/twists it in place; the shader gives wet skin, sun rim and cloud bounce.
+// Procedural humpback (no downloaded model): lofted body, pleats, pectorals, fluke; rest pose nose +x, back +y, length 1; pose() bends it in place.
 import * as THREE from 'three';
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // body half-girth along the length (u: 0 tail tip .. 1 nose), smooth via Catmull-Rom through hand-set points
