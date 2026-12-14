@@ -2,7 +2,7 @@
 //   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
 //   node render.js --serve                                       prints a URL: the same scene as an interactive page (orbit, zoom, sun, section)
 //   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]      PNG stills at those seconds (fast look loop)
-//   --spp N (film and stills): average N sky samples per frame; 1 shows the engine's dither at 1:1, 3 is clean
+//   --spp N (film and stills): average N sky samples per frame; 1 shows the engine's dither at 1:1, 3 reduces it (still visible to a reviewer on a 1:1 crop)
 // Time is a pure function of t, so frames split across workers. Cloud Lab is never vendored (no licence file).
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
