@@ -1,7 +1,8 @@
 // Whale breach over a volumetric cloud sea (our own raymarcher, clouds.js): the film and the live page are the same scene (scene.js).
-//   PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6 --spp 8]
+//   PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 2 --spp 8]
 //   node render.js --serve                                      prints a URL: the interactive page (orbit, pinch, sun)
 //   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]  PNG stills at those seconds (fast look loop); --report prints the framing gate
+// Host budget: --workers 2, --nice 10 (children inherit), --timeout-min 90 (serve 120; 0 = none; put it before --serve) then workers are killed and it exits 1.
 // --spp N: jittered cloud passes accumulated per frame. Time is a pure function of t, so frames split across workers.
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
@@ -26,6 +27,9 @@ async function open(extra = '') {
   await p.goto(`http://127.0.0.1:${srv.address().port}/?${extra || `film=1&w=${W}&h=${H}&spp=${SPP}`}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
   return { p, close: async () => { await b.close(); srv.close(); } };
 }
+if (!opt.worker) { try { const os = require('os'); os.setPriority(Math.max(os.getPriority(), +(opt.nice ?? 10))); } catch { /* nice is best effort */ }
+  const min = +(opt['timeout-min'] ?? ('serve' in opt ? 120 : 90)), kids = global.KIDS = [];
+  if (min > 0) setTimeout(() => { console.error(`timeout after ${min} min`); kids.forEach(c => c.kill()); process.exit(1); }, min * 60e3).unref?.(); }
 const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
 (async () => {
   if (opt.worker) {                                         // child: frames [a,b) -> DIR/f%05d.jpg
@@ -40,12 +44,12 @@ const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
     if (opt.report) console.log(JSON.stringify(await p.evaluate(() => window.report())));
     return close();
   }
-  const OUT = pos[0], N = Math.round(T * FPS), K = +(opt.workers || 6), dir = opt.dir || path.join(path.dirname(path.resolve(OUT)), 'frames_tmp');
+  const OUT = pos[0], N = Math.round(T * FPS), K = +(opt.workers || 2), dir = opt.dir || path.join(path.dirname(path.resolve(OUT)), 'frames_tmp');
   fs.mkdirSync(dir, { recursive: true });
   const per = Math.ceil(N / K), kids = [];
   for (let k = 0; k < K; k++) {
     const a = k * per, b = Math.min(N, a + per); if (a >= b) break;
-    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env }); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
+    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env }); global.KIDS.push(c); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
   }
   await Promise.all(kids);
   cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
