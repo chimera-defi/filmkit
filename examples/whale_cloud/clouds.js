@@ -130,22 +130,48 @@ float fog(float moment,float tr){
   return 1.-exp(-d*(.005+.00019*d));
 }
 float h13(vec3 p){ p = fract(p*.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); }
-vec3 stars(vec3 rd){   // a star in some cells of a grid on the sky, sized to survive the low-res cloud pass, twinkling
-  vec3 d = rd*90., id = floor(d), f = fract(d) - .5; float h = h13(id), o = h13(id + 7.1);
-  float s = step(.86, h) * smoothstep(.2, .02, length(f - (vec3(o, h13(id + 3.3), h13(id + 5.9)) - .5)*.5));
-  vec3 tint = mix(vec3(.75, .85, 1.3), vec3(1.3, .9, 1.2), o);
-  return tint * s * (1. + 3.*step(.985, h)) * (.65 + .35*sin(clock*(2. + 3.*o) + o*40.)) * smoothstep(.0, .12, rd.y);
+vec3 stars(vec3 rd){   // two-layer starfield: crisp hero stars with subtle halo + dense pinpoint stars, twinkling
+  vec3 col = vec3(0.);
+  vec3 d1 = rd*58., id1 = floor(d1), f1 = fract(d1) - .5; float h1 = h13(id1), o1 = h13(id1 + 7.1);
+  float dist1 = length(f1 - (vec3(o1, h13(id1 + 3.3), h13(id1 + 5.9)) - .5)*.5);
+  float s1 = step(.88, h1) * (smoothstep(.15, .01, dist1) + .28*exp(-dist1*dist1*85.));
+  vec3 t1 = mix(vec3(.65, .85, 1.45), vec3(1.4, 1.08, .75), o1);
+  col += t1 * s1 * (1.2 + 2.5*step(.98, h1)) * (.68 + .32*sin(clock*(1.8 + 2.6*o1) + o1*40.));
+
+  vec3 d2 = rd*120., id2 = floor(d2), f2 = fract(d2) - .5; float h2 = h13(id2 + 13.7), o2 = h13(id2 + 2.9);
+  float dist2 = length(f2 - (vec3(o2, h13(id2 + 4.1), h13(id2 + 8.3)) - .5)*.5);
+  float s2 = step(.80, h2) * smoothstep(.16, .01, dist2);
+  vec3 t2 = mix(vec3(.75, .88, 1.35), vec3(1.25, .88, 1.3), o2);
+  col += t2 * s2 * (.7 + 1.4*step(.97, h2)) * (.65 + .35*sin(clock*(2.2 + 3.*o2) + o2*31.));
+  return col * smoothstep(.01, .16, rd.y);
 }
 vec3 sky(vec3 rd){
   float e = rd.y, mu = dot(rd, sunDir);
-  vec3 c = mix(hor, zen, smoothstep(-.02, .32, e)) + sunCol*haloTint*(.45*pow(max(mu,0.), 5.) + .7*pow(max(mu,0.), 40.));
-  c = mix(c, hazeCol, exp(-max(e, 0.)*18.)*.35);
-  if(night > 0.){   // night: stars and a slow ribbon of aurora over the horizon
-    float arc = (e - .26 - .07*sin(rd.x*3.1 + clock*.15) - .04*sin(rd.z*5.3 - clock*.1))/.07;
-    float band = exp(-arc*arc);
-    c += night*(stars(rd)*3. + band*mix(vec3(.1, .9, .7), vec3(.8, .3, 1.), .5 + .5*sin(rd.x*2. + rd.z*1.7 + clock*.2))*.75*aur);
+  float ang = acos(clamp(mu, -1., 1.)), r = ang / max(sunR, 1e-4);
+  vec3 c = mix(hor, zen, smoothstep(-.02, mix(.34, .18, night), e));
+  c = mix(c, hazeCol, exp(-max(e, 0.)*16.)*.38);
+
+  float limb = smoothstep(1.35, .45, r), core = smoothstep(.85, .15, r);
+  float innerBloom = exp(-max(r - .4, 0.)*1.85) * (1. - .45*night);
+  float midBloom = exp(-max(r - .2, 0.)*.55) * (.68 - .45*night);
+  float wideHalo = (.45*pow(max(mu,0.), 5.) + .68*pow(max(mu,0.), 28.)) * (1. - .55*night);
+
+  c += sunCol*haloTint*wideHalo;
+  vec3 disc = mix(sunCol*haloTint*1.5, discCol, .32 + .68*core);
+  c += disc*limb*(1. - .18*night) + sunCol*haloTint*(innerBloom*.95 + midBloom*.72);
+
+  if(night > 0.){   // night: richer stars and a glowing aurora ribbon over the horizon
+    float starMask = smoothstep(1.0, 2.4, r);
+    float wave = .04*sin(rd.x*3.6 + clock*.15) + .022*sin(rd.z*5.2 - clock*.12);
+    float ay = e - (.115 + wave);
+    float curtain = ay > 0. ? exp(-ay*28.) : exp(-ay*ay*900.);
+    float rayPhase = rd.x*24. + rd.z*14. + 1.8*sin(rd.x*5. + clock*.2);
+    float rays = .3 + .7*pow(.5 + .5*sin(rayPhase + clock*.35), 2.4);
+    vec3 aurCol = mix(vec3(.05, .95, .62), vec3(.14, .72, 1.08), smoothstep(0., .045, ay));
+    aurCol = mix(aurCol, vec3(.68, .18, 1.12), smoothstep(.03, .10, ay));
+    c += night*(stars(rd)*3.8*starMask + curtain*rays*aurCol*.34*aur);
   }
-  return c + smoothstep(cos(sunR*1.03), cos(sunR*.97), mu)*discCol;
+  return c;
 }
 vec3 tm(vec3 x){ x *= expo; vec3 c = pow(clamp((x*(2.51*x + .03)) / (x*(2.43*x + .59) + .14), 0., 1.), vec3(1./2.2)); return clamp(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1.25), 0., 1.); }
 void main(){
@@ -193,14 +219,18 @@ void main(){
         float light = dot(ph,exp(-tau*vec3(1.,.5,.25))) * mix(.42+.58*powder,1.,forward);
         float depth = clamp((top-p.y)/.7,0.,1.);
         float up = smoothstep(1.,6.,p.y)*(1.-depth);
-        vec3 ambient = mix(vec3(.085,.125,.23)+hor*.035,zen*.38+vec3(.05,.12,.19),up);
+        vec3 dayAmb = mix(vec3(.085,.125,.23)+hor*.035, zen*.38+vec3(.05,.12,.19), up);
+        vec3 nightAmb = mix(vec3(.018,.010,.055), vec3(.022,.038,.098), up);
+        vec3 ambient = mix(dayAmb, nightAmb, night);
         if(gapBank <= 0.){
           float occ = bank(p+vec3(.04,.32,.1),t,gb);
           ambient *= mix(1.48,.5,occ);
         }
-        vec3 L = mix(sunCol,discCol*.67,forward*.39)*light*(.74-.25*night) + ambient*(1.-.56*depth)*(.55+.45*exp(-tau*.16));
-        if(night > 0.) L += night*mix(vec3(.035,.22,.46),vec3(.32,.08,.56),depth)*exp(-tau*.14);
-        if(glowPos.w > 0.){ vec3 dw = p - glowPos.xyz; L += glowCol*glowPos.w*exp(-dot(dw, dw)*.3); }   // the whale's own light on the clouds around it
+        vec3 rimCol = mix(sunCol, discCol*.67, forward*(.39 + .25*night));
+        float moonRim = mix(light, pow(max(light, 0.), 1.75) * mix(.38, 1.15, forward), night);
+        vec3 L = rimCol*moonRim*(.74 - .16*night) + ambient*(1. - (.56 + .16*night)*depth)*(.55 + .45*exp(-tau*.16));
+        if(night > 0.) L += night*mix(vec3(.012,.030,.085), vec3(.028,.006,.065), depth)*exp(-tau*.25);
+        if(glowPos.w > 0.){ vec3 dw = p - glowPos.xyz; L += glowCol*glowPos.w*exp(-dot(dw, dw)*.16); }   // the whale's own light on the clouds around it
         float ds = min(fine,t1-t), tr = exp(-SE*s*ds);
         if(!snap && t+ds >= zW){
           TF = T*exp(-SE*s*max(0.,zW-t));
