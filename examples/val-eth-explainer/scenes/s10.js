@@ -10,7 +10,7 @@
     K.note(g, 210, 230, 350, 220, C.coral, { a: lp * 0.25, border: 5 });
     K.txt(g, '0x00', 210, 130, 42, C.coral, { a: lp, w: 900 });
     K.txt(g, '✗ Not eligible', 210, 180, 20, C.coral, { a: lp });
-    K.txt(g, 'Funds LOCKED at PQ fork', 210, 215, 17, C.ink, { a: lp });
+    K.txt(g, 'Cannot register PQ key (draft EIP-8530)', 210, 215, 17, C.ink, { a: lp });
     K.txt(g, '(EIP-8530 draft)', 210, 240, 15, C.grey, { a: lp });
     K.txt(g, 'No withdrawal address set', 210, 268, 15, C.grey, { a: lp });
     K.txt(g, '→ BLSToExecutionChange first', 210, 300, 16, C.mustard, { a: lp });

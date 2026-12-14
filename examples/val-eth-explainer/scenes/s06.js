@@ -20,7 +20,8 @@
     K.note(g, 400, 215, 170, 70, C.mustard, { a: p1, border: 5 });
     K.txt(g, 'Consolidation', 400, 203, 16, C.dark, { a: p1, w: 700 });
     K.txt(g, 'Request (EIP-7251)', 400, 223, 14, C.dark, { a: p1 });
-    K.txt(g, '(brief reward pause)', 400, 243, 13, C.dark, { a: p1 });
+    K.txt(g, '(pause: multi-val', 400, 236, 12, C.dark, { a: p1, w: 160 });
+    K.txt(g, 'merge only)', 400, 251, 12, C.dark, { a: p1, w: 160 });
     // Arrow
     K.arrow(g, 490, 215, 575, 215, 4, C.mustard, p2, 2);
     // 0x02 card
@@ -34,7 +35,7 @@
     K.txt(g, '0x00 cannot. specs #5975 confirms 0x01 also accepted.', 427, 358, 19, C.dark, { a: p3, w: 700 });
     // Notes
     K.txt(g, 'No exit needed. 0x02 is not quantum-safe by itself —', 427, 410, 18, C.grey, { a: p3 });
-    K.txt(g, 'it is the PREREQUISITE for PQ registration.', 427, 432, 18, C.mustard, { a: p3 });
+    K.txt(g, '0x01 also qualifies (specs #5975). Not a PQ requirement.', 427, 432, 18, C.mustard, { a: p3 });
     K.txt(g, 'Source: EIP-7251, EIP-8483 (drafts) · eips.ethereum.org', 427, 458, 15, C.grey, { a: p3 * 0.7 });
   };
 })();
