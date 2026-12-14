@@ -20,7 +20,7 @@
       },
       {
         n: '3', label: 'If 0x01 → plan 0x02 (optional)',
-        detail: 'Wait for Dec 17/22 core-dev calls, Hegotá scope.',
+        detail: 'Wait for Dec 17/22 core-dev calls, Hegóta scope.',
         detail2: 'EIP-8483 for Hegóta (no fork date).',
         col: C.green,
       },

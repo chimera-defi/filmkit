@@ -20,7 +20,7 @@
     K.note(g, 427, 230, 200, 80, C.mustard, { a: p1, border: 5 });
     K.txt(g, 'BLSToExecution', 427, 218, 17, C.dark, { a: p1, w: 700 });
     K.txt(g, 'Change message', 427, 240, 17, C.dark, { a: p1, w: 700 });
-    K.txt(g, 'Signed by withdrawal key', 427, 258, 17, C.dark, { a: p1 });
+    K.txt(g, 'Signed by withdrawal key', 427, 258, 14, C.dark, { a: p1, w: 190 });
     // Arrow 2
     K.arrow(g, 528, 230, 610, 230, 4, C.mustard, p2, 2);
     // 0x01 card
