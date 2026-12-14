@@ -39,33 +39,35 @@
       g.stroke();
       g.restore();
     }
-    // Points P, Q, R
+    // Points P, Q, R', P+Q
+    // Secant through P(x=-1.2) and Q(x=1.5) hits upper curve at R'(x≈-0.2).
+    // P+Q = reflection of R' across the x-axis (lower branch).
     const pp = e3(cl((t - 0.9) / 0.4));
     if (pp > 0) {
-      // P at x=-1.2 upper, Q at x=0.8 upper, R = P+Q reflected
-      const pts = [
-        { x: -1.2, label: 'P', col: C.orange },
-        { x:  0.8, label: 'Q', col: C.mustard },
-      ];
-      const dots = pts.map(p => {
-        const ysq = p.x * p.x * p.x - 3 * p.x + 3;
-        const y = Math.sqrt(Math.max(0, ysq));
-        return { px: ox + p.x * sc, py: oy - y * sc, label: p.label, col: p.col };
-      });
-      // R: reflect through line PQ to get third intersection
-      // For simplicity, show a computed R point
-      const rx = 1.4;
-      const rysq = rx * rx * rx - 3 * rx + 3;
-      const rpy = oy + Math.sqrt(Math.max(0, rysq)) * sc; // reflected lower
-      dots.push({ px: ox + rx * sc, py: rpy, label: 'P+Q', col: C.green });
-      // Draw secant line through P and Q (and reflect)
+      const pDot = (() => { const x=-1.2, ysq=x*x*x-3*x+3; return { px: ox+x*sc, py: oy-Math.sqrt(Math.max(0,ysq))*sc, label:'P', col:C.orange }; })();
+      const qDot = (() => { const x= 1.5, ysq=x*x*x-3*x+3; return { px: ox+x*sc, py: oy-Math.sqrt(Math.max(0,ysq))*sc, label:'Q', col:C.mustard }; })();
+      // R' at x≈-0.2: third intersection of secant line PQ with the upper branch
+      const rx = -0.2;
+      const rysq = rx*rx*rx - 3*rx + 3;
+      const rPrime = { px: ox+rx*sc, py: oy-Math.sqrt(Math.max(0,rysq))*sc, label:"R'", col:C.grey };
+      // P+Q = reflection of R' across x-axis → lower branch
+      const pqDot = { px: ox+rx*sc, py: oy+Math.sqrt(Math.max(0,rysq))*sc, label:'P+Q', col:C.green };
+      // Draw secant line through P, R', Q (extended slightly beyond each end)
       const lp = e3(cl((t - 1.1) / 0.6));
       if (lp > 0) {
-        K.line(g, dots[0].px - 20, dots[0].py + 10, dots[2].px + 10, dots[2].py - 20, 2, C.grey, lp, 0, { a: 0.5 });
+        K.line(g, pDot.px-15, pDot.py-5, qDot.px+15, qDot.py+5, 2, C.grey, lp, 0, { a: 0.5 });
+        // Vertical dashed drop from R' to P+Q showing the reflection step
+        g.save();
+        g.globalAlpha = lp * 0.5;
+        g.setLineDash([4, 4]);
+        g.strokeStyle = C.green; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(rPrime.px, rPrime.py); g.lineTo(pqDot.px, pqDot.py); g.stroke();
+        g.restore();
       }
-      dots.forEach((d, i) => {
+      [pDot, qDot, rPrime, pqDot].forEach((d, i) => {
         K.blob(g, d.px, d.py, 7, d.col, { a: pp, border: 5 });
-        K.txt(g, d.label, d.px + (i === 2 ? 28 : -24), d.py - 8, 20, d.col, { a: pp });
+        const xOff = (i >= 2) ? 28 : -24;
+        K.txt(g, d.label, d.px + xOff, d.py - 8, 20, d.col, { a: pp });
       });
     }
     // Right side explanation

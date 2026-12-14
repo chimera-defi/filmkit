@@ -10,8 +10,8 @@
     K.note(g, 210, 185, 360, 150, C.cobalt, { a: tp * 0.3, border: 4 });
     K.txt(g, 'TODAY: BLS', 210, 110, 20, C.cobalt, { a: tp, w: 900 });
     K.txt(g, '~715k validators', 210, 142, 17, C.ink, { a: tp });
-    K.txt(g, '→ 1 × 96 bytes', 210, 166, 17, C.ink, { a: tp });
-    K.txt(g, 'aggregation', 210, 190, 17, C.ink, { a: tp });
+    K.txt(g, '→ 96 bytes', 210, 166, 17, C.ink, { a: tp });
+    K.txt(g, 'per committee', 210, 190, 17, C.ink, { a: tp });
     K.txt(g, '✓ feasible', 210, 220, 20, C.green, { a: tp });
     // WITH PQ: no aggregation
     const pp = e3(cl((t - 0.7) / 0.5));
