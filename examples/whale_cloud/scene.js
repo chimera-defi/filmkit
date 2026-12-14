@@ -166,8 +166,12 @@ const report = () => {                                // numeric gate: the whole
 if (film) {
   const W = +q.get('w') || 1280, H = +q.get('h') || 720, SPP = +q.get('spp') || 8;
   R.setPixelRatio(1); R.setSize(W, H, false); setAspect(W, H);
-  const filmCam = t => { const u = (t - TM) / (t < TM ? TM : T - TM), k = 1 - Math.abs(u); return { yaw: HOME.yaw - .36 * u * (1 - .2 * Math.abs(u)), pitch: HOME.pitch + .04 * Math.sin(u * 1.6), r: HOME.r * (1 - .16 * sm(.2, 1, k)) }; };
-  window.drawAt = (t, fmt = 'jpeg') => { Object.assign(view, filmCam(t)); place(view); frame(t, { reset: true, passes: SPP }); return fmt === 'png' ? canvas.toDataURL('image/png').slice(22) : canvas.toDataURL('image/jpeg', .93).slice(23); };
+  // film clock: the breach slows into the hang (the sun and the whale lock together), then the sky turns to night; film seconds map to scene seconds
+  const FT = 14, spd = s => 1 - .62 * Math.exp(-(((s - TM) / 1.3) ** 2)), tab = [0]; for (let s = 0; s < T; s += .005) tab.push(tab[tab.length - 1] + .005 / spd(s));
+  const sceneAt = t => { const x = clamp(t / FT) * tab[tab.length - 1]; let i = 0, j = tab.length - 1; while (j - i > 1) { const m = (i + j) >> 1; tab[m] < x ? (i = m) : (j = m); } return (i + (x - tab[i]) / (tab[j] - tab[i])) * .005; };
+  const todAt = s => lerp(TOD[2].at, 1, sm(2.6, TM + 1.6, s)), filmCam = s => { const u = (s - TM) / (s < TM ? TM : T - TM), k = 1 - Math.abs(u), n = sm(2.6, TM + 1.6, s), e = sm(7, 9.6, s); return { yaw: HOME.yaw - .36 * u * (1 - .2 * Math.abs(u)), pitch: HOME.pitch + .04 * Math.sin(u * 1.6) + .08 * n , r: HOME.r * (1 - .16 * sm(.2, 1, k)) }; };
+  window.drawAt = (t, fmt = 'jpeg') => { const s = sceneAt(t); P.tod = todAt(s); cu.aur.value = 1 + 1.5 * clamp(P.tod * 3 - 2); Object.assign(view, filmCam(s)); place(view); cam.lookAt(P0.x, P0.y + 3.6 * sm(6.6, 9.4, s), P0.z); cam.updateMatrixWorld(); frame(s, { reset: true, passes: SPP }); return fmt === 'png' ? canvas.toDataURL('image/png').slice(22) : canvas.toDataURL('image/jpeg', .93).slice(23); };
+  window.filmSeconds = FT; window.sceneAt = sceneAt;
   window.report = report; msg.remove(); window.ready = true;
 } else startLive();
 

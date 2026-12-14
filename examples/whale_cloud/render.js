@@ -7,7 +7,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
-const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = 10, HERE = __dirname;
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = +(opt.dur || 14), HERE = __dirname;
 const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
 const mime = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
 function serve() {
@@ -34,7 +34,7 @@ const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
 (async () => {
   if (opt.worker) {                                         // child: frames [a,b) -> DIR/f%05d.jpg
     const [a, b] = opt.worker.split(',').map(Number), { p, close } = await open();
-    for (let i = a; i < b; i++) save(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`), await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS));
+    for (let i = a; i < b; i++) if (!fs.existsSync(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`))) save(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`), await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS));
     return close();
   }
   if ('serve' in opt) { const srv = await serve(); console.log(`open http://127.0.0.1:${srv.address().port}/  (ctrl-c to stop)`); return; }
