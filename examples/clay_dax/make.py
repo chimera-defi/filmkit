@@ -40,7 +40,8 @@ def measured_gain(wav):
     return f'{fmt},volume={-16 - i:.2f}dB:precision=double,alimiter=limit=0.84:level=0'
 
 def audio_args(wav):
-    return ['-af', measured_gain(wav), '-c:a', 'aac', '-b:a', '192k', '-shortest']
+    return ['-map', '0:v:0', '-map', '1:a:0',
+            '-af', measured_gain(wav), '-c:a', 'aac', '-b:a', '192k', '-shortest']
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--scale', type=float, default=0.5); ap.add_argument('--out'); ap.add_argument('--audio')
@@ -51,7 +52,7 @@ def main():
         if not a.audio or not a.out:
             ap.error('--mux requires --audio and --out')
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', a.mux, '-i', a.audio,
-                        '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
+                        '-c:v', 'copy',
                         *audio_args(a.audio), a.out], check=True)
         return
     if a.sheet:
