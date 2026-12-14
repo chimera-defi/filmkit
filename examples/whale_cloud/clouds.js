@@ -229,7 +229,7 @@ void main(){
   float forward = smoothstep(.2,.95,mu);
   if(t1 > t0){
     // Keep a reserve through the arch and splash so the deck behind them survives.
-    float ns = throughBank ? steps * 1.25 : (splash ? max(steps,160.) : steps);
+    float ns = throughBank ? steps * 1.25 : steps; if(splash) ns = max(ns, 160.);
     float t = t0 + max(.02,t0*.006)*bn, last = 0., fineUntil = -1.;
     bool coarse = false;
     for(int i = 0; i < 200; i++){
