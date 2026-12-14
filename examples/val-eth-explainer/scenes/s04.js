@@ -44,6 +44,6 @@
     });
     // Source line
     const sp = e3(cl((t - 1.3) / 0.4));
-    K.txt(g, 'Source: ethereum.org/withdrawal-credentials', 427, 400, 14, C.grey, { a: sp * 0.7 });
+    K.txt(g, 'Source: ethereum.org/withdrawal-credentials', 427, 408, 14, C.grey, { a: sp * 0.85 });
   };
 })();
