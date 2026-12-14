@@ -9,7 +9,7 @@ const argv = process.argv.slice(2), opt = {}, pos = [];
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
 const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = 10, HERE = __dirname;
 const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
-const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
+const mime = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
 function serve() {
   const srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]);
