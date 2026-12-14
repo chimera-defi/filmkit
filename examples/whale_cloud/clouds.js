@@ -52,7 +52,7 @@ function bakeBlueNoise(seed = 5) {            // void-and-cluster ranks on a tor
 const FRAG = `precision highp float; precision highp sampler3D;
 uniform sampler3D nTex; uniform sampler2D bnTex, histA, histB, hfTex, wDist;
 uniform mat4 projInv, camW; uniform vec3 camPos, sunDir, sunCol, zen, hor, hazeCol;
-uniform vec2 res, jit; uniform float frame, blend, splashBlend, whaleBlend, steps, time, sunR, slabTop, covK, night, expo, clock;
+uniform vec2 res, jit; uniform float frame, blend, splashBlend, whaleBlend, steps, time, sunR, slabTop, covK, night, expo, clock, aur;
 uniform vec3 discCol, haloTint, glowCol; uniform vec4 glowPos;
 uniform vec4 hfP, holes[2], blobA[${MAXB}], blobB[${MAXB}], bound[2]; uniform int nBlob;
 in vec2 vUv; layout(location = 0) out vec4 oFull; layout(location = 1) out vec4 oFront;
@@ -104,7 +104,7 @@ vec3 sky(vec3 rd){
   c = mix(c, hazeCol, exp(-max(e, 0.)*18.)*.35);
   if(night > 0.){   // night: stars and a slow ribbon of aurora over the horizon
     float band = exp(-pow((e - .26 - .07*sin(rd.x*3.1 + clock*.15) - .04*sin(rd.z*5.3 - clock*.1))/.07, 2.));
-    c += night*(stars(rd)*3. + band*mix(vec3(.1, .9, .7), vec3(.8, .3, 1.), .5 + .5*sin(rd.x*2. + rd.z*1.7 + clock*.2))*.75);
+    c += night*(stars(rd)*3. + band*mix(vec3(.1, .9, .7), vec3(.8, .3, 1.), .5 + .5*sin(rd.x*2. + rd.z*1.7 + clock*.2))*.75*aur);
   }
   return c + smoothstep(cos(sunR*1.03), cos(sunR*.97), mu)*discCol;
 }
@@ -174,7 +174,7 @@ export function createClouds(renderer) {
     projInv: { value: new THREE.Matrix4() }, camW: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() },
     sunDir: { value: new THREE.Vector3(0, .2, -1).normalize() }, sunCol: { value: new THREE.Vector3(1.6, .95, .55) }, zen: { value: new THREE.Vector3(.16, .13, .3) }, hor: { value: new THREE.Vector3(1.05, .52, .36) },
     hazeCol: { value: new THREE.Vector3(.95, .55, .45) }, res: { value: new THREE.Vector2(4, 4) }, jit: { value: new THREE.Vector2() }, frame: { value: 0 }, blend: { value: 1 }, splashBlend: { value: 0 }, whaleBlend: { value: 0 },
-    steps: { value: 160 }, time: { value: 0 }, sunR: { value: .07 }, covK: { value: 0 }, night: { value: 0 }, expo: { value: .62 }, clock: { value: 0 },
+    steps: { value: 160 }, time: { value: 0 }, sunR: { value: .07 }, covK: { value: 0 }, night: { value: 0 }, aur: { value: 1 }, expo: { value: .62 }, clock: { value: 0 },
     discCol: { value: new THREE.Vector3(3.6, 2.6, 1.6) }, haloTint: { value: new THREE.Vector3(1, .62, .4) }, glowCol: { value: new THREE.Vector3() }, glowPos: { value: new THREE.Vector4() }, slabTop: { value: 2 }, blobA: { value: v4(MAXB) }, blobB: { value: v4(MAXB) }, bound: { value: v4(2) }, nBlob: { value: 0 } };
   const quad = m => { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); return s; };
   const march = quad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, depthTest: false, depthWrite: false, fragmentShader: FRAG,
