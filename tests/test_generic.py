@@ -13,7 +13,7 @@ SITE = re.compile(r"(?<![\w.%-])chimericlabs\.xyz(?![\w%-]|\.\w)")  # the exact 
 SHOWCASE = re.compile(r"^\| \[[^\]]+\]\(https://chimericlabs\.xyz/research/[a-z0-9-]+/\) \| [^|]+ \|$")
 
 
-END_CARD_FILES = {"README.md", "BOOT.md", "HOST.md", "QUICKSTART.md", "docs/LESSONS.md", "skills/film-reach/SKILL.md", "filmkit/helpers/endcard.js", "tests/endcard.test.js", "tests/test_endcard_site.py", "examples/tools_v2/X_POST.md"}
+END_CARD_FILES = {"README.md", "BOOT.md", "HOST.md", "QUICKSTART.md", "docs/LESSONS.md", "skills/film-reach/SKILL.md", "filmkit/helpers/endcard.js", "tests/endcard.test.js", "tests/test_endcard_site.py", "examples/tools_v2/X_POST.md", "examples/whale_cloud/index.html"}
 
 
 class TestGeneric(unittest.TestCase):
