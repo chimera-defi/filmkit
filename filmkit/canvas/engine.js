@@ -221,8 +221,9 @@
     const th = Math.round(tw * H / W), big = document.createElement('canvas'), bg = big.getContext('2d');
     big.width = cols * tw; big.height = Math.ceil(times.length / cols) * th;
     const s0 = FK.scale; setScale(tw / W);
-    times.forEach((T, n) => {
-      FK.renderT(Math.round(T * TL.fps) / TL.fps);
+    times.forEach((requested, n) => {
+      const T = Math.round(requested * TL.fps) / TL.fps;
+      FK.renderT(T);
       const x = (n % cols) * tw, y = Math.floor(n / cols) * th;
       bg.drawImage(canvas, x, y, tw, th);
       bg.font = '14px monospace'; bg.fillStyle = '#fff'; bg.fillText(T.toFixed(2) + 's', x + 4, y + 14);
