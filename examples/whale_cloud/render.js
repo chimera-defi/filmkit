@@ -2,11 +2,12 @@
 //   CLOUDLAB=<clone of lovisdotio/cloud-lab> PW=<playwright path> [CHROME=<chrome binary>] node render.js out.mp4 [--w 1920 --h 1080 --fps 24 --workers 6]
 //   node render.js --serve                                       prints a URL: the same scene as an interactive page (orbit, zoom, sun, section)
 //   node render.js --stills 0.2,4,8 --dir DIR [--w 960 --h 540]      PNG stills at those seconds (fast look loop)
+//   --spp N (film and stills): average N sky samples per frame; 1 shows the engine's dither at 1:1, 3 reduces it (still visible to a reviewer on a 1:1 crop)
 // Time is a pure function of t, so frames split across workers. Cloud Lab is never vendored (no licence file).
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
-const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), T = 10, CL = process.env.CLOUDLAB, HERE = __dirname;
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 1), T = 10, CL = process.env.CLOUDLAB, HERE = __dirname;
 const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
 if (!CL) throw new Error('set CLOUDLAB=<cloud-lab clone>');
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
@@ -24,7 +25,7 @@ async function open(extra = '') {
   const b = await chromium.launch({ executablePath: process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: W, height: H } });
   p.on('pageerror', e => { console.error('[page]', e); process.exit(1); }); p.on('console', m => m.type() === 'error' && console.error('[console]', m.text()));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}&${extra}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?w=${W}&h=${H}&spp=${SPP}&${extra}`); await p.waitForFunction('window.ready', null, { timeout: 180000 });
   return { p, close: async () => { await b.close(); srv.close(); } };
 }
 const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
@@ -51,7 +52,7 @@ const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
   const per = Math.ceil(N / K), kids = [];
   for (let k = 0; k < K; k++) {
     const a = k * per, b = Math.min(N, a + per); if (a >= b) break;
-    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS], { stdio: 'inherit', env: process.env }); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
+    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env }); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
   }
   await Promise.all(kids);
   cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
