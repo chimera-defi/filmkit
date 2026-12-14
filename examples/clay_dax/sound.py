@@ -1,8 +1,8 @@
 """Sound in code (numpy -> wav): jaunty dinner music, hit on the crack, dream warble, resolve. Same timeline as make.py."""
 import numpy as np, wave, sys
-SR = 44100; N = int(34 * SR); out = np.zeros(N, np.float32); rng = np.random.default_rng(4)
+SR = 44100; N = int(34 * SR); out = np.zeros(N, np.float32); mus = np.zeros(N, np.float32); _dst = [out]; rng = np.random.default_rng(4)
 def add(t, x, g=1.0):
-    i = int(t * SR); x = x[:max(0, N - i)]; out[i:i + len(x)] += x * g
+    i = int(t * SR); x = x[:max(0, N - i)]; _dst[0][i:i + len(x)] += x * g
 def tt(d): return np.arange(int(d * SR)) / SR
 def env(d, a=0.005, r=None):
     t = tt(d); r = r or d * 0.9; return np.minimum(t / a, 1) * np.exp(-t / (r * 0.35))
@@ -16,7 +16,7 @@ def noise(d, lo, hi):
 midi = lambda m: 440 * 2 ** ((m - 69) / 12)
 # jaunty music (C major, 128 bpm) until the hit, dream pad, resolve
 beat = 60 / 128
-MUS = 0.5   # music sits ~6 dB under the effects so the hit stands ~10 dB over it
+MUS = 0.5   # music is its own bus, ducked into the hit and mixed ~12 dB under it
 def jaunty(t0, t1, root=48):
     t = t0; i = 0; prog = [0, 5, 7, 5]
     while t < t1 - 1e-6:
@@ -26,7 +26,7 @@ def jaunty(t0, t1, root=48):
             add(t + k * beat / 2, tone(midi(r + 24 + n), beat * 0.45, 'tri', 0.12 * MUS, 0.003))
         if b in (1, 3): add(t, noise(0.06, 3000, 9000) * np.exp(-tt(0.06) * 60), 0.10 * MUS)
         t += beat; i += 1
-jaunty(0, 11.66); 
+_dst[0] = mus; jaunty(0, 11.66); _dst[0] = out
 # 0.25 s of silence after hit, brief ring
 # swing whoosh 10.2-11.66
 d = 1.46; w = noise(d, 300, 3000) * (np.linspace(0, 1, int(d * SR)) ** 2); add(10.2, w, 0.35)
@@ -54,12 +54,16 @@ for i in range(44):
 for tm in (15.6, 17.6, 20.0, 22.2): add(tm, noise(0.4, 400, 4000) * np.linspace(0, 1, int(0.4 * SR)) * np.linspace(1, 0, int(0.4 * SR)), 0.3)
 # back to dinner 24: whoosh, happy resolve, ding, tape rip
 add(23.6, noise(0.6, 200, 5000) * np.linspace(0, 1, int(0.6 * SR)), 0.35)
-jaunty(24.0, 29.9, 55)
+_dst[0] = mus; jaunty(24.0, 29.9, 55); _dst[0] = out
 add(25.1, tone(midi(88), 0.9, 'sin', 0.35, 0.001, 0.9) + tone(midi(95), 0.9, 'sin', 0.2, 0.001, 0.9))
 add(24.45, noise(0.3, 1500, 7000) * np.exp(-tt(0.3) * 7), 0.25)
 for k, n in enumerate([60, 64, 67, 72]): add(29.2 + k * 0.1, tone(midi(n), 1.2, 'tri', 0.14, 0.01, 1.2))
 add(30.0, tone(midi(48), 1.5, 'sin', 0.2, 0.01, 1.5) + tone(midi(60), 1.5, 'sin', 0.12, 0.01, 1.5))
-# ducking: music ducked relative to hit is by level; soft clip + normalise
+# duck the music into the hit (-12 dB from 10.2 s, silent from 11.66 s until 12.4 s), then mix under the effects
+duck = np.ones(N, np.float32); tx = np.arange(N) / SR
+duck *= np.interp(tx, [0, 10.2, 11.5, 11.66, 12.4, 13.0, 34], [1, 1, 0.25, 0.0, 0.0, 1, 1])
+out += mus * duck * 1.6
+# soft clip + normalise
 out = np.tanh(out * 1.1); out *= 0.89 / np.abs(out).max()
 fade = np.ones(N, np.float32); fade[-int(1.2 * SR):] = np.linspace(1, 0, int(1.2 * SR)); out *= fade
 with wave.open(sys.argv[1], 'wb') as w:
