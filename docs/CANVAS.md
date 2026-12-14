@@ -172,7 +172,8 @@ film that used the dropped ones keeps them in its own `lib/` and renders the sam
   `shots/ID.js` is loaded and the shot runs from 0 to 60 s with a cut.
 - `--lock`: sets `FK.lock`: `FK.camera` holds still and `FK.clip` forces `zoom 1, fx .5, fy .5`; a shot with
   its own zoom maths reads `FK.lock` itself.
-- `--jobs N [--chunk 30] [--x264 "-crf 19 -preset medium"] [--grade vf]`: with `--out` and no `--from/--to`, N workers in one browser each encode 30-frame chunks as they finish (no slow chunk sets the wall time), then concat. `--x264` and `--grade` put the final encode and its filter in the worker, so a second encode pass is not needed.
+- `--jobs N [--chunk 30] [--x264 "-crf 19 -preset medium"] [--grade vf]`: with `--out` and no `--from/--to`, N workers in one browser render JPEG frames in chunks of 30 by default.
+  The renderer feeds the frames in timeline order to one FFmpeg process, which applies `--grade` across chunk boundaries and encodes once with `--x264`.
 - `--prep`: extract clips and blur copies, write `.fk_cache/clips.json`, then exit (render.sh runs it once).
 - `--sheet OUT --times a,b,c --cols N`: contact sheet of exactly those times (default `--n 6` between `--from`/`--to`),
   3 columns, 480 px cells labelled with the time.

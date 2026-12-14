@@ -51,9 +51,9 @@ class CanvasRender(unittest.TestCase):
                        check=True, capture_output=True)
         return out
 
-    def render_small(self, name, *args, scale="0.125"):
+    def render_small(self, name, *args, scale="0.125", mode=None):
         out = self.tmp / name
-        mode = "--still" if name.endswith(".jpg") else "--out"
+        mode = mode or ("--still" if name.endswith(".jpg") else "--out")
         subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj),
                         mode, str(out), "--scale", scale, *args], check=True)
         return out.read_bytes()
@@ -72,6 +72,15 @@ class CanvasRender(unittest.TestCase):
         size = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                         "stream=width,height", "-of", "csv=p=0", str(self.tmp / "odd.mp4")])
         self.assertEqual(size.strip().rstrip(b","), b"130,72")  # some ffprobe builds add a trailing comma
+
+    def test_still_clamps_to_last_video_frame(self):
+        self.assertEqual(self.render_small("late.jpg", "--t", "2.99"),
+                         self.render_small("last.jpg", "--t", str(89 / 30)))
+
+    def test_sheet_preloads_rounded_dissolve_frame(self):
+        def cell(t):
+            return self.render_small("cell.jpg", "--times", t, "--cols", "1", mode="--sheet")
+        self.assertEqual(cell("2.19"), cell("2.20"))
 
     def test_still_rounds_to_nearest_frame(self):
         self.assertEqual(self.render_small("fraction.jpg", "--t", "2.51"),

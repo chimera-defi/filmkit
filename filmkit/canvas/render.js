@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '../..'), DIR = path.resolve(A.project || '
 const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
+const total = Math.round(TL.duration * fps);
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
@@ -103,7 +104,7 @@ async function encode(source, outFile) {
   }
   try {
     if (pool) {
-      const start = process.hrtime(), total = ~~(TL.duration * fps + 0.5), tmp = fs.mkdtempSync(os.tmpdir() + '/fkr-');
+      const start = process.hrtime(), tmp = fs.mkdtempSync(os.tmpdir() + '/fkr-');
       try {
         const chunks = [];
         for (let f = 0; f < total; f += chunk) chunks.push([f, Math.min(f + chunk - 1, total - 1)]);
@@ -137,16 +138,20 @@ async function encode(source, outFile) {
     }
     const page = await browser.newPage(); await initPage(page);
     if (A.still) {
-      const k = Math.round(+(A.t || 0) * fps), T = k / fps; await page.evaluate(T => FK.load(T, T), T);
+      const requested = Math.round(+(A.t || 0) * fps);
+      const k = A.shot && A.shot !== true ? requested : Math.min(requested, total - 1);
+      const T = k / fps;
+      await page.evaluate(T => FK.load(T, T), T);
       fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
     } else if (A.sheet) {
       const a = parseFloat(A.from || 0), b = parseFloat(A.to || TL.duration), n = parseInt(A.n || 6);
-      const times = A.times ? A.times.split(',').map(Number)
+      const requested = A.times ? A.times.split(',').map(Number)
         : (n <= 1 ? [a] : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1)));
+      const times = requested.map(t => Math.round(t * fps) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
       fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
-      const f0 = +(A.from || 0), f1 = Math.min(+(A.to ?? 1e9), ~~(TL.duration * fps + 0.5) - 1), t0 = process.hrtime();
+      const f0 = +(A.from || 0), f1 = Math.min(+(A.to ?? 1e9), total - 1), t0 = process.hrtime();
       await encode(frames(page, f0, f1), A.out);
       const [s, ns] = process.hrtime(t0);
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);
