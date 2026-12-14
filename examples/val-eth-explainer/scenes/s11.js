@@ -15,13 +15,13 @@
       {
         n: '2', label: 'If 0x00 → BLSToExecutionChange',
         detail: 'Free. No exit. Use Ethereum Staking Launchpad.',
-        detail2: 'EIP-8365: scheduled for Hegotá (ACD Dec 10), no fork date.',
+        detail2: 'EIP-8365 for Hegotá (ACD Dec 10), no fork date.',
         col: C.mustard,
       },
       {
-        n: '3', label: 'If 0x01 → plan 0x02 in January',
-        detail: 'Wait for Dec 17/22 core-dev calls. 606 wei today.',
-        detail2: 'EIP-8483: scheduled for Hegotá (ACD Dec 10), no fork date.',
+        n: '3', label: 'If 0x01 → plan 0x02 (optional)',
+        detail: 'Wait for Dec 17/22 core-dev calls, Hegotá scope.',
+        detail2: 'EIP-8483 for Hegotá (no fork date).',
         col: C.green,
       },
     ];
@@ -31,8 +31,8 @@
       K.note(g, 427, y, 760, 82, s.col, { a: sp, border: 5 });
       K.tag(g, s.n, 68, y, 42, 42, s.col, 24, { a: sp, border: 4 });
       K.txt(g, s.label, 448, y - 20, 20, C.ink, { a: sp, w: 700, al: 'left' });
-      K.txt(g, s.detail, 448, y + 4, 16, C.grey, { a: sp, al: 'left' });
-      K.txt(g, s.detail2, 448, y + 24, 14, C.grey, { a: sp * 0.85, al: 'left' });
+      K.txt(g, s.detail, 448, y + 4, 15, C.ink, { a: sp, al: 'left', w: 340 });
+      K.txt(g, s.detail2, 448, y + 24, 13, C.ink, { a: sp * 0.85, al: 'left', w: 340 });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
     K.note(g, 427, 440, 760, 44, C.orange, { a: fp, border: 4 });

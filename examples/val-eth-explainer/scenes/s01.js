@@ -23,6 +23,6 @@
     const tl = e3(cl((t - 0.4) / 0.4));
     K.txt(g, 'What they really are — and what to do', 427, 360, 26, C.grey, { a: tl });
     // Underline accent
-    K.line(g, 150, 390, 704, 390, 4, C.orange, tl);
+    K.line(g, 150, 378, 704, 378, 4, C.orange, tl);
   };
 })();

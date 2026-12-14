@@ -6,7 +6,7 @@
     K.dust(g, t, 24);
     K.txt(g, 'Primary sources', 427, 36, 24, C.grey, { a: e3(cl(t / 0.35)), w: 900 });
     const people = [
-      { handle: '@drakefjustin',    name: 'Justin Drake',      role: 'EF researcher — Dec 3 post (full)',         col: C.orange },
+      { handle: '@drakefjustin',    name: 'Justin Drake',      role: 'EF researcher — Dec 3 (reported by outlets)', col: C.orange },
       { handle: '@preston_vanloon', name: 'Preston Van Loon',  role: 'Prysm lead — Dec 12 post (full)',           col: C.cobalt },
       { handle: '@jchaskin22',      name: 'jchaskin22',        role: 'Ethereum researcher — Dec 12 opener',       col: C.mustard },
       { handle: '@donnoh_eth',      name: 'donnoh_eth',        role: 'Dec 12 (full)',                             col: C.green },

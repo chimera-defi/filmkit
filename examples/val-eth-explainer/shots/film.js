@@ -28,6 +28,6 @@
     if (sc) sc(g, w, K, sh.e - sh.s);
     else K.txt(g, sh.id, W / 2, (H - 68) / 2, 80, K.C.ink);
     g.restore();
-    caption(g, sh, w, i === 0);
+    if (!window.FK_NO_CAPTION) caption(g, sh, w, i === 0);
   } });
 })();

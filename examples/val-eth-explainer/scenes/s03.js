@@ -30,7 +30,7 @@
       K.txt(g, c.label, c.x, c.y - 80, 28, C.ink, { a: delay, w: 900 });
       c.lines.forEach((line, j) => {
         const lp = e3(cl((t - 0.4 - i * 0.2 - j * 0.08) / 0.35));
-        K.txt(g, line, c.x, c.y - 36 + j * 32, 17, j === 2 ? C.grey : C.ink, { a: lp });
+        K.txt(g, line, c.x, c.y - 36 + j * 32, 17, C.ink, { a: lp });
       });
       K.tag(g, c.tag, c.x, c.y + 100, 190, 36, c.tcol, 15, { a: delay, border: 4 });
     });

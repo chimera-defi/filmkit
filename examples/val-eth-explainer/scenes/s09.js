@@ -26,10 +26,10 @@
     cards.forEach((c, i) => {
       const cp = e3(cl((t - 0.3 - i * 0.22) / 0.5));
       K.note(g, c.x, c.y, c.w, c.h, c.col, { a: cp, border: 6 });
-      K.txt(g, c.label, c.x, c.y - 68, 20, C.ink, { a: cp, w: 900 });
+      K.txt(g, c.label, c.x, c.y - 56, 20, C.ink, { a: cp, w: 900 });
       c.lines.forEach((line, j) => {
         const lp = e3(cl((t - 0.5 - i * 0.2 - j * 0.07) / 0.3));
-        K.txt(g, line, c.x, c.y - 24 + j * 28, 15, j >= 2 ? C.grey : C.ink, { a: lp });
+        K.txt(g, line, c.x, c.y - 24 + j * 28, 15, C.ink, { a: lp });
       });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
