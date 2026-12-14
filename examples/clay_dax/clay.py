@@ -1,6 +1,31 @@
 """Clay primitives and the deep-dream pass: numpy only, $0. Coordinates are in 1080x1350 film units; a Canvas scales them."""
+from functools import lru_cache
+import os
+from pathlib import Path
+import subprocess
+
 import numpy as np
 from scipy import ndimage as ndi
+
+@lru_cache(maxsize=None)
+def _font_path(font):
+    from PIL import ImageFont
+
+    for directory in (os.getenv('FILMKIT_FONT_DIR'), '/usr/share/fonts/opentype/inter'):
+        if directory:
+            path = Path(directory) / f'Inter-{font}.otf'
+            if path.is_file():
+                return str(path)
+    try:
+        path = subprocess.check_output(
+            ['fc-match', '-f', '%{file}', f'Inter:style={font}'], text=True
+        ).strip()
+        # Fontconfig can substitute an unrelated face when Inter is missing.
+        if path and ImageFont.truetype(path, 12).getname() == ('Inter', font):
+            return path
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    raise FileNotFoundError(f'Inter {font} missing. Install fonts-inter or set FILMKIT_FONT_DIR to the directory containing Inter-{font}.otf.')
 
 def _noise(n, seed, cells):
     r = np.random.default_rng(seed)
@@ -83,7 +108,7 @@ class Canvas:
         self.img[:] = self.img * (1 - a) + np.array(col, np.float32) * a
     def text(self, txt, x, y, px, col=(1, 1, 1), stroke=(0.08, 0.05, 0.1), sw=0.09, anchor='mm', rot=0, font='Black'):
         from PIL import Image, ImageDraw, ImageFont
-        f = ImageFont.truetype(f'/usr/share/fonts/opentype/inter/Inter-{font}.otf', max(6, int(px * self.s)))
+        f = ImageFont.truetype(_font_path(font), max(6, int(px * self.s)))
         sw = int(px * self.s * sw)
         big = 1.0
         bb = ImageDraw.Draw(Image.new('L', (1, 1))).textbbox((0, 0), txt, font=f, stroke_width=sw)

@@ -27,7 +27,7 @@ def jaunty(t0, t1, root=48):
         if b in (1, 3): add(t, noise(0.06, 3000, 9000) * np.exp(-tt(0.06) * 60), 0.10 * MUS)
         t += beat; i += 1
 _dst[0] = mus; jaunty(0, 11.66); _dst[0] = out
-# 0.25 s of silence after hit, brief ring
+# Music is silent from 11.66 to 12.4 s while the hit rings out.
 # swing whoosh 10.2-11.66
 d = 1.46; w = noise(d, 300, 3000) * (np.linspace(0, 1, int(d * SR)) ** 2); add(10.2, w, 0.35)
 for p in (5.6, 6.4): add(p, tone(380, 0.18, 'sin', 0.5, 0.002) * np.exp(-tt(0.18) * 18) * np.sin(2 * np.pi * np.linspace(380, 120, int(0.18 * SR)) * tt(0.18)) * 1.0 + 0, 1.0)

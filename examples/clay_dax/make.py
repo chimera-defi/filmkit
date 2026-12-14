@@ -56,5 +56,10 @@ def main():
             p.stdin.write((frame(f / FPS, s, f) * 255).astype(np.uint8).tobytes())
             if f % 48 == 0: print(f, flush=True)
     finally:
-        p.stdin.close(); p.wait()
+        try:
+            p.stdin.close()
+        finally:
+            code = p.wait()
+            if code:
+                raise SystemExit(f"ffmpeg exited with status {code}")
 if __name__ == '__main__': main()
