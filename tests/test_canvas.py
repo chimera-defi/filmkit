@@ -51,10 +51,10 @@ class CanvasRender(unittest.TestCase):
                        check=True, capture_output=True)
         return out
 
-    def render_small(self, name, *args, scale="0.125", mode=None):
+    def render_small(self, name, *args, scale="0.125", mode=None, project=None):
         out = self.tmp / name
         mode = mode or ("--still" if name.endswith(".jpg") else "--out")
-        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj),
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(project or self.proj),
                         mode, str(out), "--scale", scale, *args], check=True)
         return out.read_bytes()
 
@@ -92,19 +92,46 @@ class CanvasRender(unittest.TestCase):
                 with Image.open(out) as frame:
                     self.assertGreater(frame.getpixel((frame.width // 2, frame.height // 2))[2], 240)
 
-    def test_still_without_duration(self):
+    def test_subframe_film_renders_frame_zero(self):
+        proj = self.tmp / "subframe"
+        proj.mkdir()
+        (proj / "shot.js").write_text("""
+            FK.shot({id: 'a', assets: [], draw(g, t) {
+                g.fillStyle = t === 0 ? 'red' : 'blue';
+                g.fillRect(0, 0, FK.W, FK.H);
+            }});
+        """)
+        # Just below half a frame, adding 0.5 rounds to 1 but Math.round gives 0.
+        for duration, jobs in [(0.019999999999999997, "1"), (0.001, "2")]:
+            (proj / "timeline.json").write_text(json.dumps({
+                "w": 160, "h": 90, "fps": 25, "duration": duration,
+                "shots": [{"id": "a", "draw": "shot.js", "start": 0, "end": duration}],
+            }))
+            self.render_small("tiny.mp4", "--jobs", jobs, project=proj, scale="1")
+            count = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=nb_frames",
+                                             "-of", "csv=p=0", str(self.tmp / "tiny.mp4")])
+            self.assertEqual(count.strip().rstrip(b","), b"1")
+        self.render_small("tiny.jpg", "--t", "0", project=proj, scale="1")
+        self.render_small("bounds.jpg", "--times", "-1,1", "--cols", "2", project=proj, mode="--sheet")
+        for name, xs in [("tiny.jpg", [80]), ("bounds.jpg", [240, 720])]:
+            with Image.open(self.tmp / name) as frame:
+                for x in xs:
+                    self.assertGreater(frame.getpixel((x, frame.height // 2))[0], 240)
+
+    def test_endcard_without_duration(self):
         proj = self.tmp / "implicit-duration"
         proj.mkdir()
-        Image.new("RGB", (160, 90), "red").save(proj / "red.png")
-        (proj / "timeline.json").write_text(json.dumps({
-            "w": 160, "h": 90, "fps": 30,
-            "shots": [{"id": "a", "src": "red.png", "start": 0, "end": 1}],
-        }))
-        out = proj / "still.jpg"
-        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj),
-                        "--still", str(out), "--t", "0.5"], check=True)
-        with Image.open(out) as frame:
-            self.assertGreater(frame.getpixel((80, 45))[0], 240)
+        Image.new("RGB", (320, 180), "red").save(proj / "red.png")
+        tl = {"w": 320, "h": 180, "fps": 30, "endcard": {},
+              "shots": [{"id": "a", "src": "red.png", "start": 0, "end": 2}]}
+        (proj / "timeline.json").write_text(json.dumps(tl))
+        self.render_small("early.jpg", "--t", "0.5", project=proj, scale="1")
+        with Image.open(self.tmp / "early.jpg") as frame:
+            self.assertGreater(frame.getpixel((10, 10))[0], 240)
+        implicit = self.render_small("implicit.mp4", project=proj, scale="1")
+        (proj / "timeline.json").write_text(json.dumps(dict(tl, duration=2)))
+        explicit = self.render_small("explicit.mp4", project=proj, scale="1")
+        self.assertTrue(implicit == explicit, "omitting duration changed the end card or frame count")
 
     def test_sheet_rounds_into_long_dissolve(self):
         proj = self.tmp / "long-dissolve"

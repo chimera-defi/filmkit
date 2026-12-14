@@ -1,6 +1,6 @@
 // node --test: the standard end card draws nothing before its window, then title, credit lines, repo and org, and no disclaimer
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
-global.window = { FK: { W: 1920, H: 1080, TL: { duration: 10 }, clamp: v => Math.min(1, Math.max(0, v)) } };
+global.window = { FK: { ...require('../filmkit/canvas/core.js'), W: 1920, H: 1080, TL: { duration: 10 } } };
 new Function(fs.readFileSync('filmkit/helpers/endcard.js', 'utf8'))();
 const rec = () => { const t = [], g = { font: '', measureText(s) { return { width: s.length * parseFloat(this.font.match(/([\d.]+)px/)[1]) * 0.55 }; }, fillText: s => t.push(s), save() {}, restore() {}, fillRect() {} }; return { g, t }; };
 

@@ -3,17 +3,21 @@
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process');
+const { timelineDuration } = require('./core.js');
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
   const nx = process.argv[i + 1], k = process.argv[i].slice(2);
   A[k] = nx === undefined || nx.startsWith('--') ? true : process.argv[++i];
 }
 const ROOT = path.resolve(__dirname, '../..'), DIR = path.resolve(A.project || '.');
-const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
+const timeline = fs.readFileSync(DIR + '/timeline.json'), TL = JSON.parse(timeline);
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
-TL.duration ??= TL.shots[TL.shots.length - 1]?.end ?? 0;
-const total = Math.round(TL.duration * fps);
+const duration = timelineDuration(TL);
+const total = Math.max(duration > 0 ? 1 : 0, ~~(duration * fps + 0.5));
+// A shot-local preview can refer to a script outside the film.
+const last = A.shot && A.shot !== true ? Infinity : total - 1;
+const frameAt = t => Math.max(0, Math.min(last, Math.round(t * fps)));
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
@@ -51,6 +55,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
 }
 const server = () => http.createServer((req, res) => {
   let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
+  if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
   const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
   const ok = f.startsWith(ROOT + '/filmkit/') || f.startsWith(DIR + '/');
   if (!ok || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
@@ -139,20 +144,18 @@ async function encode(source, outFile) {
     }
     const page = await browser.newPage(); await initPage(page);
     if (A.still) {
-      const requested = Math.round(+(A.t || 0) * fps);
-      const k = A.shot && A.shot !== true ? requested : Math.min(requested, total - 1);
-      const T = k / fps;
+      const k = frameAt(A.t || 0), T = k / fps;
       await page.evaluate(T => FK.load(T, T), T);
       fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
     } else if (A.sheet) {
-      const a = parseFloat(A.from || 0), b = parseFloat(A.to || TL.duration), n = parseInt(A.n || 6);
+      const a = parseFloat(A.from || 0), b = parseFloat(A.to || duration), n = parseInt(A.n || 6);
       const requested = A.times ? A.times.split(',').map(Number)
         : (n <= 1 ? [a] : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1)));
-      const times = requested.map(t => Math.round(t * fps) / fps);
+      const times = requested.map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
       fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
-      const f0 = +(A.from || 0), f1 = Math.min(+(A.to ?? 1e9), total - 1), t0 = process.hrtime();
+      const f0 = Math.max(0, +(A.from || 0)), f1 = Math.min(+(A.to ?? 1e9), total - 1), t0 = process.hrtime();
       await encode(frames(page, f0, f1), A.out);
       const [s, ns] = process.hrtime(t0);
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);

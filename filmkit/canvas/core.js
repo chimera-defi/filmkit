@@ -67,6 +67,8 @@
     return [a, b, -b, a, W / 2 - (a * cx - b * cy), H / 2 - (b * cx + a * cy)];
   }
   const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  // Match filmkit.timeline.validate without adding a field to the project's timeline.
+  const timelineDuration = TL => TL.duration ?? TL.shots[TL.shots.length - 1]?.end ?? 0;
   const shotStarted = (s, T) => T >= s.start - 1e-9;
   function shotAt(TL, T) {
     let i = 0;
@@ -90,7 +92,7 @@
     return TL.cues[name] - (sh ? sh.start : 0);
   }
   const FK = { clamp, lerp, lerpLog, e, ease, prog, onTwos, keys, hash, rand, noise, spline, camMatrix, apply,
-    shotStarted, shotAt, fadeAlpha, cue, fn, mix };
+    timelineDuration, shotStarted, shotAt, fadeAlpha, cue, fn, mix };
   if (typeof module !== 'undefined' && module.exports) module.exports = FK;
   if (typeof window !== 'undefined') window.FK = Object.assign(window.FK || {}, FK);
 })();
