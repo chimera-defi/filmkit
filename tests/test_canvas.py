@@ -73,6 +73,25 @@ class CanvasRender(unittest.TestCase):
                                         "stream=width,height", "-of", "csv=p=0", str(self.tmp / "odd.mp4")])
         self.assertEqual(size.strip().rstrip(b","), b"130,72")  # some ffprobe builds add a trailing comma
 
+    def test_rounded_frame_preloads_fractional_cut(self):
+        proj = self.tmp / "fractional-cut"
+        proj.mkdir()
+        cut = 0.1 + 0.2  # 0.30000000000000004, just after frame 9 at 30 fps
+        for color in ("red", "blue"):
+            Image.new("RGB", (160, 90), color).save(proj / f"{color}.png")
+        (proj / "timeline.json").write_text(json.dumps({
+            "w": 160, "h": 90, "fps": 30, "duration": 10 / 30,
+            "shots": [{"id": "a", "src": "red.png", "start": 0, "end": cut},
+                      {"id": "b", "src": "blue.png", "start": cut, "end": 10 / 30}],
+        }))
+        for mode, args in [("--sheet", ["--times", "0.31", "--cols", "1"]), ("--still", ["--t", "0.33"])]:
+            with self.subTest(mode=mode):
+                out = proj / f"{mode}.jpg"
+                subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj),
+                                mode, str(out), *args], check=True)
+                with Image.open(out) as frame:
+                    self.assertGreater(frame.getpixel((frame.width // 2, frame.height // 2))[2], 240)
+
     def test_still_clamps_to_last_video_frame(self):
         self.assertEqual(self.render_small("late.jpg", "--t", "2.99"),
                          self.render_small("last.jpg", "--t", str(89 / 30)))

@@ -67,9 +67,10 @@
     return [a, b, -b, a, W / 2 - (a * cx - b * cy), H / 2 - (b * cx + a * cy)];
   }
   const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const shotStarted = (s, T) => T >= s.start - 1e-9;
   function shotAt(TL, T) {
     let i = 0;
-    TL.shots.forEach((s, j) => { if (T >= s.start - 1e-9) i = j; });
+    TL.shots.forEach((s, j) => { if (shotStarted(s, T)) i = j; });
     const shot = TL.shots[i], tr = shot.in || { type: 'cut' }, t = Math.max(0, T - shot.start);
     const r = { i, shot, t, u: t / (shot.end - shot.start), prev: null, mix: 1 };
     if (tr.type === 'dissolve' && i > 0 && t < tr.dur) { r.prev = TL.shots[i - 1]; r.mix = t / tr.dur; }
@@ -89,7 +90,7 @@
     return TL.cues[name] - (sh ? sh.start : 0);
   }
   const FK = { clamp, lerp, lerpLog, e, ease, prog, onTwos, keys, hash, rand, noise, spline, camMatrix, apply,
-    shotAt, fadeAlpha, cue, fn, mix };
+    shotStarted, shotAt, fadeAlpha, cue, fn, mix };
   if (typeof module !== 'undefined' && module.exports) module.exports = FK;
   if (typeof window !== 'undefined') window.FK = Object.assign(window.FK || {}, FK);
 })();

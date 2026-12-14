@@ -17,7 +17,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 | `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips, follow | 131 |
 | `filmkit/canvas/render.js` | Bun or Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` (one range, or `--jobs N` pool) | 148 |
 | `filmkit/canvas/page.html` | canvas + core script tags | 3 |
-| `filmkit/canvas/render.sh` | runs `render.js --jobs N` with bun (else node): N browser workers pull 30-frame chunks, concat, frame-count check | 7 |
+| `filmkit/canvas/render.sh` | runs `render.js --jobs N` with bun (else node): N browser workers render 30-frame chunks for one ordered encode and frame-count check | 7 |
 
 | helper (opt-in) | job | lines |
 |---|---|---|

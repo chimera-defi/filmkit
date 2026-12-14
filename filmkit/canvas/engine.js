@@ -65,7 +65,7 @@
   FK.load = async (a, b) => { // preload assets of shots on screen in [a, b] (dissolve overlap = +0.7 s)
     const ids = new Set();
     for (const s of ONLY ? [ONLY] : TL.shots) {
-      if (ONLY || (s.end + 0.7 >= a && s.start <= b)) SHOTS[s.id].assets.forEach(x => ids.add(x));
+      if (ONLY || (s.end + 0.7 >= a && FK.shotStarted(s, b))) SHOTS[s.id].assets.forEach(x => ids.add(x));
     }
     const jobs = [], frames = (a, urls) => jobs.push(Promise.all(urls.map(img)).then(f => { a.frames = f; }));
     for (const id of ids) {
