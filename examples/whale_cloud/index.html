@@ -1,238 +1,42 @@
-<!doctype html><meta charset="utf-8"><title>whale breach over a cloud sea</title>
-<body style="margin:0;background:#000"><canvas id="out"></canvas>
-<script type="importmap">{"imports":{"three":"/three/three.module.js"}}</script>
-<script type="module">
-// Cloud Lab (github.com/lovisdotio/cloud-lab, no licence file: never vendored) draws the sky; the whale, spray and cloud wake are three.js on the same camera.
-import * as THREE from 'three';
-import { createCloudRenderer, scene, frame, orbit, clouds, direction } from '/cloudlab/engine/index.mjs';
-import { makeWhale } from '/whale.js';
-THREE.ColorManagement.enabled = false;
-const rad = Math.PI / 180, q = new URLSearchParams(location.search), live = q.get('live') === '1', W = +q.get('w') || 1280, H = +q.get('h') || 720;
-const out = document.getElementById('out'); out.width = W; out.height = H;
-if (live) out.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;cursor:grab;touch-action:none';
-const ctx = out.getContext('2d'), glc = document.createElement('canvas'); glc.width = W; glc.height = H;
-const sky = await createCloudRenderer(glc);
-const st = scene({ cloud: 'sea', lighting: 'ember', seed: 7, haze: .5, erosion: 1.9, elevation: +(q.get('el') || 12), bearing: 0 });   // low haze, hard erosion: crisp tops (mist, not sample count, made them soft)
-const home = frame(st.cloud, W / H), fam = clouds[st.cloud];
-const dist = Math.hypot(...home.position.map((x, i) => x - fam.focus[i]));
-const cam0 = orbit(fam.focus, dist * .9, 0, home.pitch + .05, home.fov), cam = { ...cam0, position: [cam0.position[0], cam0.position[1] + 1.3, cam0.position[2] - 1.5], pitch: 0 };   // 1.3 km higher and 1.5 km back, level: the deck reads as crisp tops, not near blurry masses
-// engine camera basis (right, up, forward) and the sun on screen (same maths as Cloud Lab's emitter); x right, y up, depth forward
-const plane = 2 * Math.tan(cam.fov * rad * .5), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const basis = c => { const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch); return { r: [cy, 0, -sy], u: [-sy * sp, cp, -cy * sp], f: [sy * cp, sp, cy * cp] }; };
-const sunAt = (c, b, e) => { const B = basis(c), s = direction(b * rad, e * rad), sx = dot3(s, B.r), sy = dot3(s, B.u), sd = dot3(s, B.f); return { sx, sy, sd, px: (.5 + sx * H / (sd * plane * W)) * W, py: (1 - (.5 + sy / (sd * plane))) * H }; };
-const sun0 = sunAt(cam, st.bearing, st.elevation), { sx, sy, sd: sdepth } = sun0, SUN = [sun0.px, sun0.py];
-const U = H / 1080;                                  // every px size below is written for 1080p
-// ---- three scene on the same camera
-const tc = document.createElement('canvas'); tc.width = W; tc.height = H;
-const R = new THREE.WebGLRenderer({ canvas: tc, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
-R.setSize(W, H, false); R.setClearColor(0x000000, 0); R.outputColorSpace = THREE.LinearSRGBColorSpace;
-const cam3 = new THREE.PerspectiveCamera(cam.fov, W / H, .5, 100000), sc = new THREE.Scene();
-const D = 100, kz = z => plane * z / H, to3 = (px, py, z = D) => [(px - W / 2) * kz(z), -(py - H / 2) * kz(z), -z];
-const uni = { sunDir: { value: new THREE.Vector3(sx, sy, -sdepth).normalize() }, sunCol: { value: new THREE.Vector3(1.5, 1.0, .6) }, skyCol: { value: new THREE.Vector3(.38, .32, .5) },
-  bounceCol: { value: new THREE.Vector3(.9, .66, .6) }, hazeCol: { value: new THREE.Vector3(.8, .5, .4) }, deckY: { value: 0 }, deckSoft: { value: 70 * U }, H: { value: H }, objScale: { value: 1 }, deckW: { value: 0 }, deckWY: { value: 0 }, deckWSoft: { value: 70 * U * plane * D / H }, upV: { value: new THREE.Vector3(0, 1, 0) } };
-const whale = makeWhale(uni); sc.add(whale.root);
-// The three.js scene stays authored in home-camera space (1 unit = KS km at the whale). Any engine camera maps to a three camera by expressing its position and basis in the home frame, z flipped (engine is left-handed).
-const B0 = basis(cam), toHome = v => [dot3(v, B0.r), dot3(v, B0.u), -dot3(v, B0.f)], KS = dist / D, mB = new THREE.Matrix4(), V3 = new THREE.Vector3();
-const B_0 = st.bearing, E_0 = st.elevation; let SUNL = SUN, sunB = B_0, sunE = E_0;
-function applyView(c) {
-  const B = basis(c), p = toHome(c.position.map((x, i) => x - cam.position[i])), X = toHome(B.r), Y = toHome(B.u), F = toHome(B.f);
-  cam3.position.set(p[0] / KS, p[1] / KS, p[2] / KS); cam3.fov = c.fov; cam3.updateProjectionMatrix();
-  cam3.quaternion.setFromRotationMatrix(mB.makeBasis(new THREE.Vector3(...X), new THREE.Vector3(...Y), new THREE.Vector3(-F[0], -F[1], -F[2]))); cam3.updateMatrixWorld(); uni.upV.value.set(0, 1, 0).transformDirection(cam3.matrixWorldInverse);
-  const s = direction(sunB * rad, sunE * rad), a = sunAt(c, sunB, sunE); uni.sunDir.value.set(dot3(s, B.r), dot3(s, B.u), -dot3(s, B.f)).normalize(); SUNL = a.sd > .02 ? [a.px, a.py] : null;
-}
-const proj = (pos, x, y) => { V3.set(...pos).project(cam3); return V3.z > 1 ? [x, y] : [(V3.x + 1) / 2 * W, (1 - V3.y) / 2 * H]; };   // film: the home camera maps px to itself
-// ---- timeline (seconds). The centre of the whale follows a parabola x1 -> x2 with its apex on the sun; s(t) dwells there.
-const DECK = +(q.get('deck') || 1.9);              // km: height of the cloud deck the whale breaks; its screen row at the whale's depth follows from the camera
-const T = 10, TM = 3.5, HALF = 3.35, X1 = .2 * W, X2 = .8 * W, YD = H / 2 + (cam.position[1] - DECK) / (dist * plane) * H, YA = SUN[1], LEN = 860 * U;
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
-function path(t) {
-  const tau = (t - TM) / HALF, s = .5 + .5 * Math.sign(tau) * Math.abs(tau) ** 3;
-  const x = lerp(X1, X2, s) + (X2 - X1) * .012 * Math.sin(t * 1.3) * (1 - sm(0, .5, Math.abs(tau))), y = YD - (YD - YA) * 4 * s * (1 - s) + 5 * U * Math.sin(t * 1.9) * (1 - sm(.1, .5, Math.abs(tau)));
-  const heading = Math.atan2(-(-(YD - YA) * 4 * (1 - 2 * s)), X2 - X1);
-  return { x, y, heading, s, tau };
-}
-const tHit = (() => { for (let t = TM; t < T; t += .01) { const p = path(t); if (p.y + Math.sin(-p.heading) * LEN * .5 > YD) return t; } return 7.2; })();   // nose reaches the deck
-const tOut = TM - HALF * 1.0;
-// ---- seeded randomness, cloud puffs, drops
-let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd();
-// Cloud puffs are instanced billboards over a baked density atlas (4 cauliflower lumps), lit per pixel by the sun: wrap light, a shadowed side,
-// a silver edge when backlit. They erode as they die instead of fading, so the edge stays crisp. Mist puffs (variant + 10) stay soft.
-const PS = 256, PV = 4, PMAX = 900;
-function bakePuffs() {
-  const d = new Uint8Array(PS * PV * PS * 4), hn = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const vno = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, a = fx * fx * (3 - 2 * fx), b = fy * fy * (3 - 2 * fy); return lerp(lerp(hn(i, j), hn(i + 1, j), a), lerp(hn(i, j + 1), hn(i + 1, j + 1), a), b); };
-  for (let k = 0; k < PV; k++) {
-    seed = 300 + k * 13; const lobes = [];
-    for (let i = 0; i < 90; i++) { const a = rnd() * 6.283, r = Math.pow(rnd(), .55) * .5, lr = rr(.07, .2) * (1.25 - .6 * r); lobes.push([Math.cos(a) * r, Math.sin(a) * r * .78 + .05, lr]); }   // billows: small lobes, bigger near the core
-    for (let y = 0; y < PS; y++) for (let x = 0; x < PS; x++) {
-      const u = (x + .5) / PS * 2 - 1, w = (y + .5) / PS * 2 - 1; let f = 0, n = 0, amp = .5, fr = 6;
-      for (const [lx, ly, lr] of lobes) { const qq = ((u - lx) ** 2 + (w - ly) ** 2) / (lr * lr); if (qq < 1) f += (1 - qq) ** 2; }
-      for (let o = 0; o < 5; o++) { n += amp * vno(u * fr + k * 17, w * fr + k * 31); amp *= .5; fr *= 2.2; }
-      const o4 = (y * PS * PV + k * PS + x) * 4, h = 1 - Math.exp(-f * 1.3);
-      d[o4] = clamp(h * (.35 + 1.3 * n) - .1 * (1 - h)) * 255; d[o4 + 1] = h * 255; d[o4 + 2] = n * 255; d[o4 + 3] = 255;
-    }
-  }
-  const t = new THREE.DataTexture(d, PS * PV, PS); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
-}
-const pgeo = new THREE.InstancedBufferGeometry(), pbase = new THREE.PlaneGeometry(1, 1), iPos = new Float32Array(PMAX * 3), iP = new Float32Array(PMAX * 4), iQ = new Float32Array(PMAX * 4);
-pgeo.index = pbase.index; pgeo.setAttribute('position', pbase.attributes.position); pgeo.setAttribute('uv', pbase.attributes.uv);
-for (const [n, arr, k] of [['iPos', iPos, 3], ['iP', iP, 4], ['iQ', iQ, 4]]) pgeo.setAttribute(n, new THREE.InstancedBufferAttribute(arr, k).setUsage(THREE.DynamicDrawUsage));
-const puffMesh = new THREE.Mesh(pgeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { atlas: { value: bakePuffs() }, sunDir: uni.sunDir, sunCol: uni.sunCol, upV: uni.upV },
-  vertexShader: `attribute vec3 iPos; attribute vec4 iP, iQ; varying vec2 vUv; varying vec4 vP, vQ;
-void main(){ vUv = uv; vP = iP; vQ = iQ; vec4 mv = modelViewMatrix * vec4(iPos,1.); float c = cos(iP.w), s = sin(iP.w); mv.xy += mat2(c,s,-s,c) * position.xy * iP.x; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform sampler2D atlas; uniform vec3 sunDir, sunCol, upV; varying vec2 vUv; varying vec4 vP, vQ;
-vec4 tx(float k, vec2 uv){ return texture2D(atlas, vec2((k + clamp(uv.x,.004,.996))/${PV}., uv.y)); }
-void main(){
-  float mist = step(9.5, vQ.w), k = floor(vQ.w - mist*10. + .5), e = 1.5/${PS}.; vec4 s = tx(k, vUv);
-  vec4 sx1 = tx(k, vUv+vec2(e,0.)), sx0 = tx(k, vUv-vec2(e,0.)), sy1 = tx(k, vUv+vec2(0.,e)), sy0 = tx(k, vUv-vec2(0.,e));
-  vec2 g = vec2(sx1.g - sx0.g + .35*(sx1.r - sx0.r), sy1.g - sy0.g + .35*(sy1.r - sy0.r));          // billow normals: smooth body plus the noisy density
-  float c = cos(vP.w), sn = sin(vP.w); g = mat2(c,sn,-sn,c) * g;
-  float th = .12 + .55*vP.z, dens = s.r;
-  float a = mix(smoothstep(th - .1, th + .22, dens) * (.72 + .28*smoothstep(.35, .85, s.g)), smoothstep(.02, .75, s.g)*.5*(1.-vP.z), mist);   // noisy eroded fringe, thin parts see-through; mist stays soft
-  if(a < .003) discard;
-  vec3 n = normalize(vec3(-g*7., .35 + s.g)), L = normalize(sunDir);
-  float back = pow(max(-L.z, 0.), 1.2), dif = clamp(dot(n, L)*.55 + .45, 0., 1.);
-  float dirf = mix(1., smoothstep(-.4, .8, dot(normalize(-g+1e-6), normalize(L.xy+1e-6))), clamp(length(L.xy)*2.5, 0., 1.));
-  float edge = 1. - smoothstep(th, th + .5, s.g);
-  float lit = clamp(smoothstep(-.45, .75, dot(n, upV))*.6 + dif*.4, 0., 1.) * (.68 + .64*s.b);                // billow detail from the baked noise
-  vec3 col = mix(vQ.rgb * vec3(.72,.57,.68), vQ.rgb * vec3(1.22,1.1,1.02), lit) + sunCol * (edge*back*.5*dirf*(1.-mist) + mist*back*.3);   // peach tops, mauve undersides, soft silver lining
-  gl_FragColor = vec4(min(col, vec3(1.)), a * vP.y);
-}` }));
-puffMesh.frustumCulled = false; puffMesh.renderOrder = 1; sc.add(puffMesh);
-const puffs = [];
-function addPuff(o) { puffs.push({ grav: 0, a0: .85, v: rnd() * PV | 0, rot: rr(-3.14, 3.14), spin: rr(-.25, .25), mist: 0, z: D + rr(-25, 25), ...o }); }
-const lo = document.createElement('canvas'); lo.width = 96; lo.height = 54; const lx = lo.getContext('2d', { willReadFrequently: true });
-let lod; const sample = (px, py) => { const i = ((clamp(py / H * 54 | 0, 0, 53)) * 96 + clamp(px / W * 96 | 0, 0, 95)) * 4; return [lod[i], lod[i + 1], lod[i + 2]]; };
-const u3 = U * kz(D);                                // 1080p px at the whale's depth -> scene units
-// A: breach bloom at X1 (cloud thrown out and up as the nose breaks through) and a mist veil
-for (let i = 0; i < 64; i++) { const a = Math.PI + rnd() * Math.PI, side = Math.cos(a); addPuff({ t0: rr(-.9, .7), life: rr(1.4, 2.2), x0: X1 + (rr(-190, 190) + 20 * side) * U, y0: YD + rr(-30, 60) * U, vx: side * rr(180, 480) * U, vy: -rr(60, 300) * U, grav: 160 * U, s0: rr(80, 150), s1: rr(170, 320), a0: rr(.75, 1) }); }
-for (let i = 0; i < 16; i++) addPuff({ mist: 1, t0: rr(-.4, 1.2), life: rr(1.5, 2.2), x0: X1 + rr(-160, 160) * U, y0: YD - rr(0, 120) * U, vx: rr(-80, 80) * U, vy: -rr(80, 220) * U, grav: 40 * U, s0: 220, s1: 480, a0: rr(.35, .6) });
-// B: wake pulled up behind the tail while it climbs out
-for (let k = 0; k < 46; k++) { const tk = .05 + k * .075, pa = path(tk); addPuff({ t0: tk, trail: 1, tx: pa.x - Math.cos(pa.heading) * LEN * .38 + rr(-30, 30) * U, ty: pa.y + Math.sin(pa.heading) * LEN * .38 + rr(-20, 20) * U, life: rr(1.6, 2.4), s0: rr(90, 150), s1: rr(200, 340), a0: rr(.6, .9), vx: rr(-110, -30) * U, vy: rr(20, 90) * U }); }
-// C: churn round each hole, on a level ring in the scene (a true ellipse from any view), rising as it spreads
-for (const [x0, tb] of [[X1, -.2], [X2, tHit]]) for (const [dt, n] of [[.12, 14], [.5, 16], [.95, 16]]) for (let i = 0; i < n; i++) addPuff({ t0: tb + dt + rr(-.05, .05), life: rr(1.4, 2), ring: i / n * 6.283 + rr(-.1, .1), rad0: rr(30, 70), rad1: rr(190, 290) + dt * 120, lift: rr(20, 110), x0, y0: YD + 10 * U, s0: rr(110, 160), s1: rr(200, 280), a0: rr(.6, .85) });
-// D: re-entry crown, column and mist
-for (let i = 0; i < 90; i++) { const a = Math.PI + rnd() * Math.PI, side = Math.cos(a); addPuff({ t0: tHit + rr(-.1, .35), life: rr(1.5, 2.6), x0: X2 + rr(-90, 90) * U, y0: YD + rr(-30, 40) * U, vx: side * rr(300, 900) * U, vy: -rr(120, 520) * U, grav: 420 * U, s0: rr(110, 200), s1: rr(220, 400), a0: rr(.75, 1) }); }
-for (let i = 0; i < 50; i++) addPuff({ t0: tHit + rr(.05, .75), life: rr(1.6, 2.4), x0: X2 + rr(-80, 80) * U, y0: YD + rr(-20, 30) * U, vx: rr(-60, 60) * U, vy: -rr(450, 800) * U, grav: 780 * U, s0: rr(110, 190), s1: rr(220, 360), a0: rr(.75, .95) });
-for (let i = 0; i < 20; i++) addPuff({ mist: 1, t0: tHit + rr(0, .9), life: rr(1.5, 2.2), x0: X2 + rr(-200, 200) * U, y0: YD - rr(0, 200) * U, vx: rr(-120, 120) * U, vy: -rr(100, 300) * U, grav: 60 * U, s0: 260, s1: 560, a0: rr(.35, .6) });
-function updatePuff(p, t) {
-  const age = t - p.t0, pr = age / p.life; if (age < 0 || pr > 1) return null;
-  let pos;
-  if (p.trail) {                                     // only cloud dragged up off the deck
-    if (p.ty < YD - 260 * U || p.ty > YD + 40 * U) return null; pos = to3(p.tx + p.vx * age, p.ty + p.vy * age, p.z); }
-  else if (p.ring !== undefined) { const r = lerp(p.rad0, p.rad1, 1 - (1 - pr) ** 2) * u3, c3 = to3(p.x0, p.y0, D); pos = [c3[0] + Math.cos(p.ring) * r, c3[1] + p.lift * pr * u3, c3[2] + Math.sin(p.ring) * r * .5]; }
-  else pos = to3(p.x0 + p.vx * age * (1 - .45 * pr), p.y0 + p.vy * age + .5 * p.grav * age * age, p.z);
-  const sz = lerp(p.s0, p.s1, 1 - (1 - clamp(pr * 1.3)) ** 2) * U * kz(-pos[2]), al = p.a0 * sm(0, .06, pr) * (1 - sm(.88, 1, pr));
-  const [sx2, sy2] = proj(pos, W / 2, H / 2), c = sample(sx2, clamp(sy2 + .1 * H, .62 * H, .97 * H));         // cloud material: the lit deck colour below it
-  return { pos, sz, al, ero: sm(.3, 1, pr) * .9, rot: p.rot + p.spin * age, col: [0, 1, 2].map(i => clamp(lerp(c[i] / 255 * 1.12, [1, .88, .78][i], .42))), v: p.v + (p.mist ? 10 : 0) };
-}
-function updatePuffs(t) {
-  const m = cam3.matrixWorldInverse, vis = [];
-  for (const p of puffs) { const r = updatePuff(p, t); if (r && r.al > .01) { r.vz = V3.set(...r.pos).applyMatrix4(m).z; vis.push(r); } }
-  vis.sort((a, b) => a.vz - b.vz);                   // far to near
-  vis.length = Math.min(vis.length, PMAX);
-  vis.forEach((r, i) => { iPos.set(r.pos, i * 3); iP.set([r.sz, r.al, r.ero, r.rot], i * 4); iQ.set([...r.col, r.v], i * 4); });
-  pgeo.instanceCount = vis.length; for (const n of ['iPos', 'iP', 'iQ']) pgeo.attributes[n].needsUpdate = true;
-}
-// drops: ballistic, sun-lit (sizes and speeds in 1080p px)
-const drops = [], DROPN = 4400;
-function addDrops(n, f) { for (let i = 0; i < n && drops.length < DROPN; i++) drops.push(f(i)); }
-addDrops(600, () => { const a = -Math.PI / 2 + rr(-1, 1), v = rr(500, 1500); return { t0: rr(0, .9), x: X1 + rr(-150, 150) * U, y: YD + rr(-20, 40) * U, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(1.0, 2.0), sz: rr(3, 11) }; });
-addDrops(1100, () => { const t0 = rr(0, 3.0), pa = path(t0), f = rr(-.5, .5); return { t0, x: pa.x + Math.cos(pa.heading) * f * LEN * .9, y: pa.y - Math.sin(pa.heading) * f * LEN * .9 + rr(-10, 30) * U, vx: rr(-120, 120), vy: rr(-60, 140), life: rr(1.0, 2.2), sz: rr(2.5, 8), shed: 1 }; });
-addDrops(600, () => { const t0 = rr(2.6, 6.4), pa = path(t0), f = rr(-.5, .5); return { t0, x: pa.x + Math.cos(pa.heading) * f * LEN * .9, y: pa.y - Math.sin(pa.heading) * f * LEN * .9 + rr(10, 50) * U, vx: rr(-25, 25), vy: rr(10, 90), life: rr(1.4, 2.6), sz: rr(2.5, 7), shed: 1 }; });
-addDrops(1000, () => { const a = -Math.PI / 2 + rr(-1.15, 1.15), v = rr(500, 1800); return { t0: tHit + rr(-.05, .45), x: X2 + rr(-110, 110) * U, y: YD + rr(-20, 30) * U, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(1.2, 2.4), sz: rr(3, 12) }; });
-addDrops(600, () => { const a = -Math.PI / 2 + rr(-1.3, 1.3), v = rr(200, 800); return { t0: tHit + rr(.3, 1.7), x: X2 + rr(-330, 330) * U, y: YD + rr(-10, 40) * U, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(1.0, 2.0), sz: rr(2.5, 8) }; });
-const pg = new THREE.BufferGeometry(), ppos = new Float32Array(DROPN * 3), pal = new Float32Array(DROPN), psz = new Float32Array(DROPN);
-pg.setAttribute('position', new THREE.BufferAttribute(ppos, 3)); pg.setAttribute('alpha', new THREE.BufferAttribute(pal, 1)); pg.setAttribute('size', new THREE.BufferAttribute(psz, 1));
-const pm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { u: { value: U } },          // alpha-blended so drops read over the bright sky too
-  vertexShader: 'attribute float alpha, size; varying float vA; uniform float u; void main(){ vA = alpha; gl_PointSize = size * u; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., .45, d) * vA; gl_FragColor = vec4(mix(vec3(1., .97, .9), vec3(.86, .62, .5), d * d), a); }' });
-const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; pts.renderOrder = 2; sc.add(pts);
-const lg = new THREE.BufferGeometry(), lpos = new Float32Array(DROPN * 6), lcol = new Float32Array(DROPN * 6);
-lg.setAttribute('position', new THREE.BufferAttribute(lpos, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lcol, 3));
-const lines = new THREE.LineSegments(lg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, vertexColors: true, vertexShader: 'varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, max(vC.r, max(vC.g, vC.b))); }' })); lines.frustumCulled = false; lines.renderOrder = 2; sc.add(lines);
-function updateDrops(t) {
-  for (let i = 0; i < DROPN; i++) {
-    const d = drops[i]; if (!d) { pal[i] = 0; lcol.fill(0, i * 6, i * 6 + 6); continue; }
-    const age = t - d.t0, pr = age / d.life; if (age < 0 || pr > 1) { pal[i] = 0; lcol.fill(0, i * 6, i * 6 + 6); continue; }
-    const x = d.x + d.vx * U * age * (1 - .3 * pr), y = d.y + (d.vy * age + .5 * 1700 * age * age) * U, p = to3(x, y, D - 4);
-    if (y > (d.shed ? YD - .36 * H : YD + 30 * U)) { pal[i] = 0; lcol.fill(0, i * 6, i * 6 + 6); continue; }          // sea drops fall back into the cloud
-    ppos[i * 3] = p[0]; ppos[i * 3 + 1] = p[1]; ppos[i * 3 + 2] = p[2]; pal[i] = (1 - sm(.55, 1, pr)) * (.55 + .45 * Math.min(1, age * 8)); psz[i] = d.sz;
-    const vx = d.vx * (1 - .3 * pr), vy = d.vy + 1700 * age, tl = Math.min(.045, .02 + .00003 * Math.hypot(vx, vy)), q2 = to3(x - vx * U * tl, y - vy * U * tl, D - 4), k2 = pal[i] * .3 * (Math.hypot(vx, vy) > 700 ? 1 : 0);
-    lpos.set(p, i * 6); lpos.set(q2, i * 6 + 3); lcol.set([k2, k2 * .82, k2 * .6, 0, 0, 0], i * 6);
-  }
-  lg.attributes.position.needsUpdate = lg.attributes.color.needsUpdate = true;
-  pg.attributes.position.needsUpdate = pg.attributes.alpha.needsUpdate = pg.attributes.size.needsUpdate = true;
-}
-// ---- whale pose
-function poseAt(t) {
-  const p = path(t), a = Math.abs(p.tau), hang = 1 - clamp(a * 1.4);
-  const kappa = -(.5 + .75 * hang * hang) + .08 * Math.sin(t * 2.1);
-  const roll = lerp(.2, -.35, sm(-1, 0, p.tau)) + (p.tau > 0 ? -.9 * sm(0, 1, p.tau) : 0), tau = -.5 * hang + .25 * Math.sin(t * .9);
-  const flap = (p.tau < -.2 ? .5 * Math.sin(t * 4.2) * (1 - sm(-1, -.2, p.tau)) : .18 * Math.sin(t * 1.6) * hang) - .35 * sm(.3, .95, p.tau);
-  const finOut = clamp(.15 + .55 * sm(-.9, -.1, p.tau) - .6 * sm(.3, .9, p.tau));
-  whale.pose({ kappa, roll, tau, lat: .06 * Math.sin(t * 1.4), flap, finL: finOut, finR: clamp(finOut * .85 + .1) });
-  const g = whale.root, pos = to3(p.x, p.y, D - 6 * Math.sin(Math.PI * clamp((t - 1) / 6)));
-  g.position.set(...pos); g.rotation.set(0, -.5 + .25 * (p.tau > 0 ? sm(0, 1, p.tau) : 0), p.heading, 'ZYX');
-  g.scale.setScalar(LEN * kz(D)); uni.objScale.value = g.scale.x; g.updateMatrixWorld(true);
-  return p;
-}
-function drawSun() {                                // disc wider than the body is thick, shorter than it is long
-  if (!SUNL) return; const [x, y] = SUNL, r = .14 * H, g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.12); g.addColorStop(0, 'rgba(255,250,232,1)'); g.addColorStop(.86, 'rgba(255,238,196,.98)'); g.addColorStop(1, 'rgba(255,214,150,0)');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const gl2 = ctx.createRadialGradient(x, y, r * .6, x, y, H * .55); gl2.addColorStop(0, 'rgba(255,190,110,.3)'); gl2.addColorStop(1, 'rgba(255,150,80,0)'); ctx.fillStyle = gl2; ctx.fillRect(0, 0, W, H); ctx.restore();
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.12, 0, 7); ctx.fill();
-}
-function pit(x0, t0, t1) {                          // the cloud deck parts: a dark hollow under each breach
-  const t = clamp((cur - t0) / (t1 - t0)); if (cur < t0 || cur > t1) return;
-  const c3 = to3(x0, YD + 20 * U), [x, yc] = proj(c3, x0, YD + 20 * U), k = dyn ? Math.min(8, D / Math.max(1e-3, cam3.position.distanceTo(V3.set(...c3)))) : 1;   // live: shrink with distance
-  const rx = (120 + 300 * Math.sqrt(t)) * U * k, al = .55 * sm(0, .1, t) * (1 - sm(.35, 1, t)), g = ctx.createRadialGradient(x, yc, 0, x, yc, rx);
-  g.addColorStop(0, `rgba(96,52,86,${al})`); g.addColorStop(1, 'rgba(96,52,86,0)');
-  ctx.save(); ctx.translate(0, yc); ctx.scale(1, .3); ctx.translate(0, -yc); ctx.fillStyle = g; ctx.fillRect(x - rx, yc - rx, rx * 2, rx * 2); ctx.restore();
-}
-let cur = 0;
-const piv0 = basis(cam).f.map((v, i) => cam.position[i] + v * dist), dyn = live || q.get('orbit') !== '0';   // the film's camera drifts around the whale (dyn); orbit=0 pins it to the home camera
-let view = cam;                                     // the engine camera: the film's home camera, or whatever the viewer has moved to
-function filmCam(t) {                               // home view at the pause (t = TM), swinging about the whale before and after, pushing in as it hangs
-  const u = (t - TM) / (t < TM ? TM : T - TM), k = 1 - Math.abs(u);
-  return orbit(piv0, dist * (1 - .16 * sm(.2, 1, k)), cam.yaw + .36 * u * (1 - .2 * Math.abs(u)), cam.pitch + .05 * Math.sin(u * 1.6), cam.fov);
-}
-const skyAvg = (r0, r1) => { const c = [0, 0, 0]; for (let y = r0; y < r1; y++) for (let x = 0; x < 96; x++) for (let k = 0; k < 3; k++) c[k] += lod[(y * 96 + x) * 4 + k] / 255 / (96 * (r1 - r0)); return c; };
-function frameAt(t, spp = 1, acc = false) {          // spp: sky samples averaged; acc: keep the previous frame's history (live page, TAA-like)
-  if (!live && dyn) view = filmCam(t);
-  cur = t; uni.deckY.value = YD; uni.deckW.value = dyn ? 1 : 0; uni.deckWY.value = -(YD - H / 2) * kz(D);
-  st.bearing = sunB; st.elevation = sunE; applyView(view);
-  for (let i = 0; i < spp; i++) sky.draw(st, view, 2 + t * .5, { quality: 1, accumulate: acc || i > 0, history: acc ? .88 : 1 });
-  ctx.drawImage(glc, 0, 0); drawSun();
-  lx.drawImage(glc, 0, 0, 96, 54); lod = lx.getImageData(0, 0, 96, 54).data;
-  uni.skyCol.value.set(...skyAvg(0, 8)); uni.bounceCol.value.set(...skyAvg(42, 54).map(x => x * 1.1));   // the whale sits in this frame's grade and follows the sun
-  pit(X1, .0, 2.4); pit(X2, tHit - .1, tHit + 2.6);
-  poseAt(t); updatePuffs(t); updateDrops(t);
-  R.render(sc, cam3);
-  ctx.drawImage(tc, 0, 0);
-  if (SUNL) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(SUNL[0], SUNL[1], 0, SUNL[0], SUNL[1], H * .42); g.addColorStop(0, 'rgba(255,196,120,.09)'); g.addColorStop(1, 'rgba(255,160,90,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
-}
-const SPP = +q.get('spp') || 1;
-window.drawAt = (t, fmt = 'jpeg', acc = false) => { frameAt(t, SPP, acc); return fmt === 'png' ? out.toDataURL('image/png').slice(22) : out.toDataURL('image/jpeg', .93).slice(23); };
-window.report = () => {                              // numeric gate: whole whale inside the frame at the pause, sun inside the body
-  applyView(dyn && !live ? filmCam(TM) : cam); const t = TM, p = poseAt(t); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const v = new THREE.Vector3();
-  for (const m of whale.meshes) { const a = m.geometry.attributes.position.array; for (let o = 0; o < a.length; o += 3) { v.set(a[o], a[o + 1], a[o + 2]).applyMatrix4(m.matrixWorld).project(cam3); const px = (v.x + 1) / 2 * W, py = (1 - v.y) / 2 * H; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); } }
-  return { apex: { t, bbox: [x0, y0, x1, y1].map(Math.round), marginPct: { l: x0 / W * 100, r: (W - x1) / W * 100, t: y0 / H * 100, b: (H - y1) / H * 100 }, sun: SUN.map(Math.round), sunInside: SUN[0] > x0 && SUN[0] < x1 && SUN[1] > y0 && SUN[1] < y1 }, tHit, tOut };
-};
-window.ready = true;
-if (live) {                                          // viewer: drag = orbit, wheel = zoom, right-drag or the sliders = sun, section = cutaway through the cloud
-  const o = { yaw: cam.yaw, pitch: cam.pitch, r: dist, px: piv0 }; let tl = 0, play = true, last = performance.now(), pass0 = st.pass;
-  const upd = () => { view = orbit(o.px, o.r, o.yaw, o.pitch, cam.fov); };
-  const ui = document.createElement('div'); ui.style.cssText = 'position:fixed;left:12px;bottom:12px;padding:10px 12px;background:#0009;color:#fff;font:12px system-ui;border-radius:8px;display:grid;grid-template-columns:auto 150px;gap:4px 10px;align-items:center;max-width:90vw';
-  const sl = (label, min, max, val, f, step = 1) => { const l = document.createElement('label'), i = document.createElement('input'); l.textContent = label; i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val; i.oninput = () => f(+i.value); ui.append(l, i); return i; };
-  const sB = sl('sun bearing', -180, 180, st.bearing, v => sunB = v), sE = sl('sun height', 2, 80, st.elevation, v => sunE = v);
-  sl('section', 0, 1, 0, v => { st.pass = v > 0 ? 2 : pass0; st.slice = v; }, .01);
-  const sT = sl('time', 0, T, 0, v => { tl = v; }, .01), b = document.createElement('button'), rs = document.createElement('button');
-  b.textContent = 'pause'; b.onclick = () => { play = !play; b.textContent = play ? 'pause' : 'play'; }; rs.textContent = 'reset view'; rs.onclick = () => { Object.assign(o, { yaw: cam.yaw, pitch: cam.pitch, r: dist, px: piv0 }); upd(); }; ui.append(b, rs); document.body.append(ui);
-  let drag = null; out.onpointerdown = e => { out.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, sun: e.button === 2 || e.shiftKey }; }; out.onpointerup = () => drag = null; out.oncontextmenu = e => e.preventDefault();
-  out.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-    if (drag.sun) { sunB = ((sunB + dx * .3 + 540) % 360) - 180; sunE = clamp(sunE - dy * .2, 2, 80); sB.value = sunB; sE.value = sunE; } else { o.yaw -= dx * .005; o.pitch = clamp(o.pitch + dy * .005, -1.5, 1.5); upd(); } };
-  out.onwheel = e => { e.preventDefault(); o.r = clamp(o.r * Math.exp(e.deltaY * .001), dist * .05, dist * 8); upd(); }; upd();
-  (function loop(now) { if (play) { tl = (tl + Math.max(0, now - last) / 1000) % T; sT.value = tl; } last = now; frameAt(tl, 1, true); requestAnimationFrame(loop); })(last);
-  window.live = { shot: v => { Object.assign(o, { yaw: cam.yaw + (v.yaw || 0), pitch: clamp(cam.pitch + (v.pitch || 0), -1.5, 1.5), r: dist * (v.zoom || 1), px: piv0 }); upd(); sunB = v.sunB ?? B_0; sunE = v.sunE ?? E_0; st.pass = v.slice ? 2 : pass0; st.slice = v.slice || 0; play = false; frameAt(v.t ?? 4.5, 4); return out.toDataURL('image/png').slice(22); } };
-}
-</script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Whale breach over a cloud sea</title>
+<meta name="description" content="A humpback breaches out of a sea of volumetric clouds at sunset. Drag to orbit, pinch to zoom, move the sun.">
+<style>
+  :root { --bg: #120d18; --panel: rgba(18, 13, 24, .72); --ink: #f4ece6; --muted: #c9b9b0; --accent: #ffb27a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: var(--muted); }
+  #ui { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); width: min(720px, calc(100vw - 24px));
+    display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; padding: 10px 14px; background: var(--panel); border-radius: 12px; backdrop-filter: blur(6px); }
+  #ui[hidden] { display: none; }
+  #ui label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #ui input[type=range] { width: 100%; accent-color: var(--accent); min-height: 28px; }
+  #ui .row { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  #ui .row input { flex: 1; }
+  #ui button { font: inherit; color: var(--ink); background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); border-radius: 8px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+  #ui button:focus-visible, #ui input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 0; }
+  @media (max-width: 520px), (pointer: coarse) { #ui button, #ui input[type=range] { min-height: 44px; } }   /* finger-sized targets on phones */
+  @media (max-width: 520px) { #ui { grid-template-columns: auto 1fr; padding: 8px 10px; gap: 6px 10px; } #hint { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="out" aria-label="A whale breaching out of a sea of clouds at sunset. Drag to orbit, pinch or scroll to zoom."></canvas>
+<p id="msg">Building the cloud sea…</p>
+<div id="ui" hidden>
+  <div class="row"><button id="play" type="button">Pause</button><input id="time" type="range" min="0" max="10" step="0.01" value="0" aria-label="Time"><button id="reset" type="button">Reset view</button></div>
+  <label for="sunE">Sun height</label><input id="sunE" type="range" min="2" max="60" step="0.5" value="7">
+  <label for="sunB">Sun direction</label><input id="sunB" type="range" min="-180" max="180" step="1" value="0">
+  <p id="hint">Drag to orbit · pinch or scroll to zoom · space plays or pauses. Clouds are raymarched live in your browser.</p>
+</div>
+<script type="importmap">{ "imports": { "three": "/three/three.module.js" } }</script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
