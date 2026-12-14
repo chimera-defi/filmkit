@@ -76,6 +76,6 @@
     K.line(g, 500, 200, 800, 200, 2, C.grey, ep * 0.4);
     K.txt(g, 'Impossible backward:', 650, 232, 22, C.ink, { a: ep });
     K.txt(g, 'k from Public Key = ?', 650, 263, 26, C.coral, { a: ep });
-    K.txt(g, 'Classical computers: no.', 650, 295, 20, C.grey, { a: ep });
+    K.txt(g, 'Classical computers: no.', 650, 295, 20, C.ink, { a: ep });
   };
 })();

@@ -8,7 +8,7 @@
     // Three plan cards
     const cards = [
       {
-        x: 160, y: 210, w: 260, h: 160,
+        x: 148, y: 210, w: 260, h: 160,
         col: C.violet, label: 'leanXMSS',
         lines: ['Hash-based signatures', 'Quantum-safe', '~23× larger than BLS', 'No native aggregation'],
       },
@@ -18,7 +18,7 @@
         lines: ['BLS → leanXMSS', 'Hard fork required', 'Izar fork (after Hegotá)', 'No fork date'],
       },
       {
-        x: 694, y: 210, w: 260, h: 160,
+        x: 706, y: 210, w: 260, h: 160,
         col: C.cobalt, label: 'PQ-Orbit',
         lines: ['6,144 finality validators', 'STARK proofs aggregate', 'Replaces BLS aggregation', 'Under development'],
       },
@@ -33,6 +33,6 @@
       });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
-    K.txt(g, 'Source: pq.ethereum.org · EIP-8530 · consensus-specs #5975', 427, 455, 14, C.grey, { a: fp * 0.7 });
+    K.txt(g, 'Source: pq.ethereum.org · EIP-8530 · consensus-specs #5975', 427, 400, 14, C.grey, { a: fp * 0.7 });
   };
 })();

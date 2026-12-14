@@ -11,7 +11,6 @@
     K.txt(g, '0x00', 210, 130, 42, C.coral, { a: lp, w: 900 });
     K.txt(g, '✗ Not eligible', 210, 180, 20, C.coral, { a: lp });
     K.txt(g, 'Cannot register PQ key (draft EIP-8530)', 210, 215, 17, C.ink, { a: lp });
-    K.txt(g, '(EIP-8530 draft)', 210, 240, 15, C.ink, { a: lp });
     K.txt(g, 'No withdrawal address set', 210, 268, 15, C.ink, { a: lp });
     K.txt(g, '→ BLSToExecutionChange first', 210, 300, 16, C.mustard, { a: lp });
     K.txt(g, '(free, no exit, no downtime)', 210, 322, 14, C.ink, { a: lp });
@@ -26,7 +25,6 @@
     K.txt(g, 'specs #5975: 0x01 also accepted', 644, 290, 15, C.ink, { a: ep });
     // Footer
     const fp = e3(cl((t - 1.5) / 0.4));
-    K.note(g, 427, 440, 760, 36, C.mustard, { a: fp, border: 4 });
-    K.txt(g, 'Source: EIP-8483, EIP-8530 (drafts) · consensus-specs #5975 (Dec 8 2026)', 427, 442, 15, C.dark, { a: fp, w: 740 });
+    K.txt(g, 'Source: EIP-8483, EIP-8530 (drafts) · consensus-specs #5975', 427, 400, 14, C.grey, { a: fp * 0.7 });
   };
 })();
