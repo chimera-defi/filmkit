@@ -91,14 +91,27 @@ async function reusable(p, file, i) {
     if (opt.report) console.log(JSON.stringify(await p.evaluate(() => window.report())));
     return close();
   }
-  const OUT = pos[0], N = Math.round(T * FPS), K = +(opt.workers || 2), dir = opt.dir || path.join(path.dirname(path.resolve(OUT)), 'frames_tmp');
+  const OUT = pos[0], N = Math.round(T * FPS), K = ('workers' in opt ? Number(opt.workers) : 2), dir = opt.dir || path.join(path.dirname(path.resolve(OUT)), 'frames_tmp');
+  if (!Number.isSafeInteger(K) || K < 1) throw new Error('--workers must be a positive integer');
   fs.mkdirSync(dir, { recursive: true });
   const per = Math.ceil(N / K), kids = [];
   for (let k = 0; k < K; k++) {
     const a = k * per, b = Math.min(N, a + per); if (a >= b) break;
-    kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env }); global.KIDS.push(c); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
+    const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env });
+    global.KIDS.push(c);
+    kids.push(new Promise((resolve, reject) => {
+      c.once('error', reject);
+      c.once('close', (code, signal) => {
+        if (code === 0 && signal === null) resolve();
+        else reject(new Error(`worker ${k} failed (${signal ?? 'exit ' + code})`));
+      });
+    }));
   }
-  await Promise.all(kids);
+  try { await Promise.all(kids); }
+  catch (err) { global.KIDS.forEach(c => c.kill()); throw err; }
   cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-frames:v', String(N), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
+  const count = cp.execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames',
+    '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', OUT], { encoding: 'utf8' }).trim();
+  if (count !== String(N)) throw new Error(`expected ${N} frames in ${OUT}, got ${count || 'no video stream'}`);
   console.log('wrote', OUT, '(frames kept in', dir + ')');
 })().catch(e => { console.error(e); process.exit(1); });

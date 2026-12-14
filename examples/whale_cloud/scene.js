@@ -156,7 +156,8 @@ function frame(t, { reset = false, passes = 1, live = false, moving = false } = 
   wScene.overrideMaterial = depthOnly; R.render(wScene, cam); wScene.overrideMaterial = null; R.render(dScene, cam);   // whale depth first, so drops behind the body stay hidden
 }
 
-const report = () => {                                // numeric gate: project the last rendered pose and sun with its camera
+const report = () => {                                // Live measures the home apex. Film measures the last rendered frame.
+  if (!film) { place(HOME); poseAt(TM); }
   const v = new THREE.Vector3(), b = [1e9, 1e9, -1e9, -1e9];
   for (const m of whale.meshes) { const a = m.geometry.attributes.position.array; for (let o = 0; o < a.length; o += 3) { v.set(a[o], a[o + 1], a[o + 2]).applyMatrix4(m.matrixWorld).project(cam); b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.max(b[2], v.x); b[3] = Math.max(b[3], v.y); } }
   const s = v.copy(SUN).add(cam.position).project(cam);
