@@ -3,7 +3,7 @@ window.SCENES = window.SCENES || {};
 window.SCENES.e17 = (g, t, K) => {
   const { ink, mustard, sky, green } = K.C;
   const reveal = start => FK.prog(t, start, start + .4, 'out3');
-  K.txt(g, '12n+90', 695, 235, 82, ink, { al: 'left' });
+  K.txt(g, '12n+90', 665, 240, 104, ink, { al: 'left' });
   K.txt(g, '2', 594, 350, 144, green, { al: 'left', a: reveal(.7) });
   K.txt(g, '2', 455, 511, 206, sky, { al: 'left', a: reveal(1.45) });
   K.txt(g, '2', 278, 720, 282, mustard, { al: 'left', a: reveal(2.2) });

@@ -4,7 +4,7 @@
 (() => {
   const FK = window.FK;
   FK.endcard = (g, T, o = {}) => {
-    const W = FK.W, H = FK.H, D = FK.TL.duration, n = Math.min(o.seconds ?? 4, D * 0.4), a = FK.clamp((T - (D - n)) / 0.5); if (a <= 0) return;
+    const W = FK.W, H = FK.H, D = FK.TL.duration, n = Math.min(o.seconds ?? 4, D * 0.4), a = FK.clamp((T - (D - n)) / 0.25); if (a <= 0) return;
     const portrait = H > W, x = (portrait ? 56 : 84) * 1.4, maxW = W - x - (portrait ? 56 : 84), y0 = H * (portrait ? 0.34 : 0.26);
     const font = (px, bold) => { g.font = `${bold ? 900 : 700} ${px}px Inter, sans-serif`; };
     const wide = (s, px, bold) => { font(px, bold); return g.measureText(s).width; };
