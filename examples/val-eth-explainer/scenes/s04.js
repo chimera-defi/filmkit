@@ -36,14 +36,14 @@
       const delay = ob(cl((t - 0.25 - i * 0.15) / 0.5));
       K.note(g, c.x, 265, 250, 240, c.col, { a: delay, border: 6, sc: 0.9 + 0.1 * delay });
       K.txt(g, c.label, c.x, 185, 44, C.ink, { a: delay, w: 900 });
-      K.txt(g, c.sub, c.x, 228, 17, C.ink, { a: delay, w: 220 });
+      K.txt(g, c.sub, c.x, 228, 17, C.ink, { a: delay, w: 400 });
       K.line(g, c.x - 100, 243, c.x + 100, 243, 2, c.col, delay * 0.5);
-      K.txt(g, c.note, c.x, 266, 18, C.ink, { a: delay });
-      K.txt(g, c.note2, c.x, 290, 18, C.ink, { a: delay });
+      K.txt(g, c.note, c.x, 266, 15, C.ink, { a: delay });
+      K.txt(g, c.note2, c.x, 290, 15, C.ink, { a: delay });
       K.tag(g, c.status, c.x, 352, 160, 36, c.scol, 18, { a: delay, border: 4 });
     });
     // Source line
     const sp = e3(cl((t - 1.3) / 0.4));
-    K.txt(g, 'Source: ethereum.org/withdrawal-credentials', 427, 450, 18, C.grey, { a: sp * 0.7 });
+    K.txt(g, 'Source: ethereum.org/withdrawal-credentials', 427, 400, 14, C.grey, { a: sp * 0.7 });
   };
 })();
