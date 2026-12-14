@@ -13,14 +13,14 @@
     K.note(g, 115, 215, 190, 110, C.cobalt, { a: p0, border: 6 });
     K.txt(g, '0x01', 115, 203, 40, C.ink, { a: p0, w: 900 });
     K.txt(g, 'Rewards sweep >32 ETH', 115, 243, 15, C.ink, { a: p0 });
-    K.txt(g, 'Max effective: 32 ETH', 115, 263, 15, C.grey, { a: p0 });
+    K.txt(g, 'Max effective: 32 ETH', 115, 263, 15, C.ink, { a: p0 });
     // Arrow
     K.arrow(g, 215, 215, 300, 215, 4, C.mustard, p1, 1);
     // Consolidation box
     K.note(g, 400, 215, 170, 70, C.mustard, { a: p1, border: 5 });
     K.txt(g, 'Consolidation', 400, 203, 16, C.dark, { a: p1, w: 700 });
     K.txt(g, 'Request (EIP-7251)', 400, 223, 14, C.dark, { a: p1 });
-    K.txt(g, '(pause: multi-val merge only)', 400, 243, 12, C.dark, { a: p1, w: 400 });
+    K.txt(g, '(source val stops attesting: merge)', 400, 243, 12, C.dark, { a: p1, w: 400 });
     // Arrow
     K.arrow(g, 490, 215, 575, 215, 4, C.mustard, p2, 2);
     // 0x02 card

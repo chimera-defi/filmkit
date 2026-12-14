@@ -7,7 +7,7 @@
     K.txt(g, 'Sources', 427, 36, 24, C.grey, { a: e3(cl(t / 0.35)), w: 900 });
     const people = [
       { handle: '@drakefjustin',    name: 'Justin Drake',      role: 'EF researcher — Dec 3 claim (reported by outlets)', col: C.orange },
-      { handle: '@VitalikButerin',  name: 'Vitalik Buterin',   role: 'Dec 6 · "not comfortably safe" (EF roadmap)',       col: C.mustard },
+      { handle: '@VitalikButerin',  name: 'Vitalik Buterin',   role: 'Dec 6 · "not comfortably safe" (his own post)',     col: C.mustard },
       { handle: 'EF Dec 6',         name: 'Ethereum Foundation', role: 'Post-quantum roadmap update — Dec 6',             col: C.cobalt },
       { handle: 'specs PR #5975',   name: 'consensus-specs',   role: 'Dec 8 — 0x01 also accepted (Hegotá scope)',        col: C.green },
       { handle: '@preston_vanloon', name: 'Preston Van Loon',  role: 'Prysm lead — Dec 12',                              col: C.cobalt },
@@ -19,10 +19,10 @@
     people.forEach((p, i) => {
       const pp = e3(cl((t - 0.2 - i * 0.18) / 0.4));
       const y = 78 + i * 42;
-      K.note(g, 427, y, 760, 38, p.col, { a: pp * 0.3, border: 3 });
+      K.note(g, 427, y, 760, 38, p.col, { a: pp * 0.45, border: 3 });
       K.txt(g, p.handle, 60, y, 17, p.col, { a: pp, w: 900, al: 'left' });
       K.txt(g, p.name, 270, y - 8, 16, C.ink, { a: pp, al: 'left' });
-      K.txt(g, p.role, 270, y + 10, 13, C.ink, { a: pp, al: 'left' });
+      K.txt(g, p.role, 270, y + 10, 14, C.ink, { a: pp, al: 'left' });
     });
     const fp = e3(cl((t - 1.7) / 0.35));
     K.txt(g, 'pq.ethereum.org · EIP-8483 · EIP-8530 · consensus-specs #5975', 427, 406, 13, C.grey, { a: fp * 0.7 });
