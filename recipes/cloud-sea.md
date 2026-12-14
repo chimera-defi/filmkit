@@ -11,7 +11,7 @@ node examples/whale_cloud/render.js --serve                          # prints a 
 
 Files:
 - `clouds.js` holds the volume.
-- `whale.js` is the procedural humpback (unchanged from the Cloud Lab era).
+- `whale.js` is the procedural humpback (bioluminescence, deck wetness, and spine/fin pose).
 - `scene.js` is one world-space scene: camera, sun, timeline, splash, drops, the live loop and the film hooks (`?film=1`, `window.drawAt`, `window.report`).
 - `index.html` is the page.
 
@@ -30,6 +30,9 @@ Traps (each one cost a render):
 - Don't open a reference engine's source when the job is to build your own (clean room). Reference screenshots are enough.
 
 Live page: one-finger orbit, two-finger pinch, wheel zoom (pointer events, `touch-action: none`). Sun height and direction sliders, play/pause, time scrub, reset. DPR capped at 1.5, and the cloud pass scale steps through [.3 … 1]. The page starts paused when the user prefers reduced motion, and stops when hidden. Without WebGL2 it shows a one-line message.
+- **Bank & slice:** a finite cumulus bank/arch above the deck uses coarse-shell skipping, and the `Cut` slider (`0..1`) slices through the cloud volume.
+- **Daylight cycle:** `Cycle` advances time of day across dawn, day, sunset, and night (48 s to night, 16 s back to dawn) with stars, aurora, and bioluminescence.
+- **Sun & flight controls:** `Sun` mode drags azimuth/elevation on the canvas (releasing on a second pointer for pinch-zoom), alongside `Fly` rail mode, `Cloud cover`, and `Wind`.
 
 Kept from the Cloud Lab era: per-fragment skin bump, ventral pleats, fins rooted inside the body, a hot sun-side rim, and the numeric pause gate (`window.report()`: the apex bounding box and whether the sun lies inside the body).
 
