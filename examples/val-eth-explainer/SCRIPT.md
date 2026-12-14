@@ -176,6 +176,6 @@
 
 ## Film output
 - File: `examples/val-eth-explainer/out/val-eth-explainer-480p.mp4`
-- Worktree: `/home/agents/.claude/worktrees/val-iris-1213`
+- Worktree: `examples/val-eth-explainer`
 - Format: H.264, 854×480, 30 fps, 75 s, no audio
 - Check: duration ✅, video ✅, frame0 ✅ (mean=34.5), no flash ✅, no stills ✅
