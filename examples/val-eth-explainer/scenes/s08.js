@@ -25,9 +25,9 @@
     K.txt(g, 'VS', 427, 190, 24, C.grey, { a: e3(cl((t - 0.5) / 0.4)), w: 900 });
     // Fix: consolidation
     const fp = e3(cl((t - 1.3) / 0.45));
-    K.note(g, 427, 360, 760, 70, C.green, { a: fp, border: 5 });
-    K.txt(g, 'Fix: consolidation. 64 validators at 32 ETH → 1 at 2048 ETH.', 427, 350, 18, C.dark, { a: fp, w: 740 });
-    K.txt(g, '63 signatures gone per consolidation. Fewer validators = PQ feasible for everyone.', 427, 374, 15, C.dark, { a: fp, w: 740 });
+    K.note(g, 427, 352, 760, 60, C.green, { a: fp, border: 5 });
+    K.txt(g, 'Fix: consolidation. 64 validators at 32 ETH → 1 at 2048 ETH.', 427, 342, 18, C.dark, { a: fp, w: 740 });
+    K.txt(g, '63 signatures gone per consolidation. Fewer validators = PQ feasible for everyone.', 427, 366, 15, C.dark, { a: fp, w: 740 });
     K.txt(g, 'Source: @jchaskin22 Dec 12 2026 · pq.ethereum.org', 427, 405, 13, C.ink, { a: fp * 0.85 });
   };
 })();
