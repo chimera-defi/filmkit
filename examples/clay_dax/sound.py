@@ -16,14 +16,15 @@ def noise(d, lo, hi):
 midi = lambda m: 440 * 2 ** ((m - 69) / 12)
 # jaunty music (C major, 128 bpm) until the hit, dream pad, resolve
 beat = 60 / 128
+MUS = 0.5   # music sits ~6 dB under the effects so the hit stands ~10 dB over it
 def jaunty(t0, t1, root=48):
     t = t0; i = 0; prog = [0, 5, 7, 5]
     while t < t1 - 1e-6:
         bar = (i // 4) % 4; r = root + prog[bar]; b = i % 4
-        add(t, tone(midi(r if b % 2 == 0 else r + 7), beat * 0.9, 'sq', 0.16))
+        add(t, tone(midi(r if b % 2 == 0 else r + 7), beat * 0.9, 'sq', 0.16 * MUS))
         for k, n in enumerate([0, 4, 7, 12, 7, 4][(i * 2) % 6:(i * 2) % 6 + 2] or [0, 4]):
-            add(t + k * beat / 2, tone(midi(r + 24 + n), beat * 0.45, 'tri', 0.12, 0.003))
-        if b in (1, 3): add(t, noise(0.06, 3000, 9000) * np.exp(-tt(0.06) * 60), 0.10)
+            add(t + k * beat / 2, tone(midi(r + 24 + n), beat * 0.45, 'tri', 0.12 * MUS, 0.003))
+        if b in (1, 3): add(t, noise(0.06, 3000, 9000) * np.exp(-tt(0.06) * 60), 0.10 * MUS)
         t += beat; i += 1
 jaunty(0, 11.66); 
 # 0.25 s of silence after hit, brief ring

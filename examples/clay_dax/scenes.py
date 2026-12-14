@@ -105,9 +105,15 @@ def dinner(c, t, closing=False):
     if hole and not closing:
         k = t - 12.3
         x, y = hl(0, -78); c.blob(x, y, 108, 56, (0.25, 0.08, 0.15), rot=hr, uid=50)
-        g = 70 + 46 * np.sin(k * 6) * np.exp(-k * 2) + 70 * k + (max(0, k - 0.7) ** 2) * 900
-        x, y = hl(0, -100 - 40 * k); c.blob(x, y, g * 1.1, g, PINK, uid=51)
-        for i in range(3): c.blob(x - 40 + i * 40, y + (i - 1) * 8, g * 0.34, g * 0.3, (1.0, 0.65, 0.78), uid=52 + i)
+        swell = sm((t - 13.0) / 0.4) * 250
+        g = 70 + 10 * np.sin(k * 9) * np.exp(-k) + 22 * min(k, 0.7) + swell
+        x, y = hl(0, -135 - 30 * min(k, 0.7) + swell * 0.3); c.blob(x, y, g * 1.15, g, PINK, uid=51)
+        for i in range(3): c.blob(x - 40 + i * 40, y + (i - 1) * 8 - 10, g * 0.34, g * 0.3, (1.0, 0.65, 0.78), uid=52 + i)
+        for i in range(9):   # gloop flung out of the pot, falling in an arc
+            tk = k - 0.05 - i * 0.07
+            if tk <= 0 or t > 13.25: continue
+            sgn = -1 if i % 2 else 1; vx, vy = sgn * (150 + 55 * (i % 4)), -520 - 40 * (i % 3)
+            bx0, by0 = hl(0, -105); c.blob(bx0 + vx * tk, by0 + vy * tk + 1000 * tk * tk, 26 + 5 * (i % 3), 22 + 4 * (i % 3), PINK if i % 2 else (1.0, 0.65, 0.78), uid=70 + i, boil=0.03)
         for i, dx in enumerate((-90, 85)):   # drips down the head
             x2, y2 = hl(dx * 1.1, -40 + 130 * min(1, k * 1.2) * (1 + 0.2 * i)); c.blob(x2, y2, 20, 26 + 34 * k, PINK, uid=56 + i)
         lk = k * 1.0
