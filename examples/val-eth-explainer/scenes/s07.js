@@ -21,16 +21,15 @@
     });
     // Drake's caveats
     const dp = e3(cl((t - 1.3) / 0.45));
-    K.note(g, 427, 358, 760, 52, C.violet, { a: dp, border: 5 });
-    K.txt(g, '"Do not panic. Do not rush." — Drake', 427, 347, 18, C.ink, { a: dp, w: 740 });
-    K.txt(g, 'Figures are "speculative best guesses." Window: "months at most."', 427, 367, 15, C.grey, { a: dp, w: 740 });
+    K.note(g, 427, 342, 760, 42, C.violet, { a: dp, border: 5 });
+    K.txt(g, '"Do not panic. Do not rush." — Drake', 427, 332, 17, C.ink, { a: dp, w: 740 });
+    K.txt(g, 'Figures are "speculative best guesses." Window: "months at most."', 427, 350, 14, C.grey, { a: dp, w: 740 });
     // Verdict + Guillemet counter
     const np = e3(cl((t - 1.8) / 0.35));
-    K.note(g, 427, 428, 760, 76, C.cobalt, { a: np * 0.2, border: 4 });
-    K.txt(g, 'VERDICT (Dec 2026):', 427, 404, 13, C.cobalt, { a: np, w: 740 });
-    K.txt(g, 'No public break of BLS12-381 known, Dec 2026.', 427, 420, 13, C.ink, { a: np, w: 740 });
-    K.txt(g, 'Drake Dec 3 primary post not read; account from secondary outlets.', 427, 434, 13, C.grey, { a: np, w: 740 });
-    K.txt(g, 'Guillemet: CurveSmash 169/0, 2^108 RAM. "don\'t panic, don\'t trust, verify."', 427, 450, 13, C.grey, { a: np, w: 740 });
-    K.txt(g, 'Source: @drakefjustin Dec 3 · EF Dec 6 · @VitalikButerin Dec 6 · @P3b7_ Dec 6', 427, 468, 12, C.grey, { a: np * 0.6 });
+    K.note(g, 427, 382, 760, 42, C.cobalt, { a: np * 0.2, border: 4 });
+    K.txt(g, 'VERDICT (Dec 2026):', 427, 366, 13, C.cobalt, { a: np, w: 740 });
+    K.txt(g, 'No public break of BLS12-381 known, Dec 2026.', 427, 379, 13, C.ink, { a: np, w: 740 });
+    K.txt(g, 'Guillemet: CurveSmash 169/0, 2^108 RAM. "don\'t panic, don\'t trust, verify."', 427, 392, 13, C.grey, { a: np, w: 740 });
+    K.txt(g, 'Source: @drakefjustin Dec 3 · EF Dec 6 · @VitalikButerin Dec 6 · @P3b7_ Dec 6', 427, 404, 12, C.grey, { a: np * 0.6 });
   };
 })();

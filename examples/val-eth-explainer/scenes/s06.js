@@ -34,8 +34,6 @@
     K.txt(g, 'EIP-8483 (draft): 0x01 or 0x02 can register PQ keys.', 427, 334, 19, C.dark, { a: p3, w: 700 });
     K.txt(g, '0x00 cannot. specs #5975 confirms 0x01 also accepted.', 427, 358, 19, C.dark, { a: p3, w: 700 });
     // Notes
-    K.txt(g, 'No exit needed. 0x02 is not quantum-safe by itself —', 427, 410, 18, C.grey, { a: p3 });
-    K.txt(g, '0x01 also qualifies (specs #5975). Not a PQ requirement.', 427, 432, 18, C.mustard, { a: p3 });
-    K.txt(g, 'Source: EIP-7251, EIP-8483 (drafts) · eips.ethereum.org', 427, 458, 15, C.grey, { a: p3 * 0.7 });
+    K.txt(g, 'Source: EIP-7251, EIP-8483 (drafts) · specs #5975', 427, 400, 14, C.grey, { a: p3 * 0.7 });
   };
 })();
