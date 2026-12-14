@@ -181,7 +181,7 @@
 | No PQ migration fork date | ✅ | EIP-8530 says "hard fork, no date" | — |
 
 **Verified (primary source, operator's Chrome Dec 13):**
-- @drakefjustin Dec 3 post: "Do not panic. Do not rush." AI-found improved classical attack on EC DL. Under $10M: no action needed. 8–12 weeks = Drake's personal advocacy. Speculative figures. Full summary: /home/agents/.sessions/launcher-ledger/drake_post_1203.md
+- @drakefjustin Dec 3 post: "Do not panic. Do not rush." AI-found improved classical attack on EC DL. Under $10M: no action needed. 8–12 weeks = Drake's personal advocacy. Speculative figures.
 
 **Posts read at primary source (Dec 13 2026):**
 - @drakefjustin Dec 3 (full) ✅
