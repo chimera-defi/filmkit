@@ -2,9 +2,10 @@
 Usage: python -m filmkit.review.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]
 Timestamped strips of one window: strip.sh; camera-move check: camcheck.py (see README.md)."""
 import sys, subprocess, pathlib, tempfile
+from .same import probe
 
 def _frames(video, n, w, d):
-    dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video]))
+    dur = probe(video)[2]
     out = pathlib.Path(d) / (pathlib.Path(video).stem + ".jpg")
     # n frames evenly spread over the whole video, tiled into one row
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf",

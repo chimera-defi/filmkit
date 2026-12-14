@@ -9,6 +9,7 @@ background measures those."""
 import sys, json, argparse, subprocess, io
 import numpy as np
 from .pops import probe
+from . import same
 
 # Abs shot-to-shot deltas; calibrated on a shipped 44 s hand-built film (0/11 same-lighting cuts flagged; a planned day->dusk
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
@@ -102,8 +103,7 @@ def main(argv=None):
         with open(a.timeline) as fh: tl = json.load(fh)
         segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
     elif a.every:
-        dur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
-            "csv=p=0", a.video]))
+        dur = same.probe(a.video)[2]
         segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
     else: p.error("need --timeline or --every")
     st = [(i, seg_stats(a.video, s, e, **dict(zip(("lo_margin", "hi_margin"), shot_margins(tl, sh)))) if sh is not None else seg_stats(a.video, s, e))
