@@ -69,9 +69,9 @@ class CanvasRender(unittest.TestCase):
         self.render_small("odd.mp4", "--to", "0", scale="0.101")
         with Image.open(self.tmp / "odd.jpg") as still:
             self.assertEqual(still.size, (130, 72))
-        size = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height",
-                                        "-of", "csv=p=0", str(self.tmp / "odd.mp4")])
-        self.assertEqual(size.strip(), b"130,72")
+        size = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                        "stream=width,height", "-of", "csv=p=0", str(self.tmp / "odd.mp4")])
+        self.assertEqual(size.strip().rstrip(b","), b"130,72")  # some ffprobe builds add a trailing comma
 
     def test_still_rounds_to_nearest_frame(self):
         self.assertEqual(self.render_small("fraction.jpg", "--t", "2.51"),
