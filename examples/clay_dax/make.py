@@ -1,6 +1,7 @@
 """Render the clay film. usage: make.py --scale 0.5 --out draft.mp4 [--sheet sheet.jpg --times 0,3,...]. nice it; one render at a time."""
-import argparse, re, subprocess, sys, os, numpy as np
+import argparse, subprocess, sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from check_audio import integrated_lufs
 from clay import Canvas, deepdream
 import scenes as S
 FPS, DUR, END = 15, 34.0, 30.0
@@ -35,9 +36,7 @@ def frame(t, s, f):
 def measured_gain(wav):
     """Target -16 LUFS with static gain and a -1.5 dBFS sample-peak limiter."""
     fmt = 'aformat=sample_rates=48000:channel_layouts=stereo:sample_fmts=dbl'
-    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', f'{fmt},ebur128',
-                        '-f', 'null', '-'], capture_output=True, check=True).stderr.decode()
-    i = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1])
+    i = integrated_lufs(wav, f'{fmt},ebur128')
     return f'{fmt},volume={-16 - i:.2f}dB:precision=double,alimiter=limit=0.84:level=0'
 
 def audio_args(wav):
