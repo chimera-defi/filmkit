@@ -41,7 +41,7 @@ def caption(c, txt, sub, t0, t, badge=None, y=1110):
 def dinner(c, t, closing=False):
     f = c.f
     c.fill((0.10, 0.26, 0.34), (0.22, 0.42, 0.42))
-    zk = 0.0 if closing else sm((t - 11.75) / 0.25) * (1 - sm((t - 13.1) / 0.3))
+    zk = 0.0 if closing else sm((t - 11.75) / 0.25)
     # wall dots (clay pellets)
     r = np.random.default_rng(3)
     for i in range(22):
