@@ -15,12 +15,12 @@
       {
         n: '2', label: 'If 0x00 → BLSToExecutionChange',
         detail: 'Free. No exit. Use Ethereum Staking Launchpad.',
-        detail2: 'EIP-8365 for Hegóta (ACD Dec 10), no fork date.',
+        detail2: 'EIP-8483 (Hegóta): enables PQ key registration for 0x01/0x02.',
         col: C.mustard,
       },
       {
         n: '3', label: 'If 0x01 → plan 0x02 (optional)',
-        detail: 'Wait for Dec 17/22 core-dev calls, Hegóta scope.',
+        detail: 'No rush. 0x01 also qualifies for PQ key registration.',
         detail2: 'EIP-8483 for Hegóta (no fork date).',
         col: C.green,
       },

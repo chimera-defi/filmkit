@@ -15,7 +15,7 @@
       {
         x: 427, y: 210, w: 260, h: 160,
         col: C.mustard, label: 'EIP-8530 (draft)',
-        lines: ['BLS → leanXMSS', 'Hard fork required', 'Izar fork (after Hegóta)', 'No fork date'],
+        lines: ['BLS → leanXMSS', 'Izar fork (after Hegóta)', 'No fork date'],
       },
       {
         x: 706, y: 210, w: 260, h: 160,

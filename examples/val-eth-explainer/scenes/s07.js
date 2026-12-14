@@ -8,9 +8,9 @@
     K.txt(g, 'Outlets report: AI-found classical attack on elliptic curve discrete log', 427, 76, 18, C.ink, { a: e3(cl((t - 0.1) / 0.4)), w: 820 });
     // Three-curve threat table
     const rows = [
-      { curve: 'BN254', threat: 'EF Dec 6: insecure. NOT validators.', col: C.coral, tcol: C.coral },
-      { curve: 'BLS12-381', threat: 'Vitalik Dec 6: "not comfortably safe"', col: C.mustard, tcol: C.mustard },
-      { curve: 'secp256k1', threat: 'EF Dec 6: no action needed.', col: C.green, tcol: C.green },
+      { curve: 'BN254', threat: 'EF Dec 6: insecure. NOT validators.', col: C.coral, tcol: C.dark },
+      { curve: 'BLS12-381', threat: 'Vitalik Dec 6: "not comfortably safe"', col: C.mustard, tcol: C.dark },
+      { curve: 'secp256k1', threat: 'EF Dec 6: no action needed.', col: C.green, tcol: C.dark },
     ];
     rows.forEach((r, i) => {
       const rp = e3(cl((t - 0.5 - i * 0.25) / 0.4));
@@ -23,13 +23,13 @@
     const dp = e3(cl((t - 1.3) / 0.45));
     K.note(g, 427, 308, 760, 42, C.violet, { a: dp, border: 5 });
     K.txt(g, '"Do not panic. Do not rush." — Drake', 427, 306, 17, C.ink, { a: dp, w: 740 });
-    K.txt(g, 'Figures are "speculative best guesses." Rotation: "within weeks."', 427, 320, 14, C.ink, { a: dp, w: 740 });
+    K.txt(g, 'Figures are "speculative best guesses." Rotation: "within weeks, e.g. 8–12 weeks."', 427, 320, 14, C.ink, { a: dp, w: 740 });
     // Verdict + Guillemet counter — center y=365, h=60, spans y=335-395
     const np = e3(cl((t - 1.8) / 0.35));
     K.note(g, 427, 365, 760, 56, C.cobalt, { a: np * 0.65, border: 4 });
-    K.txt(g, 'VERDICT (Dec 2026):', 427, 350, 14, C.ink, { a: np, w: 740 });
-    K.txt(g, 'No public break of BLS12-381 known, Dec 2026.', 427, 364, 14, C.ink, { a: np, w: 740 });
-    K.txt(g, 'Guillemet: CurveSmash 169/0, 2^108 RAM. "don\'t panic, don\'t trust, verify."', 427, 379, 13, C.ink, { a: np, w: 740 });
+    K.txt(g, 'VERDICT (Dec 2026): No public break of BLS12-381 known.', 427, 350, 13, C.ink, { a: np, w: 740 });
+    K.txt(g, 'Drake (reported): secp256k1 ~85 bits. Guillemet: BLS12-381 ~78 bits. Different curves.', 427, 364, 12, C.ink, { a: np, w: 740 });
+    K.txt(g, 'CurveSmash 169/0 (Guillemet\'s reading). "Don\'t panic, don\'t trust, verify."', 427, 380, 12, C.ink, { a: np, w: 740 });
     K.txt(g, 'Source: @drakefjustin Dec 3 · EF Dec 6 · @VitalikButerin Dec 6 · @P3b7_ Dec 6', 427, 406, 12, C.ink, { a: np * 0.85 });
   };
 })();

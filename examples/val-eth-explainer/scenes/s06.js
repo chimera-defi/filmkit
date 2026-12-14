@@ -17,10 +17,10 @@
     // Arrow
     K.arrow(g, 215, 215, 300, 215, 4, C.mustard, p1, 1);
     // Consolidation box
-    K.note(g, 400, 215, 170, 70, C.mustard, { a: p1, border: 5 });
-    K.txt(g, 'Consolidation', 400, 203, 16, C.dark, { a: p1, w: 700 });
-    K.txt(g, 'Request (EIP-7251)', 400, 223, 14, C.dark, { a: p1 });
-    K.txt(g, '(source val stops attesting: merge)', 400, 243, 12, C.dark, { a: p1, w: 400 });
+    K.note(g, 400, 215, 200, 70, C.mustard, { a: p1, border: 5 });
+    K.txt(g, 'Consolidation', 400, 203, 16, C.dark, { a: p1, w: 190 });
+    K.txt(g, 'Request (EIP-7251)', 400, 223, 14, C.dark, { a: p1, w: 190 });
+    K.txt(g, '(multi-val: source exits)', 400, 243, 11, C.dark, { a: p1, w: 185 });
     // Arrow
     K.arrow(g, 490, 215, 575, 215, 4, C.mustard, p2, 2);
     // 0x02 card

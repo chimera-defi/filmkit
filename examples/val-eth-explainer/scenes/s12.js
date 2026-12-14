@@ -20,7 +20,7 @@
       const pp = e3(cl((t - 0.2 - i * 0.18) / 0.4));
       const y = 78 + i * 42;
       K.note(g, 427, y, 760, 38, p.col, { a: pp * 0.45, border: 3 });
-      K.txt(g, p.handle, 60, y, 17, p.col, { a: pp, w: 900, al: 'left' });
+      K.txt(g, p.handle, 60, y, 17, C.ink, { a: pp, w: 900, al: 'left' });
       K.txt(g, p.name, 270, y - 8, 16, C.ink, { a: pp, al: 'left' });
       K.txt(g, p.role, 270, y + 10, 14, C.ink, { a: pp, al: 'left' });
     });
