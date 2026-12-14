@@ -16,13 +16,13 @@ SHOTS = [
     ('s03', 7,  "Three curves. Three jobs.|BN254 ≠ BLS12-381 ≠ secp256k1", G),
     ('s04', 7,  "0x00 / 0x01 / 0x02 are|WITHDRAWAL PREFIXES — not keys, not curves", M),
     ('s05', 7,  "0x00 → 0x01: one message,|no exit required", B),
-    ('s06', 7,  "0x01 → 0x02: compounding rewards|AND prerequisite for PQ keys (EIP-8483)", G),
-    ('s07', 7,  "Drake Dec 3: AI-found classical attack.|BN254 worst. BLS12-381 exposed. No CRQC yet.", V),
-    ('s08', 7,  "With PQ: ~700k validators × 3 KB =|impossible blocks. Fewer validators = network health.", C),
+    ('s06', 7,  "0x02 enables compounding and meets draft EIP-8483.", G),
+    ('s07', 7,  "Drake’s claim concerns a classical attack.", V),
+    ('s08', 7,  "~22k attestations × ~2.2 KB ≈ 49 MB per slot.", C),
     ('s09', 7,  "ETH PQ plan: leanXMSS + EIP-8530.|PQ-Orbit: 6,144 finality validators (draft).", O),
-    ('s10', 7,  "Not 0x00 is the firm PQ rule.|0x01 or 0x02 → register PQ key (EIP-8483 / #5975).", M),
-    ('s11', 7,  "No emergency. No fork date.|Check, migrate, done.", G),
-    ('s12', 7,  "Primary sources.|Drake · Preston · chaskin · donnoh · Guillemet", C),
+    ('s10', 7,  "Draft EIP-8483 requires 0x02. Spec #5975 also accepts 0x01.", M),
+    ('s11', 7,  "Move 0x00 → 0x01 now. Plan 0x02 for January.", G),
+    ('s12', 7,  "Seven primary sources and consensus-specs PR #5975.", C),
 ]
 
 TAIL = 0 if NO_ENDCARD else 5
