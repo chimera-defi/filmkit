@@ -63,8 +63,12 @@ const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', St
   '-c:v', 'libx264', ...(A.x264 || '-crf 16 -preset fast').split(/ +/).filter(Boolean),
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-r', String(fps)];
 const b64 = d => Buffer.from(d.split(',')[1], 'base64');
-async function renderRange(page, f0, f1, outFile) {
+async function* frames(page, f0, f1) {
   await page.evaluate(([a, b]) => FK.load(a, b), [f0 / fps, f1 / fps]);
+  for (let k = f0; k <= f1; k++) yield b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
+}
+// Feed the same JPEG stream to one temporal filter chain and one x264 encoder for any worker split.
+async function encode(source, outFile) {
   const ff = cp.spawn('ffmpeg', [...FFMPEG, outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
   const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
   // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
@@ -72,8 +76,7 @@ async function renderRange(page, f0, f1, outFile) {
   const dead = closed.then(c => { throw new Error('ffmpeg exited ' + c); });   // only awaited while writing: an early exit must not hang a drain wait
   dead.catch(() => {});
   try {
-    for (let k = f0; k <= f1; k++) {
-      const buf = b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q]));
+    for await (const buf of source) {
       if (pipeError) throw pipeError;
       if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
     }
@@ -111,15 +114,18 @@ async function renderRange(page, f0, f1, outFile) {
             const page = await context.newPage(); await initPage(page);
             while (!failed) {
               const i = next++; if (i >= chunks.length) break;
-              await renderRange(page, ...chunks[i], `${tmp}/c${String(i).padStart(5, '0')}.mp4`);
+              const [first, last] = chunks[i];
+              let k = first;
+              for await (const buf of frames(page, first, last)) fs.writeFileSync(`${tmp}/${k++}.jpg`, buf);
             }
           } catch (e) { failed = true; throw e; } finally { await context.close(); }
         }));
         const failure = results.find(r => r.status === 'rejected');
         if (failure) throw failure.reason;
-        const list = tmp + '/list';
-        fs.writeFileSync(list, chunks.map((_, i) => `file '${tmp}/c${String(i).padStart(5, '0')}.mp4'`).join('\n') + '\n');
-        cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', A.out], { stdio: 'inherit' });
+        function* orderedFrames() {
+          for (let k = 0; k < total; k++) yield fs.readFileSync(`${tmp}/${k}.jpg`);
+        }
+        await encode(orderedFrames(), A.out);
         const n = cp.execFileSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries',
           'stream=nb_read_packets', '-of', 'csv=p=0', A.out], { encoding: 'utf8' }).trim().replace(/,$/, '');
         if (n !== String(total)) throw new Error(`FRAME COUNT MISMATCH: expected ${total}, got ${n}`);
@@ -131,8 +137,8 @@ async function renderRange(page, f0, f1, outFile) {
     }
     const page = await browser.newPage(); await initPage(page);
     if (A.still) {
-      const T = +(A.t || 0); await page.evaluate(T => FK.load(T, T), T);
-      fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [T * fps, q])));
+      const k = Math.round(+(A.t || 0) * fps), T = k / fps; await page.evaluate(T => FK.load(T, T), T);
+      fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
     } else if (A.sheet) {
       const a = parseFloat(A.from || 0), b = parseFloat(A.to || TL.duration), n = parseInt(A.n || 6);
       const times = A.times ? A.times.split(',').map(Number)
@@ -141,7 +147,7 @@ async function renderRange(page, f0, f1, outFile) {
       fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
       const f0 = +(A.from || 0), f1 = Math.min(+(A.to ?? 1e9), ~~(TL.duration * fps + 0.5) - 1), t0 = process.hrtime();
-      await renderRange(page, f0, f1, A.out);
+      await encode(frames(page, f0, f1), A.out);
       const [s, ns] = process.hrtime(t0);
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);
     } else throw new Error('need --still, --sheet, --out or --prep');
