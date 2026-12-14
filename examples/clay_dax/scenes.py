@@ -251,8 +251,8 @@ def brainworld(c, t):
         c.blob(650, 844, 64, 21, (0.25, 0.8, 0.45), p=4, uid=363, flat=True)
 
 def dreamcaps(c, t):
-    for w, a in (('THE SPEC', 15.6), ('THE MOCKUPS', 17.6), ('THE CONTEXT', 20.0)):
-        if a <= t < a + 2.2: caption(c, w, '', a, t)
+    for w, a, end in (('THE SPEC', 15.6, 17.6), ('THE MOCKUPS', 17.6, 19.8), ('THE CONTEXT', 20.0, 22.2)):
+        if a <= t < end: caption(c, w, '', a, t)
 
 def endcard(c, t, lines=None):
     import json, os
