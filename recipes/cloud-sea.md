@@ -1,6 +1,6 @@
 # Cloud sea (our own WebGL2 volumetric clouds)
 
-`examples/whale_cloud/` renders a sunset cloud sea and a breaching whale with our own raymarcher in three.js r187. The same scene runs as the live page (live at chimericlabs.xyz/demos/whale-cloud/) and as the film. [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin (live demo https://cloud-lab-lovis.vercel.app/) is **only the visual reference**. Its repo has no licence file, so FilmKit does not clone, vendor or hotlink it; it is compared with screenshots of the public demo only.
+`examples/whale_cloud/` renders a sunset cloud sea and a breaching whale with our own raymarcher in three.js r187. The same scene runs as the live page (published as an interactive demo page) and as the film. [Cloud Lab](https://github.com/lovisdotio/cloud-lab) by Lovis Odin (live demo https://cloud-lab-lovis.vercel.app/) is **only the visual reference**. Its repo has no licence file, so FilmKit does not clone, vendor or hotlink it; it is compared with screenshots of the public demo only.
 
 ```
 export PW=<playwright path>
