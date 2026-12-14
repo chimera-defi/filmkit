@@ -46,7 +46,7 @@ timeline = {
     'end_fade': {'start': round(DUR - 0.4, 3), 'dur': 0.4},
     'endcard': {
         'seconds': TAIL,
-        'lines': ['Scenes and sound: Gemini 4 Neon, made in code'],
+        'lines': ['Directed by Iris: Claude Opus 5.5', 'Scenes and sound: Gemini 4 Neon, made in code'],
     },
 }
 json.dump(timeline, open(f'{D}/timeline.json', 'w'), indent=2)

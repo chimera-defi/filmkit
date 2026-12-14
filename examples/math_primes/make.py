@@ -53,6 +53,7 @@ timeline = {
     "endcard": {
         "seconds": TAIL,
         "lines": [
+            "Directed by Iris: Claude Opus 5.5",
             "Every number is made of primes",
             "Scenes and sound: Gemini 4 Neon, made in code",
         ],
