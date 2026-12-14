@@ -53,7 +53,7 @@ for ln in ('shots', 'lib', 'scenes'):
 data = dict(shots=shots, bpm=P['bpm'], dur=DUR, end=END, part=PART)
 json.dump(data, open(f'{D}/schedule.json', 'w')); open(f'{D}/data.js', 'w').write('window.FILM = ' + json.dumps(data) + ';\n')
 json.dump({"fps": 30, "w": 1080, "h": 1350, "duration": DUR, "shots": [{"id": "film", "start": 0, "end": DUR, "draw": "shots/film.js", "in": {"type": "cut"}}], "cues": {},
-           "end_fade": {"start": DUR - 0.4, "dur": 0.4},
+           "end_fade": {"start": DUR - 0.15, "dur": 0.15},
            "endcard": {"seconds": P['tail'], "lines": ["Directed by Iris: Claude Sonnet 5.5", ("Scenes and sound: Claude Sonnet 5.5, made in code" if PART in (0, 3, 4, 5, 6, 7, 8, 9) else "Scenes: Neon (Gemini 4) and Claude Sonnet 5.5; sound made in code"), "Source: vibemathlab.com, December 7-8, 2026"]}}, open(f'{D}/timeline.json', 'w'))
 scn = sorted(f[:-3] for f in os.listdir('scenes') if f.endswith('.js') and f[:-3] in {s[0] for s in P['shots']})
 json.dump({"helpers": [], "images": {}, "cycles": {}, "clips": {}, "libs": ["data.js", "lib/kit.js"] + [f'scenes/{s}.js' for s in scn]}, open(f'{D}/manifest.json', 'w'))

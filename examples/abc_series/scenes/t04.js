@@ -4,7 +4,7 @@
     const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, hh = FK.hash, fills = [C.mustard, C.sky, C.coral, C.green, C.white];
     const COLS = 7, X0 = 135, PX = 135, Y0 = 400, PY = 108; let n = 0;
     for (let i = 0; i < 41; i++) {
-      const d = .1 + i * .035, s = P(d, d + .35, 'outBack'); if (s <= 0.01) continue; n++;
+      const d = .1 + i * .022, s = P(d, d + .35, 'outBack'); if (s <= 0.01) continue; n++;
       const x = X0 + (i % COLS) * PX, y = Y0 + Math.floor(i / COLS) * PY, bob = Math.sin(t * 2 + i) * 2.5;
       g.save(); g.translate(x, y + bob); g.rotate((hh(i, 5) - .5) * .09); g.scale(s, s);
       K.note(g, 0, 0, 84, 96, fills[i % 5], { lw: 5, off: 6, r: 6, id: i + 40 });

@@ -37,16 +37,16 @@
     if (a8 > .01) K.arrow(g, 540, 500, 540, 660, 9, C.ink, a8, 41);
     const p8 = P(2.45, 2.85, 'out3');
     if (p8 > .01) {
-      K.hl(g, 540, 745, 368, 98, C.mustard, p8, .55);
-      K.txt(g, '2 × 2 × 2', 540, 768, 64, C.ink, { f: M, a: p8, sc: .92 + .08 * P(2.45, 2.90, 'outBack') });
+      g.save(); g.globalAlpha = p8; K.note(g, 550, 745, 410, 124, C.mustard, { lw: 6, off: 7, id: 32 }); g.restore();
+      K.txt(g, '2 × 2 × 2', 550, 770, 70, C.ink, { f: M, a: p8, sc: .92 + .08 * P(2.45, 2.90, 'outBack') });
     }
 
     const a9 = P(2.95, 3.40, 'inOut3');
     if (a9 > .01) K.arrow(g, 890, 500, 890, 660, 9, C.ink, a9, 51);
     const p9 = P(3.35, 3.75, 'out3');
     if (p9 > .01) {
-      K.hl(g, 890, 745, 236, 102, C.mustard, p9, .55);
-      K.txt(g, '3 × 3', 890, 770, 70, C.ink, { f: M, a: p9, sc: .92 + .08 * P(3.35, 3.80, 'outBack') });
+      g.save(); g.globalAlpha = p9; K.note(g, 905, 745, 250, 124, C.mustard, { lw: 6, off: 7, id: 33 }); g.restore();
+      K.txt(g, '3 × 3', 905, 770, 70, C.ink, { f: M, a: p9, sc: .92 + .08 * P(3.35, 3.80, 'outBack') });
     }
   };
 })();
