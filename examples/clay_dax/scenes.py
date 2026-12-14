@@ -248,13 +248,14 @@ def dreamcaps(c, t):
     for w, a in (('THE SPEC', 15.6), ('THE MOCKUPS', 17.6), ('THE CONTEXT', 20.0)):
         if a <= t < a + 2.2: caption(c, w, '', a, t)
 
-def endcard(c, t, lines):
+def endcard(c, t, lines=None):
+    import json, os
+    cr = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'credits_lines.json')))
     c.fill((0.03, 0.03, 0.04), (0.03, 0.03, 0.04))
-    sz = 62; y = 300
-    c.text('FilmKit', 540, y, sz * 2.3, col=(1, 0.35, 0.12), stroke=(1, 0.35, 0.12), sw=0); y += 150
-    for l in lines:
-        w = c.text(l, 540, y, sz * 0.82, col=(0.96, 0.95, 0.92), stroke=(0.96, 0.95, 0.92), sw=0, font='Bold'); y += 80
+    sz = 62; y = 300; ink = (0.96, 0.95, 0.92); org = (1, 0.35, 0.12)
+    c.text(cr['title'], 540, y, sz * 2.3, col=org, stroke=org, sw=0); y += 150
+    for l in cr['lines']: c.text(l, 540, y, sz * 0.82, col=ink, stroke=ink, sw=0, font='Bold'); y += 80
     y += 40
-    c.text('Chimeric Labs', 540, y, sz * 1.1, col=(1, 0.35, 0.12), stroke=(1, 0.35, 0.12), sw=0); y += 100
-    c.text('chimericlabs.xyz', 540, y, sz * 1.5, col=(0.96, 0.95, 0.92), stroke=(0.96, 0.95, 0.92), sw=0); y += 90
-    c.text('github.com/chimera-defi/filmkit', 540, y, sz * 0.9, col=(0.96, 0.95, 0.92), stroke=(0.96, 0.95, 0.92), sw=0, font='Bold')
+    c.text(cr['org'], 540, y, sz * 1.1, col=org, stroke=org, sw=0); y += 100
+    c.text(cr['site'], 540, y, sz * 1.5, col=ink, stroke=ink, sw=0); y += 90
+    c.text(cr['repo'], 540, y, sz * 0.9, col=ink, stroke=ink, sw=0, font='Bold')

@@ -8,7 +8,7 @@ LINES = ['Directed by Iris: Claude Sonnet 5.5', 'Clay, deep dream and sound: cod
 
 def frame(t, s, f):
     c = Canvas(1080, 1350, s, f)
-    if t >= END: S.endcard(c, t, LINES); return c.img
+    if t >= END: S.endcard(c, t); return c.img
     if t < 13.4: S.dinner(c, t)
     elif t < 24.0: S.brainworld(c, t)
     else: S.dinner(c, t, closing=True)
