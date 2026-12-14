@@ -51,6 +51,32 @@ class CanvasRender(unittest.TestCase):
                        check=True, capture_output=True)
         return out
 
+    def render_small(self, name, *args, scale="0.125"):
+        out = self.tmp / name
+        mode = "--still" if name.endswith(".jpg") else "--out"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(self.proj),
+                        mode, str(out), "--scale", scale, *args], check=True)
+        return out.read_bytes()
+
+    def test_temporal_grade_across_chunks(self):
+        args = ["--grade", "noise=alls=3:allf=t", "--chunk", "17", "--x264", "-crf 20 -preset ultrafast"]
+        single = self.render_small("single.mp4", "--jobs", "1", *args)
+        pooled = self.render_small("pooled.mp4", "--jobs", "2", *args)
+        self.assertTrue(single == pooled, "worker split changed the graded stream")
+
+    def test_even_scaled_dimensions(self):
+        self.render_small("odd.jpg", scale="0.101")  # 129.28 x 72.72
+        self.render_small("odd.mp4", "--to", "0", scale="0.101")
+        with Image.open(self.tmp / "odd.jpg") as still:
+            self.assertEqual(still.size, (130, 72))
+        size = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height",
+                                        "-of", "csv=p=0", str(self.tmp / "odd.mp4")])
+        self.assertEqual(size.strip(), b"130,72")
+
+    def test_still_rounds_to_nearest_frame(self):
+        self.assertEqual(self.render_small("fraction.jpg", "--t", "2.51"),
+                         self.render_small("frame.jpg", "--t", "2.50"))
+
     def test_full_pipeline(self):
         tl = subprocess.run([sys.executable, "-m", "filmkit.timeline", str(self.proj / "timeline.json")],
                             cwd=REPO, capture_output=True, text=True)

@@ -14,8 +14,9 @@
   FK.shot = d => { SHOTS[d.id] = d; };
   function setScale(s) { // canvas pixels = logical size * s
     FK.scale = s;
+    const even = n => Math.max(2, 2 * Math.round(n * s / 2)); // yuv420p needs even dimensions
     for (const [c, x] of [[canvas, g], [off, offg]]) {
-      c.width = Math.round(W * s); c.height = Math.round(H * s); x.setTransform(s, 0, 0, s, 0, 0);
+      c.width = even(W); c.height = even(H); x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
     }
   }
   const cover = (g, im, id, o = {}) => { // cover-fit draw; P.pt maps image px to layer coords
