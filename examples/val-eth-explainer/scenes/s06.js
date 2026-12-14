@@ -23,8 +23,8 @@
     K.txt(g, '(multi-val: source exits)', 400, 243, 11, C.dark, { a: p1, w: 185 });
     // Self-consolidation note (grey, below consolidation box)
     const p1b = e3(cl((t - 0.9) / 0.4));
-    K.txt(g, 'Self-consolidation: in-block, no exit, no queue.', 400, 272, 11, C.grey, { a: p1b * 0.85, w: 185 });
-    K.txt(g, '(Same 2/block EL cap applies at scale.)', 400, 287, 10, C.grey, { a: p1b * 0.75, w: 185 });
+    K.txt(g, 'Self-consolidation: in-block, no exit, no queue.', 427, 272, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
+    K.txt(g, '(2/block EL cap applies at scale.)', 427, 293, 16, '#c8cde0', { a: p1b * 0.75, w: 550 });
     // Arrow
     K.arrow(g, 490, 215, 575, 215, 4, C.mustard, p2, 2);
     // 0x02 card

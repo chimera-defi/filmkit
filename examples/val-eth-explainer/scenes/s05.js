@@ -29,10 +29,10 @@
     K.txt(g, 'ETH address set', 724, 258, 18, C.ink, { a: p2 });
     // Notes
     K.txt(g, 'Validator stays active throughout — no exit, no queue', 427, 318, 22, C.green, { a: p3, w: 700 });
-    K.txt(g, 'One-way. Cannot be undone.', 427, 343, 16, C.grey, { a: p3 });
-    K.txt(g, 'Source: ethereum.org/withdrawals-faq', 427, 362, 15, C.ink, { a: p3 * 0.7 });
-    // "No exit" badge — center y=388, h=28 → spans y=374-402, within 412px clip
+    K.txt(g, 'One-way. Cannot be undone.', 427, 343, 18, C.orange, { a: p3 });
+    K.txt(g, 'Source: ethereum.org/withdrawals-faq', 427, 364, 14, C.ink, { a: p3 * 0.7 });
+    // "No exit" badge — center y=393, h=28 → spans y=379-407, within 412px clip
     const nx = e3(cl((t - 1.6) / 0.4));
-    K.tag(g, 'NO EXIT', 427, 388, 180, 28, C.green, 20, { a: nx, border: 5 });
+    K.tag(g, 'NO EXIT', 427, 393, 180, 28, C.green, 20, { a: nx, border: 5 });
   };
 })();

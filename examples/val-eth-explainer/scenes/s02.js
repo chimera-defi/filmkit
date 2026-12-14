@@ -49,7 +49,7 @@
       // R' at x≈-0.2: third intersection of secant line PQ with the upper branch
       const rx = -0.2;
       const rysq = rx*rx*rx - 3*rx + 3;
-      const rPrime = { px: ox+rx*sc, py: oy-Math.sqrt(Math.max(0,rysq))*sc, label:"R'", col:C.grey };
+      const rPrime = { px: ox+rx*sc, py: oy-Math.sqrt(Math.max(0,rysq))*sc, label:"R'", col:C.ink };
       // P+Q = reflection of R' across x-axis → lower branch
       const pqDot = { px: ox+rx*sc, py: oy+Math.sqrt(Math.max(0,rysq))*sc, label:'P+Q', col:C.green };
       // Draw secant line through P, R', Q (extended slightly beyond each end)
@@ -66,7 +66,7 @@
       }
       [pDot, qDot, rPrime, pqDot].forEach((d, i) => {
         K.blob(g, d.px, d.py, 7, d.col, { a: pp, border: 5 });
-        const xOff = (i >= 2) ? 28 : -24;
+        const xOff = (i === 3) ? 44 : (i >= 2) ? 28 : -24;
         K.txt(g, d.label, d.px + xOff, d.py - 8, 20, d.col, { a: pp });
       });
     }
