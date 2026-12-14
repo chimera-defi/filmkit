@@ -9,7 +9,7 @@ export PYTHONPATH=$KIT
 python3 make.py "$@"
 
 JOBS=${JOBS:-$(nproc)}
-SCALE=${SCALE:-1}   # 854x480 is native 480p; pass SCALE=0.5 for a draft 427x240
+SCALE=${SCALE:-1}   # 854x480 is native 480p; pass SCALE=0.5 for a draft 428x240 (rounded to even dimensions)
 OUT=${OUT:-out/val-eth-explainer-480p.mp4}
 RAW=${RAW:-out/raw.mp4}
 X264="-crf 20 -maxrate 6M -bufsize 12M -preset medium"
