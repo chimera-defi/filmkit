@@ -1,9 +1,9 @@
 """Sound in code for the whale film: a calm bed, a boom on the breach and on the re-entry, a rising shimmer through the sun-to-moon turn.
-python3 audio.py out.wav --breach S --apex S --hit S [--dur 18]   (times in film seconds; numpy only)"""
+python3 audio.py out.wav [--breach 0.648 --apex 5.350 --hit 10.072] [--dur 18]   (times in film seconds; numpy only)"""
 import argparse, wave
 import numpy as np
-a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('--breach', type=float, required=True); a.add_argument('--apex', type=float, required=True)
-a.add_argument('--hit', type=float, required=True); a.add_argument('--dur', type=float, default=18)
+a = argparse.ArgumentParser(); a.add_argument('out'); a.add_argument('--breach', type=float, default=0.648); a.add_argument('--apex', type=float, default=5.350)
+a.add_argument('--hit', type=float, default=10.072); a.add_argument('--dur', type=float, default=18)
 o = a.parse_args(); sr = 44100; n = int(o.dur * sr); t = np.arange(n) / sr; rng = np.random.default_rng(3)
 env = lambda t0, att, dec: np.where(t < t0, 0, np.minimum((t - t0) / att, 1) * np.exp(-np.maximum(t - t0 - att, 0) / dec))
 def lp(x, k):  # one-pole low-pass, k in (0,1)

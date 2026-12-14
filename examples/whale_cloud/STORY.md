@@ -8,4 +8,4 @@ Ask (ASKS 388): the operator liked the live page ("Good job. Cute whale."). Make
 
 Why 1: the page's best frame is the whale covering the sun at the apex; making that frame the moment the world changes gives the film a cause (the leap) and an effect (the night) on screen.
 
-Build: `render.js` film mode maps film seconds to scene seconds (slow into the hang), sweeps time of day from sunset to night across the apex, raises aurora gain, and tilts the camera up for the last 4.5 s. `audio.py` writes the sound: calm bed, boom on the breach and on the re-entry, a shimmer through the turn. `render.js` skips frames already in `--dir`, so a stopped render resumes.
+Build: `render.js` film mode maps film seconds to scene seconds (slow into the hang), sweeps time of day from sunset to night across the apex, raises aurora gain, and tilts the camera up from 10.27 to 13.34 s (about 3.07 s). `audio.py` writes the sound: calm bed, boom on the breach and on the re-entry, a shimmer through the turn. `render.js` reuses validated frames with matching settings in `--dir`, so a stopped render resumes.

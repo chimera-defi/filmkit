@@ -6,8 +6,16 @@
 // --spp N: jittered cloud passes accumulated per frame. Time is a pure function of t, so frames split across workers.
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2), opt = {}, pos = [];
-for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? (opt[argv[i].slice(2)] = argv[++i]) : pos.push(argv[i]);
-const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = +(opt.dur || 14), HERE = __dirname;
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--report') opt.report = true;
+  else if (argv[i].startsWith('--')) opt[argv[i].slice(2)] = argv[++i];
+  else pos.push(argv[i]);
+}
+const W = +(opt.w || 1920), H = +(opt.h || 1080), FPS = +(opt.fps || 24), SPP = +(opt.spp || 8), T = 14, HERE = __dirname;
+if ('dur' in opt && +opt.dur !== T) {
+  console.error('--dur must be 14 seconds to match the film clock');
+  process.exit(1);
+}
 const THREE = path.join(HERE, '../tools16/proj/lib/three');   // vendored three.js (MIT, LICENSE beside it)
 const mime = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glsl': 'text/plain', '.dat': 'application/octet-stream' };
 function serve() {
@@ -30,12 +38,51 @@ async function open(extra = '') {
 if (!opt.worker) { try { const os = require('os'); os.setPriority(Math.max(os.getPriority(), +(opt.nice ?? 10))); } catch { /* nice is best effort */ }
   const min = +(opt['timeout-min'] ?? ('serve' in opt ? 120 : 90)), kids = global.KIDS = [];
   if (min > 0) setTimeout(() => { console.error(`timeout after ${min} min`); kids.forEach(c => c.kill()); process.exit(1); }, min * 60e3).unref?.(); }
-const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
+function atomicWrite(file, data) {
+  const tmp = file + '.' + process.pid + '.tmp';
+  try {
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+const save = (file, b64) => atomicWrite(file, Buffer.from(b64, 'base64'));
+
+// Bind each receipt to the exact JPEG so an interrupted settings change cannot bless old frames.
+const signature = (i, bytes) => require('crypto').createHash('sha256')
+  .update(JSON.stringify([i, W, H, FPS, SPP, T])).update(bytes).digest('hex');
+async function reusable(p, file, i) {
+  let bytes;
+  try {
+    bytes = fs.readFileSync(file);
+    if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8 ||
+        bytes.readUInt16BE(bytes.length - 2) !== 0xffd9 ||
+        fs.readFileSync(file + '.sha256', 'utf8') !== signature(i, bytes)) return false;
+  } catch (err) {
+    if (err.code === 'ENOENT') return false;
+    throw err;
+  }
+  return p.evaluate(async ({ data, w, h }) => {
+    const img = new Image();
+    img.src = 'data:image/jpeg;base64,' + data;
+    try { await img.decode(); } catch { return false; }
+    return img.naturalWidth === w && img.naturalHeight === h;
+  }, { data: bytes.toString('base64'), w: W, h: H });
+}
 (async () => {
   if (opt.worker) {                                         // child: frames [a,b) -> DIR/f%05d.jpg
     const [a, b] = opt.worker.split(',').map(Number), { p, close } = await open();
-    for (let i = a; i < b; i++) if (!fs.existsSync(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`))) save(path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`), await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS));
-    return close();
+    try {
+      for (let i = a; i < b; i++) {
+        const file = path.join(opt.dir, `f${String(i).padStart(5, '0')}.jpg`);
+        if (await reusable(p, file, i)) continue;
+        const bytes = Buffer.from(await p.evaluate(t => window.drawAt(t, 'jpeg'), i / FPS), 'base64');
+        atomicWrite(file, bytes);
+        atomicWrite(file + '.sha256', signature(i, bytes));
+      }
+    } finally { await close(); }
+    return;
   }
   if ('serve' in opt) { const srv = await serve(); console.log(`open http://127.0.0.1:${srv.address().port}/  (ctrl-c to stop)`); return; }
   if (opt.stills) {
@@ -52,6 +99,6 @@ const save = (f, b64) => fs.writeFileSync(f, Buffer.from(b64, 'base64'));
     kids.push(new Promise((res, rej) => { const c = cp.spawn('node', [__filename, '--worker', `${a},${b}`, '--dir', dir, '--w', W, '--h', H, '--fps', FPS, '--spp', SPP], { stdio: 'inherit', env: process.env }); global.KIDS.push(c); c.on('close', x => x ? rej(new Error('worker ' + k)) : res()); }));
   }
   await Promise.all(kids);
-  cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
+  cp.execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-frames:v', String(N), '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', OUT]);
   console.log('wrote', OUT, '(frames kept in', dir + ')');
 })().catch(e => { console.error(e); process.exit(1); });
