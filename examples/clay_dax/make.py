@@ -1,5 +1,5 @@
 """Render the clay film. usage: make.py --scale 0.5 --out draft.mp4 [--sheet sheet.jpg --times 0,3,...]. nice it; one render at a time."""
-import argparse, subprocess, sys, os, numpy as np
+import argparse, re, subprocess, sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clay import Canvas, deepdream
 import scenes as S
@@ -32,6 +32,12 @@ def frame(t, s, f):
     if t > END - 0.5 and t < END: pass
     return np.clip(img, 0, 1)
 
+def measured_gain(wav):
+    """Two-pass, linear: measure integrated LUFS, apply one static gain to -16 LUFS plus a -1.5 dBTP limiter. Keeps the hit-over-music ratio (loudnorm's dynamic mode flattened it)."""
+    st = subprocess.run(['ffmpeg', '-v', 'error', '-i', wav, '-ar', '48000', '-ac', '2', '-f', 'wav', '-'], capture_output=True, check=True).stdout   # same upmix as the export
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=st, capture_output=True).stderr.decode()
+    i = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r)[-1]); return f'volume={-16 - i:.2f}dB,alimiter=limit=0.84:level=0'
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--scale', type=float, default=0.5); ap.add_argument('--out'); ap.add_argument('--audio')
     ap.add_argument('--sheet'); ap.add_argument('--times', default=''); ap.add_argument('--crf', default='20'); ap.add_argument('--range', default='')
@@ -47,7 +53,7 @@ def main():
     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{int(1080*s)}x{int(1350*s)}', '-r', str(FPS), '-i', '-']
     if a.audio: cmd += ['-i', a.audio]
     cmd += ['-vf', f'fps=30,crop={W}:{H}', '-c:v', 'libx264', '-preset', 'medium', '-crf', a.crf, '-pix_fmt', 'yuv420p']
-    if a.audio: cmd += ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '192k', '-shortest']
+    if a.audio: cmd += ['-af', measured_gain(a.audio), '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '192k', '-shortest']
     cmd += [a.out]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE); print('ffmpeg pid', p.pid, flush=True)
     try:

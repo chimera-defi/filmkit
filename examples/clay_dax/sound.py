@@ -62,9 +62,13 @@ add(30.0, tone(midi(48), 1.5, 'sin', 0.2, 0.01, 1.5) + tone(midi(60), 1.5, 'sin'
 # duck the music into the hit (-12 dB from 10.2 s, silent from 11.66 s until 12.4 s), then mix under the effects
 duck = np.ones(N, np.float32); tx = np.arange(N) / SR
 duck *= np.interp(tx, [0, 10.2, 11.5, 11.66, 12.4, 13.0, 34], [1, 1, 0.25, 0.0, 0.0, 1, 1])
-out += mus * duck * 1.6
+MUS_BUS = 1.6   # explicit music-bus gain; effects stay at their own gains, so the hit leads the music by ~12 dB RMS
+stem = mus * duck * MUS_BUS; out += stem
 # soft clip + normalise
 out = np.tanh(out * 1.1); out *= 0.89 / np.abs(out).max()
 fade = np.ones(N, np.float32); fade[-int(1.2 * SR):] = np.linspace(1, 0, int(1.2 * SR)); out *= fade
-with wave.open(sys.argv[1], 'wb') as w:
-    w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((out * 32767).astype(np.int16).tobytes())
+def save(p, x):
+    with wave.open(p, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype(np.int16).tobytes())
+save(sys.argv[1], out)
+if len(sys.argv) > 2: save(sys.argv[2], np.clip(stem * fade, -1, 1))   # music stem (same fade), for check_audio.py
