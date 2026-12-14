@@ -13,15 +13,15 @@
         col: C.cobalt,
       },
       {
-        n: '2', label: 'If 0x00 → BLSToExecutionChange',
-        detail: 'Free. No exit. Use Ethereum Staking Launchpad.',
-        detail2: 'EIP-8483 (Hegotá): enables PQ key registration for 0x01/0x02.',
+        n: '2', label: 'Move 0x00 → 0x01 now',
+        detail: 'Use BLSToExecutionChange on the Ethereum Staking Launchpad.',
+        detail2: 'Free. No exit. Your validator keeps attesting.',
         col: C.mustard,
       },
       {
-        n: '3', label: 'If 0x01 → plan 0x02 (optional)',
-        detail: 'No rush. 0x01 also qualifies for PQ key registration.',
-        detail2: 'EIP-8483 for Hegotá (no fork date).',
+        n: '3', label: 'Plan 0x01 → 0x02 for January',
+        detail: '0x02 enables compounding and meets the draft EIP-8483 requirement.',
+        detail2: 'The switch costs gas and cannot be undone.',
         col: C.green,
       },
     ];
@@ -35,8 +35,8 @@
       K.txt(g, s.detail2, 130, y + 24, 15, C.ink, { a: sp * 0.85, al: 'left', w: 600 });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
-    K.note(g, 427, 375, 760, 44, C.orange, { a: fp, border: 4 });
-    K.txt(g, '"Do not panic. Do not rush." 0x00→0x01 now (free); nothing else is urgent.', 427, 376, 15, C.dark, { a: fp, w: 720 });
-    K.txt(g, 'Source: @drakefjustin Dec 3 2026', 427, 406, 14, '#c8cde0', { a: fp * 0.7 });
+    K.note(g, 427, 367, 760, 44, C.orange, { a: fp, border: 4 });
+    K.txt(g, 'The EF targets Hegotá on mainnet in Q1 2027. The transition fork has no date.', 427, 372, 15, C.dark, { a: fp, w: 720 });
+    K.txt(g, 'Sources: Ethereum Staking Launchpad · EIP-8483 · EF Dec 8', 427, 408, 14, '#c8cde0', { a: fp * 0.7 });
   };
 })();

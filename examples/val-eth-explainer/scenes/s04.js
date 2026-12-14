@@ -21,7 +21,7 @@
         x: 427, label: '0x01', col: C.cobalt,
         sub: 'ETH withdrawal address',
         note: 'Rewards auto-swept >32 ETH',
-        note2: 'Set since Shapella Apr 2023',
+        note2: 'Sweeps began Apr 2023',
         status: 'STANDARD', scol: C.mustard,
       },
       {

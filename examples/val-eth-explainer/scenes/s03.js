@@ -14,14 +14,14 @@
       {
         x: 427, y: 210, w: 230, h: 240,
         col: C.cobalt, label: 'BLS12-381',
-        lines: ['Validator signing', 'Vitalik: nation-state reach', 'Not comfortably safe'],
+        lines: ['Validator signing', 'Vitalik: “maybe within', 'nation-state reach”'],
         tag: 'VALIDATORS', tcol: C.mustard,
       },
       {
         x: 712, y: 210, w: 230, h: 240,
         col: C.green, label: 'secp256k1',
-        lines: ['Wallet key (ECDSA)', 'Signs transactions', 'EF: no action needed'],
-        tag: 'WALLETS', tcol: C.green,
+        lines: ['EOA key (ECDSA)', 'Signs transactions', 'BN254 doesn’t affect it'],
+        tag: 'EOA KEYS', tcol: C.green,
       },
     ];
     cards.forEach((c, i) => {

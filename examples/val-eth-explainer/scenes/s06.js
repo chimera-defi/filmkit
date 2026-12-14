@@ -1,4 +1,4 @@
-// s06.js: 0x01 → 0x02 — Pectra compounding AND prerequisite for PQ key registration
+// s06.js: 0x01 → 0x02 — compounding and draft PQ registration rules
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.s06 = (g, t, K) => {
@@ -30,13 +30,13 @@
     K.txt(g, 'Max effective: 2048 ETH', 700, 260, 15, C.mustard, { a: p2 });
     // Self-consolidation note — drawn after boxes so it is not covered
     const p1b = e3(cl((t - 0.9) / 0.4));
-    K.txt(g, 'Self-consolidation: in-block, no exit, no queue.', 427, 282, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
-    K.txt(g, '(2/block EL cap applies at scale.)', 427, 300, 16, '#c8cde0', { a: p1b * 0.75, w: 550 });
+    K.txt(g, 'Self-consolidation: no exit or queue.', 427, 282, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
+    K.txt(g, 'In-block processing, up to 2 requests per block.', 427, 300, 16, '#c8cde0', { a: p1b * 0.75, w: 550 });
     // PQ prerequisite call-out
     K.note(g, 427, 348, 760, 72, C.orange, { a: p3, border: 5 });
-    K.txt(g, 'EIP-8483 (draft): 0x01 or 0x02 can register PQ keys.', 427, 334, 19, C.dark, { a: p3, w: 700 });
-    K.txt(g, '0x00 cannot. specs #5975 confirms 0x01 also accepted.', 427, 358, 19, C.dark, { a: p3, w: 700 });
+    K.txt(g, 'Draft EIP-8483 requires 0x02 for PQ key registration.', 427, 334, 19, C.dark, { a: p3, w: 700 });
+    K.txt(g, 'Spec #5975 also accepts 0x01. Both exclude 0x00.', 427, 358, 19, C.dark, { a: p3, w: 700 });
     // Notes
-    K.txt(g, 'Source: EIP-7251, EIP-8483 (drafts) · specs #5975', 427, 405, 13, C.ink, { a: p3 * 0.7 });
+    K.txt(g, 'Source: EIP-7251, draft EIP-8483 · specs #5975', 427, 405, 13, C.ink, { a: p3 * 0.7 });
   };
 })();

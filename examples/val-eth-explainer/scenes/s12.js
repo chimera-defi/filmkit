@@ -6,9 +6,9 @@
     K.dust(g, t, 24);
     K.txt(g, 'Sources', 427, 36, 24, C.grey, { a: e3(cl(t / 0.35)), w: 900 });
     const people = [
-      { handle: '@drakefjustin',    name: 'Justin Drake',      role: 'EF researcher — Dec 3 claim (reported by outlets)', col: C.orange },
-      { handle: '@VitalikButerin',  name: 'Vitalik Buterin',   role: 'Dec 6 · "not comfortably safe" (his own post)',     col: C.mustard },
-      { handle: 'EF Dec 6',         name: 'Ethereum Foundation', role: 'Post-quantum roadmap update — Dec 6',             col: C.cobalt },
+      { handle: '@drakefjustin',    name: 'Justin Drake',      role: 'EF researcher — Dec 3 X post (primary source)', col: C.orange },
+      { handle: '@VitalikButerin',  name: 'Vitalik Buterin',   role: 'Dec 6 · BLS12-381 “no longer comfortably safe”',     col: C.mustard },
+      { handle: 'EF Dec 6',         name: 'Ethereum Foundation', role: 'BN254 security warning — Dec 6',             col: C.cobalt },
       { handle: 'specs PR #5975',   name: 'consensus-specs',   role: 'Dec 8 — 0x01 also accepted (Hegotá scope)',        col: C.green },
       { handle: '@preston_vanloon', name: 'Preston Van Loon',  role: 'Prysm lead — Dec 12',                              col: C.cobalt },
       { handle: '@jchaskin22',      name: 'jchaskin22',        role: 'Ethereum researcher — Dec 12',                     col: C.mustard },
