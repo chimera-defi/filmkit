@@ -36,7 +36,7 @@
     });
     const fp = e3(cl((t - 1.6) / 0.4));
     K.note(g, 427, 375, 760, 44, C.orange, { a: fp, border: 4 });
-    K.txt(g, '"Do not panic. Do not rush." No PQ fork date. Rotate within weeks.', 427, 376, 17, C.dark, { a: fp, w: 720 });
-    K.txt(g, 'Source: @drakefjustin Dec 3 2026', 427, 406, 12, C.grey, { a: fp * 0.7 });
+    K.txt(g, '"Do not panic. Do not rush." 0x00→0x01 now (free); nothing else is urgent.', 427, 376, 15, C.dark, { a: fp, w: 720 });
+    K.txt(g, 'Source: @drakefjustin Dec 3 2026', 427, 406, 14, '#c8cde0', { a: fp * 0.7 });
   };
 })();

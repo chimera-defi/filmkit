@@ -21,10 +21,6 @@
     K.txt(g, 'Consolidation', 400, 203, 16, C.dark, { a: p1, w: 190 });
     K.txt(g, 'Request (EIP-7251)', 400, 223, 14, C.dark, { a: p1, w: 190 });
     K.txt(g, '(multi-val: source exits)', 400, 243, 11, C.dark, { a: p1, w: 185 });
-    // Self-consolidation note (grey, below consolidation box)
-    const p1b = e3(cl((t - 0.9) / 0.4));
-    K.txt(g, 'Self-consolidation: in-block, no exit, no queue.', 427, 272, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
-    K.txt(g, '(2/block EL cap applies at scale.)', 427, 293, 16, '#c8cde0', { a: p1b * 0.75, w: 550 });
     // Arrow
     K.arrow(g, 490, 215, 575, 215, 4, C.mustard, p2, 2);
     // 0x02 card
@@ -32,6 +28,10 @@
     K.txt(g, '0x02', 700, 203, 40, C.ink, { a: p2, w: 900 });
     K.txt(g, 'Rewards compound', 700, 240, 15, C.ink, { a: p2 });
     K.txt(g, 'Max effective: 2048 ETH', 700, 260, 15, C.mustard, { a: p2 });
+    // Self-consolidation note — drawn after boxes so it is not covered
+    const p1b = e3(cl((t - 0.9) / 0.4));
+    K.txt(g, 'Self-consolidation: in-block, no exit, no queue.', 427, 282, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
+    K.txt(g, '(2/block EL cap applies at scale.)', 427, 300, 16, '#c8cde0', { a: p1b * 0.75, w: 550 });
     // PQ prerequisite call-out
     K.note(g, 427, 348, 760, 72, C.orange, { a: p3, border: 5 });
     K.txt(g, 'EIP-8483 (draft): 0x01 or 0x02 can register PQ keys.', 427, 334, 19, C.dark, { a: p3, w: 700 });
