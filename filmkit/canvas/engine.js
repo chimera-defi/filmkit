@@ -62,11 +62,12 @@
     g = canvas.getContext('2d'); offg = off.getContext('2d');
     setScale(o.scale || 1);
   };
-  FK.load = async (a, b) => { // preload assets of shots on screen in [a, b] (dissolve overlap = +0.7 s)
+  FK.load = async (a, b) => {
     const ids = new Set();
-    for (const s of ONLY ? [ONLY] : TL.shots) {
-      if (ONLY || (s.end + 0.7 >= a && FK.shotStarted(s, b))) SHOTS[s.id].assets.forEach(x => ids.add(x));
-    }
+    // Only the dissolve already active at a can need a shot before the range.
+    const first = ONLY ? null : FK.shotAt(TL, a);
+    const shots = ONLY ? [ONLY] : TL.shots.slice(first.i - (first.prev ? 1 : 0), FK.shotAt(TL, b).i + 1);
+    for (const s of shots) SHOTS[s.id].assets.forEach(x => ids.add(x));
     const jobs = [], frames = (a, urls) => jobs.push(Promise.all(urls.map(img)).then(f => { a.frames = f; }));
     for (const id of ids) {
       if (A[id]) continue;

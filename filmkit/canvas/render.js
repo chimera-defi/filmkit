@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '../..'), DIR = path.resolve(A.project || '
 const TL = JSON.parse(fs.readFileSync(DIR + '/timeline.json'));
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
+TL.duration ??= TL.shots[TL.shots.length - 1]?.end ?? 0;
 const total = Math.round(TL.duration * fps);
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),

@@ -92,6 +92,39 @@ class CanvasRender(unittest.TestCase):
                 with Image.open(out) as frame:
                     self.assertGreater(frame.getpixel((frame.width // 2, frame.height // 2))[2], 240)
 
+    def test_still_without_duration(self):
+        proj = self.tmp / "implicit-duration"
+        proj.mkdir()
+        Image.new("RGB", (160, 90), "red").save(proj / "red.png")
+        (proj / "timeline.json").write_text(json.dumps({
+            "w": 160, "h": 90, "fps": 30,
+            "shots": [{"id": "a", "src": "red.png", "start": 0, "end": 1}],
+        }))
+        out = proj / "still.jpg"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj),
+                        "--still", str(out), "--t", "0.5"], check=True)
+        with Image.open(out) as frame:
+            self.assertGreater(frame.getpixel((80, 45))[0], 240)
+
+    def test_sheet_rounds_into_long_dissolve(self):
+        proj = self.tmp / "long-dissolve"
+        proj.mkdir()
+        for color in ("red", "blue"):
+            Image.new("RGB", (160, 90), color).save(proj / f"{color}.png")
+        (proj / "timeline.json").write_text(json.dumps({
+            "w": 160, "h": 90, "fps": 30, "duration": 2,
+            "shots": [{"id": "a", "src": "red.png", "start": 0, "end": 0.29},
+                      {"id": "b", "src": "blue.png", "start": 0.29, "end": 2,
+                       "in": {"type": "dissolve", "dur": 1}}],
+        }))
+        out = proj / "sheet.jpg"
+        subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(proj),
+                        "--sheet", str(out), "--times", "0.99", "--cols", "1"], check=True)
+        with Image.open(out) as frame:
+            red, _, blue = frame.getpixel((240, 135))
+            self.assertAlmostEqual(red, 74, delta=3)
+            self.assertAlmostEqual(blue, 181, delta=3)
+
     def test_still_clamps_to_last_video_frame(self):
         self.assertEqual(self.render_small("late.jpg", "--t", "2.99"),
                          self.render_small("last.jpg", "--t", str(89 / 30)))
