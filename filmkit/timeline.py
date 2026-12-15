@@ -44,7 +44,7 @@ def validate(t, base="."):
             elif not (base / f).exists(): e.append(f"{p}: file not found: {f}")
             else:
                 rp = (base / f).resolve()
-                if rp == base_root or base_root not in rp.parents:
+                if rp != base_root and base_root not in rp.parents:
                     e.append(f"{p}: path must be inside the film: {f}")
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
