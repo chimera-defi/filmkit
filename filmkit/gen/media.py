@@ -128,7 +128,9 @@ def _budget(out, kind, model, p):
     settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
     pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
     reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
-    calls = max(len(sub), len(done)) + 1
+    tids = {m.group(1) for l in sub + done for m in [re.search(r"task=(\S+)", l)] if m}
+    unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
+    calls = len(tids) + unkeyed + 1
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
