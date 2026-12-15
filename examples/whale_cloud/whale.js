@@ -35,31 +35,34 @@ const pleatZone = (u, s) => sm(-.12, -.48, s) * sm(.32, .46, u) * (1 - sm(.94, .
 const pleatV = phi => Math.pow(.5 - .5 * Math.cos(phi * PLEAT), 3);       // 0 on a ridge, 1 in a groove
 const BLOW_U = .664, BLOW_PHI = Math.PI / 2;
 const blowD = (u, phi) => Math.hypot((u - BLOW_U) / .022, (phi - BLOW_PHI) / .13);
-function bodySection(u, phi) {                                      // rest-space surface point (before pose bend)
-  const r = girth(u), s = Math.sin(phi), c = Math.cos(phi), head = sm(.73, .98, u);
-  return [u - .5, r * s * (s > 0 ? .92 - .48 * head : 1 - .24 * head), r * c * (.72 + .3 * sm(.12, .49, u) + .27 * head)];
-}
+const mouthV = (u, s) => sm(.735, .79, u) * Math.exp(-(((s + .30 - .34 * sm(.76, .99, u)) / .075) ** 2));
+const knobRow = (u, s, level, count, offset) => {
+  const t = u * count + offset;
+  return Math.exp(-(((s - level) / .16) ** 2 + ((t - Math.round(t)) / .21) ** 2));
+};
+let knobU = NaN, knobPhi = NaN, knobVal = 0;
 function rostrumKnob(u, phi) {                                      // staggered callosity rows along the upper jaw
-  if (u < .785) return 0;
-  const s = Math.sin(phi), row = (level, count, offset) => {
-    const t = u * count + offset;
-    return Math.exp(-(((s - level) / .16) ** 2 + ((t - Math.round(t)) / .21) ** 2));
-  };
-  return sm(.785, .88, u) * (row(.30, 38, .4) + row(.78, 29, 0) + row(1, 34, .6) * .64);
+  if (u === knobU && phi === knobPhi) return knobVal;
+  knobU = u; knobPhi = phi;
+  if (u < .785) return (knobVal = 0);
+  const s = Math.sin(phi);
+  return (knobVal = sm(.785, .88, u) * (knobRow(u, s, .30, 38, .4) + knobRow(u, s, .78, 29, 0) + knobRow(u, s, 1, 34, .6) * .64));
+}
+function bodySec(u, phi) {                                          // same cross-section as bodyGeo's sec()
+  const r = girth(u), s = Math.sin(phi), c = Math.cos(phi), head = sm(.73, .98, u);
+  const h = r * s * (s > 0 ? .92 - .48 * head : 1 - .24 * head);
+  const w = r * c * (.72 + .3 * sm(.12, .49, u) + .27 * head);
+  const knobs = rostrumKnob(u, phi), bd = blowD(u, phi), hole = Math.exp(-bd * bd * 1.6), lip = Math.exp(-(((bd - 1.35) / .52) ** 2));
+  const chin = sm(.78, .86, u) * sm(.12, -.32, s) * (.5 + .5 * Math.sin(u * 140 + phi * 11));
+  const k = 1 + .088 * knobs + .014 * chin - .058 * mouthV(u, s) - .026 * pleatZone(u, s) * pleatV(phi) + .026 * lip - .08 * hole;
+  return [h * k, w * k];
+}
+function bodySection(u, phi) {                                      // rest-space surface point (before pose bend)
+  const [h, w] = bodySec(u, phi);
+  return [u - .5, h, w];
 }
 function bodyGeo() {
-  const NU = 201, NP = 200;
-  // The mouth drops at the corner and wraps around the flattened snout.
-  const mouth = (u, s) => sm(.735, .79, u) * Math.exp(-(((s + .30 - .34 * sm(.76, .99, u)) / .075) ** 2));
-  const sec = (u, phi) => {
-    const r = girth(u), s = Math.sin(phi), c = Math.cos(phi), head = sm(.73, .98, u);
-    const h = r * s * (s > 0 ? .92 - .48 * head : 1 - .24 * head);
-    const w = r * c * (.72 + .3 * sm(.12, .49, u) + .27 * head);
-    const knobs = rostrumKnob(u, phi), bd = blowD(u, phi), hole = Math.exp(-bd * bd * 1.6), lip = Math.exp(-(((bd - 1.35) / .52) ** 2));
-    const chin = sm(.78, .86, u) * sm(.12, -.32, s) * (.5 + .5 * Math.sin(u * 140 + phi * 11));
-    const k = 1 + .088 * knobs + .014 * chin - .058 * mouth(u, s) - .026 * pleatZone(u, s) * pleatV(phi) + .026 * lip - .08 * hole;
-    return [h * k, w * k];
-  };
+  const NU = 181, NP = 180;
   const col = (u, phi) => {
     const s = Math.sin(phi), z = pleatZone(u, s), bd = blowD(u, phi);
     const belly = sm(.02, -.62, s) * sm(.28, .44, u) * (1 - sm(.95, 1, u));
@@ -73,12 +76,12 @@ function bodyGeo() {
     const barn = sm(.74, .84, u) * sm(.05, -.3, s) * (.5 + .5 * Math.sin(u * 110 + phi * 9)) ** 2;
     c = mix(c, [.72, .69, .64], barn * .45);                                                                          // barnacle flecks on the chin
     const eye = Math.exp(-(((u - .752) / .0072) ** 2 + ((s + .165) / .05) ** 2)), eyeR = Math.exp(-(((u - .752) / .015) ** 2 + ((s + .165) / .105) ** 2));
-    const lip = mouth(u, s + .13), ring = Math.exp(-bd * bd * .35), hole = Math.exp(-bd * bd * 1.6), rim = Math.exp(-(((bd - 1.35) / .52) ** 2));
+    const lip = mouthV(u, s + .13), ring = Math.exp(-bd * bd * .35), hole = Math.exp(-bd * bd * 1.6), rim = Math.exp(-(((bd - 1.35) / .52) ** 2));
     c = mix(c, CREAM, .34 * lip + .22 * eyeR + .8 * rim);
-    c = mix(c, [.018, .015, .014], Math.max(eye * 1.15, mouth(u, s) * .92, hole * .95));
+    c = mix(c, [.018, .015, .014], Math.max(eye * 1.15, mouthV(u, s) * .92, hole * .95));
     return mix(c, [.9, .84, .78], .2 * ring * (1 - hole));
   };
-  return loft(NU, NP, u => ({ p: [u - .5, 0, 0], a: [0, 1, 0], b: [0, 0, 1] }), sec, col);
+  return loft(NU, NP, u => ({ p: [u - .5, 0, 0], a: [0, 1, 0], b: [0, 0, 1] }), bodySec, col);
 }
 function flukeGeo() {                                   // horizontal, swept, upturned tips, deep median notch, serrated trailing edge, thick root ridge
   const sec = (u, phi) => {
@@ -89,7 +92,7 @@ function flukeGeo() {                                   // horizontal, swept, up
     const t = (.023 - .018 * aw) * (.8 + .2 * cs);
     return [taper * (cs * chord + .5 * (1 - cs) * notch), taper * Math.sin(phi) * t];
   };
-  return loft(141, 40, u => {
+  return loft(121, 40, u => {
     const w = 2 * u - 1, aw = Math.abs(w);
     return { p: [-.485 - .142 * aw ** 1.8, .046 * aw ** 2.2 + .006 * Math.sin(u * 21), w * .214], a: [1, 0, 0], b: [0, 1, 0] };
   }, sec,
@@ -106,7 +109,7 @@ const FIN_LENGTH = .305;
 const span = u => -.054 + u * (FIN_LENGTH + .054);
 function pecGeo(side) {
   // Build once, in hinge coordinates. The first rings sit inside the shoulder.
-  return loft(73, 28, u => {
+  return loft(65, 24, u => {
     const s = span(u), r = Math.max(0, s) / FIN_LENGTH;
     return { p: [-.105 * r * r - .024 * r ** 3, -.032 * r * r + .018 * Math.sin(r * Math.PI * .85), side * s], a: [1, 0, 0], b: [0, side, 0] };
   },

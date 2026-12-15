@@ -158,13 +158,13 @@ for (const ev of SPOUT) {
     mist.push({ t0: ev.t + sr(0, .26), p: [o[0] + sr(-.03, .03), o[1] + .02, o[2] + sr(-.03, .03)],
       v: [sr(-.2, .2), sr(1.0, 2.2) * ev.pow, sr(-.24, .24)], g: sr(1.45, 2.4), life: sr(.6, 1), s0: sr(.055, .095), s1: sr(.18, .32), a: sr(.3, .5) });
   }
-  for (let i = 0; i < 120; i++) {                   // droplets thrown up along the V, then pulled back down
+  for (let i = 0; i < 95; i++) {                    // droplets thrown up along the V, then pulled back down
     const side = srnd() < .5 ? -1 : 1;
     drops.push({ t0: ev.t + sr(0, .3), p: [o[0] + side * sr(0, .04), o[1] + .015, o[2] + sr(-.045, .045)],
       v: [side * sr(.2, .75) * (.4 + .6 * ev.pow) + sr(-.14, .14), sr(1.15, 3.25) * ev.pow, sr(-.4, .4) * ev.pow],
       life: sr(.82, 1.5), s: sr(.018, .05), a: .92, g: 5, wind: 1 });
   }
-  for (let i = 0; i < 30; i++) {                    // small ring of foam around the blowhole, hugging the head top
+  for (let i = 0; i < 10; i++) {                    // small ring of foam around the blowhole, hugging the head top
     const a = srnd() * 6.283, rad = sr(.9, 1.65);
     const p0 = pointAt(ev.t, whale.surfacePoint(whale.blowholeU + Math.cos(a) * .022 * rad, whale.blowholePhi + Math.sin(a) * .13 * rad));
     drops.push({ t0: ev.t + sr(0, .1), p: [p0[0], p0[1] + .006, p0[2]],
@@ -172,7 +172,7 @@ for (const ev of SPOUT) {
   }
 }
 // ---- water sheeting off the body during the breach
-for (let i = 0; i < 210; i++) {
+for (let i = 0; i < 20; i++) {
   const t0 = sr(.42, 5.7), u = sr(.17, .93), phi = sr(0, 6.283), p0 = pointAt(t0, whale.surfacePoint(u, phi)), c = path(t0);
   const dx = p0[0] - c.x, dy = p0[1] - c.y, dz = p0[2] - c.z, dn = Math.hypot(dx, dy, dz) || 1;
   drops.push({ t0, p: p0, v: [dx / dn * sr(.15, .55) + sr(-.22, .22), dy / dn * sr(.1, .38) - sr(.08, .32), dz / dn * sr(.15, .55) + sr(-.18, .18)],
