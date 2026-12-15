@@ -1,0 +1,86 @@
+"""filmkit.port: rename table and CLI (offline)."""
+import pathlib, subprocess, sys, tempfile, unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from filmkit import port
+
+
+class PortRules(unittest.TestCase):
+    def test_rename_table_and_wrapper_options(self):
+        src = """(() => {
+  SHOTS.register({ id: 'a', draw(g, t) {
+    const p = L.plate('art/scene.png', { x: 0, y: 0 });
+    L.cue('hit'); L.img('boat'); L.cyc('walk');
+    L.clip.breathe(g, 'take', P, box, t);
+    L.clip.lock = true;
+    L.splash.ring(g, x, y, 1, t);
+    L.glints(g, P, r, t);
+    L.train3d.make(cam);
+    L.rig.part(g, 'arm', t);
+    L.motes(g, t, { n: 10 });
+    Rail.make({ steps: [] });
+    const s = L.shot;
+    return L.water(g, t) + s;
+  }});
+})();
+"""
+        out = port.port(src)
+        for want in ("FK.shot({", "FK.at('hit')", "FK.need('boat')", "FK.need('walk')",
+                     "FK.clipfx.breathe(", "FK.lock = true", "FK.surf.ring(", "FK.surf.glints(",
+                     "FK.vehicle.make(cam)", "FK.rig.cut(", "FK.motes(g, t, { soft: true,  n: 10 })",
+                     "FK.rail({", "const s = FK.shotNow", "FK.water(g, t)"):
+            self.assertIn(want, out)
+        self.assertIn("FK.plate('art/scene.png', { free: true,  x: 0, y: 0 })", out)
+        for gone in ("L.", "SHOTS.register", "FK.splashes", "FK.clipfx.lock"):
+            self.assertNotIn(gone, out)
+
+    def test_bare_L_and_kit_names(self):
+        self.assertEqual(port.port("const a = L; use(L); 'L'"), "const a = FK; use(FK); 'L'")
+        names = port.kit_names()
+        self.assertTrue({"shot", "need", "at", "surf", "clipfx"}.issubset(names))
+
+
+class PortCli(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.d = pathlib.Path(self.t.name)
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def run_cli(self, *a):
+        return subprocess.run([sys.executable, "-m", "filmkit.port", *map(str, a)], cwd=ROOT,
+                              capture_output=True, text=True)
+
+    def test_ports_file_and_reports_unknown_names(self):
+        src = self.d / "shot.js"
+        src.write_text("SHOTS.register({ id: 's', draw(g, t) { L.cue('hit'); L.filmOnly(L.x); } });\n")
+        out = self.d / "shots"
+        r = self.run_cli(src, "--into", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = (out / "shot.js").read_text()
+        self.assertIn("FK.shot(", text); self.assertIn("FK.at('hit')", text)
+        self.assertIn("not in kit: filmOnly", r.stdout)
+
+    def test_lib_flag_and_refusal(self):
+        lib = self.d / "lib.js"
+        lib.write_text("window.helper = (g) => L.cue('x');\n")
+        out = self.d / "libs"
+        r = self.run_cli("--lib", lib, "--into", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("FK.at('x')", (out / "lib.js").read_text())
+
+        bad = self.d / "bad.js"
+        bad.write_text("const FK = 1; L.cue('x');\n")
+        r = self.run_cli(bad, "--into", self.d / "badout")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("already uses the name FK", r.stderr)
+        self.assertFalse((self.d / "badout" / "bad.js").exists())
+
+    def test_usage_without_into(self):
+        r = self.run_cli(self.d / "x.js")
+        self.assertNotEqual(r.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

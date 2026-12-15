@@ -187,11 +187,14 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         elif kind == "clip":
             body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
             if kw.get("image"):
-                with open(kw["image"], "rb") as fh:
-                    up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
-                                       files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
-                    up.raise_for_status()
-                    body["image_urls"] = [up.json()["url"]]
+                try:
+                    with open(kw["image"], "rb") as fh:
+                        up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
+                                           files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
+                        up.raise_for_status()
+                        body["image_urls"] = [up.json()["url"]]
+                except (requests.RequestException, KeyError, ValueError) as e:
+                    raise Refused(_red(f"image upload failed: {e}"))
             tid = _post("/v1/videos/generations", body)
         else:
             body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}

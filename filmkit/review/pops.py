@@ -100,8 +100,12 @@ def main(argv=None):
     for s, v in r["around_cuts"].items():
         print(f"  {s:10s}", v)
     sl = r["slow5fps"]
-    print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
-    if a.json: json.dump(r, open(a.json, "w"), indent=1)
+    if sl:
+        print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
+    else:
+        print("5 fps pass: too short for a 0.2 s sample")
+    if a.json:
+        with open(a.json, "w") as f: json.dump(r, f, indent=1)
     return 1 if a.strict and (r["flags"] or bad) else 0
 
 if __name__ == "__main__": sys.exit(main())
