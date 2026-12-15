@@ -129,3 +129,22 @@ class RealClip(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class MalformedProbe(unittest.TestCase):
+    def test_bad_fps_and_sample_rate_do_not_crash(self):
+        self.assertEqual(check._fps("N/A"), 0.0)
+        self.assertEqual(check._fps("30/1,"), 30.0)
+        self.assertEqual(check._fps("junk"), 0.0)
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "x.mp4"; f.write_bytes(b"x")
+            info = {"streams": [{"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p",
+                                 "r_frame_rate": "N/A", "width": 640, "height": 360, "duration": "4.5,"},
+                                {"codec_type": "audio", "codec_name": "aac", "sample_rate": "N/A", "channels": "2"}],
+                    "format": {"duration": "4.5,"}}
+            r = _probe_json(**info)
+            with mock.patch.object(check, "_run", return_value=r):
+                res = check.check_mp4(f)
+            rows = dict((n, ok) for n, ok, _ in res)
+            self.assertFalse(rows["video"])
+            self.assertFalse(rows["audio"])
+            self.assertTrue(rows["duration"])

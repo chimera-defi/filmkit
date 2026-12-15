@@ -161,3 +161,20 @@ class MediaTests(unittest.TestCase):
                 M._wait("t_404", "still", timeout=10, poll_interval=0)
 
 if __name__ == "__main__": unittest.main()
+
+class MediaBudgetReconcile(unittest.TestCase):
+    def test_cost_row_matches_task_id_only_in_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=9")
+            (out / "media.log").write_text("DELIVERED t still gpt-image-2 task=0.0085 cost=? 1B sha256=ab f.png\n")
+            (out / "cost.log").write_text("other\tgpt-image-2\t0.0085\tsome note\n")   # the number is not the task id
+            with self.assertRaises(M.Refused):
+                M.make("still", "x", out)
+            (out / "cost.log").write_text("f\tgpt-image-2\t0.0085\tmedia still 0.0085\n")
+            M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+    def test_malformed_media_log_lines_do_not_crash_budget(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=9")
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k f.png\nDELIVERED t still gpt-image-2 f.png\n")
+            M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))

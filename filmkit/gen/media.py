@@ -117,18 +117,26 @@ def _budget(out, kind, model, p):
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
     ml = _lines(out / "media.log")
+    def task_of(l):
+        m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
     sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
     done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-    logged = set("\n".join(_lines(out / "cost.log")).replace("\t", " ").split())
+    logged = set()                                         # task ids reconciled in the note column of cost.log
+    for l in _lines(out / "cost.log"):
+        cols = l.split("\t")
+        if len(cols) >= 4: logged.update(cols[3].split())
     for l in done:
-        if " cost=? " in l and re.search(r"task=(\S+)", l).group(1) not in logged:
-            raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+        if " cost=? " in l:
+            tid = task_of(l)
+            if not tid: raise Refused("a delivered call has no task id: add its billed cost row (with task id) to cost.log before the next call")
+            if tid not in logged:
+                raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
-    settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
-    pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
+    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
+    pend = [l for l in sub if task_of(l) and task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
     reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
-    calls = max(len(sub), len(done)) + 1
+    calls = max(len([l for l in sub if task_of(l)]), len(done)) + 1
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 

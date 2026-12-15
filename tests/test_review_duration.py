@@ -15,3 +15,13 @@ class DurationProbe(unittest.TestCase):
              mock.patch.object(continuity, "seg_stats", return_value=stats) as ss, contextlib.redirect_stdout(io.StringIO()):
             continuity.main(["v.mp4", "--every", "1"])
         self.assertEqual([c.args[1:3] for c in ss.call_args_list], [(0, 1), (1, 2), (2, 2.6)])
+
+class SameProbe(unittest.TestCase):
+    def test_probe_falls_back_to_stream_duration_and_reports_bad_data(self):
+        from filmkit.review import same
+        payload = {"streams": [{"width": 64, "height": 36, "duration": "4.0"}], "format": {"duration": "N/A"}}
+        with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(payload).encode()):
+            self.assertEqual(same.probe("v.mp4"), (64, 36, 4.0))
+        payload = {"streams": [{"width": 64, "height": 36, "duration": "N/A"}], "format": {"duration": "N/A"}}
+        with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(payload).encode()):
+            with self.assertRaises(ValueError): same.probe("v.mp4")
