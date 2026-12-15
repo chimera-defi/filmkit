@@ -117,16 +117,25 @@ def _budget(out, kind, model, p):
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
     ml = _lines(out / "media.log")
+    def task_of(l):
+        m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
     sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
     done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-    logged = set("\n".join(_lines(out / "cost.log")).replace("\t", " ").split())
+    logged = set()                                         # task ids reconciled in the note column of cost.log
+    for l in _lines(out / "cost.log"):
+        cols = l.split("\t")
+        if len(cols) >= 4: logged.update(cols[3].split())
     for l in done:
-        if " cost=? " in l and re.search(r"task=(\S+)", l).group(1) not in logged:
-            raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+        if " cost=? " in l:
+            tid = task_of(l)
+            if not tid: raise Refused("a delivered call has no task id: add its billed cost row (with task id) to cost.log before the next call")
+            if tid not in logged:
+                raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
-    settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
-    pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
+    if any(not task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
+    pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
     reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
     calls = max(len(sub), len(done)) + 1
     if spent + reserved + est > dollars or calls > ncalls:
@@ -206,10 +215,13 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
     FlowDrop links a file into place only after its sha256 matches, so a visible file is complete."""
+    if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
+    inbox = pathlib.Path(inbox)
+    if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     while True:
-        new = sorted((p for p in pathlib.Path(inbox).iterdir()
+        new = sorted((p for p in inbox.iterdir()
                       if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in MEDIA and p.stat().st_size > 0 and p.stat().st_mtime >= since),
                      key=lambda p: p.stat().st_mtime)
         if len(new) >= n or time.time() - t0 >= wait: break
@@ -234,8 +246,10 @@ def main(argv=None):
     p.add_argument("--fresh", action="store_true", help="pay again for a call already made"); p.add_argument("--n", type=int, default=1); p.add_argument("--wait", type=int, default=0)
     a = p.parse_args(argv)
     if a.kind == "collect":
-        since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
-        lines = collect(a.out, a.inbox, since, a.n, a.wait)
+        try:
+            since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
+            lines = collect(a.out, a.inbox, since, a.n, a.wait)
+        except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
     secs = a.seconds or (10 if a.kind == "music" else 3)

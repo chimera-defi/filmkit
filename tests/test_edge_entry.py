@@ -1,0 +1,75 @@
+"""Edge cases at the CLI entry points: malformed timelines, new() paths/sizes, negative collect counts."""
+import io, os, pathlib, tempfile, unittest
+from contextlib import redirect_stdout
+from unittest import mock
+from filmkit import timeline, __main__ as cli
+from filmkit.gen import media as M
+
+class TimelineEdges(unittest.TestCase):
+    def test_malformed_structures_are_errors_not_crashes(self):
+        bad = [
+            [], {"fps": 30},
+            {"fps": 30, "w": 64, "h": 36, "shots": "x"},
+            {"fps": 30, "w": 64, "h": 36, "shots": [1, None]},
+            {"fps": 30, "w": 64, "h": 36, "duration": "N/A", "shots": [{"id": "a", "start": 0, "end": 1, "draw": "a.js"}]},
+            {"fps": 30, "w": 64, "h": 36, "duration": 1, "shots": [{"id": "a", "start": "x", "end": None, "draw": "a.js"}],
+             "end_fade": {"start": "x"}, "cues": []},
+            {"fps": 30, "w": 64, "h": 36, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": 4, "move": 3, "in": "fade"}],
+             "cues": {"a": "soon"}},
+        ]
+        for t in bad:
+            e = timeline.validate(t, ".")
+            self.assertTrue(e, msg=repr(t))
+            self.assertTrue(all(isinstance(x, str) for x in e))
+
+    def test_valid_timeline_still_passes(self):
+        with tempfile.TemporaryDirectory() as d:
+            pathlib.Path(d, "a.js").write_text("//")
+            t = {"fps": 30, "w": 64, "h": 36, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "a.js"}],
+                 "end_fade": {"start": 0.8, "dur": 0.2}, "cues": {"hit": 0.5}}
+            self.assertEqual(timeline.validate(t, d), [])
+
+class NewEdges(unittest.TestCase):
+    def test_existing_file_and_bad_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d, "file"); f.write_text("x")
+            with self.assertRaises(SystemExit) as c: cli.new(str(f), size=(64, 36))
+            self.assertIn("not a directory", str(c.exception))
+            with self.assertRaises(SystemExit) as c: cli.main(["new", str(pathlib.Path(d, "film")), "--size", "junk"])
+            self.assertIn("--size", str(c.exception))
+            with self.assertRaises(SystemExit) as c: cli.new(str(pathlib.Path(d, "zero")), seconds=0)
+            self.assertIn("seconds", str(c.exception))
+            self.assertFalse(pathlib.Path(d, "zero").exists())
+
+    def test_clean_new_with_valid_args(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = pathlib.Path(d, "film")
+            with redirect_stdout(io.StringIO()): cli.new(str(target), seconds=2, size=(64, 36), fps=30)
+            self.assertTrue((target / "timeline.json").is_file())
+
+class CollectEdges(unittest.TestCase):
+    def test_missing_inbox_is_clean_and_negative_n_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d, "out")
+            with self.assertRaises(M.Refused): M.collect(out, pathlib.Path(d, "missing"), n=1)
+            inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
+            for n in ("a.mp4", "b.mp4"): (inbox / n).write_bytes(b"x")
+            with self.assertRaises(M.Refused): M.collect(out, inbox, n=-1)
+
+
+class EndFadeStartOptional(unittest.TestCase):
+    """core.js defaults end_fade.start to duration - dur, so a timeline without it is valid."""
+    def test_end_fade_without_start_is_valid(self):
+        from filmkit import timeline
+        t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": 0.5},
+             "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+        self.assertEqual(timeline.validate(t, "/tmp"), [])
+
+
+class ReviewedEdges(unittest.TestCase):
+    def test_empty_shots_still_checks_duration(self):
+        self.assertTrue(any("duration" in m for m in timeline.validate({"fps": 24, "w": 1, "h": 1, "shots": [], "duration": 5}, "/tmp")))
+
+    def test_unhashable_id_is_reported_not_raised(self):
+        t = {"fps": 24, "w": 1, "h": 1, "shots": [{"id": ["x"], "start": 0, "end": 1, "draw": "."}]}
+        self.assertTrue(timeline.validate(t, "/tmp"))
