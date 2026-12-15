@@ -11,10 +11,12 @@ EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
 def _frame(video, t, path):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
                     "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True)
-    return Image.open(path).copy()
+    with Image.open(path) as im:
+        return im.copy()
 
 def camcheck(video, timeline, out):
-    shots = json.load(open(timeline))["shots"]
+    with open(timeline) as f:
+        shots = json.load(f)["shots"]
     rows = []
     with tempfile.TemporaryDirectory() as d:
         for s in shots:

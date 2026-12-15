@@ -20,8 +20,13 @@ TEMPLATE = KIT / "filmkit" / "template"
 
 def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, script=None):
     d = pathlib.Path(name)
-    if d.exists() and any(d.iterdir()):
-        sys.exit(f"{d} exists and is not empty")
+    if d.exists():
+        if not d.is_dir(): sys.exit(f"{d} exists and is not a directory")
+        if any(d.iterdir()): sys.exit(f"{d} exists and is not empty")
+    if not (isinstance(seconds, (int, float)) and seconds > 0): sys.exit(f"{name}: seconds must be > 0")
+    if not (isinstance(fps, int) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
+    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and x > 0 for x in size)):
+        sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
     for src in sorted(TEMPLATE.rglob("*")):
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue
@@ -113,7 +118,12 @@ def main(a=None):
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
         sz = o.size or ("1920x1080" if o.style else "1280x720")
-        new(o.name, o.seconds, tuple(int(x) for x in sz.lower().split("x")), o.fps, o.brief, o.style, o.script)
+        try:
+            dims = tuple(int(x) for x in sz.lower().split("x"))
+            if len(dims) != 2: raise ValueError
+        except ValueError:
+            sys.exit(f"bad --size {sz!r}: need WIDTHxHEIGHT, e.g. 1280x720")
+        new(o.name, o.seconds, dims, o.fps, o.brief, o.style, o.script)
     return 0
 
 if __name__ == "__main__":

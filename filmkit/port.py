@@ -10,8 +10,10 @@ RULES = [  # (regex, replacement), in order; the catch-all L. -> FK. is last
     (r"\bSHOTS\.register\(", "FK.shot("),
     (r"\bL\.cue\(", "FK.at("),
     (r"\bL\.(?:img|cyc)\(", "FK.need("),
-    (r"\bL\.clip\.", "FK.clipfx."),
-    (r"\bL\.splash\.", "FK.splashes."),
+    (r"\bL\.clip\.(breathe|flick|track)\b", r"FK.clipfx.\1"),
+    (r"\bL\.clip\.lock\b", "FK.lock"),
+    (r"\bL\.splash\.", "FK.surf."),
+    (r"\bL\.glints\b", "FK.surf.glints"),
     (r"\bL\.train3d\.", "FK.vehicle."),
     (r"\bL\.shot\b", "FK.shotNow"),
     (r"\bL\.rig\.part\(", "FK.rig.cut("),                        # the kit's rig.part is a different function
@@ -42,4 +44,5 @@ if __name__ == "__main__":
         if re.search(r"\bFK\b", src):
             sys.exit(f"{f}: already uses the name FK; rename that variable first")
         out = port(src); (into / f.name).write_text(out)
-        print(f"{f.name}: not in kit: {', '.join(sorted(set(re.findall(r'FK[.](\w+)', out)) - known)) or '-'}")
+        missing = sorted(set(re.findall(r"FK[.](\w+)", out)) - known)
+        print(f"{f.name}: not in kit: {', '.join(missing) or '-'}")

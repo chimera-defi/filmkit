@@ -1,9 +1,9 @@
 """Synthetic tests for review/pops, continuity, cues (ffmpeg + numpy, temp dir)."""
-import json, os, subprocess, tempfile, unittest, pathlib, warnings, wave
+import contextlib, io, json, os, subprocess, tempfile, unittest, pathlib, warnings, wave
 from unittest import mock
 import numpy as np
 from filmkit.gen import gen
-from filmkit.review import blind, continuity, cues, pops
+from filmkit.review import blind, camcheck, continuity, cues, pops
 
 def write_video(path, frames, fps=30):
     h, w = frames[0].shape[:2]
@@ -182,6 +182,62 @@ class Tools(unittest.TestCase):
         r = cues.check(str(self.d / "c.wav"), {"a": 0.5, "b": 1.5, "c": 2.2, "none": 2.8}, window=0.2)
         self.assertEqual([c["status"] for c in r], ["PASS", "PASS", "PASS", "no onset"])
         self.assertTrue(all(abs(c["frames"]) <= 1 for c in r[:3]))
+
+
+class CamcheckPopsCli(unittest.TestCase):
+    def setUp(self):
+        self.d = pathlib.Path(tempfile.mkdtemp())
+
+    def test_camcheck_sheet_dur_and_no_resource_warnings(self):
+        v = self.d / "move.mp4"
+        write_video(v, moving(90, (40, 40, 40)))
+        tl = self.d / "tl.json"
+        tl.write_text(json.dumps({"shots": [
+            {"id": "a", "start": 0, "end": 1},
+            {"id": "b", "start": 1, "end": 2},
+            {"id": "c", "start": 2, "dur": 1},
+        ]}))
+        out = self.d / "cam.jpg"
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            camcheck.camcheck(str(v), str(tl), str(out))
+        self.assertEqual([w for w in caught if issubclass(w.category, ResourceWarning)], [])
+        from PIL import Image
+        with Image.open(out) as im:
+            self.assertEqual(im.size, (2 * (2 * camcheck.W + camcheck.PAD) + camcheck.PAD, camcheck.H * 2))
+            self.assertEqual(im.mode, "RGB")
+        frame = camcheck._frame(str(v), 0.5, str(self.d / "f.jpg"))
+        self.assertEqual(frame.size, (camcheck.W, camcheck.H))
+
+    def test_pops_main_events_json_strict_short_clip_and_rgb(self):
+        v = self.d / "pop.mp4"
+        write_video(v, moving(60, (40, 40, 40), jump=30))
+        t = self.d / "t.json"
+        t.write_text(json.dumps({"fps": 30, "cues": {"hit": 1.0}, "shots": [{"id": "s", "start": 0, "end": 2, "in": {"type": "cut"}}]}))
+        j = self.d / "pops.json"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            rc = pops.main([str(v), "--timeline", str(t), "--near", "0.1", "--json", str(j), "--strict"])
+        self.assertEqual(rc, 0, out.getvalue())
+        r = json.loads(j.read_text())
+        self.assertEqual(r["flags"], [])
+        self.assertTrue(r["events"]); self.assertEqual([e["cue"] for e in r["events"]], ["hit"] * len(r["events"]))
+        self.assertIn("events (near a cue, not counted)", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(pops.main([str(v), "--timeline", str(t), "--strict"]), 1)
+            self.assertEqual(pops.main([str(v), "--timeline", str(t), "--only", "other"]), 0)
+        rgb = pops.read_gray(str(v), width=160, rgb=True)
+        self.assertEqual(rgb.shape, (60, 90, 160, 3))
+        g = pops.read_gray(str(v), width=160)
+        self.assertEqual(len(pops.diffs(g, box=[0, 0, 1920, 1080])), 59)
+        self.assertEqual(len(pops.diffs(g, tiles=4)), 59)
+        short = self.d / "short.mp4"
+        write_video(short, solid(3, (30, 30, 30)))
+        st = self.d / "short.json"
+        st.write_text(json.dumps({"shots": [{"id": "s", "start": 0, "end": 0.1}]}))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(pops.main([str(short), "--timeline", str(st)]), 0)
+        self.assertIn("5 fps pass", out.getvalue())
+
 
 if __name__ == "__main__": unittest.main()
 

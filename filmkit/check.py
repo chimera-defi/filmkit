@@ -12,12 +12,23 @@ def _run(cmd, timeout=60):
 
 
 def _fps(rate):
+    rate = str(rate).strip().rstrip(",") if rate is not None else ""
     if not rate or rate == "0/0":
         return 0.0
-    if "/" in rate:
-        a, b = rate.split("/", 1)
-        return float(a) / float(b) if float(b) else 0.0
-    return float(rate)
+    try:
+        if "/" in rate:
+            a, b = rate.split("/", 1)
+            return float(a) / float(b) if float(b) else 0.0
+        return float(rate)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def _int(v):
+    try:
+        return int(str(v).strip().rstrip(","))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _frame_stats(mp4, t=0.0, dur=None):
@@ -62,14 +73,18 @@ def check_mp4(mp4, style=None, ex_dir=None):
         return results
     try:
         info = json.loads(p.stdout)
+        if not isinstance(info, dict):
+            raise ValueError("expected a JSON object")
+        streams = info.get("streams") or []
+        if not isinstance(streams, list):
+            raise ValueError("streams is not a list")
     except (json.JSONDecodeError, ValueError) as e:
         rec("ffprobe", False, f"invalid JSON: {e}")
         return results
-    streams = info.get("streams", [])
     vs = next((s for s in streams if s.get("codec_type") == "video"), None)
     aus = next((s for s in streams if s.get("codec_type") == "audio"), None)
     def _dur(v):
-        try: return float(v)
+        try: return float(str(v).strip().rstrip(","))
         except (TypeError, ValueError): return 0.0
     dur = _dur(info.get("format", {}).get("duration")) or _dur(vs and vs.get("duration"))
 
@@ -82,8 +97,8 @@ def check_mp4(mp4, style=None, ex_dir=None):
         rec("video", False, "no video stream")
 
     if aus:
-        sr = int(aus.get("sample_rate") or 0)
-        ch = int(aus.get("channels") or 0)
+        sr = _int(aus.get("sample_rate"))
+        ch = _int(aus.get("channels"))
         a_ok = aus.get("codec_name") == "aac" and sr == 48000 and ch == 2
         rec("audio", a_ok, f"{aus.get('codec_name')} {sr}Hz {ch}ch")
     else:
