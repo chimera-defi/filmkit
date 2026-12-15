@@ -52,8 +52,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
             missing += [f"{i}: missing {sd / f}" for f in gone]; continue
-        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents
-               or (sd / f).stat().st_nlink > 1]
+        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
         if esc:
             missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
         bad_dst = [f for f in rel if (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
