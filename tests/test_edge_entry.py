@@ -55,3 +55,12 @@ class CollectEdges(unittest.TestCase):
             inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
             for n in ("a.mp4", "b.mp4"): (inbox / n).write_bytes(b"x")
             with self.assertRaises(M.Refused): M.collect(out, inbox, n=-1)
+
+
+class EndFadeStartOptional(unittest.TestCase):
+    """core.js defaults end_fade.start to duration - dur, so a timeline without it is valid."""
+    def test_end_fade_without_start_is_valid(self):
+        from filmkit import timeline
+        t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": 0.5},
+             "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+        self.assertEqual(timeline.validate(t, "/tmp"), [])
