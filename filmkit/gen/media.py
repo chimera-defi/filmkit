@@ -117,24 +117,39 @@ def _budget(out, kind, model, p):
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
     ml = _lines(out / "media.log")
+    def task_of(l):
+        m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
     sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
     done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-    logged = set("\n".join(_lines(out / "cost.log")).replace("\t", " ").split())
+    logged = set()                                         # task ids reconciled in the note column of cost.log
+    for l in _lines(out / "cost.log"):
+        cols = l.split("\t")
+        if len(cols) >= 4: logged.update(cols[3].split())
     for l in done:
-        m = re.search(r"task=(\S+)", l)
-        if not m: raise Refused("a delivered line has no task id: fix media.log before the next call")
-        if m.group(1) not in logged:
+        tid = task_of(l)
+        if not tid: raise Refused("a delivered line has no task id: fix media.log before the next call")
+        if tid not in logged:
             if " cost=? " in l:
                 raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
-            raise Refused(f"a delivered call (task {m.group(1)}) has no cost.log row: add its cost to cost.log before the next call")
+            raise Refused(f"a delivered call (task {tid}) has no cost.log row: add its cost to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
-    settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
-    pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
-    reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
-    tids = {m.group(1) for l in sub + done + [l for l in ml if l.startswith("FAILED ")] for m in [re.search(r"task=(\S+)", l)] if m}
-    unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
-    calls = len(tids) + unkeyed + 1
+    if any(not task_of(l) for l in sub):
+        raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
+    pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
+    def est_of(l):
+        m = re.search(r"est=(\S+)", l)
+        if not m:
+            if "est=" in l: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
+            return est
+        try: v = float(m.group(1))
+        except ValueError: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
+        if not math.isfinite(v) or v <= 0: raise Refused(f"media.log has an invalid pending estimate: {l[:120]}")
+        return v
+    reserved = sum(est_of(l) for l in pend)
+    tids = {t for l in sub + done + [l for l in ml if l.startswith("FAILED ")] for t in [task_of(l)] if t}
+    calls = len(tids) + 1
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 

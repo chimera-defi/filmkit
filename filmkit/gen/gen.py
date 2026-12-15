@@ -175,7 +175,7 @@ class Gen:
                     pid = int(pl.read_text().strip() or 0)
                     if pid <= 0: raise ProcessLookupError                 # empty/garbage lock is stale, never pid 0/-1
                     os.kill(pid, 0)
-                except (ProcessLookupError, ValueError, FileNotFoundError): pl.unlink(missing_ok=True); continue    # owner is dead
+                except (ProcessLookupError, ValueError, FileNotFoundError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
