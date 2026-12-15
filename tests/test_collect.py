@@ -81,3 +81,18 @@ class CollectCli(unittest.TestCase):
 
 
 if __name__ == "__main__": unittest.main()
+
+
+class InboxScan(unittest.TestCase):
+    def test_hidden_skipped_symlinked_folder_followed_loops_safe(self):
+        import tempfile, os, pathlib
+        from filmkit.gen import collect as C
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as ext:
+            d = pathlib.Path(d); ext = pathlib.Path(ext)
+            (d / ".cache").mkdir(); (d / ".cache" / "a.png").write_bytes(b"x")
+            (d / ".hid.png").write_bytes(b"x")
+            (ext / "b.png").write_bytes(b"x"); os.symlink(ext, d / "link")
+            (d / "deep" / "deeper").mkdir(parents=True); (d / "deep" / "deeper" / "c.png").write_bytes(b"x"); os.symlink(d, d / "deep" / "loop")
+            (d / "top.PNG").write_bytes(b"x")
+            got = sorted(pathlib.Path(f).name for f in C.inbox_pngs(str(d)))
+            self.assertEqual(got, ["b.png", "c.png", "top.PNG"])

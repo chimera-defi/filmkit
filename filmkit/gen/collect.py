@@ -18,12 +18,17 @@ def verdict(path):
     return clear, half, ("PASS" if clear > 0.4 and half < 0.03 else "HAZE")
 
 def inbox_pngs(inbox, t0=0):
-    exts = (".png", ".jpg", ".jpeg", ".webp"); files = []
-    for dirpath, _, names in os.walk(inbox):
-        for n in names:
-            if os.path.splitext(n)[1].lower() in exts:
-                f = os.path.join(dirpath, n)
-                if os.path.getmtime(f) >= t0: files.append(f)
+    """Images anywhere under the inbox (symlinked folders followed once, dot-names skipped), mtime >= t0, oldest first."""
+    exts = (".png", ".jpg", ".jpeg", ".webp"); files = []; seen = set()
+    for dirpath, dirs, names in os.walk(inbox, followlinks=True):
+        real = os.path.realpath(dirpath)
+        if real in seen: dirs[:] = []; continue
+        seen.add(real)
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for n in sorted(names):
+            if n.startswith("."): continue
+            f = os.path.join(dirpath, n)
+            if os.path.splitext(n)[1].lower() in exts and os.path.getmtime(f) >= t0: files.append(f)
     return sorted(files, key=os.path.getmtime)
 
 def main(argv=None):
