@@ -1,5 +1,5 @@
 """Edge cases at the CLI entry points: malformed timelines, new() paths/sizes, negative collect counts."""
-import io, os, pathlib, tempfile, unittest
+import io, json, os, pathlib, tempfile, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 from filmkit import timeline, __main__ as cli
@@ -121,3 +121,32 @@ class NewFailureEdges(unittest.TestCase):
                 target = pathlib.Path(d, "film")
                 with self.assertRaises(SystemExit): cli.new(str(target), **kw)
                 self.assertFalse(target.exists())
+
+class MalformedManifestEdges(unittest.TestCase):
+    def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            film = pathlib.Path(d, "film"); film.mkdir()
+            for body in ("{oops", "[]"):
+                (film / "plan.json").write_text(body)
+                for cmd in (["make", str(film), "--dry"], ["blocking", str(film)], ["tier", str(film)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, cmd)
+                    self.assertNotIn("Traceback", r.stderr, (cmd, r.stderr))
+
+    def test_import_missing_malformed_and_bad_entry_manifest(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"
+            missing = d / "missing.json"; bad = d / "bad.json"; bad.write_text("{oops")
+            listm = d / "list.json"; listm.write_text("[]")
+            ent = d / "ent.json"; ent.write_text(json.dumps({"images": {"a": {"w": 1, "h": 1}}}))
+            for src, needle in ((missing, "cannot read"), (bad, "cannot read"), (listm, "JSON object")):
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src), str(film), "--all"],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+                self.assertIn(needle, r.stderr)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(ent), str(film), "a"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("malformed manifest entry", r.stderr)

@@ -395,7 +395,13 @@ def init_from_brief(film, brief):
         sys.exit(f"{message} Edit {film / 'plan.json'}, then run `filmkit make {shlex.quote(str(film))} --only plan` (bin/filmkit in the kit) to finish here.")
     print(message)
 
-def load_plan(film): return {k: v for k, v in J(P(film) / "plan.json").items() if k != "_doc"}
+def load_plan(film):
+    path = P(film) / "plan.json"
+    try: raw = J(path)
+    except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
+    except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
+    if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
+    return {k: v for k, v in raw.items() if k != "_doc"}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
 def check_plan(p):
