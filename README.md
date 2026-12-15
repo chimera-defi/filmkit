@@ -68,7 +68,7 @@ More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one pos
 ## Pick a path
 
 You need:
-- Python 3.10+ with Pillow, numpy and requests
+- Python 3.10+ with Pillow, numpy, scipy and requests
 - ffmpeg and ffprobe
 - Node 18+ with Playwright, and Chrome or Chromium
 

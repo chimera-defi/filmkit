@@ -31,7 +31,7 @@ def playwright():
 
 def doctor():
     """[(name, ok, detail)]: what a film needs on this machine. The key is only ever 'present' or 'missing'."""
-    out = [(m, importlib.util.find_spec(m) is not None, "") for m in ("PIL", "requests", "numpy")]
+    out = [(m, importlib.util.find_spec(m) is not None, "") for m in ("PIL", "requests", "numpy", "scipy")]
     out += [(b, shutil.which(b) is not None, shutil.which(b) or "not on PATH") for b in ("node", "ffmpeg", "ffprobe")]
     pw = playwright(); out.append(("playwright", bool(pw), str(pw or "set PW=/path/to/node_modules/playwright")))
     ch = next((c for c in (os.environ.get("CHROME"), "/usr/bin/google-chrome") if c and os.path.exists(c)), None)
