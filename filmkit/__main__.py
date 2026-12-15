@@ -13,7 +13,7 @@ python -m filmkit glsl fetch|list|add FILM STUDY: shader studies from glsl-studi
 python -m filmkit shader fetch|search|bundle: shader-skills functions (docs/SHADER_SKILLS.md).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
-import argparse, json, pathlib, sys
+import argparse, json, math, pathlib, sys
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
@@ -23,10 +23,16 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if d.exists():
         if not d.is_dir(): sys.exit(f"{d} exists and is not a directory")
         if any(d.iterdir()): sys.exit(f"{d} exists and is not empty")
-    if not (isinstance(seconds, (int, float)) and seconds > 0): sys.exit(f"{name}: seconds must be > 0")
-    if not (isinstance(fps, int) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
-    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and x > 0 for x in size)):
+    if not (isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and math.isfinite(seconds) and seconds > 0):
+        sys.exit(f"{name}: seconds must be a finite number > 0")
+    if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
+    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
         sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
+    if brief:
+        bp = pathlib.Path(brief)
+        if not bp.is_file(): sys.exit(f"{name}: brief not found or not a file: {brief}")
+        try: bp.read_text()
+        except OSError as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
     for src in sorted(TEMPLATE.rglob("*")):
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue

@@ -96,3 +96,28 @@ class TimelineNumberEdges(unittest.TestCase):
         ]
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
+
+class NewFailureEdges(unittest.TestCase):
+    def test_missing_brief_leaves_no_partial_directory_and_retry_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = pathlib.Path(d, "film"); brief = pathlib.Path(d, "brief.md")
+            with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
+            self.assertIn("brief", str(c.exception))
+            self.assertFalse(target.exists())
+            brief.write_text("seconds: 2\n- A fox waves.\n")
+            with redirect_stdout(io.StringIO()): cli.new(str(target), brief=str(brief))
+            self.assertTrue((target / "plan.json").is_file())
+
+    def test_non_finite_seconds_rejected_without_creating_dir(self):
+        for bad in (float("inf"), float("-inf"), float("nan")):
+            with tempfile.TemporaryDirectory() as d:
+                target = pathlib.Path(d, "film")
+                with self.assertRaises(SystemExit) as c: cli.new(str(target), seconds=bad)
+                self.assertIn("finite", str(c.exception)); self.assertFalse(target.exists())
+
+    def test_bool_list_or_empty_size_and_fps_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            for kw in ({"size": (True, 36)}, {"fps": True}, {"fps": 0}):
+                target = pathlib.Path(d, "film")
+                with self.assertRaises(SystemExit): cli.new(str(target), **kw)
+                self.assertFalse(target.exists())
