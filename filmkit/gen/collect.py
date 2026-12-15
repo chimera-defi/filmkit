@@ -9,6 +9,11 @@ import argparse, os, shutil, sys, time
 
 INBOX = os.environ.get("CHATGPT_INBOX", "")
 
+def out_name(name):
+    if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name:
+        raise ValueError(f"bad output name {name!r}: use a plain file name, not a path")
+    return name
+
 def verdict(path):
     import numpy as np
     from PIL import Image
@@ -45,6 +50,8 @@ def main(argv=None):
             for f in files: print(time.strftime("%H:%M:%S", time.localtime(os.path.getmtime(f))), f)
             return
     if not a.name: sys.exit("--name is required")
+    try: a.name = out_name(a.name)
+    except ValueError as e: sys.exit(str(e))
     src = a.src or (files[-1] if files else None)
     if not src: sys.exit("no inbox PNG after --since")
     os.makedirs(a.out, exist_ok=True)
