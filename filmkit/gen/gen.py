@@ -177,7 +177,9 @@ class Gen:
             except FileExistsError:
                 try:
                     pid = int(pl.read_text().strip() or 0)
-                    if pid <= 0: raise ProcessLookupError                 # empty/garbage lock is stale, never pid 0/-1
+                    if pid <= 0:                                          # empty lock: its owner may sit between create and write, so only an old one is stale; never kill(0/-1)
+                        if time.time() - pl.stat().st_mtime < 30: break
+                        raise ProcessLookupError
                     os.kill(pid, 0)
                 except (ProcessLookupError, ValueError, FileNotFoundError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass

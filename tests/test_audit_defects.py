@@ -19,6 +19,7 @@ class GenMoneyAndLocks(unittest.TestCase):
             root = pathlib.Path(d); src = root / "src.png"; src.write_bytes(b"png")
             (root / "k.png.inflight").write_text("task1")
             (root / "k.png.inflight.poll").write_text("")
+            import os, time; old = time.time() - 120; os.utime(root / "k.png.inflight.poll", (old, old))   # an empty lock is stale once it is old
             class P:
                 sync = True
                 def poll(self, t): return "done", src.as_uri(), 0.01
@@ -55,11 +56,29 @@ class MakeParsing(unittest.TestCase):
         self.assertEqual(make.parse_brief("seconds: 22 s\n- a hill\n")["seconds"], 22.0)
 
     def test_unsafe_shot_id_rejected(self):
-        for sid in ("*", "../escape", "a/b", "s 1"):
+        for sid in ("*", "../escape", "a/b", "s?1"):
             p = make.parse_brief("seconds: 4\n- a hill\n")
             p["shots"][0]["id"] = sid
             with self.subTest(sid=sid):
                 self.assertTrue(any("shot id" in e for e in make.check_plan(p)), make.check_plan(p))
+
+
+class LocksAndBriefForms(unittest.TestCase):
+    def test_fresh_empty_poll_lock_is_live_old_one_is_stale(self):
+        import os, time
+        G = [c for c in vars(gen).values() if isinstance(c, type) and hasattr(c, "_lock_poll")][0]
+        with tempfile.TemporaryDirectory() as d:
+            mark = pathlib.Path(d) / "x.png.inflight"; pl = mark.with_name(mark.name + ".poll")
+            pl.write_text("")
+            with self.assertRaises(RuntimeError): G._lock_poll(mark)
+            old = time.time() - 120; os.utime(pl, (old, old))
+            self.assertEqual(G._lock_poll(mark), pl)
+            pl.unlink()
+
+    def test_brief_seconds_forms_main_accepted_still_parse(self):
+        for raw, want in (("24 seconds", 24.0), ("~24s", 24.0), ("22s total", 22.0), ("3 s.", 3.0)):
+            self.assertEqual(make.parse_brief(f"seconds: {raw}\n- a hill\n")["seconds"], want)
+        with self.assertRaises(ValueError): make.parse_brief("seconds: 2m\n- a hill\n")
 
 
 if __name__ == "__main__":
