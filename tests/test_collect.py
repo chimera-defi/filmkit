@@ -16,6 +16,14 @@ class Collect(unittest.TestCase):
     def test_default_collector_is_in_the_kit(self):
         self.assertTrue(os.path.exists(chatgpt.COLLECT) or os.environ.get("CHATGPT_COLLECT"))
 
+    def test_inbox_discovery_is_case_insensitive(self):
+        from filmkit.gen import collect
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("a.PNG", "b.JPG", "c.webp", "notes.txt"):
+                open(os.path.join(d, n), "wb").write(b"x")
+            found = sorted(os.path.basename(f) for f in collect.inbox_pngs(d))
+            self.assertEqual(found, ["a.PNG", "b.JPG", "c.webp"])
+
     def test_cutout_passes_and_plate_reads_opaque(self):
         cut = Image.new("RGBA", (64, 64), (0, 0, 0, 0)); cut.paste((200, 50, 50, 255), (8, 8, 24, 24))
         self.assertEqual(self.run_collect(cut), ("(64, 64)", "PASS"))
