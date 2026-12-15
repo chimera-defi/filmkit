@@ -44,4 +44,5 @@ if __name__ == "__main__":
         if re.search(r"\bFK\b", src):
             sys.exit(f"{f}: already uses the name FK; rename that variable first")
         out = port(src); (into / f.name).write_text(out)
-        print(f"{f.name}: not in kit: {', '.join(sorted(set(re.findall(r'FK[.](\w+)', out)) - known)) or '-'}")
+        missing = sorted(set(re.findall(r"FK[.](\w+)", out)) - known)
+        print(f"{f.name}: not in kit: {', '.join(missing) or '-'}")

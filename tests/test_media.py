@@ -187,7 +187,8 @@ class MediaBranches(unittest.TestCase):
             with mock.patch.object(M.requests, "post", return_value=up) as post, \
                  mock.patch.object(M, "_post", return_value="tc") as p, \
                  mock.patch.object(M, "_wait", return_value=("http://x/clip", 0.02)), \
-                 mock.patch.object(M.requests, "get", self._download()):
+                 mock.patch.object(M.requests, "get", self._download()), \
+                 mock.patch.object(M, "_h", return_value={"Authorization": "test"}):
                 line = M.make("clip", "a clip", out, name="c", image=str(img), seconds=5, res="720p")
                 self.assertTrue(line.startswith("DELIVERED ") and " clip " in line)
                 self.assertEqual(post.call_args[0][0], M.BASE + "/v1/uploads/images")
