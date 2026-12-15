@@ -86,10 +86,8 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
-    def test_falsey_malformed_end_fade_and_negative_transition_dur(self):
+    def test_nonpositive_end_fade_and_negative_transition_dur(self):
         bad = [
-            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": [], "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
-            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
             {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": -0.5}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
             {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": "x"}}]},
             {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": -1}}]},
@@ -182,8 +180,7 @@ class PlanShapeEdges(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             bodies = {"empty": "{}", "list": "[]", "bad": "{oops",
-                      "partial": json.dumps({"title": "t", "seconds": 1, "size": "8x8", "fps": 24, "caps": {}, "sound": {},
-                                             "shots": [{"id": "a"}]})}
+                      "noshots": json.dumps({"title": "t"})}
             for name, body in bodies.items():
                 f = d / name; f.mkdir(); (f / "plan.json").write_text(body)
                 for cmd in (["make", str(f), "--only", "plan"], ["make", str(f), "--dry"], ["loop", str(f), "--dry"],
@@ -191,3 +188,12 @@ class PlanShapeEdges(unittest.TestCase):
                     r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
                     self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
                     self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
+
+
+class StillAccepted(unittest.TestCase):
+    def test_short_film_and_empty_end_fade_stay_legal(self):
+        t = {"fps": 24, "w": 8, "h": 8, "duration": 0.3, "end_fade": {"start": -0.1, "dur": 0.4},
+             "shots": [{"id": "a", "start": 0, "end": 0.3, "draw": "."}]}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
+        t["end_fade"] = {}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))

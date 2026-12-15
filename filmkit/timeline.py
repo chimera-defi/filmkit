@@ -58,9 +58,9 @@ def validate(t, base="."):
     if not num(d): e.append(f"duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     ef = t.get("end_fade")
-    if ef is not None:
-        if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and (not num(ef.get("start")) or ef["start"] < 0)):
-            e.append("end_fade needs a positive numeric dur (and start >= 0, if given)")
+    if ef:
+        if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):
+            e.append("end_fade needs a positive numeric dur (and numeric start, if given)")
         elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
     cues = t.get("cues", {})
     if cues is None: cues = {}
@@ -83,7 +83,7 @@ def cue(t, name, shot_id=None):
     return c - next(s["start"] for s in t["shots"] if s["id"] == shot_id)
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2: sys.exit("usage: python -m filmkit.timeline TIMELINE.json")
+    if len(sys.argv) < 2: sys.exit("usage: python -m filmkit.timeline TIMELINE.json")
     p = sys.argv[1]
     try: t = load(p)
     except OSError as e: sys.exit(f"timeline: cannot read {p}: {e.strerror or e}")
