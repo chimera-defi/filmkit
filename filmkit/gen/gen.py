@@ -19,7 +19,11 @@ def load_key(name):
     k = os.environ.get("GEN_API_KEY")
     if k and k.strip(): return k.strip()
     f = pathlib.Path.home() / "secrets" / f"{name}_api_key"
-    if f.exists() and f.read_text().strip(): return f.read_text().strip()
+    if f.exists() and f.read_text().strip():
+        mode = f.stat().st_mode & 0o777
+        if mode & 0o077:
+            raise RuntimeError(f"insecure key file {f}: mode {mode:o}, chmod 600 it")
+        return f.read_text().strip()
     raise RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
 
 class Refused(RuntimeError):

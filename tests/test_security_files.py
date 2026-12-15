@@ -26,3 +26,103 @@ class SymlinkEscapes(unittest.TestCase):
         rc = importart.import_art(self.src / "manifest.json", film, ["a"])
         self.assertEqual(rc, 1)
         self.assertFalse((outside / "a.png").exists())
+
+import os
+from unittest import mock
+from filmkit import env, make, timeline
+from filmkit.gen import collect, gen as genmod, media
+
+
+class OutputNames(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        self.d = pathlib.Path(self.t.name)
+
+    def test_collect_refuses_path_traversal_name(self):
+        from PIL import Image
+        src = self.d / "in.png"; Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(src)
+        out = self.d / "out"; out.mkdir()
+        with self.assertRaises(SystemExit):
+            collect.main(["--src", str(src), "--name", "../escaped.png", "--out", str(out)])
+        self.assertFalse((self.d / "escaped.png").exists())
+
+    def test_media_make_refuses_path_traversal_name(self):
+        out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
+        with mock.patch.object(media, "_post", side_effect=AssertionError("must not call")):
+            with self.assertRaises(media.Refused):
+                media.make("still", "x", out, name="../escaped")
+        self.assertFalse((self.d / "escaped.png").exists())
+
+    def test_media_make_still_accepts_plain_name(self):
+        out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
+        get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
+        resp.iter_content = lambda n: iter([b"png"]); resp.raise_for_status = lambda: None
+        with mock.patch.object(media, "_post", return_value="t1"), \
+             mock.patch.object(media, "_wait", return_value=("http://x", 0.01)), \
+             mock.patch.object(media.requests, "get", get):
+            line = media.make("still", "x", out, name="ok")
+        self.assertTrue(line.startswith("DELIVERED")); self.assertTrue((out / "ok.png").is_file())
+
+
+class KeyPermissions(unittest.TestCase):
+    def test_world_readable_key_refused_and_mode_600_accepted(self):
+        with tempfile.TemporaryDirectory() as d:
+            h = pathlib.Path(d); (h / "secrets").mkdir()
+            f = h / "secrets/apimart_api_key"; f.write_text("SECRET")
+            os.chmod(f, 0o644)
+            with mock.patch.dict(os.environ, {"HOME": str(h)}):
+                os.environ.pop("GEN_API_KEY", None)
+                with self.assertRaises(RuntimeError):
+                    genmod.load_key("apimart")
+                os.chmod(f, 0o600)
+                self.assertEqual(genmod.load_key("apimart"), "SECRET")
+
+
+class HardLinkEscapes(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        self.d = pathlib.Path(self.t.name); self.src = self.d / "src"; (self.src / "img").mkdir(parents=True)
+        (self.d / "secret.txt").write_text("SECRET")
+        (self.src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 1, "h": 1, "ax": 0, "ay": 0}}}))
+
+    def test_hardlinked_source_imports_like_a_copy(self):
+        os.link(self.d / "secret.txt", self.src / "img/a.png")
+        rc = importart.import_art(self.src / "manifest.json", self.d / "film", ["a"])
+        self.assertEqual(rc, 0)
+
+    def test_destination_hardlink_not_modified(self):
+        (self.src / "img/a.png").write_bytes(b"NEWDATA")
+        film = self.d / "film"; (film / "art/img").mkdir(parents=True)
+        os.link(self.d / "secret.txt", film / "art/img/a.png")
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
+        self.assertEqual((film / "art/img/a.png").read_bytes(), b"NEWDATA")
+
+
+class PlanAndTimelinePaths(unittest.TestCase):
+    def test_plan_refuses_traversing_ids(self):
+        p = make.parse_brief("seconds: 2\ncharacter: a girl\n- a hill\n")
+        p["shots"][0]["id"] = "../../escaped"
+        self.assertTrue(any("shot id" in e for e in make.check_plan(p)))
+        p["shots"][0]["id"] = "s1"; p["characters"] = {"../escaped": "a girl"}
+        self.assertTrue(any("character id" in e for e in make.check_plan(p)))
+
+    def test_timeline_refuses_paths_outside_film(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d) / "film"; base.mkdir()
+            (pathlib.Path(d) / "secret.png").write_bytes(b"x")
+            (base / "a.png").write_bytes(b"x")
+            for bad in ("../secret.png", "/etc/passwd"):
+                t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": bad}]}
+                self.assertTrue(any("inside the film" in e for e in timeline.validate(t, base)), bad)
+            t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png"}]}
+            self.assertEqual(timeline.validate(t, base), [])
+
+
+class SubprocessEnv(unittest.TestCase):
+    def test_api_key_not_passed_to_child_processes(self):
+        with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
+            e = env.env()
+            self.assertNotIn("GEN_API_KEY", e)
+            self.assertIn("FILMKIT_HOME", e)

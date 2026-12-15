@@ -43,7 +43,11 @@ def validate(t, base="."):
             prev = end
         if not (s.get("src") or s.get("clip") or s.get("draw")): e.append(f"{p}: needs src, clip or draw")
         for f in (s.get("src"), s.get("clip"), s.get("draw")):
-            if f and (not isinstance(f, str) or not (base / f).exists()): e.append(f"{p}: file not found: {f}")
+            if not f: continue
+            q = pathlib.PurePosixPath(f) if isinstance(f, str) else None
+            if not q or q.is_absolute() or ".." in q.parts or "\\" in f:
+                e.append(f"{p}: path must be inside the film: {f}")
+            elif not (base / f).exists(): e.append(f"{p}: file not found: {f}")
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
         tr = s.get("in", {})

@@ -191,6 +191,12 @@ class TestLoop(unittest.TestCase):
         self.assertTrue(any("cannot be named subj" in e for e in make.check_plan(p)))
         p = make.parse_brief(BRIEF); p["characters"] = {"subj": "a girl", "boy": "a boy"}
         self.assertTrue(any("cannot be named subj" in e for e in make.check_plan(p)))
+        for ok in ("hero close", "shöt", 7):                          # legal ids stay legal; only separators and a leading dot are refused
+            p = make.parse_brief(BRIEF); p["shots"][0]["id"] = ok; p["characters"] = {"my girl": "a girl"}
+            self.assertFalse(any("shot id" in e or "character id" in e for e in make.check_plan(p)), ok)
+        for bad in ("a/b", "..", ".x", "a\\b"):
+            p = make.parse_brief(BRIEF); p["shots"][0]["id"] = bad
+            self.assertTrue(any("shot id" in e for e in make.check_plan(p)), bad)
     def test_next_image_skips_unrated_and_wraps(self):
         from filmkit.gen import route
         self.assertEqual(route.next_image("gpt-image-2"), "wan2.7-image-pro")

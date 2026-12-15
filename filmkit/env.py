@@ -45,7 +45,8 @@ def doctor():
 
 def env():
     py = os.pathsep.join(filter(None, [str(kit()), os.environ.get("PYTHONPATH")]))
-    e = dict(os.environ, FILMKIT_HOME=str(kit()), PYTHONPATH=py)
+    e = {k: v for k, v in os.environ.items() if k != "GEN_API_KEY"}
+    e.update(FILMKIT_HOME=str(kit()), PYTHONPATH=py)
     pw = playwright()
     if pw: e["PW"] = str(pw)
     return e
