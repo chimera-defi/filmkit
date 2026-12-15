@@ -278,7 +278,10 @@ def parse_brief(text):
         elif ln and not ln.startswith("#"): rest.append(ln)
     title = kv.get("title", "Untitled")
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
-    n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
+    n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
+    sm = re.fullmatch(r"\s*((?:\d+(?:\.\d+)?|\.\d+))\s*s?\s*", str(raw_sec))
+    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    sec = float(sm[1])
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
