@@ -24,7 +24,7 @@ class GoogleProvider(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.home = pathlib.Path(self.tmp.name)
         (self.home / "secrets").mkdir()
-        (self.home / "secrets/gemini_api_key").write_text("gem-secret-key-xyz\n")
+        (self.home / "secrets/gemini_api_key").write_text("gem-secret-key-xyz\n"); (self.home / "secrets/gemini_api_key").chmod(0o600)
         self._env = mock.patch.dict(os.environ, {"HOME": str(self.home)}, clear=False)
         self._env.start()
         self.addCleanup(self._env.stop)
@@ -111,7 +111,7 @@ class GoogleProvider(unittest.TestCase):
         self.assertFalse((self.home / "o/v.mp4.inflight").exists())
 
     def test_provider_selection(self):
-        (self.home / "secrets/apimart_api_key").write_text("am-secret")
+        (self.home / "secrets/apimart_api_key").write_text("am-secret"); (self.home / "secrets/apimart_api_key").chmod(0o600)
         self.assertIsInstance(genmod.select_provider(), genmod.ApiMart)
         self.assertIsInstance(genmod.select_provider("gemini-2.5-flash-image"), gmod.Gemini)
         self.assertIsInstance(genmod.select_provider("nano-banana-pro-preview"), gmod.Gemini)

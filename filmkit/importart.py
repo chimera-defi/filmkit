@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, pathlib, re, shutil, sys
+import json, os, pathlib, re, shutil, sys
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -67,15 +67,16 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             rel = [_rel(f) for f in files]
         except (KeyError, TypeError, AttributeError, ValueError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
-        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
+        gone = [f for f in rel if not (sd / f).is_file()]
+        if gone:
+            missing += [f"{i}: missing {sd / f}" for f in gone]; continue
+        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents
+               or (sd / f).stat().st_nlink > 1]
         if esc:
             missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
         bad_dst = [f for f in rel if (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
         if bad_dst:
             missing += [f"{i}: destination escapes the art dir: {f}" for f in bad_dst]; continue
-        gone = [f for f in rel if not (sd / f).is_file()]
-        if gone:
-            missing += [f"{i}: missing {sd / f}" for f in gone]; continue
         if kind == "cycles":
             e["frames"] = [f"art/{f}" for f in rel]
         else:
@@ -91,9 +92,13 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             print("ERROR", m, file=sys.stderr)
         return 1
     for f in dict.fromkeys(todo):
-        dst = film / "art" / f
-        if not dst.exists() or dst.read_bytes() != (sd / f).read_bytes():
-            dst.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(sd / f, dst); done += 1
+        dst = film / "art" / f; srcf = sd / f
+        if dst.is_symlink() or not dst.exists() or dst.read_bytes() != srcf.read_bytes():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
+            try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
+            finally: tmp.unlink(missing_ok=True)
+            done += 1
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
         if not isinstance(members, list): continue
