@@ -126,6 +126,7 @@ def _budget(out, kind, model, p):
     for l in _lines(out / "cost.log"):
         cols = l.split("\t")
         if len(cols) >= 4: logged.update(cols[3].split())
+    if any(not task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
     for l in done:
         tid = task_of(l)
         if not tid: raise Refused("a delivered line has no task id: fix media.log before the next call")
