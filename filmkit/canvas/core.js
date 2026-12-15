@@ -82,7 +82,7 @@
     const s = TL.shots[0], ef = TL.end_fade;
     let a = 0;
     if (s.in && s.in.type === 'fade') a = clamp(1 - (T - s.start) / s.in.dur);
-    if (ef) a = Math.max(a, clamp((T - (ef.start ?? TL.duration - ef.dur)) / ef.dur)); // start defaults to duration - dur
+    if (ef) a = Math.max(a, clamp((T - (ef.start ?? timelineDuration(TL) - ef.dur)) / ef.dur)); // start defaults to duration - dur
     return a;
   }
   function cue(TL, name, shotId) {

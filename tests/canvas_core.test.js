@@ -49,6 +49,10 @@ test('cue lookup and fadeAlpha', () => {
   near(FK.fadeAlpha(TL, 0), 1); near(FK.fadeAlpha(TL, 0.15), 0.5); near(FK.fadeAlpha(TL, 1), 0);
   near(FK.fadeAlpha(TL, 3.75), 0.5); near(FK.fadeAlpha(TL, 4), 1);
 });
+test('fadeAlpha infers the last shot end when duration is omitted', () => {
+  const inferred = { shots: [{ id: 'a', start: 0, end: 2 }], end_fade: { dur: 1 } };
+  near(FK.fadeAlpha(inferred, 1.5), 0.5); near(FK.fadeAlpha(inferred, 2), 1);
+});
 test('rig blink: one blink per slot, none lost to jitter', () => {
   global.window = { FK: { ...FK } }; require('../filmkit/rig/rig.js'); const { blink } = window.FK.rig;
   let n = 0, prev = 0;
