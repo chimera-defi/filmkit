@@ -86,6 +86,10 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_huge_integers_are_reported_not_raised(self):
+        t = {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 10**400, "draw": "."}]}
+        self.assertTrue(timeline.validate(t, "/tmp"))
+
     def test_falsey_malformed_end_fade_and_negative_transition_dur(self):
         bad = [
             {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": [], "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
@@ -122,6 +126,14 @@ class NewFailureEdges(unittest.TestCase):
                 with self.assertRaises(SystemExit): cli.new(str(target), **kw)
                 self.assertFalse(target.exists())
 
+    def test_huge_seconds_and_unreadable_brief_exit_cleanly(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); target = d / "film"
+            with self.assertRaises(SystemExit): cli.new(str(target), seconds=10**400)
+            brief = d / "brief.md"; brief.write_bytes(b"\xff\xfe")
+            with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
+            self.assertIn("brief", str(c.exception)); self.assertFalse(target.exists())
+
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
         import subprocess, sys
@@ -150,6 +162,28 @@ class MalformedManifestEdges(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
             self.assertIn("malformed manifest entry", r.stderr)
+
+    def test_import_rejects_malformed_sections_entries_and_groups(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; src.mkdir()
+            (src / "x.png").write_bytes(b"x"); film = d / "film"
+            bodies = [
+                ({"images": None}, ["--all"], 1),
+                ({"images": {"a": {"file": "x.png", "w": 0, "h": 1, "ax": 0, "ay": 0}}}, ["a"], 1),
+                ({"images": {"a": {"file": "x.png"}}, "groups": {"g": {"members": [["a"]]}}}, ["g"], 1),
+                ({"images": {"a": {"file": "x.png"}}, "groups": {"g": {"members": [["a"]]}}}, ["--all"], 0),
+            ]
+            for body, extra, rc in bodies:
+                (src / "manifest.json").write_text(json.dumps(body))
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), *extra],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, rc, (body, extra, r.stderr)); self.assertNotIn("Traceback", r.stderr)
+            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "x.png"}}}))
+            film.mkdir(exist_ok=True); (film / "manifest.json").write_text(json.dumps({"images": None}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), "a"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
 
 class SheetRatchetErrorEdges(unittest.TestCase):
     def test_missing_video_and_bad_times_return_clean_error_exit(self):
@@ -181,11 +215,19 @@ class PlanShapeEdges(unittest.TestCase):
         import subprocess, sys
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
-            bodies = {"empty": "{}", "list": "[]", "bad": "{oops",
+            valid = {"title": "t", "seconds": 2, "size": "8x8", "fps": 24, "caps": {"total": 1, "video": 1, "renders": 1},
+                     "sound": {"bed": "none", "cues": []},
+                     "shots": [{"id": "a", "seconds": 2, "camera": {"move": "still"}, "in": "cut"}]}
+            bodies = {"empty": "{}", "list": "[]", "bad": "{oops", "utf8": b"\xff\xfe",
                       "partial": json.dumps({"title": "t", "seconds": 1, "size": "8x8", "fps": 24, "caps": {}, "sound": {},
-                                             "shots": [{"id": "a"}]})}
+                                             "shots": [{"id": "a"}]}),
+                      "bad_caps": json.dumps({**valid, "caps": {}}),
+                      "bad_camera": json.dumps({**valid, "shots": [{**valid["shots"][0], "camera": {}}]}),
+                      "bad_seconds": json.dumps({**valid, "seconds": "2"})}
             for name, body in bodies.items():
-                f = d / name; f.mkdir(); (f / "plan.json").write_text(body)
+                f = d / name; f.mkdir()
+                if isinstance(body, bytes): (f / "plan.json").write_bytes(body)
+                else: (f / "plan.json").write_text(body)
                 for cmd in (["make", str(f), "--only", "plan"], ["make", str(f), "--dry"], ["loop", str(f), "--dry"],
                             ["blocking", str(f)], ["tier", str(f)]):
                     r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)

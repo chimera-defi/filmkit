@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -399,16 +399,62 @@ def load_plan(film):
     path = P(film) / "plan.json"
     try: raw = J(path)
     except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
+    except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     miss = [k for k in ("title", "seconds", "size", "fps", "caps", "sound", "shots") if k not in raw]
     if miss: sys.exit(f"{path}: plan missing {', '.join(miss)}")
+    def bad(msg): sys.exit(f"{path}: {msg}")
+    def num(x):
+        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+        try: return math.isfinite(x)
+        except OverflowError: return False
+    if not isinstance(raw["title"], str): bad("plan title must be a string")
+    if not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
+    if not isinstance(raw["size"], str) or not re.fullmatch(r"\d+[xX]\d+", raw["size"]): bad("plan size must look like WIDTHxHEIGHT")
+    if not (isinstance(raw["fps"], int) and not isinstance(raw["fps"], bool) and raw["fps"] > 0): bad("plan fps must be a positive integer")
+    if not isinstance(raw["caps"], dict): bad("plan caps must be an object")
+    for k in ("total", "video"):
+        if not (num(raw["caps"].get(k)) and raw["caps"][k] >= 0): bad(f"plan caps.{k} must be a finite non-negative number")
+    if "renders" in raw["caps"] and not (isinstance(raw["caps"]["renders"], int) and not isinstance(raw["caps"]["renders"], bool) and raw["caps"]["renders"] >= 0):
+        bad("plan caps.renders must be a non-negative integer")
+    snd = raw["sound"]
+    if not isinstance(snd, dict): bad("plan sound must be an object")
+    if "bed" in snd and not isinstance(snd["bed"], str): bad("plan sound.bed must be a string")
+    if "cues" in snd and not (isinstance(snd["cues"], list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+        bad("plan sound.cues must be a list of {t, kind} objects")
+    for k in ("style", "look", "character"):
+        if raw.get(k) is not None and not isinstance(raw[k], str): bad(f"plan {k} must be a string")
+    if raw.get("keys") is not None and not isinstance(raw["keys"], dict): bad("plan keys must be an object")
     sh = raw["shots"]
-    if not isinstance(sh, list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str) and "seconds" in x
-                                            and isinstance(x.get("camera"), dict) and isinstance(x.get("in"), str) for x in sh):
-        sys.exit(f"{path}: plan shots must be a list of objects with id, seconds, camera and in")
-    if not isinstance(raw["caps"], dict) or not isinstance(raw["sound"], dict):
-        sys.exit(f"{path}: plan caps and sound must be objects")
+    if not isinstance(sh, list): bad("plan shots must be a list")
+    for idx, x in enumerate(sh):
+        if not isinstance(x, dict): bad(f"plan shots[{idx}] must be an object")
+        if not isinstance(x.get("id"), str) or not x["id"]: bad(f"plan shots[{idx}] needs a string id")
+        if not (num(x.get("seconds")) and x["seconds"] > 0): bad(f"plan shot {x['id']}: seconds must be a finite number > 0")
+        cam = x.get("camera")
+        if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): bad(f"plan shot {x['id']}: camera must be an object with a move string")
+        if cam.get("amount") is not None and not num(cam["amount"]): bad(f"plan shot {x['id']}: camera.amount must be a finite number")
+        if not isinstance(x.get("in"), str): bad(f"plan shot {x['id']}: in must be a string")
+        for k in ("plate", "lighting", "light", "beat"):
+            if x.get(k) is not None and not isinstance(x[k], str): bad(f"plan shot {x['id']}: {k} must be a string")
+        if x.get("scale") is not None and not num(x["scale"]): bad(f"plan shot {x['id']}: scale must be a finite number")
+        if x.get("must_show") is not None and not isinstance(x["must_show"], (list, str)): bad(f"plan shot {x['id']}: must_show must be a list of words")
+        if x.get("avoid") is not None and not (isinstance(x["avoid"], list) and all(isinstance(a, str) for a in x["avoid"])): bad(f"plan shot {x['id']}: avoid must be a list of strings")
+        if x.get("refs") is not None and not (isinstance(x["refs"], str) or (isinstance(x["refs"], list) and all(isinstance(r, str) for r in x["refs"]))): bad(f"plan shot {x['id']}: refs must be a path or list of paths")
+        if x.get("cast") is not None and not (isinstance(x["cast"], list) and all(isinstance(c, str) for c in x["cast"])): bad(f"plan shot {x['id']}: cast must be a list of character ids")
+        if x.get("fx") is not None and not isinstance(x["fx"], list): bad(f"plan shot {x['id']}: fx must be a list")
+        for k in ("subject", "fg", "mid"):
+            v = x.get(k)
+            if v is not None and (not isinstance(v, dict) or (v and not isinstance(v.get("prompt"), str))): bad(f"plan shot {x['id']}: {k} must be an object with a prompt string")
+        props = x.get("props")
+        if props is not None and (not isinstance(props, list) or not all(isinstance(pr, dict) and isinstance(pr.get("name"), str) and isinstance(pr.get("prompt"), str) for pr in props)):
+            bad(f"plan shot {x['id']}: props must be a list of objects with name and prompt strings")
+        clip = x.get("clip")
+        if clip is not None:
+            if not isinstance(clip, dict): bad(f"plan shot {x['id']}: clip must be an object or null")
+            if clip.get("seconds") is not None and not num(clip["seconds"]): bad(f"plan shot {x['id']}: clip.seconds must be a finite number")
+            if clip.get("prompt") is not None and not isinstance(clip["prompt"], str): bad(f"plan shot {x['id']}: clip.prompt must be a string")
     return {k: v for k, v in raw.items() if k != "_doc"}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
