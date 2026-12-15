@@ -66,7 +66,7 @@ def write(buf, path):
     if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(array.array("h", (32767 if v >= 1 else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
+        w.writeframes(array.array("h", (32767 if v >= 1 or v != v else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
 
 if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
     if len(sys.argv) != 4:

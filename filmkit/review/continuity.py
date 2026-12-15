@@ -45,7 +45,7 @@ def frames_at(video, times, w=320):
     ffmpeg/ffprobe subprocesses per time (`-ss` picks the first frame with pts >= the requested time)."""
     W, H, fps = probe(video); h = int(round(w * H / W / 2)) * 2
     req = [float(f"{t:.3f}") for t in times]
-    idx = [max(0, math.ceil(t * fps - 1e-9)) if t >= 0 else None for t in req]
+    idx = [max(0, math.ceil(t * fps - 1e-9)) for t in req]
     want, size = sorted(set(i for i in idx if i is not None)), w * h * 3
     if not want: return [None] * len(idx)
     sel = "+".join(f"eq(n\\,{i})" for i in want)
