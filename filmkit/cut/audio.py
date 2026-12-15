@@ -1,6 +1,6 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
-import math, random, struct, sys, wave
+import array, math, random, struct, sys, wave
 from .. import timeline
 SR = 44100
 
@@ -52,10 +52,13 @@ def mix(tl, events, base="."):
         s = read_wav(f"{base}/{e['file']}") if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
         o = int((timeline.cue(tl, e["cue"]) + e.get("offset", 0)) * SR); g = e.get("gain", 1)
         k = min(int(.01 * SR), len(s) // 2)   # 10 ms linear edge fades so placed samples never click
-        for i, v in enumerate(s):
+        n, b = len(s), buf
+        lo, hi = max(0, -o), min(len(s), len(b) - o)
+        for i in range(lo, hi):
+            v = s[i]
             if i < k: v *= i / k
-            elif i >= len(s) - k: v *= (len(s) - 1 - i) / k
-            if 0 <= o + i < len(buf): buf[o + i] += v * g
+            elif i >= n - k: v *= (n - 1 - i) / k
+            b[o + i] += v * g
     return buf
 
 def write(buf, path):
@@ -63,7 +66,7 @@ def write(buf, path):
     if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in buf))
+        w.writeframes(array.array("h", (32767 if v >= 1 or v != v else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
 
 if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
     if len(sys.argv) != 4:
