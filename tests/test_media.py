@@ -274,10 +274,12 @@ class MediaPendingEstimateEdges(unittest.TestCase):
     def test_malformed_pending_estimate_is_refused_not_crashed_or_bypassed(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
-            for est in ("junk", "nan", "inf", "-5"):
+            for est in ("junk", "nan", "inf", "-5", "0", ""):
                 (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key=k task=t0 est={est} f.png\n")
                 with self.assertRaises(M.Refused, msg=est):
                     M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k task=t0 est= f.png\n")
+            with self.assertRaises(M.Refused): M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
             (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k task=t0 est=0.02 f.png\n")
             (out / "BUDGET").write_text("dollars=0.025 calls=9")
             with self.assertRaises(M.Refused):

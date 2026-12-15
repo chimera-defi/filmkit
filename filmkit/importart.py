@@ -35,6 +35,9 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
     if not isinstance(sm, dict):
         print(f"ERROR {src}: source manifest must be a JSON object", file=sys.stderr); return 1
+    for k in ("images", "cycles", "clips", "groups"):
+        if k in sm and not isinstance(sm[k], dict):
+            print(f"ERROR {src}: source manifest `{k}` must be an object", file=sys.stderr); return 1
     mp = film / "manifest.json"
     if mp.exists():
         try: dm = json.loads(mp.read_text())
@@ -42,16 +45,18 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             print(f"ERROR {mp}: cannot read film manifest: {e}", file=sys.stderr); return 1
         if not isinstance(dm, dict):
             print(f"ERROR {mp}: film manifest must be a JSON object", file=sys.stderr); return 1
+        for k in ("images", "cycles", "clips", "groups"):
+            if k in dm and not isinstance(dm[k], dict):
+                print(f"ERROR {mp}: film manifest `{k}` must be an object", file=sys.stderr); return 1
     else: dm = {}
     groups = sm.get("groups", {})
-    if not isinstance(groups, dict): groups = {}
     want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
     ren = dict(i.split("=", 1) for i in ids if "=" in i)
     for i in ids:
         i = i.split("=", 1)[0]
         if i in groups:
             gr = groups[i]
-            if not isinstance(gr, dict) or not isinstance(gr.get("members"), list):
+            if not isinstance(gr, dict) or not isinstance(gr.get("members"), list) or not all(isinstance(m, str) for m in gr["members"]):
                 print(f"ERROR {i}: malformed group in source manifest", file=sys.stderr); return 1
             want += gr["members"]
         else:
@@ -63,9 +68,16 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         if not kind:
             missing.append(f"{i}: not in manifest"); continue
         try:
-            e = _conv(sm[kind][i]); files = e["frames"] if kind == "cycles" else [e["file"]]
+            e = _conv(sm[kind][i])
+            if kind == "cycles":
+                files = e["frames"]
+                if not isinstance(files, (list, tuple)) or not files or not all(isinstance(f, str) for f in files):
+                    raise ValueError("frames must be a non-empty list of paths")
+            else:
+                files = [e["file"]]
+                if not isinstance(files[0], str): raise ValueError("file must be a path")
             rel = [_rel(f) for f in files]
-        except (KeyError, TypeError, AttributeError, ValueError) as x:
+        except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
@@ -101,7 +113,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             done += 1
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
-        if not isinstance(members, list): continue
+        if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
         if any(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in members):
             dm.setdefault("groups", {})[n] = gr
     film.mkdir(parents=True, exist_ok=True)

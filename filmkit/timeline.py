@@ -18,7 +18,9 @@ def validate(t, base="."):
     e = []; base = pathlib.Path(base)
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
     def num(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+        try: return math.isfinite(x)
+        except OverflowError: return False
     for k in ("fps", "w", "h", "shots"):
         if k not in t: e.append(f"missing '{k}'")
     if e: return e
