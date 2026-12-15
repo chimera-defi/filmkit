@@ -14,6 +14,6 @@ M=$(ffmpeg -hide_banner -nostats -i out/sound.wav -af "loudnorm=$LN:print_format
 mj() { echo "$M" | python3 -c "import json,sys; print(json.load(sys.stdin)['$1'])"; }
 AF="loudnorm=$LN:measured_I=$(mj input_i):measured_TP=$(mj input_tp):measured_LRA=$(mj input_lra):measured_thresh=$(mj input_thresh):offset=$(mj target_offset):linear=true,aresample=48000"
 [ -n "${SKIP_RENDER:-}" ] || bash "$KIT/filmkit/canvas/render.sh" v45 ${RAW:-out/raw.mp4} "$JOBS" ${SCALE:-1} --x264 "$X264" --grade "noise=alls=3:allf=t"
-ffmpeg -y -loglevel error -i ${RAW:-out/raw.mp4} -i out/sound.wav -filter_complex "[1:a]$AF[a]" \
+ffmpeg -y -loglevel error -i ${RAW:-out/raw.mp4} -i out/sound.wav -filter_complex "[1:a]${AF}[a]" \
   -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest ${OUT:-out/abc_claim.mp4}
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration -of compact ${OUT:-out/abc_claim.mp4}

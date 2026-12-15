@@ -21,6 +21,6 @@ if [[ -z "${SKIP_RENDER:-}" ]]; then
   bash "$KIT/filmkit/canvas/render.sh" "p$PART" "$RAW" "${JOBS:-6}" "$SCALE" \
     --x264 "-crf 16 -preset fast -maxrate 26M -bufsize 52M" --q .98
 fi
-ffmpeg -y -loglevel error -i "$RAW" -i "p$PART/sound$PART.wav" -filter_complex "[1:a]$AF[a]" \
+ffmpeg -y -loglevel error -i "$RAW" -i "p$PART/sound$PART.wav" -filter_complex "[1:a]${AF}[a]" \
   -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest "$OUT"
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration,nb_frames -of compact "$OUT"

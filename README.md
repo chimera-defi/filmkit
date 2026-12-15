@@ -25,7 +25,9 @@ script, or realistic footage from video models, all cut, mixed and checked in co
 - Every route is a plug-in: code, shaders, image and video APIs, ChatGPT and Google Flow in your browser.
 
 ```bash
-git clone https://github.com/chimera-defi/filmkit.git film-kit && film-kit/bin/filmkit doctor   # says what is missing; never prints a key
+git clone https://github.com/chimera-defi/filmkit.git film-kit
+pip install -e film-kit          # or: uv pip install -e film-kit (installs Pillow, numpy, scipy, requests)
+film-kit/bin/filmkit doctor      # says what is missing; never prints a key
 ```
 
 `doctor` exits with status 1 if any check reports `MISS`. A missing API key
@@ -68,11 +70,11 @@ More: [*Shrek Mug, Shrek Mug, Shrek Mug*](examples/shrek_mug/README.md), one pos
 ## Pick a path
 
 You need:
-- Python 3.10+ with Pillow, numpy and requests
+- Python 3.10+ with Pillow, numpy, scipy and requests
 - ffmpeg and ffprobe
 - Node 18+ with Playwright, and Chrome or Chromium
 
-No install step: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
+No editable install is needed once the Python deps are present: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
 For module commands below, also set `KIT=$PWD/film-kit` and `export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"` before changing folders.
 
 | path | cost | time | you get |

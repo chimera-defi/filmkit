@@ -4,5 +4,5 @@ K=${FILMKIT_HOME:-$(python3 -c 'import filmkit,pathlib;print(pathlib.Path(filmki
 [ -n "$K" ] || { echo "set FILMKIT_HOME to your film-kit checkout or run via \`python3 -m filmkit make\`"; exit 1; }
 set -e; O=${1:-}; [ -z "$O" ] || [ "${O#/}" != "$O" ] || O=$PWD/$O
 cd "$(dirname "$0")"
-[ -n "${PW:-}" ] || export PW=$(PYTHONPATH=$K python3 -m filmkit pw 2>/dev/null || true)
+if [ -z "${PW:-}" ]; then PW=$(PYTHONPATH=$K python3 -m filmkit pw 2>/dev/null || true); export PW; fi
 bash "$K/filmkit/canvas/render.sh" . "${O:-out/film.mp4}" "${2:-3}" "${3:-1}"

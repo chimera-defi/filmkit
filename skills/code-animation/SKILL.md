@@ -2,7 +2,7 @@
 name: code-animation
 description: Use when asked to make or recreate a short animated film, motion piece, explainer clip or anime-style video in code (canvas + Playwright + ffmpeg), when mixing generated keyframes and video-model clips (veo, kling) with code motion, when choosing the cheapest image or video model for a shot, or when adding character motion, parallax, water, particles or a grade to such a video.
 license: MIT
-compatibility: Requires Python 3.9+ (Pillow, requests, numpy), ffmpeg, Node with Playwright and Chrome; a generation key only for paid keyframes and clips; `python3 -m filmkit doctor` checks
+compatibility: Requires Python 3.10+ (Pillow, requests, numpy, scipy), ffmpeg, Node with Playwright and Chrome; a generation key only for paid keyframes and clips; `python3 -m filmkit doctor` checks
 ---
 
 # Code-made animated shorts

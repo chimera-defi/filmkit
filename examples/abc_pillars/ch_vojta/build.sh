@@ -27,7 +27,7 @@ AF="loudnorm=$LN:measured_I=$(mj input_i):measured_TP=$(mj input_tp):measured_LR
 
 [ -n "${SKIP_RENDER:-}" ] || bash "$KIT/filmkit/canvas/render.sh" build "$RAW" "$JOBS" "$SCALE" --x264 "$X264" --grade "noise=alls=3:allf=t"
 
-ffmpeg -y -loglevel error -i "$RAW" -i out/sound.wav -filter_complex "[1:a]$AF[a]" \
+ffmpeg -y -loglevel error -i "$RAW" -i out/sound.wav -filter_complex "[1:a]${AF}[a]" \
   -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest "$OUT"
 
 ffprobe -v error -show_entries stream=codec_name,codec_type,width,height,r_frame_rate,duration -of compact "$OUT"

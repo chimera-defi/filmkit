@@ -18,7 +18,7 @@ sound() { # the schedule is the same in both ratios: one soundtrack
 }
 finish() { # $1 = v169|v916, $2 = output name
   [ "$1" = "${SKIP_RENDER:-}" ] || bash "$KIT/filmkit/canvas/render.sh" "$1" "out/raw_$1.mp4" "$JOBS" 1 --x264 "$X264" --grade "noise=alls=3:allf=t"
-  ffmpeg -y -loglevel error -i "out/raw_$1.mp4" -i out/sound.wav -filter_complex "[1:a]$AF[a]" \
+  ffmpeg -y -loglevel error -i "out/raw_$1.mp4" -i out/sound.wav -filter_complex "[1:a]${AF}[a]" \
     -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest "out/$2"
   ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,duration -of compact "out/$2"
 }

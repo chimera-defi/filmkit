@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build F.mp4 (168 frames) and G.mp4 (192 frames). Run from the film folder: KIT=<film-kit-live checkout> bash shots/FG/build.sh
 set -euo pipefail
-: "${KIT:?set KIT}"; export PYTHONPATH="$KIT"; export PW=$(python3 -m filmkit pw)
+: "${KIT:?set KIT}"; export PYTHONPATH="$KIT"; PW=$(python3 -m filmkit pw || true); export PW
 D=shots/FG; mkdir -p build/v4; TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 node "$KIT/filmkit/canvas/render.js" --project $D --prep
 pids=()

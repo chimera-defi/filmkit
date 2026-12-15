@@ -2,7 +2,7 @@
 name: cinematic-grammar
 description: Use when planning, building or reviewing the camera, cuts, focus, depth and colour of a short animated film made in code, especially when it should feel like a reference film and our version reads flat, static or like a pan over one picture.
 license: MIT
-compatibility: Planning and review guidance; the tools it names need Python 3.9+, ffmpeg and Node with Playwright (`python3 -m filmkit doctor`)
+compatibility: Planning and review guidance; the tools it names need Python 3.10+, ffmpeg and Node with Playwright (`python3 -m filmkit doctor`)
 ---
 
 # Cinematic grammar for code-made shorts

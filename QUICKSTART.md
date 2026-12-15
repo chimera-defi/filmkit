@@ -9,7 +9,8 @@ and what to do when a shot is wrong. For a tool by problem, see [INDEX.md](INDEX
 ## 1. Set up
 
 ```bash
-FK=path/to/film-kit/bin/filmkit      # runs from any folder, no install (or: uv pip install -e path/to/film-kit)
+pip install -e path/to/film-kit      # once: installs Pillow, numpy, scipy, requests (or: uv pip install -e path/to/film-kit)
+FK=path/to/film-kit/bin/filmkit      # runs from any folder
 KIT=path/to/film-kit                 # use an absolute path for both KIT and FK
 export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"  # for module commands below
 $FK doctor                           # Python modules, node, ffmpeg, Playwright, Chrome, key present or missing
