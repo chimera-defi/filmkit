@@ -18,9 +18,9 @@ Every render below is run ONE at a time with `nice -n 10`. `PW` points at the in
 (SwiftShader software WebGL is slow; no GPU on this host).
 
 ```bash
-cd /home/agents/.sessions/launcher-ledger/swarm/work/whale-film-v3-rerender
-export PW=/home/agents/workspace/Etc-mono-repo/node_modules/playwright
-OUT=/home/agents/.sessions/launcher-ledger/whale_v3_1214/film_v3
+cd <film-kit checkout>
+export PW=<path to node_modules/playwright>
+OUT=<output dir outside git>
 mkdir -p "$OUT"
 
 # 1. Fast look loop: 3 stills at 960x540, spp 4 (breach, apex/turn, night aurora). View them first.
@@ -38,11 +38,8 @@ nice -n 10 node examples/whale_cloud/render.js "$OUT/final_body_540.mp4" \
 python3 examples/whale_cloud/audio.py "$OUT/audio.wav" \
   --breach 0.65 --apex 5.35 --hit 10.07 --dur 18
 
-# 4. 4 s end card at 960x540 24 fps (same drawtext card as v2, scaled 1/2).
-F=/usr/share/fonts/opentype/inter
-ffmpeg -y -loglevel error -f lavfi -i color=c=0x08080a:s=960x540:d=4:r=24 \
-  -vf "drawtext=fontfile=$F/Inter-Bold.otf:text='Whale Cloud':fontcolor=0xff5a1f:fontsize=55:x=80:y=115,drawtext=fontfile=$F/Inter-Regular.otf:text='Directed by Iris\: Claude Sonnet 5.5':fontcolor=0xf4f1ea:fontsize=25:x=80:y=200,drawtext=fontfile=$F/Inter-Regular.otf:text='Scene and sound code\: Claude Sonnet 5.5':fontcolor=0xf4f1ea:fontsize=25:x=80:y=235,drawtext=fontfile=$F/Inter-Regular.otf:text='Film review\: GPT-6.3 Astra':fontcolor=0xf4f1ea:fontsize=25:x=80:y=270,drawtext=fontfile=$F/Inter-Bold.otf:text='Chimeric Labs':fontcolor=0xff5a1f:fontsize=24:x=80:y=350,drawtext=fontfile=$F/Inter-Bold.otf:text='chimericlabs.xyz':fontcolor=0xf4f1ea:fontsize=45:x=80:y=385,drawtext=fontfile=$F/Inter-Bold.otf:text='github.com/chimera-defi/filmkit':fontcolor=0xf4f1ea:fontsize=30:x=80:y=445,fade=t=in:st=0:d=0.5" \
-  -c:v libx264 -pix_fmt yuv420p "$OUT/endcard_540.mp4"
+# 4. 4 s end card at 960x540 24 fps: the standard end card (see filmkit/helpers/endcard.js and the v2 build in PR #38);
+#    write it to "$OUT/endcard_540.mp4".
 
 # 5. Concat body + end card and mux audio (960x540, 24 fps, 18 s, AAC 48k stereo 192k).
 printf "file %s/final_body_540.mp4\nfile %s/endcard_540.mp4\n" "$OUT" "$OUT" > "$OUT/l.txt"
@@ -63,5 +60,5 @@ Notes:
 - Do not edit `examples/whale_cloud` sources; this task only re-renders the v3 scene as merged.
 - 480p draft (v2 used this to check cut/light before the long render):
   `nice -n 10 node examples/whale_cloud/render.js "$OUT/draft_480.mp4" --w 854 --h 480 --spp 4 --workers 1 --dir "$OUT/frames_480"`.
-- Outputs go under `/home/agents/.sessions/launcher-ledger/whale_v3_1214/film_v3/` only (no mp4/frames in git).
+- Outputs go to `$OUT` only (no mp4/frames in git).
 - `render.js` spawns its own Chromium per run and closes it; kill only your own render/Chrome PIDs if interrupted.
