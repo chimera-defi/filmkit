@@ -6,7 +6,7 @@ crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row
 comparison and prints, per name, the colour distance (delta E, CIE76, of the crop means) of each crop from the first:
 FLAG over --de (default 15). Keep a box inside one flat colour (a cap, a scarf); a box that takes in skin or
 background measures those."""
-import sys, json, argparse, subprocess, io
+import sys, json, argparse, subprocess, io, math
 import numpy as np
 from .pops import probe
 from . import same
@@ -40,15 +40,43 @@ def sample(video, t, w=320):
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
 
-def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
+def frames_at(video, times, w=320):
+    """Frames at all `times`, matching `sample(video, t, w)` exactly, in one ffmpeg decode pass instead of two
+    ffmpeg/ffprobe subprocesses per time (`-ss` picks the first frame with pts >= the requested time)."""
+    W, H, fps = probe(video); h = int(round(w * H / W / 2)) * 2
+    req = [float(f"{t:.3f}") for t in times]
+    idx = [max(0, math.ceil(t * fps - 1e-9)) if t >= 0 else None for t in req]
+    want, size = sorted(set(i for i in idx if i is not None)), w * h * 3
+    if not want: return [None] * len(idx)
+    sel = "+".join(f"eq(n\\,{i})" for i in want)
+    cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{sel}',scale={w}:{h}",
+           "-vsync", "0", "-frames:v", str(len(want)), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    got = {i: np.frombuffer(raw[k * size:k * size + size], np.uint8).reshape(h, w, 3)
+           for k, i in enumerate(want[:len(raw) // size])}
+    return [got.get(i) if i is not None else None for i in idx]
+
+def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
     ml = max(margin, lo_margin or 0.0)
     mh = max(margin, hi_margin or 0.0)
     if a + ml < b - mh - 1e-6:
         lo, hi = a + ml, b - mh
     else:
         lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
-    fr = [f for f in (sample(video, t) for t in np.linspace(lo, hi, n)) if f is not None]
-    return stats(np.stack(fr))
+    return list(np.linspace(lo, hi, n))
+
+def seg_stats_many(video, specs, w=320):
+    """`seg_stats` for several shots sharing one ffmpeg decode pass. Each spec is the positional args after `video`."""
+    times = [_seg_times(*sp) for sp in specs]
+    frames = frames_at(video, [t for ts in times for t in ts], w) if times else []
+    out, k = [], 0
+    for ts in times:
+        fr = [f for f in frames[k:k + len(ts)] if f is not None]; k += len(ts)
+        out.append(stats(np.stack(fr)))
+    return out
+
+def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
+    return seg_stats_many(video, [(a, b, n, margin, lo_margin, hi_margin)])[0]
 
 def shot_margins(tl, shot):
     """Extra (lo_margin, hi_margin) to skip incoming fade/dissolve and outgoing end_fade (+0.05 s seek pad)."""
@@ -106,8 +134,11 @@ def main(argv=None):
         dur = same.probe(a.video)[2]
         segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
     else: p.error("need --timeline or --every")
-    st = [(i, seg_stats(a.video, s, e, **dict(zip(("lo_margin", "hi_margin"), shot_margins(tl, sh)))) if sh is not None else seg_stats(a.video, s, e))
-          for sh, i, s, e in segs]
+    if tl is None:
+        st = [(i, seg_stats(a.video, s, e)) for _, i, s, e in segs]
+    else:
+        specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
+        st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
     print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
     res, nflag = [], 0
     for j, (i, s) in enumerate(st):
