@@ -17,7 +17,9 @@ def verdict(path):
     return clear, half, ("PASS" if clear > 0.4 and half < 0.03 else "HAZE")
 
 def inbox_pngs(inbox, t0=0):
-    files = [f for e in ("png", "jpg", "jpeg", "webp") for f in glob.glob(os.path.join(inbox, "*." + e)) + glob.glob(os.path.join(inbox, "*", "*." + e))]
+    exts = (".png", ".jpg", ".jpeg", ".webp")
+    files = [f for f in glob.glob(os.path.join(inbox, "*")) + glob.glob(os.path.join(inbox, "*", "*"))
+             if os.path.isfile(f) and f.lower().endswith(exts)]
     return sorted((f for f in files if os.path.getmtime(f) >= t0), key=os.path.getmtime)
 
 def main(argv=None):
