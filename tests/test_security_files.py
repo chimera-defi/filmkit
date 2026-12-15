@@ -85,7 +85,7 @@ class HardLinkEscapes(unittest.TestCase):
         (self.d / "secret.txt").write_text("SECRET")
         (self.src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 1, "h": 1, "ax": 0, "ay": 0}}}))
 
-    def test_source_hardlink_inside_tree_still_imports(self):
+    def test_hardlinked_source_imports_like_a_copy(self):
         os.link(self.d / "secret.txt", self.src / "img/a.png")
         rc = importart.import_art(self.src / "manifest.json", self.d / "film", ["a"])
         self.assertEqual(rc, 0)
