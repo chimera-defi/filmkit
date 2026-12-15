@@ -1,9 +1,10 @@
 """Chroma-key a generated sprite: opaque image on a flat key colour (ask the image model for 'plain flat solid magenta
-#ff00ff background') -> trimmed RGBA PNG with soft edges and the key colour despilled. Pillow only.
+#ff00ff background') -> trimmed RGBA PNG with soft edges and the key colour despilled. Pillow + numpy.
 python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8] [--spill 40]
 --spill N also clears key-hued pixels in dark gaps (bike spokes, under an arm) that --tol cannot reach without eating
 skin: a pixel whose key channels beat its other channel by more than N. Off by default: it thins purple paint on magenta."""
 import sys
+import numpy as np
 from PIL import Image, ImageFilter
 
 def flat(src, key="ff00ff"):
@@ -18,30 +19,34 @@ def flat(src, key="ff00ff"):
 def on_key(src, key="ff00ff", tol=70):
     """Fraction of the image near the key colour (128 px grid). Sprites on the key score .7-.9; a painted scene
     in a magenta vignette scored .43 (v0.2 smoke run), so under .55 means: generate it again."""
-    im = flat(src, key).resize((128, 128)); kc = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
-    px = [im.getpixel((x, y)) for x in range(128) for y in range(128)]
-    return sum(sum((a - b) ** 2 for a, b in zip(p, kc)) ** .5 < tol for p in px) / len(px)
+    im = flat(src, key).resize((128, 128)); kc = np.array([int(key[i:i + 2], 16) for i in (0, 2, 4)], np.int32)
+    d = np.sqrt(((np.asarray(im, np.int32) - kc) ** 2).sum(2).astype(np.float64))
+    return float((d < tol).mean())
 
 def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02):
     """require: least fraction of the image that must key out; an image with no key-colour background raises."""
     im = flat(src, key); kc = kr, kg, kb = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
-    px = im.load(); w, h = im.size; a = Image.new("L", im.size, 255); ap = a.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b = px[x, y]; d = ((r - kr) ** 2 + (g - kg) ** 2 + (b - kb) ** 2) ** .5
-            if d < tol: ap[x, y] = 0
-            elif d < tol * 2.2:                                  # edge: partial alpha, unmix the key colour from the pixel
-                al = max(0.02, (d - tol) / (tol * 1.2)); ap[x, y] = int(255 * al)
-                px[x, y] = tuple(int(max(0, min(255, (c - (1 - al) * k) / al))) for c, k in zip((r, g, b), (kr, kg, kb)))
-            elif spill:   # key colour mixed into a dark gap (between spokes, under an arm): far from the key, still its hue
-                hi = [c for c, k in zip((r, g, b), kc) if k > 200]; lo = [c for c, k in zip((r, g, b), kc) if k < 55]
-                m = min(hi) - max(lo) if hi and lo and len(hi) + len(lo) == 3 else 0      # how much purer than any paint
-                if m > spill:
-                    ap[x, y] = int(255 * max(0.0, 1 - (m - spill) / 80))
-                    px[x, y] = tuple(c - (m - spill) if k > 200 else c for c, k in zip((r, g, b), kc))
-    if require and sum(1 for v in a.getdata() if v == 0) < require * w * h:
+    w, h = im.size; rgb = np.asarray(im, np.int32).copy(); alpha = np.full((h, w), 255, np.uint8)
+    d = np.sqrt(((rgb - np.array(kc, np.int32)) ** 2).sum(2).astype(np.float64))
+    key_m = d < tol; edge = (~key_m) & (d < tol * 2.2)
+    alpha[key_m] = 0
+    if edge.any():                                               # edge: partial alpha, unmix the key colour from the pixel
+        al = np.maximum(0.02, (d[edge] - tol) / (tol * 1.2))
+        alpha[edge] = (255 * al).astype(np.int32).astype(np.uint8)
+        val = (rgb[edge].astype(np.float64) - (1 - al)[:, None] * np.array(kc, np.float64)) / al[:, None]
+        rgb[edge] = np.clip(val, 0, 255).astype(np.int32)
+    if spill:   # key colour mixed into a dark gap (between spokes, under an arm): far from the key, still its hue
+        hi = [j for j, k in enumerate(kc) if k > 200]; lo = [j for j, k in enumerate(kc) if k < 55]
+        m = (rgb[:, :, hi].min(2) - rgb[:, :, lo].max(2) if hi and lo and len(hi) + len(lo) == 3 else np.zeros((h, w), np.int32))
+        sm = (~key_m) & (~edge) & (m > spill)
+        if sm.any():
+            ms = m[sm]
+            alpha[sm] = (255 * np.maximum(0.0, 1 - (ms - spill) / 80)).astype(np.int32).astype(np.uint8)
+            for j in hi: rgb[:, :, j][sm] -= ms - spill
+    if require and int((alpha == 0).sum()) < require * w * h:
         raise ValueError(f"{src}: under {require:.0%} of it is near #{key}; not a sprite on the key colour, generate it again")
-    a = a.filter(ImageFilter.GaussianBlur(.7)); im.putalpha(a)
+    a = Image.fromarray(alpha, "L").filter(ImageFilter.GaussianBlur(.7))
+    im = Image.fromarray(rgb.astype(np.uint8), "RGB"); im.putalpha(a)
     box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))
     im.save(dst); return im.size
@@ -49,14 +54,18 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02)
 def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
     """Fade a sprite's alpha to 0 at each border where its content was cut (mean alpha over `cut`), except the borders
     in `keep` (the ones that sit off-screen). A foreground plant cut flat at the image edge otherwise shows a hard line."""
-    im = Image.open(src).convert("RGBA"); w, h = im.size; a = im.getchannel("A"); ap = a.load(); n = max(2, int(frac * min(w, h)))
-    edge = {"top": [ap[x, 0] for x in range(w)], "bottom": [ap[x, h - 1] for x in range(w)],
-            "left": [ap[0, y] for y in range(h)], "right": [ap[w - 1, y] for y in range(h)]}
-    cuts = [s for s, v in edge.items() if s not in keep and sum(v) / len(v) > cut]
-    for y in range(h):
-        for x in range(w):
-            d = min([{"top": y, "bottom": h - 1 - y, "left": x, "right": w - 1 - x}[s] for s in cuts] or [n])
-            if d < n: ap[x, y] = int(ap[x, y] * d / n)
+    im = Image.open(src).convert("RGBA"); w, h = im.size; a = im.getchannel("A"); n = max(2, int(frac * min(w, h)))
+    al = np.asarray(a, np.int32)
+    edge = {"top": al[0, :], "bottom": al[h - 1, :], "left": al[:, 0], "right": al[:, w - 1]}
+    cuts = [s for s, v in edge.items() if s not in keep and int(v.sum()) / len(v) > cut]
+    if cuts:
+        ys, xs = np.arange(h, dtype=np.int32)[:, None], np.arange(w, dtype=np.int32)[None, :]
+        dists = {"top": ys, "bottom": h - 1 - ys, "left": xs, "right": w - 1 - xs}
+        d = np.full((h, w), n, np.int32)
+        for s in cuts: d = np.minimum(d, dists[s])
+        upd = d < n
+        al = al.copy(); al[upd] = (al[upd] * d[upd] / n).astype(np.int32)
+        a = Image.fromarray(al.astype(np.uint8), "L")
     im.putalpha(a); im.save(dst); return cuts
 
 if __name__ == "__main__":
@@ -69,10 +78,8 @@ if __name__ == "__main__":
 def fade_alpha(src, dst, y0, y1, keep_x=None):
     """Make the top of an opaque plate transparent (alpha 0 above y0, ramp to 1 at y1, fractions of height) so a farther
     plate shows through: how a one-image keyframe is split into depth layers. keep_x=(x0,x1) fractions stay opaque."""
-    im = Image.open(src).convert("RGBA"); w, h = im.size; a = Image.new("L", im.size); ap = a.load()
-    for y in range(h):
-        v = min(1, max(0, (y / h - y0) / (y1 - y0)))
-        for x in range(w):
-            k = 0 if not keep_x else 1 - min(1, max(0, (x / w - keep_x[0]) / (keep_x[1] - keep_x[0])))
-            ap[x, y] = int(255 * max(v, k))
-    im.putalpha(a); im.save(dst)
+    im = Image.open(src).convert("RGBA"); w, h = im.size
+    v = np.clip((np.arange(h) / h - y0) / (y1 - y0), 0, 1)
+    k = np.zeros(w) if not keep_x else 1 - np.clip((np.arange(w) / w - keep_x[0]) / (keep_x[1] - keep_x[0]), 0, 1)
+    aa = (255 * np.maximum(v[:, None], k[None, :])).astype(np.int32).astype(np.uint8)
+    im.putalpha(Image.fromarray(aa, "L")); im.save(dst)

@@ -744,8 +744,9 @@ def s_review(f, p, o):
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}; for code-drawn shots, ease the pose switch over a few frames" if ok else "")
                 + (f"; {len(fl) - len(ok)} in planned clip or gait motion or transitions" if len(fl) > len(ok) else "")))
-    st = [continuity.seg_stats(str(film), s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
-          for s in tl["shots"]]
+    st = continuity.seg_stats_many(str(film), [
+        (s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
+        for s in tl["shots"]])
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
     def bad(s):   # a planned light change (e.g. day<->dusk) excuses palette/highlight shifts when luma does not move the wrong way
