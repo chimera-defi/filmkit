@@ -211,10 +211,13 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
     FlowDrop links a file into place only after its sha256 matches, so a visible file is complete."""
+    if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
+    inbox = pathlib.Path(inbox)
+    if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     while True:
-        new = sorted((p for p in pathlib.Path(inbox).iterdir()
+        new = sorted((p for p in inbox.iterdir()
                       if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in MEDIA and p.stat().st_size > 0 and p.stat().st_mtime >= since),
                      key=lambda p: p.stat().st_mtime)
         if len(new) >= n or time.time() - t0 >= wait: break
@@ -239,8 +242,10 @@ def main(argv=None):
     p.add_argument("--fresh", action="store_true", help="pay again for a call already made"); p.add_argument("--n", type=int, default=1); p.add_argument("--wait", type=int, default=0)
     a = p.parse_args(argv)
     if a.kind == "collect":
-        since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
-        lines = collect(a.out, a.inbox, since, a.n, a.wait)
+        try:
+            since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
+            lines = collect(a.out, a.inbox, since, a.n, a.wait)
+        except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
     secs = a.seconds or (10 if a.kind == "music" else 3)
