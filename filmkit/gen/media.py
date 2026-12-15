@@ -138,7 +138,14 @@ def _budget(out, kind, model, p):
     if any(not task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
     settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
     pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
-    reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
+    def est_of(l):
+        m = re.search(r"est=(\S+)", l)
+        if not m: return est
+        try: v = float(m.group(1))
+        except ValueError: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
+        if not math.isfinite(v) or v < 0: raise Refused(f"media.log has an invalid pending estimate: {l[:120]}")
+        return v
+    reserved = sum(est_of(l) for l in pend)
     calls = len({task_of(l) for l in sub + done}) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")

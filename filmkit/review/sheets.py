@@ -74,7 +74,9 @@ def main_sheet(argv=None):
     ap.add_argument("video"); ap.add_argument("--out", default=None, help="output directory (default: beside video)")
     ap.add_argument("--w", type=int, default=390, help="tile width in px (default: 390)")
     a = ap.parse_args(argv)
-    f3, fa = make_sheet(a.video, a.out, a.w)
+    try: f3, fa = make_sheet(a.video, a.out, a.w)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"sheet: {e}", file=sys.stderr); return 2
     print(f"wrote {f3} and {fa}")
     return 0
 
@@ -85,6 +87,8 @@ def main_ratchet(argv=None):
     ap.add_argument("--new", dest="new_times", default=DEFAULT_RATCHET, help="comma-separated seconds for NEW")
     ap.add_argument("--w", type=int, default=320, help="per-frame width in px (default: 320)")
     a = ap.parse_args(argv)
-    out_p, sz = make_ratchet(a.old, a.new, a.out, a.old_times, a.new_times, a.w)
+    try: out_p, sz = make_ratchet(a.old, a.new, a.out, a.old_times, a.new_times, a.w)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"ratchet: {e}", file=sys.stderr); return 2
     print("wrote", out_p, sz)
     return 0

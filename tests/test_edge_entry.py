@@ -1,5 +1,5 @@
 """Edge cases at the CLI entry points: malformed timelines, new() paths/sizes, negative collect counts."""
-import io, os, pathlib, tempfile, unittest
+import io, json, os, pathlib, tempfile, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 from filmkit import timeline, __main__ as cli
@@ -74,3 +74,126 @@ class ReviewedEdges(unittest.TestCase):
         t = {"fps": 24, "w": 1, "h": 1, "shots": [{"id": ["x"], "start": 0, "end": 1, "draw": "."}]}
         self.assertTrue(timeline.validate(t, "/tmp"))
 
+class TimelineNumberEdges(unittest.TestCase):
+    def test_non_finite_and_malformed_numbers_are_rejected(self):
+        bad = [
+            {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": float("inf"), "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": float("inf"), "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": float("inf")}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": "30", "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8.5, "h": 8, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+        ]
+        for t in bad:
+            self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
+
+    def test_nonpositive_end_fade_and_negative_transition_dur(self):
+        bad = [
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": -0.5}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": "x"}}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": -1}}]},
+        ]
+        for t in bad:
+            self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
+
+class NewFailureEdges(unittest.TestCase):
+    def test_missing_brief_leaves_no_partial_directory_and_retry_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = pathlib.Path(d, "film"); brief = pathlib.Path(d, "brief.md")
+            with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
+            self.assertIn("brief", str(c.exception))
+            self.assertFalse(target.exists())
+            brief.write_text("seconds: 2\n- A fox waves.\n")
+            with redirect_stdout(io.StringIO()): cli.new(str(target), brief=str(brief))
+            self.assertTrue((target / "plan.json").is_file())
+
+    def test_non_finite_seconds_rejected_without_creating_dir(self):
+        for bad in (float("inf"), float("-inf"), float("nan")):
+            with tempfile.TemporaryDirectory() as d:
+                target = pathlib.Path(d, "film")
+                with self.assertRaises(SystemExit) as c: cli.new(str(target), seconds=bad)
+                self.assertIn("finite", str(c.exception)); self.assertFalse(target.exists())
+
+    def test_bool_list_or_empty_size_and_fps_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            for kw in ({"size": (True, 36)}, {"fps": True}, {"fps": 0}):
+                target = pathlib.Path(d, "film")
+                with self.assertRaises(SystemExit): cli.new(str(target), **kw)
+                self.assertFalse(target.exists())
+
+class MalformedManifestEdges(unittest.TestCase):
+    def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            film = pathlib.Path(d, "film"); film.mkdir()
+            for body in ("{oops", "[]"):
+                (film / "plan.json").write_text(body)
+                for cmd in (["make", str(film), "--dry"], ["blocking", str(film)], ["tier", str(film)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, cmd)
+                    self.assertNotIn("Traceback", r.stderr, (cmd, r.stderr))
+
+    def test_import_missing_malformed_and_bad_entry_manifest(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"
+            missing = d / "missing.json"; bad = d / "bad.json"; bad.write_text("{oops")
+            listm = d / "list.json"; listm.write_text("[]")
+            ent = d / "ent.json"; ent.write_text(json.dumps({"images": {"a": {"w": 1, "h": 1}}}))
+            for src, needle in ((missing, "cannot read"), (bad, "cannot read"), (listm, "JSON object")):
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src), str(film), "--all"],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+                self.assertIn(needle, r.stderr)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(ent), str(film), "a"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("malformed manifest entry", r.stderr)
+
+class SheetRatchetErrorEdges(unittest.TestCase):
+    def test_missing_video_and_bad_times_return_clean_error_exit(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d, "x.png")
+            for c in (["sheet", "/no/such.mp4"], ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out)],
+                      ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out), "--old", "0,bad"],
+                      ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out), "--old", "0,1", "--new", "0"]):
+                r = subprocess.run([sys.executable, "-m", "filmkit", *c], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (c, r.stderr))
+                self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stderr.strip())
+            self.assertFalse(out.exists())
+
+class TimelineCliEdges(unittest.TestCase):
+    def test_bad_args_missing_malformed_and_non_object_json_are_clean(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            bad = pathlib.Path(d, "bad.json"); bad.write_text("{oops")
+            arr = pathlib.Path(d, "arr.json"); arr.write_text("[]")
+            cases = [([], 1), (["/no/such.json"], 1), ([str(bad)], 1), ([str(arr)], 1)]
+            for args, rc in cases:
+                r = subprocess.run([sys.executable, "-m", "filmkit.timeline", *args], capture_output=True, text=True)
+                self.assertEqual(r.returncode, rc, (args, r.stderr))
+                self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stdout.strip() or r.stderr.strip())
+
+class PlanShapeEdges(unittest.TestCase):
+    def test_empty_and_partial_plan_fail_cleanly_at_every_cli_entry(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            bodies = {"empty": "{}", "list": "[]", "bad": "{oops",
+                      "noshots": json.dumps({"title": "t"})}
+            for name, body in bodies.items():
+                f = d / name; f.mkdir(); (f / "plan.json").write_text(body)
+                for cmd in (["make", str(f), "--only", "plan"], ["make", str(f), "--dry"], ["loop", str(f), "--dry"],
+                            ["blocking", str(f)], ["tier", str(f)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
+                    self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
+
+
+class StillAccepted(unittest.TestCase):
+    def test_short_film_and_empty_end_fade_stay_legal(self):
+        t = {"fps": 24, "w": 8, "h": 8, "duration": 0.3, "end_fade": {"start": -0.1, "dur": 0.4},
+             "shots": [{"id": "a", "start": 0, "end": 0.3, "draw": "."}]}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
+        t["end_fade"] = {}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
