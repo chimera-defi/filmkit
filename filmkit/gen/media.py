@@ -121,14 +121,20 @@ def _budget(out, kind, model, p):
     done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
     logged = set("\n".join(_lines(out / "cost.log")).replace("\t", " ").split())
     for l in done:
-        if " cost=? " in l and re.search(r"task=(\S+)", l).group(1) not in logged:
-            raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+        m = re.search(r"task=(\S+)", l)
+        if not m: raise Refused("a delivered line has no task id: fix media.log before the next call")
+        if m.group(1) not in logged:
+            if " cost=? " in l:
+                raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+            raise Refused(f"a delivered call (task {m.group(1)}) has no cost.log row: add its cost to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
     settled = {re.search(r"task=(\S+)", l).group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED "))}
     pend = [l for l in sub if re.search(r"task=(\S+)", l).group(1) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
     reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
-    calls = max(len(sub), len(done)) + 1
+    tids = {m.group(1) for l in sub + done + [l for l in ml if l.startswith("FAILED ")] for m in [re.search(r"task=(\S+)", l)] if m}
+    unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
+    calls = len(tids) + unkeyed + 1
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 

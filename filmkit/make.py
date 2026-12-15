@@ -278,7 +278,10 @@ def parse_brief(text):
         elif ln and not ln.startswith("#"): rest.append(ln)
     title = kv.get("title", "Untitled")
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
-    n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
+    n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
+    sm = re.fullmatch(r"\s*((?:\d+(?:\.\d+)?|\.\d+))\s*s?\s*", str(raw_sec))
+    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    sec = float(sm[1])
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -406,6 +409,7 @@ def check_plan(p):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", str(s["id"])): e.append(f"{s['id']}: shot id may only use letters, digits, _ and -")
         if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
         if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
