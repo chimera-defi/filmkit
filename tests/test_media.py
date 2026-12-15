@@ -1,5 +1,5 @@
 """Offline tests for filmkit.gen.media: the pieces that do not call the API (live proof is in recipes/media-route.md)."""
-import contextlib, io, os, pathlib, tempfile, time, unittest
+import contextlib, gc, io, os, pathlib, tempfile, time, unittest, warnings
 from unittest import mock
 from filmkit.gen import media as M
 
@@ -239,6 +239,27 @@ class MediaBranches(unittest.TestCase):
                 with self.assertRaises(MM.Refused) as cm: MM.make("clip", "a clip", out, name="c", image=str(img))
                 self.assertNotIn("SECRETKEY", str(cm.exception))
             self.assertFalse((out / "media.log").exists())
+
+    def test_pricing_and_key_close_files_no_resource_warnings(self):
+        with tempfile.TemporaryDirectory() as d:
+            img = pathlib.Path(d, "ref.png"); img.write_bytes(b"img")
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", ResourceWarning)
+                M._key("clip", "p", "gemini-omni-1.2-flash", {"seconds": 3, "res": "360p"}, str(img))
+                M._price("clip", "veo3.1-fast", {"seconds": 3, "res": "360p"})
+                gc.collect()
+            rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(rw, [], [f"{w.filename}:{w.lineno}: {w.message}" for w in rw])
+
+    def test_clip_upload_malformed_response_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            img = out / "ref.png"; img.write_bytes(b"img")
+            up = mock.Mock(); up.raise_for_status = lambda: None; up.json.return_value = []
+            with mock.patch.object(M, "load_key", return_value="SECRETKEY"), \
+                 mock.patch.object(M.requests, "post", return_value=up), \
+                 mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
+                with self.assertRaises(M.Refused): M.make("clip", "a clip", out, name="c", image=str(img))
 
     def test_main_cli_collect_prompt_and_refused(self):
         with tempfile.TemporaryDirectory() as d:

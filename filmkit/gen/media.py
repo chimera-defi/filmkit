@@ -101,7 +101,9 @@ def _price(kind, model, p):
     if model == DEFAULT[kind]:
         return (RATE["clip"][p["res"]] * p["seconds"] if kind == "clip" else RATE[kind]) * MARGIN
     if kind == "music": return None
-    for m in json.load(open(pathlib.Path(__file__).with_name("models.json"))).get("video" if kind == "clip" else "image", []):
+    with open(pathlib.Path(__file__).with_name("models.json")) as f:
+        models = json.load(f).get("video" if kind == "clip" else "image", [])
+    for m in models:
         if m["model"] == model:
             return max(m["cost"], BILLED.get(model, 0)) * (p["seconds"] if m["unit"] == "per second" else 1) * MARGIN
 
@@ -153,7 +155,10 @@ def _budget(out, kind, model, p):
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
 def _key(kind, prompt, model, p, image):
-    img = hashlib.sha256(open(image, "rb").read()).hexdigest() if image and kind == "clip" else ""
+    img = ""
+    if image and kind == "clip":
+        with open(image, "rb") as f:
+            img = hashlib.sha256(f.read()).hexdigest()
     return hashlib.sha256(json.dumps([kind, model, prompt, p, img], sort_keys=True).encode()).hexdigest()[:16]
 
 def _sha(path):
@@ -206,7 +211,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
                                            files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
                         up.raise_for_status()
                         body["image_urls"] = [up.json()["url"]]
-                except (requests.RequestException, KeyError, ValueError) as e:
+                except (requests.RequestException, KeyError, ValueError, TypeError) as e:
                     raise Refused(_red(f"image upload failed: {e}"))
             tid = _post("/v1/videos/generations", body)
         else:
