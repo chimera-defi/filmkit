@@ -68,7 +68,10 @@ def check_mp4(mp4, style=None, ex_dir=None):
     streams = info.get("streams", [])
     vs = next((s for s in streams if s.get("codec_type") == "video"), None)
     aus = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    dur = float(info.get("format", {}).get("duration") or (vs and vs.get("duration")) or 0)
+    def _dur(v):
+        try: return float(v)
+        except (TypeError, ValueError): return 0.0
+    dur = _dur(info.get("format", {}).get("duration")) or _dur(vs and vs.get("duration"))
 
     rec("duration", dur > 0, f"{dur:.2f}s")
     if vs:
