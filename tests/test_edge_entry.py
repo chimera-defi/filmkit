@@ -73,3 +73,26 @@ class ReviewedEdges(unittest.TestCase):
     def test_unhashable_id_is_reported_not_raised(self):
         t = {"fps": 24, "w": 1, "h": 1, "shots": [{"id": ["x"], "start": 0, "end": 1, "draw": "."}]}
         self.assertTrue(timeline.validate(t, "/tmp"))
+
+class TimelineNumberEdges(unittest.TestCase):
+    def test_non_finite_and_malformed_numbers_are_rejected(self):
+        bad = [
+            {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": float("inf"), "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": float("inf"), "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": float("inf")}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": "30", "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8.5, "h": 8, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+        ]
+        for t in bad:
+            self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
+
+    def test_falsey_malformed_end_fade_and_negative_transition_dur(self):
+        bad = [
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": [], "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": -0.5}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": "x"}}]},
+            {"fps": 24, "w": 8, "h": 8, "duration": 2, "shots": [{"id": "a", "start": 0, "end": 2, "draw": ".", "in": {"type": "fade", "dur": -1}}]},
+        ]
+        for t in bad:
+            self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))

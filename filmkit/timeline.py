@@ -8,7 +8,7 @@ src = still image (camera move applied by code); clip = optional video clip used
 draw = a canvas shot script (shots/<id>.js, see filmkit/canvas) rendered by the JS compositor. The same file drives
 both renderers: filmkit.cut.render (ffmpeg; src/clip shots) and filmkit/canvas/render.sh (every kind).
 """
-import json, sys, pathlib
+import json, math, sys, pathlib
 
 def load(path):
     with open(path) as f: return json.load(f)
@@ -17,12 +17,18 @@ def validate(t, base="."):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
     e = []; base = pathlib.Path(base)
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
+    def num(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
     for k in ("fps", "w", "h", "shots"):
         if k not in t: e.append(f"missing '{k}'")
     if e: return e
+    for k, want_int in (("fps", False), ("w", True), ("h", True)):
+        v = t[k]
+        if not num(v) or v <= 0 or (want_int and not isinstance(v, int)):
+            e.append(f"'{k}' must be a positive {'integer' if want_int else 'number'}")
+    if e: return e
     shots = t["shots"]
     if not isinstance(shots, list): return ["'shots' must be a list"]
-    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     prev = 0.0; seen = set()
     for i, s in enumerate(shots):
         if not isinstance(s, dict): e.append(f"shots[{i}]: must be an object"); continue
@@ -41,14 +47,16 @@ def validate(t, base="."):
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
         tr = s.get("in", {})
-        if tr is not None and (not isinstance(tr, dict) or tr.get("type", "cut") not in ("cut", "fade", "dissolve")): e.append(f"{p}: bad transition type")
+        if tr is not None:
+            if not isinstance(tr, dict) or tr.get("type", "cut") not in ("cut", "fade", "dissolve"): e.append(f"{p}: bad transition type")
+            elif "dur" in tr and not (num(tr["dur"]) and tr["dur"] >= 0): e.append(f"{p}: transition dur must be a non-negative number")
     d = t.get("duration", prev)
     if not num(d): e.append(f"duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     ef = t.get("end_fade")
-    if ef:
-        if not isinstance(ef, dict) or not num(ef.get("dur")) or (ef.get("start") is not None and not num(ef.get("start"))):
-            e.append("end_fade needs numeric dur (and start, if given)")
+    if ef is not None:
+        if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and (not num(ef.get("start")) or ef["start"] < 0)):
+            e.append("end_fade needs a positive numeric dur (and start >= 0, if given)")
         elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
     cues = t.get("cues", {})
     if cues is None: cues = {}
