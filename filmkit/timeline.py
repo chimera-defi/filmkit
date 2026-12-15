@@ -79,5 +79,11 @@ def cue(t, name, shot_id=None):
     return c - next(s["start"] for s in t["shots"] if s["id"] == shot_id)
 
 if __name__ == "__main__":
-    p = sys.argv[1]; errs = validate(load(p), pathlib.Path(p).parent)
+    if len(sys.argv) != 2: sys.exit("usage: python -m filmkit.timeline TIMELINE.json")
+    p = sys.argv[1]
+    try: t = load(p)
+    except OSError as e: sys.exit(f"timeline: cannot read {p}: {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        sys.exit(f"timeline: invalid JSON in {p}: {e}")
+    errs = validate(t, pathlib.Path(p).parent)
     print("\n".join(errs) or "timeline ok"); sys.exit(1 if errs else 0)

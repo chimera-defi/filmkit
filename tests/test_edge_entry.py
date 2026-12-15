@@ -163,3 +163,15 @@ class SheetRatchetErrorEdges(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, (c, r.stderr))
                 self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stderr.strip())
             self.assertFalse(out.exists())
+
+class TimelineCliEdges(unittest.TestCase):
+    def test_bad_args_missing_malformed_and_non_object_json_are_clean(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            bad = pathlib.Path(d, "bad.json"); bad.write_text("{oops")
+            arr = pathlib.Path(d, "arr.json"); arr.write_text("[]")
+            cases = [([], 1), (["/no/such.json"], 1), ([str(bad)], 1), ([str(arr)], 1)]
+            for args, rc in cases:
+                r = subprocess.run([sys.executable, "-m", "filmkit.timeline", *args], capture_output=True, text=True)
+                self.assertEqual(r.returncode, rc, (args, r.stderr))
+                self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stdout.strip() or r.stderr.strip())
