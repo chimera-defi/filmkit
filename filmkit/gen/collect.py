@@ -5,20 +5,26 @@ Without --src it takes the newest PNG in $CHATGPT_INBOX (and its subfolders) aft
 Prints: 'NAME src=... size=(W, H) mode=... clear=C half=H PASS|HAZE'. PASS means a clean cut-out
 (clear > 0.4 and half < 0.03); opaque plates always read HAZE, so judge those by eye.
 This is the default CHATGPT_COLLECT for filmkit.gen.chatgpt."""
-import argparse, glob, os, shutil, sys, time
+import argparse, os, shutil, sys, time
 
 INBOX = os.environ.get("CHATGPT_INBOX", "")
 
 def verdict(path):
     import numpy as np
     from PIL import Image
-    a = np.array(Image.open(path).convert("RGBA"))[..., 3]
+    with Image.open(path) as im:
+        a = np.array(im.convert("RGBA"))[..., 3]
     clear = float((a < 8).mean()); half = float(((a >= 8) & (a <= 200)).mean())
     return clear, half, ("PASS" if clear > 0.4 and half < 0.03 else "HAZE")
 
 def inbox_pngs(inbox, t0=0):
-    files = [f for e in ("png", "jpg", "jpeg", "webp") for f in glob.glob(os.path.join(inbox, "*." + e)) + glob.glob(os.path.join(inbox, "*", "*." + e))]
-    return sorted((f for f in files if os.path.getmtime(f) >= t0), key=os.path.getmtime)
+    exts = (".png", ".jpg", ".jpeg", ".webp"); files = []
+    for dirpath, _, names in os.walk(inbox):
+        for n in names:
+            if os.path.splitext(n)[1].lower() in exts:
+                f = os.path.join(dirpath, n)
+                if os.path.getmtime(f) >= t0: files.append(f)
+    return sorted(files, key=os.path.getmtime)
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -40,15 +46,18 @@ def main(argv=None):
     dst = os.path.abspath(os.path.join(a.out, a.name))
     from PIL import Image
     if os.path.abspath(src) != dst:
-        if open(src, "rb").read(8) == b"\x89PNG\r\n\x1a\n": shutil.copy2(src, dst)
+        with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
+        if png: shutil.copy2(src, dst)
         else:                                          # the connector may deliver JPEG or WebP; outputs are always PNG
-            im = Image.open(src); im = im if im.mode in ("RGB", "RGBA", "L", "LA", "P") else im.convert("RGB"); im.save(dst, "PNG")
-    im = Image.open(dst); clear, half, v = verdict(dst)
-    print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
-    if a.preview:
-        bg = tuple(int(x) for x in a.bg.split(","))
-        im = im.convert("RGBA"); im.thumbnail((1200, 1200))
-        base = Image.new("RGBA", im.size, bg + (255,)); base.alpha_composite(im)
-        base.convert("RGB").save(a.preview, quality=85)
+            with Image.open(src) as im0:
+                im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(dst, "PNG")
+    clear, half, v = verdict(dst)
+    with Image.open(dst) as im:
+        print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
+        if a.preview:
+            bg = tuple(int(x) for x in a.bg.split(","))
+            prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
+            base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
+            base.convert("RGB").save(a.preview, quality=85)
 
 if __name__ == "__main__": main()
