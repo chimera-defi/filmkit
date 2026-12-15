@@ -67,6 +67,7 @@ def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
 
 def seg_stats_many(video, specs, w=320):
     """`seg_stats` for several shots sharing one ffmpeg decode pass. Each spec is the positional args after `video`."""
+    if seg_stats is not _seg_stats_orig: return [seg_stats(video, *sp) for sp in specs]   # a test or caller replaced seg_stats
     times = [_seg_times(*sp) for sp in specs]
     frames = frames_at(video, [t for ts in times for t in ts], w) if times else []
     out, k = [], 0
@@ -77,6 +78,7 @@ def seg_stats_many(video, specs, w=320):
 
 def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
     return seg_stats_many(video, [(a, b, n, margin, lo_margin, hi_margin)])[0]
+_seg_stats_orig = seg_stats
 
 def shot_margins(tl, shot):
     """Extra (lo_margin, hi_margin) to skip incoming fade/dissolve and outgoing end_fade (+0.05 s seek pad)."""
