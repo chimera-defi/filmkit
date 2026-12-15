@@ -18,6 +18,7 @@ def playwright():
     pw = os.environ.get("PW")
     if _ok(pw): return pathlib.Path(pw)
     cached = CACHE.read_text().strip() if CACHE.is_file() else ""
+    if _ok(cached): return pathlib.Path(cached)
     r = _sh("node", "-e", "console.log(require.resolve('playwright'))")
     hits = [cached, str(pathlib.Path(r).parent) if r else "", _sh("npm", "root", "-g") + "/playwright"]
     if not any(_ok(h) for h in hits):
