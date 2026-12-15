@@ -63,3 +63,9 @@ test('rig walk: frame advances with distance, wraps, bob peaks between contacts'
   assert.equal(walk(0, o).frame, 0); assert.equal(walk(100, o).frame, 4); assert.equal(walk(200, o).frame, 0);
   assert.equal(walk(0, o).bob, 0); assert.ok(walk(50, o).bob > 2.9); assert.equal(walk(-1, o).frame, 7);
 });
+test('fadeAlpha infers the timeline duration for an end_fade without start', () => {
+  const T = { ...TL, shots: TL.shots.map((s, i, a) => i === a.length - 1 ? { ...s, end: 4 } : s) };
+  delete T.duration; T.end_fade = { dur: 0.5 };
+  near(FK.fadeAlpha(T, 3.75), 0.5); near(FK.fadeAlpha(T, 4), 1); near(FK.fadeAlpha(T, 1), 0);
+  T.end_fade = { dur: 0 }; assert.ok(Number.isFinite(FK.fadeAlpha(T, 4)));
+});

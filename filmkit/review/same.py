@@ -9,11 +9,21 @@ from PIL import Image
 STILL = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 def probe(video):
-    """(width, height, duration seconds) of a video."""
+    """(width, height, duration seconds) of a video; falls back to the stream duration when the container has none."""
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                 "stream=width,height:format=duration", "-of", "json", video])
-    j = json.loads(o); s = j["streams"][0]
-    return s["width"], s["height"], float(j["format"]["duration"])
+                                 "stream=width,height,duration:format=duration", "-of", "json", video])
+    j = json.loads(o); streams = j.get("streams") or []
+    if not streams: raise ValueError(f"no video stream in {video}")
+    s = streams[0]
+    def _num(v):
+        try: return float(str(v).strip().rstrip(","))
+        except (TypeError, ValueError): return 0.0
+    def _whole(v):
+        try: return int(str(v).strip().rstrip(","))
+        except (TypeError, ValueError): return 0
+    dur = _num((j.get("format") or {}).get("duration")) or _num(s.get("duration"))
+    if dur <= 0: raise ValueError(f"no readable duration for {video}")
+    return _whole(s.get("width")), _whole(s.get("height")), dur
 
 def frame(video, t=0.0, w=None, crop=None):
     """RGB uint8 array of the frame at t (an image file is loaded as is), scaled to width w, cropped (x,y,w,h) first."""

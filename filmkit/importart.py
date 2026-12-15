@@ -39,6 +39,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         i = i.split("=", 1)[0]
         want += groups[i]["members"] if i in groups else [i]
     missing, done, todo = [], 0, []
+    art_root = (film / "art").resolve()
     for i in dict.fromkeys(want):
         kind = next((k for k in ("images", "cycles", "clips") if i in sm.get(k, {})), None)
         if not kind:
@@ -48,6 +49,12 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             rel = [_rel(f) for f in files]
         except ValueError as x:
             missing.append(f"{i}: {x}"); continue
+        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
+        if esc:
+            missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
+        bad_dst = [f for f in rel if (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
+        if bad_dst:
+            missing += [f"{i}: destination escapes the art dir: {f}" for f in bad_dst]; continue
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
             missing += [f"{i}: missing {sd / f}" for f in gone]; continue
