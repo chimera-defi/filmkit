@@ -163,6 +163,16 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(M.Refused):
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
 
+    def test_budget_refuses_task_less_delivered_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d)
+            (out / "BUDGET").write_text("dollars=10 calls=5")
+            (out / "media.log").write_text(
+                "SUBMITTED t still gpt-image-2 key=k1 task=t1 est=0.0087 a.png\n"
+                "DELIVERED t still gpt-image-2 cost=0.0085 1B sha256=ab a.png\n")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
     def test_wait_fails_fast_on_4xx(self):
         r404 = mock.Mock(status_code=404, text="not found")
         with mock.patch.object(M, "_h", return_value={}), \
