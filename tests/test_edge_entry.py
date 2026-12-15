@@ -73,3 +73,4 @@ class ReviewedEdges(unittest.TestCase):
     def test_unhashable_id_is_reported_not_raised(self):
         t = {"fps": 24, "w": 1, "h": 1, "shots": [{"id": ["x"], "start": 0, "end": 1, "draw": "."}]}
         self.assertTrue(timeline.validate(t, "/tmp"))
+
