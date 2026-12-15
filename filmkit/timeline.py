@@ -24,7 +24,7 @@ def validate(t, base="."):
     if e: return e
     for k, want_int in (("fps", False), ("w", True), ("h", True)):
         v = t[k]
-        if not num(v) or v <= 0 or (want_int and not isinstance(v, int)):
+        if not num(v) or v <= 0 or (want_int and not float(v).is_integer()):
             e.append(f"'{k}' must be a positive {'integer' if want_int else 'number'}")
     if e: return e
     shots = t["shots"]
