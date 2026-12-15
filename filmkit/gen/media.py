@@ -11,6 +11,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, time
 import requests
 from .gen import load_key, read_budget, Refused
+from .collect import out_name
 
 BASE = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
 INBOX = os.environ.get("FLOW_INBOX", str(pathlib.Path.home() / "drop-inbox"))
@@ -174,7 +175,9 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     model = model or DEFAULT[kind]
-    name = name or re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
+    if name is None: name = re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
+    try: name = out_name(name)
+    except ValueError as e: raise Refused(str(e))
     dest = out / (name + EXT[kind])
     p = _norm(kind, name, kw)
     key = _key(kind, prompt, model, p, kw.get("image"))
