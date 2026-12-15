@@ -175,3 +175,19 @@ class TimelineCliEdges(unittest.TestCase):
                 r = subprocess.run([sys.executable, "-m", "filmkit.timeline", *args], capture_output=True, text=True)
                 self.assertEqual(r.returncode, rc, (args, r.stderr))
                 self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stdout.strip() or r.stderr.strip())
+
+class PlanShapeEdges(unittest.TestCase):
+    def test_empty_and_partial_plan_fail_cleanly_at_every_cli_entry(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            bodies = {"empty": "{}", "list": "[]", "bad": "{oops",
+                      "partial": json.dumps({"title": "t", "seconds": 1, "size": "8x8", "fps": 24, "caps": {}, "sound": {},
+                                             "shots": [{"id": "a"}]})}
+            for name, body in bodies.items():
+                f = d / name; f.mkdir(); (f / "plan.json").write_text(body)
+                for cmd in (["make", str(f), "--only", "plan"], ["make", str(f), "--dry"], ["loop", str(f), "--dry"],
+                            ["blocking", str(f)], ["tier", str(f)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
+                    self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
