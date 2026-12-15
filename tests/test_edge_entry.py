@@ -150,3 +150,16 @@ class MalformedManifestEdges(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
             self.assertIn("malformed manifest entry", r.stderr)
+
+class SheetRatchetErrorEdges(unittest.TestCase):
+    def test_missing_video_and_bad_times_return_clean_error_exit(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d, "x.png")
+            for c in (["sheet", "/no/such.mp4"], ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out)],
+                      ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out), "--old", "0,bad"],
+                      ["ratchet", "/no/a.mp4", "/no/b.mp4", str(out), "--old", "0,1", "--new", "0"]):
+                r = subprocess.run([sys.executable, "-m", "filmkit", *c], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (c, r.stderr))
+                self.assertNotIn("Traceback", r.stderr); self.assertTrue(r.stderr.strip())
+            self.assertFalse(out.exists())
