@@ -64,3 +64,12 @@ class EndFadeStartOptional(unittest.TestCase):
         t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": 0.5},
              "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
         self.assertEqual(timeline.validate(t, "/tmp"), [])
+
+
+class ReviewedEdges(unittest.TestCase):
+    def test_empty_shots_still_checks_duration(self):
+        self.assertTrue(any("duration" in m for m in timeline.validate({"fps": 24, "w": 1, "h": 1, "shots": [], "duration": 5}, "/tmp")))
+
+    def test_unhashable_id_is_reported_not_raised(self):
+        t = {"fps": 24, "w": 1, "h": 1, "shots": [{"id": ["x"], "start": 0, "end": 1, "draw": "."}]}
+        self.assertTrue(timeline.validate(t, "/tmp"))

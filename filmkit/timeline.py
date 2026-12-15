@@ -27,8 +27,8 @@ def validate(t, base="."):
     for i, s in enumerate(shots):
         if not isinstance(s, dict): e.append(f"shots[{i}]: must be an object"); continue
         p = f"shots[{i}]({s.get('id')})"
-        if not s.get("id") or s["id"] in seen: e.append(f"{p}: id missing or duplicate")
-        seen.add(s.get("id"))
+        if not s.get("id") or not isinstance(s["id"], str) or s["id"] in seen: e.append(f"{p}: id missing or duplicate")
+        if isinstance(s.get("id"), str): seen.add(s["id"])
         start, end = s.get("start"), s.get("end")
         if not (num(start) and num(end) and 0 <= start < end):
             e.append(f"{p}: need 0 <= start < end")
@@ -46,7 +46,7 @@ def validate(t, base="."):
     if not num(d): e.append(f"duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     ef = t.get("end_fade")
-    if ef is not None:
+    if ef:
         if not isinstance(ef, dict) or not num(ef.get("dur")) or (ef.get("start") is not None and not num(ef.get("start"))):
             e.append("end_fade needs numeric dur (and start, if given)")
         elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
@@ -61,7 +61,7 @@ def validate(t, base="."):
     return e
 
 def start_ok(shots):
-    return bool(shots) and all(isinstance(s, dict) and isinstance(s.get("start"), (int, float)) and not isinstance(s.get("start"), bool)
+    return all(isinstance(s, dict) and isinstance(s.get("start"), (int, float)) and not isinstance(s.get("start"), bool)
                                and isinstance(s.get("end"), (int, float)) and not isinstance(s.get("end"), bool) for s in shots)
 
 def cue(t, name, shot_id=None):

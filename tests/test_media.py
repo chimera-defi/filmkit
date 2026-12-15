@@ -177,4 +177,5 @@ class MediaBudgetReconcile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=9")
             (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k f.png\nDELIVERED t still gpt-image-2 f.png\n")
-            M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+            with self.assertRaises(M.Refused):          # a task-less SUBMITTED cannot be counted: refuse, never spend
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
