@@ -125,6 +125,7 @@ def _budget(out, kind, model, p):
     for l in _lines(out / "cost.log"):
         cols = l.split("\t")
         if len(cols) >= 4: logged.update(cols[3].split())
+    if any(not task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
     for l in done:
         if " cost=? " in l:
             tid = task_of(l)
@@ -137,7 +138,7 @@ def _budget(out, kind, model, p):
     settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
     pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
     reserved = sum(float(re.search(r"est=(\S+)", l).group(1)) if "est=" in l else est for l in pend)
-    calls = max(len(sub), len(done)) + 1
+    calls = len({task_of(l) for l in sub + done}) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
