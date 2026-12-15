@@ -175,9 +175,13 @@ class Gen:
         for _ in range(3):
             try: fd = os.open(pl, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(fd, str(os.getpid()).encode()); os.close(fd); return pl
             except FileExistsError:
-                try: os.kill(int(pl.read_text() or 0), 0)
-                except (ProcessLookupError, ValueError): pl.unlink(missing_ok=True); continue    # owner is dead
-                except FileNotFoundError: continue
+                try:
+                    pid = int(pl.read_text().strip() or 0)
+                    if pid <= 0:                                          # empty lock: its owner may sit between create and write, so only an old one is stale; never kill(0/-1)
+                        if time.time() - pl.stat().st_mtime < 30: break
+                        raise ProcessLookupError
+                    os.kill(pid, 0)
+                except (ProcessLookupError, ValueError, FileNotFoundError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
@@ -294,7 +298,7 @@ def video_cost(log="cost.log"):
     for line in pathlib.Path(log).read_text().splitlines():
         c = line.split("\t")
         try:
-            if c[1] in vm: s += float(c[2])
+            if c[1].partition("@")[0] in vm: s += float(c[2])
         except (IndexError, ValueError): pass
     return s
 

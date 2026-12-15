@@ -278,7 +278,10 @@ def parse_brief(text):
         elif ln and not ln.startswith("#"): rest.append(ln)
     title = kv.get("title", "Untitled")
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
-    n = len(beats); sec = float(re.search(r"[\d.]+", kv.get("seconds") or kv.get("duration") or "24")[0])
+    n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
+    sm = re.match(r"\s*~?((?:\d+(?:\.\d+)?|\.\d+))(?![\d.])(?!\s*m(?:in|ins|inutes?)?\b)", str(raw_sec))      # leading number as before ('24 seconds', '22s total'); minutes are refused
+    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    sec = float(sm[1])
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -414,13 +417,13 @@ def check_plan(p):
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
-    safe_id = lambda v: v is not None and bool(str(v)) and not any(c in str(v) for c in "/\\\0") and not str(v).startswith(".")   # no path separators or leading dot; spaces, unicode and numbers stay legal
+    safe_id = lambda v: v is not None and bool(str(v)) and not any(c in str(v) for c in "/\\\0*?[]") and not str(v).startswith(".")   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
     bad_chars = [c for c in (p.get("characters") or {}) if not safe_id(c)]
-    if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', or contain '/' or '\\'")
+    if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
         if not safe_id(s.get("id")):
-            e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/' or '\\'")
+            e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
         if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
         if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")

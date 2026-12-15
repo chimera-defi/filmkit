@@ -1,0 +1,85 @@
+"""Audit reproductions: money caps, stale locks, budget log reconciliation, brief/plan parsing."""
+import pathlib, tempfile, unittest
+from filmkit import make
+from filmkit.gen import gen, media as M
+
+
+class GenMoneyAndLocks(unittest.TestCase):
+    def test_video_cost_counts_model_at_resolution_alias(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d); log = root / "cost.log"
+            log.write_text("c1\tseedance-2.5@720p\t1.089\tdone\nc2\tgpt-image-2\t0.03\tdone\n")
+            self.assertAlmostEqual(gen.video_cost(log), 1.089)
+            g = gen.Gen(provider=object(), out=root / "o", log=log, cap_video=1.5)
+            with self.assertRaisesRegex(RuntimeError, "video cap"):
+                g.video("v", "p", image=root / "x.png", model="seedance-2.5@720p", est=0.5)
+
+    def test_empty_or_nonpositive_poll_lock_is_stale(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d); src = root / "src.png"; src.write_bytes(b"png")
+            (root / "k.png.inflight").write_text("task1")
+            (root / "k.png.inflight.poll").write_text("")
+            import os, time; old = time.time() - 120; os.utime(root / "k.png.inflight.poll", (old, old))   # an empty lock is stale once it is old
+            class P:
+                sync = True
+                def poll(self, t): return "done", src.as_uri(), 0.01
+            dest = gen.Gen(provider=P(), out=root).image("k", "p")
+            self.assertEqual(dest.read_bytes(), b"png")
+            self.assertFalse((root / "k.png.inflight.poll").exists())
+
+
+class MediaBudgetParsing(unittest.TestCase):
+    def test_call_cap_counts_distinct_tasks_across_legacy_and_new_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=10 calls=2")
+            (out / "cost.log").write_text("a\tgpt-image-2\t0.0085\tmedia still t_old\n")
+            (out / "media.log").write_text(
+                "DELIVERED 2026-12-15 10:00:00 still gpt-image-2 task=t_old cost=0.0085 1B sha256=ab a.png\n"
+                "SUBMITTED 2026-12-15 10:01:00 still gpt-image-2 key=k1 task=t_new est=0.0087 b.png\n")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+    def test_delivered_numeric_cost_missing_from_cost_log_blocks(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=10")
+            (out / "media.log").write_text(
+                "DELIVERED 2026-12-15 10:00:00 still gpt-image-2 task=t_legacy cost=1.0 1B sha256=ab a.png\n")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+
+class MakeParsing(unittest.TestCase):
+    def test_negative_or_invalid_seconds_rejected(self):
+        for bad in ("seconds: -5\n- a hill\n", "seconds: 0\n- a hill\n", "seconds: abc\n- a hill\n"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                make.parse_brief(bad)
+        self.assertEqual(make.parse_brief("seconds: 22 s\n- a hill\n")["seconds"], 22.0)
+
+    def test_unsafe_shot_id_rejected(self):
+        for sid in ("*", "../escape", "a/b", "s?1"):
+            p = make.parse_brief("seconds: 4\n- a hill\n")
+            p["shots"][0]["id"] = sid
+            with self.subTest(sid=sid):
+                self.assertTrue(any("shot id" in e for e in make.check_plan(p)), make.check_plan(p))
+
+
+class LocksAndBriefForms(unittest.TestCase):
+    def test_fresh_empty_poll_lock_is_live_old_one_is_stale(self):
+        import os, time
+        G = [c for c in vars(gen).values() if isinstance(c, type) and hasattr(c, "_lock_poll")][0]
+        with tempfile.TemporaryDirectory() as d:
+            mark = pathlib.Path(d) / "x.png.inflight"; pl = mark.with_name(mark.name + ".poll")
+            pl.write_text("")
+            with self.assertRaises(RuntimeError): G._lock_poll(mark)
+            old = time.time() - 120; os.utime(pl, (old, old))
+            self.assertEqual(G._lock_poll(mark), pl)
+            pl.unlink()
+
+    def test_brief_seconds_forms_main_accepted_still_parse(self):
+        for raw, want in (("24 seconds", 24.0), ("~24s", 24.0), ("22s total", 22.0), ("3 s.", 3.0)):
+            self.assertEqual(make.parse_brief(f"seconds: {raw}\n- a hill\n")["seconds"], want)
+        with self.assertRaises(ValueError): make.parse_brief("seconds: 2m\n- a hill\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

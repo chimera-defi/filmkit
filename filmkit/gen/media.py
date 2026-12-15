@@ -128,11 +128,11 @@ def _budget(out, kind, model, p):
         if len(cols) >= 4: logged.update(cols[3].split())
     if any(not task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
     for l in done:
-        if " cost=? " in l:
-            tid = task_of(l)
-            if not tid: raise Refused("a delivered call has no task id: add its billed cost row (with task id) to cost.log before the next call")
-            if tid not in logged:
+        tid = task_of(l)
+        if tid not in logged:
+            if " cost=? " in l:
                 raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
+            raise Refused(f"a delivered call (task {tid}) has no cost.log row: add its cost to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
     if any(not task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
@@ -146,7 +146,7 @@ def _budget(out, kind, model, p):
         if not math.isfinite(v) or v < 0: raise Refused(f"media.log has an invalid pending estimate: {l[:120]}")
         return v
     reserved = sum(est_of(l) for l in pend)
-    calls = len({task_of(l) for l in sub + done}) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
+    calls = len({task_of(l) for l in sub + done + [l for l in ml if l.startswith("FAILED ")] if task_of(l)}) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
