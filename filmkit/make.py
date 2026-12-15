@@ -417,7 +417,9 @@ LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffix
 
 def check_plan(p):
     e, sh = [], p["shots"]
-    if len({s["id"] for s in sh}) != len(sh): e.append("shot ids are not unique")
+    try: dup = len({s["id"] for s in sh}) != len(sh)
+    except TypeError: dup = True
+    if dup: e.append("shot ids are not unique")
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
@@ -426,9 +428,9 @@ def check_plan(p):
     if bad_chars: e.append(f"character id {bad_chars[0]!r} must use letters, digits, '_', '-' or '.' (no path separators)")
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
-        if not safe_id(s.get("id")):
-            e.append(f"{s.get('id')!r}: shot id must use letters, digits, '_', '-' or '.' (no path separators)")
-        if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
+        sid = s.get("id")
+        if not safe_id(sid): e.append(f"{sid!r}: shot id must use letters, digits, '_', '-' or '.' (no path separators)")
+        if isinstance(sid, str) and sid.startswith("char"): e.append(f"{sid}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
         if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
         if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s['id']}: must_show must be a list of words")
