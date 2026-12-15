@@ -27,6 +27,15 @@ class SymlinkEscapes(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertFalse((outside / "a.png").exists())
 
+    def test_art_dir_symlink_outside_refused(self):
+        (self.src / "img/a.png").write_bytes(b"PNG")
+        film = self.d / "film"; film.mkdir()
+        outside = self.d / "outside"; outside.mkdir()
+        (film / "art").symlink_to(outside)
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 1)
+        self.assertFalse((outside / "img/a.png").exists())
+
 import os
 from unittest import mock
 from filmkit import env, make, timeline
@@ -52,6 +61,16 @@ class OutputNames(unittest.TestCase):
             with self.assertRaises(media.Refused):
                 media.make("still", "x", out, name="../escaped")
         self.assertFalse((self.d / "escaped.png").exists())
+
+    def test_collect_replaces_destination_symlink_not_target(self):
+        from PIL import Image
+        src = self.d / "in.png"; Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(src)
+        out = self.d / "out"; out.mkdir()
+        target = self.d / "target.png"; target.write_bytes(b"KEEP")
+        (out / "x.png").symlink_to(target)
+        collect.main(["--src", str(src), "--name", "x.png", "--out", str(out)])
+        self.assertEqual(target.read_bytes(), b"KEEP")
+        self.assertTrue((out / "x.png").is_file() and not (out / "x.png").is_symlink())
 
     def test_media_make_still_accepts_plain_name(self):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
@@ -100,6 +119,15 @@ class HardLinkEscapes(unittest.TestCase):
         self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
         self.assertEqual((film / "art/img/a.png").read_bytes(), b"NEWDATA")
 
+    def test_destination_hardlink_same_content_breaks_link(self):
+        (self.src / "img/a.png").write_bytes(b"SECRET")
+        film = self.d / "film"; (film / "art/img").mkdir(parents=True)
+        os.link(self.d / "secret.txt", film / "art/img/a.png")
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((film / "art/img/a.png").stat().st_nlink, 1)
+        self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
+
 
 class PlanAndTimelinePaths(unittest.TestCase):
     def test_plan_refuses_traversing_ids(self):
@@ -119,6 +147,9 @@ class PlanAndTimelinePaths(unittest.TestCase):
                 self.assertTrue(any("inside the film" in e for e in timeline.validate(t, base)), bad)
             t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png"}]}
             self.assertEqual(timeline.validate(t, base), [])
+            (base / "link.png").symlink_to(pathlib.Path(d) / "secret.png")
+            t["shots"][0]["src"] = "link.png"
+            self.assertTrue(any("inside the film" in e for e in timeline.validate(t, base)))
 
 
 class SubprocessEnv(unittest.TestCase):

@@ -15,7 +15,7 @@ def load(path):
 
 def validate(t, base="."):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
-    e = []; base = pathlib.Path(base)
+    e = []; base = pathlib.Path(base); base_root = base.resolve()
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
     def num(x):
         if not isinstance(x, (int, float)) or isinstance(x, bool): return False
@@ -50,6 +50,10 @@ def validate(t, base="."):
             if not q or q.is_absolute() or ".." in q.parts or "\\" in f:
                 e.append(f"{p}: path must be inside the film: {f}")
             elif not (base / f).exists(): e.append(f"{p}: file not found: {f}")
+            else:
+                rp = (base / f).resolve()
+                if rp != base_root and base_root not in rp.parents:
+                    e.append(f"{p}: path must be inside the film: {f}")
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
         tr = s.get("in", {})

@@ -5,7 +5,7 @@ Without --src it takes the newest PNG in $CHATGPT_INBOX (and its subfolders) aft
 Prints: 'NAME src=... size=(W, H) mode=... clear=C half=H PASS|HAZE'. PASS means a clean cut-out
 (clear > 0.4 and half < 0.03); opaque plates always read HAZE, so judge those by eye.
 This is the default CHATGPT_COLLECT for filmkit.gen.chatgpt."""
-import argparse, os, shutil, sys, time
+import argparse, os, shutil, sys, tempfile, time
 
 INBOX = os.environ.get("CHATGPT_INBOX", "")
 
@@ -58,11 +58,17 @@ def main(argv=None):
     dst = os.path.abspath(os.path.join(a.out, a.name))
     from PIL import Image
     if os.path.abspath(src) != dst:
-        with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
-        if png: shutil.copy2(src, dst)
-        else:                                          # the connector may deliver JPEG or WebP; outputs are always PNG
-            with Image.open(src) as im0:
-                im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(dst, "PNG")
+        fd, tmp = tempfile.mkstemp(prefix=f".{a.name}.tmp.", dir=a.out); os.close(fd)
+        try:
+            with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
+            if png: shutil.copy2(src, tmp)
+            else:                                      # the connector may deliver JPEG or WebP; outputs are always PNG
+                with Image.open(src) as im0:
+                    im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(tmp, "PNG")
+            os.replace(tmp, dst)
+        finally:
+            try: os.unlink(tmp)
+            except FileNotFoundError: pass
     clear, half, v = verdict(dst)
     with Image.open(dst) as im:
         print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
