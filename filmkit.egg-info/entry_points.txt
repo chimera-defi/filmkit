@@ -1,0 +1,2 @@
+[console_scripts]
+filmkit = filmkit.__main__:main
