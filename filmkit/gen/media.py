@@ -90,8 +90,11 @@ MARGIN = 1.02                                                                   
 
 def _norm(kind, name, kw):
     """The request fields that are really sent, defaults filled in; this is what makes two calls 'the same'."""
-    secs = kw.get("seconds") or (10 if kind == "music" else 3)
     if kind == "still": return {"size": kw.get("size") or "16:9"}
+    secs = kw.get("seconds")
+    if secs is None: secs = 10 if kind == "music" else 3
+    if not isinstance(secs, (int, float)) or isinstance(secs, bool) or not math.isfinite(secs) or secs <= 0:
+        raise Refused(f"{kind} needs seconds > 0, got {secs!r}")
     if kind == "clip": return {"seconds": secs, "res": kw.get("res") or "360p"}
     return {"seconds": secs, "bpm": str(kw["bpm"]) if kw.get("bpm") else "", "title": name}
 
@@ -281,7 +284,7 @@ def main(argv=None):
         except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
-    secs = a.seconds or (10 if a.kind == "music" else 3)
+    secs = a.seconds if a.seconds is not None else (10 if a.kind == "music" else 3)
     try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
     except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
     return 0
