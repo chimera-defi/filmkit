@@ -156,6 +156,29 @@ class PollLockOwnerParsing(unittest.TestCase):
                 pl.unlink()
 
 
+class GenUnknownCostFailsClosed(unittest.TestCase):
+    def test_delivery_without_a_billed_cost_blocks_the_next_capped_call(self):
+        import base64
+        class P:
+            sync = True
+            def __init__(self): self.submits = 0
+            def submit_image(self, *a): self.submits += 1; return f"t{self.submits}"
+            def poll(self, tid): return "done", "data:image/png;base64," + base64.b64encode(b"png").decode(), None
+        with tempfile.TemporaryDirectory() as d:
+            prov = P(); g = gen.Gen(provider=prov, out=d, cap=0.02)
+            g.image("a", "prompt", model="gpt-image-2", est=0.005)
+            self.assertIn("\tNone\t", (pathlib.Path(d) / "cost.log").read_text())
+            with self.assertRaises(gen.CapRefused): g.image("b", "prompt", model="gpt-image-2", est=0.005)
+            self.assertEqual(prov.submits, 1)
+
+    def test_nan_negative_or_malformed_cost_rows_block_the_next_capped_call(self):
+        for raw in ("nan", "-1", "junk"):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "cost.log").write_text(f"a\tgpt-image-2\t{raw}\tdone t0\n")
+                with self.assertRaises(gen.CapRefused):
+                    gen.Gen(provider=object(), out=out, cap=5).image("b", "prompt", model="gpt-image-2", est=0.01)
+
+
 class MediaPendingEstimateEdges(unittest.TestCase):
     def test_zero_or_empty_pending_estimates_are_refused(self):
         for est in ("0", ""):
