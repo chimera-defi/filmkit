@@ -86,6 +86,10 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_huge_integers_are_reported_not_raised(self):
+        t = {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 10**400, "draw": "."}]}
+        self.assertTrue(timeline.validate(t, "/tmp"))
+
     def test_nonpositive_end_fade_and_negative_transition_dur(self):
         bad = [
             {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": -0.5}, "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]},
@@ -119,6 +123,19 @@ class NewFailureEdges(unittest.TestCase):
                 target = pathlib.Path(d, "film")
                 with self.assertRaises(SystemExit): cli.new(str(target), **kw)
                 self.assertFalse(target.exists())
+
+    def test_huge_seconds_rejected_without_creating_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = pathlib.Path(d, "film")
+            with self.assertRaises(SystemExit) as c: cli.new(str(target), seconds=10**400)
+            self.assertIn("finite", str(c.exception)); self.assertFalse(target.exists())
+
+    def test_non_utf8_brief_is_a_clean_error(self):
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            brief = pathlib.Path(d, "brief.md"); brief.write_bytes(b"\xff\xfe")
+            with self.assertRaises(SystemExit) as c: make.init_from_brief(pathlib.Path(d, "film"), brief)
+            self.assertIn("brief", str(c.exception))
 
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
@@ -232,3 +249,26 @@ class StillAccepted(unittest.TestCase):
         self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
         t["end_fade"] = {}
         self.assertFalse(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
+
+
+class MalformedPlanFields(unittest.TestCase):
+    def test_malformed_fields_fail_cleanly_at_every_cli_entry(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            valid = {"title": "t", "seconds": 2, "size": "8x8", "fps": 24, "caps": {"total": 1, "video": 1, "renders": 1},
+                     "sound": {"bed": "none", "cues": []},
+                     "shots": [{"id": "a", "seconds": 2, "camera": {"move": "still"}, "in": "cut"}]}
+            bodies = {"utf8": b"\xff\xfe",
+                      "bad_caps": json.dumps({**valid, "caps": {"total": "x"}}),
+                      "bad_camera": json.dumps({**valid, "shots": [{**valid["shots"][0], "camera": {}}]}),
+                      "bad_seconds": json.dumps({**valid, "seconds": "2"})}
+            for name, body in bodies.items():
+                f = d / name; f.mkdir()
+                if isinstance(body, bytes): (f / "plan.json").write_bytes(body)
+                else: (f / "plan.json").write_text(body)
+                for cmd in (["make", str(f), "--only", "plan"], ["make", str(f), "--dry"], ["loop", str(f), "--dry"],
+                            ["blocking", str(f)], ["tier", str(f)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
+                    self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))

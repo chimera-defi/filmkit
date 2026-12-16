@@ -65,6 +65,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             want.append(i)
     missing, done, todo = [], 0, []
     art_root = (film / "art").resolve()
+    art_is_symlink = (film / "art").is_symlink()
     for i in dict.fromkeys(want):
         kind = next((k for k in ("images", "cycles", "clips") if i in sm.get(k, {})), None)
         if not kind:
@@ -80,7 +81,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
         if esc:
             missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
-        bad_dst = [f for f in rel if (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
+        bad_dst = [f for f in rel if art_is_symlink or (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
         if bad_dst:
             missing += [f"{i}: destination escapes the art dir: {f}" for f in bad_dst]; continue
         if kind == "cycles":

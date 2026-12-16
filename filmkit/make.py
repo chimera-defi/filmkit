@@ -389,7 +389,9 @@ def parse_brief(text):
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
 def init_from_brief(film, brief):
-    t = P(brief).read_text(); (film / "brief.md").write_text(t)
+    try: t = P(brief).read_text()
+    except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+    (film / "brief.md").write_text(t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
     W(film / "plan.json", {"_doc": DOC, **plan})
@@ -403,12 +405,61 @@ def load_plan(film):
     path = P(film) / "plan.json"
     try: raw = J(path)
     except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
+    except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
     for k in ("caps", "sound"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
+    def bad(msg): sys.exit(f"{path}: {msg}")
+    def num(x):
+        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+        try: return math.isfinite(x)
+        except OverflowError: return False
+    if "title" in raw and not isinstance(raw["title"], str): bad("plan title must be a string")
+    if "seconds" in raw and not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
+    if "size" in raw and (not isinstance(raw["size"], str) or not re.fullmatch(r"\d+[xX]\d+", raw["size"])): bad("plan size must look like WIDTHxHEIGHT")
+    if "fps" in raw and not (isinstance(raw["fps"], int) and not isinstance(raw["fps"], bool) and raw["fps"] > 0): bad("plan fps must be a positive integer")
+    caps = raw.get("caps") or {}
+    for k in ("total", "video"):
+        if k in caps and not (num(caps[k]) and caps[k] >= 0): bad(f"plan caps.{k} must be a finite non-negative number")
+    if "renders" in caps and not (isinstance(caps["renders"], int) and not isinstance(caps["renders"], bool) and caps["renders"] >= 0):
+        bad("plan caps.renders must be a non-negative integer")
+    snd = raw.get("sound") or {}
+    if "bed" in snd and not isinstance(snd["bed"], str): bad("plan sound.bed must be a string")
+    if "cues" in snd and not (isinstance(snd["cues"], list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+        bad("plan sound.cues must be a list of {t, kind} objects")
+    for k in ("style", "look", "character"):
+        if raw.get(k) is not None and not isinstance(raw[k], str): bad(f"plan {k} must be a string")
+    if raw.get("keys") is not None and not isinstance(raw["keys"], dict): bad("plan keys must be an object")
+    for idx, x in enumerate(raw["shots"]):
+        sid = x.get("id")
+        if "seconds" in x and not (num(x["seconds"]) and x["seconds"] > 0): bad(f"plan shot {sid}: seconds must be a finite number > 0")
+        cam = x.get("camera")
+        if cam is not None:
+            if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): bad(f"plan shot {sid}: camera must be an object with a move string")
+            if cam.get("amount") is not None and not num(cam["amount"]): bad(f"plan shot {sid}: camera.amount must be a finite number")
+        if "in" in x and not isinstance(x["in"], str): bad(f"plan shot {sid}: in must be a string")
+        for k in ("plate", "lighting", "light", "beat"):
+            if x.get(k) is not None and not isinstance(x[k], str): bad(f"plan shot {sid}: {k} must be a string")
+        if x.get("scale") is not None and not num(x["scale"]): bad(f"plan shot {sid}: scale must be a finite number")
+        if x.get("must_show") is not None and not isinstance(x["must_show"], (list, str)): bad(f"plan shot {sid}: must_show must be a list of words")
+        if x.get("avoid") is not None and not (isinstance(x["avoid"], list) and all(isinstance(a, str) for a in x["avoid"])): bad(f"plan shot {sid}: avoid must be a list of strings")
+        if x.get("refs") is not None and not (isinstance(x["refs"], str) or (isinstance(x["refs"], list) and all(isinstance(r, str) for r in x["refs"]))): bad(f"plan shot {sid}: refs must be a path or list of paths")
+        if x.get("cast") is not None and not (isinstance(x["cast"], list) and all(isinstance(c, str) for c in x["cast"])): bad(f"plan shot {sid}: cast must be a list of character ids")
+        if x.get("fx") is not None and not isinstance(x["fx"], list): bad(f"plan shot {sid}: fx must be a list")
+        for k in ("subject", "fg", "mid"):
+            v = x.get(k)
+            if v is not None and (not isinstance(v, dict) or (v and not isinstance(v.get("prompt"), str))): bad(f"plan shot {sid}: {k} must be an object with a prompt string")
+        props = x.get("props")
+        if props is not None and (not isinstance(props, list) or not all(isinstance(pr, dict) and isinstance(pr.get("name"), str) and isinstance(pr.get("prompt"), str) for pr in props)):
+            bad(f"plan shot {sid}: props must be a list of objects with name and prompt strings")
+        clip = x.get("clip")
+        if clip is not None:
+            if not isinstance(clip, dict): bad(f"plan shot {sid}: clip must be an object or null")
+            if clip.get("seconds") is not None and not num(clip["seconds"]): bad(f"plan shot {sid}: clip.seconds must be a finite number")
+            if clip.get("prompt") is not None and not isinstance(clip["prompt"], str): bad(f"plan shot {sid}: clip.prompt must be a string")
     shots = [{**x, "id": str(x["id"])} for x in raw["shots"]]
     return {**{k: v for k, v in raw.items() if k != "_doc"}, "shots": shots}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one

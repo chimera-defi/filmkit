@@ -25,3 +25,6 @@ class SameProbe(unittest.TestCase):
         payload = {"streams": [{"width": 64, "height": 36, "duration": "N/A"}], "format": {"duration": "N/A"}}
         with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(payload).encode()):
             with self.assertRaises(ValueError): same.probe("v.mp4")
+        for bad in ([], {"streams": ["bad"]}):
+            with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(bad).encode()):
+                with self.assertRaises(ValueError): same.probe("v.mp4")
