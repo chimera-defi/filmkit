@@ -151,3 +151,12 @@ class MalformedProbe(unittest.TestCase):
             self.assertFalse(rows["video"])
             self.assertFalse(rows["audio"])
             self.assertTrue(rows["duration"])
+
+    def test_malformed_format_and_stream_entries_report_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "x.mp4"; f.write_bytes(b"x")
+            for info in ({"streams": [], "format": "bad"}, {"streams": ["bad"], "format": {}}):
+                r = _probe_json(**info)
+                with mock.patch.object(check, "_run", return_value=r):
+                    rows = dict((n, ok) for n, ok, _ in check.check_mp4(f))
+                self.assertFalse(rows["ffprobe"])

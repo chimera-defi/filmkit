@@ -27,6 +27,15 @@ class SymlinkEscapes(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertFalse((outside / "a.png").exists())
 
+    def test_art_root_symlink_outside_refused(self):
+        (self.src / "img/a.png").write_bytes(b"PNG")
+        film = self.d / "film"; film.mkdir()
+        outside = self.d / "outside"; outside.mkdir()
+        (film / "art").symlink_to(outside)
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 1)
+        self.assertFalse((outside / "img/a.png").exists())
+
 import os
 from unittest import mock
 from filmkit import env, make, timeline

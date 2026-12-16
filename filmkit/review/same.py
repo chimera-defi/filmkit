@@ -12,16 +12,21 @@ def probe(video):
     """(width, height, duration seconds) of a video; falls back to the stream duration when the container has none."""
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                  "stream=width,height,duration:format=duration", "-of", "json", video])
-    j = json.loads(o); streams = j.get("streams") or []
-    if not streams: raise ValueError(f"no video stream in {video}")
+    j = json.loads(o)
+    if not isinstance(j, dict): raise ValueError(f"invalid ffprobe JSON for {video}")
+    streams = j.get("streams") or []
+    if not isinstance(streams, list) or not streams or not isinstance(streams[0], dict):
+        raise ValueError(f"no video stream in {video}")
     s = streams[0]
+    fmt = j.get("format")
+    fmt = fmt if isinstance(fmt, dict) else {}
     def _num(v):
         try: return float(str(v).strip().rstrip(","))
         except (TypeError, ValueError): return 0.0
     def _whole(v):
         try: return int(str(v).strip().rstrip(","))
         except (TypeError, ValueError): return 0
-    dur = _num((j.get("format") or {}).get("duration")) or _num(s.get("duration"))
+    dur = _num(fmt.get("duration")) or _num(s.get("duration"))
     if dur <= 0: raise ValueError(f"no readable duration for {video}")
     return _whole(s.get("width")), _whole(s.get("height")), dur
 
