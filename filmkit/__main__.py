@@ -37,8 +37,11 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         try: brief_text = bp.read_text()
         except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
         from . import make as _make
-        try: _make.parse_brief(brief_text)
+        try: plan = _make.parse_brief(brief_text)
         except ValueError as e: sys.exit(str(e))
+        from .lint import lint
+        errs = _make.check_plan(plan) + lint(plan)[0]
+        if errs: sys.exit("brief: " + "; ".join(errs))
     for src in sorted(TEMPLATE.rglob("*")):
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue

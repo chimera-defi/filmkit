@@ -53,6 +53,11 @@ def main(argv=None):
     if not a.name: sys.exit("--name is required")
     try: a.name = out_name(a.name)
     except ValueError as e: sys.exit(str(e))
+    bg = None
+    if a.preview:
+        try: bg = tuple(int(x) for x in a.bg.split(","))
+        except ValueError: sys.exit("--bg must be R,G,B numbers")
+        if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
     src = a.src or (files[-1] if files else None)
     if not src: sys.exit("no inbox PNG after --since")
     os.makedirs(a.out, exist_ok=True)
@@ -74,9 +79,6 @@ def main(argv=None):
     with Image.open(dst) as im:
         print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
         if a.preview:
-            try: bg = tuple(int(x) for x in a.bg.split(","))
-            except ValueError: sys.exit("--bg must be R,G,B numbers")
-            if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
             prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
             base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
             base.convert("RGB").save(a.preview, quality=85)

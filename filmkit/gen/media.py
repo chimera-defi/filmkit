@@ -182,7 +182,9 @@ def _cached(out, key, dest, kind, model):
     except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.cache unreadable: {e}")
     for l in reversed(cache):
         cols = l.split("\t")
-        if len(cols) != 3 or not cols[1] or out_name(cols[1]) != cols[1]:
+        try: ok_row = len(cols) == 3 and bool(cols[1]) and out_name(cols[1]) == cols[1]
+        except ValueError: ok_row = False
+        if not ok_row:
             raise Refused("media.cache has a malformed row: repair it before spending")
         k, nm, sha = cols
         src = out / nm

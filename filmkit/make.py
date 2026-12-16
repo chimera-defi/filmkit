@@ -283,6 +283,15 @@ def parse_brief(text):
     try: sec = float(sm[1]) if sm else 0.0
     except (ValueError, OverflowError): sec = float("nan")
     if not sm or not math.isfinite(sec) or sec <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    raw_size = kv.get("size", "1920x1080")
+    sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw_size) if isinstance(raw_size, str) else None
+    try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: raise ValueError(f"brief: size `{raw_size}` must look like WIDTHxHEIGHT with positive integers")
+    raw_fps = kv.get("fps", 30)
+    try: fps = int(raw_fps)
+    except (ValueError, OverflowError): raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
+    if fps <= 0: raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -384,7 +393,7 @@ def parse_brief(text):
             "light": light,   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
-    return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
+    return {"title": title, "seconds": sec, "size": raw_size, "fps": fps,
             "style": style, **({"look": kv["look"].strip().lower()} if lk else {}), **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
@@ -477,7 +486,10 @@ LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffix
 def check_plan(p):
     e, sh = [], p["shots"]
     if len({str(s.get("id")) for s in sh}) != len(sh): e.append("shot ids are not unique")
-    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    def num(x):
+        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+        try: return math.isfinite(x)
+        except OverflowError: return False
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
     def safe_id(v):
