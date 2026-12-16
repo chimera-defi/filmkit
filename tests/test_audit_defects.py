@@ -1,6 +1,6 @@
 """Audit reproductions: money caps, stale locks, budget log reconciliation, brief/plan parsing."""
 import pathlib, tempfile, unittest
-from filmkit import make
+from filmkit import make, timeline
 from filmkit.gen import gen, media as M
 
 
@@ -57,11 +57,23 @@ class MakeParsing(unittest.TestCase):
         with self.assertRaises(ValueError): make.parse_brief("seconds: " + "9" * 400 + "\n- a hill\n")
 
     def test_unsafe_shot_id_rejected(self):
-        for sid in ("*", "../escape", "a/b", "s?1"):
+        for sid in ("*", "../escape", "a/b", "s?1", ["x"], {"a": 1}, True):
             p = make.parse_brief("seconds: 4\n- a hill\n")
             p["shots"][0]["id"] = sid
             with self.subTest(sid=sid):
                 self.assertTrue(any("shot id" in e for e in make.check_plan(p)), make.check_plan(p))
+
+    def test_numeric_shot_id_builds_a_valid_timeline_and_string_collisions_duplicate(self):
+        p = make.parse_brief("seconds: 4\n- a hill\n"); p["shots"][0]["id"] = 7
+        self.assertFalse(any("shot id" in e for e in make.check_plan(p)))
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); (base / "shots").mkdir(); (base / "shots/7.js").write_text("//")
+            tl = make.build_timeline({**p, "size": "64x36", "fps": 30})
+            self.assertEqual(tl["shots"][0]["id"], "7")
+            self.assertEqual(timeline.validate(tl, base), [])
+        q = make.parse_brief("seconds: 4\n- a\n- b\n")
+        q["shots"][0]["id"] = 7; q["shots"][1]["id"] = "7"
+        self.assertTrue(any("not unique" in e for e in make.check_plan(q)))
 
 
 class LocksAndBriefForms(unittest.TestCase):
