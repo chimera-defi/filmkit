@@ -119,7 +119,8 @@ def _budget(out, kind, model, p):
         assert all(math.isfinite(x) and x >= 0 for x in (spent, *rows))
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
-    ml = _lines(out / "media.log")
+    try: ml = _lines(out / "media.log")
+    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.log unreadable: {e}")
     def task_of(l):
         m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
     sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
@@ -177,7 +178,8 @@ def _cached(out, key, dest, kind, model):
 
 def _pending_task(out, key):
     """Return the task_id of an unsettled SUBMITTED call matching `key` so a crashed poll resumes instead of paying twice."""
-    ml = _lines(out / "media.log")
+    try: ml = _lines(out / "media.log")
+    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.log unreadable: {e}")
     settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
     for l in reversed(ml):
         if l.startswith("SUBMITTED ") and f" key={key} " in l:
