@@ -125,6 +125,11 @@ class PlanAndTimelinePaths(unittest.TestCase):
             for bad in ("../secret.png", "/etc/passwd"):
                 t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": bad}]}
                 self.assertTrue(any("inside the film" in e for e in timeline.validate(t, base)), bad)
+            (base / "link.png").symlink_to(pathlib.Path(d) / "secret.png")
+            t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "link.png"}]}
+            self.assertTrue(any("inside the film" in e for e in timeline.validate(t, base)))
+            t["shots"][0]["draw"] = "."                    # the film root itself is a legal draw path
+            self.assertEqual(timeline.validate(t, base), [])
             t = {"fps": 30, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png"}]}
             self.assertEqual(timeline.validate(t, base), [])
 
