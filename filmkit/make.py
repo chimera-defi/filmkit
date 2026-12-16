@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -280,8 +280,9 @@ def parse_brief(text):
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
     n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
     sm = re.match(r"\s*~?((?:\d+(?:\.\d+)?|\.\d+))(?![\d.])(?!\s*m(?:in|ins|inutes?)?\b)", str(raw_sec))      # leading number as before ('24 seconds', '22s total'); minutes are refused
-    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
-    sec = float(sm[1])
+    try: sec = float(sm[1]) if sm else 0.0
+    except (ValueError, OverflowError): sec = float("nan")
+    if not sm or not math.isfinite(sec) or sec <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it

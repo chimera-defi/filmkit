@@ -54,6 +54,7 @@ class MakeParsing(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 make.parse_brief(bad)
         self.assertEqual(make.parse_brief("seconds: 22 s\n- a hill\n")["seconds"], 22.0)
+        with self.assertRaises(ValueError): make.parse_brief("seconds: " + "9" * 400 + "\n- a hill\n")
 
     def test_unsafe_shot_id_rejected(self):
         for sid in ("*", "../escape", "a/b", "s?1"):
