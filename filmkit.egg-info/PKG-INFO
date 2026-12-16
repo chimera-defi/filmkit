@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: filmkit
+Version: 0.9.1
+Summary: Code-driven short films: brief to film, deterministic canvas compositor
+License: MIT
+Requires-Python: >=3.10
+License-File: LICENSE
+License-File: NOTICE.md
+Requires-Dist: pillow
+Requires-Dist: requests
+Requires-Dist: numpy
+Requires-Dist: scipy
+Dynamic: license-file
