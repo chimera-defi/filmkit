@@ -388,9 +388,11 @@ def parse_brief(text):
             "style": style, **({"look": kv["look"].strip().lower()} if lk else {}), **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
-def init_from_brief(film, brief):
-    try: t = P(brief).read_text()
-    except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+def init_from_brief(film, brief, text=None):
+    if text is None:
+        try: t = P(brief).read_text()
+        except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+    else: t = text
     (film / "brief.md").write_text(t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
@@ -410,6 +412,9 @@ def load_plan(film):
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
+    for x in raw["shots"]:
+        if x["id"] is None or isinstance(x["id"], (bool, dict, list, tuple, set)):
+            sys.exit(f"{path}: plan shot id must be a string or number")
     for k in ("caps", "sound"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
     def bad(msg): sys.exit(f"{path}: {msg}")
@@ -490,10 +495,13 @@ def check_plan(p):
         if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
         if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s['id']}: must_show must be a list of words")
     if e and any("must be a number" in x for x in e): return e
-    if abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    if not num(p.get("seconds")): e.append("plan seconds must be a number")
+    elif abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    caps = p.get("caps") if isinstance(p.get("caps"), dict) else {}
     for s in sh:
         i = s["id"]
-        if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
+        cam = s.get("camera") if isinstance(s.get("camera"), dict) else {}
+        if cam.get("move") not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
         for x in [s.get("subject")] + list(s.get("props") or []):
             if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
         for x in [s.get("subject")]:
@@ -516,9 +524,12 @@ def check_plan(p):
         if s.get("mid") is not None and not isinstance(s["mid"], dict):
             e.append(f"{i}: mid must be an object {{prompt, side}}")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
-        if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
-    cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
-    if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
+        if s.get("in") not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
+    if not num(caps.get("video")):
+        e.append("plan caps.video must be a finite number")
+    else:
+        cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
+        if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
 def build_timeline(p):
@@ -883,6 +894,11 @@ def main(argv=None):
     p = load_plan(f)
     bad = sorted(o.shots - {str(s["id"]) for s in p["shots"]}) if o.shots else []
     if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(str(s['id']) for s in p['shots'])}")
+    if o.dry:
+        errs = check_plan(p)
+        if errs:
+            print(f"[plan] FAIL: plan.json: {'; '.join(errs)}. Fix plan.json and re-run.")
+            return 1
     if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue
