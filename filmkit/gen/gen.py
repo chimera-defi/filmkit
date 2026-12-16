@@ -181,7 +181,7 @@ class Gen:
                         if time.time() - pl.stat().st_mtime < 30: break
                         raise ProcessLookupError
                     os.kill(pid, 0)
-                except (ProcessLookupError, ValueError, FileNotFoundError): pl.unlink(missing_ok=True); continue    # owner is dead
+                except (ProcessLookupError, ValueError, OverflowError, FileNotFoundError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")

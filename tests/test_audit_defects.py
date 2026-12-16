@@ -126,5 +126,16 @@ class GenMediaLogHardening(unittest.TestCase):
             self.assertEqual(prov.submits, 0)
 
 
+class PollLockOwnerParsing(unittest.TestCase):
+    def test_huge_pid_and_undecodable_lock_are_reclaimed(self):
+        G = [c for c in vars(gen).values() if isinstance(c, type) and hasattr(c, "_lock_poll")][0]
+        for raw in (b"9" * 100, b"\xff\xfe"):
+            with self.subTest(raw=raw[:8]), tempfile.TemporaryDirectory() as d:
+                mark = pathlib.Path(d) / "x.png.inflight"; pl = mark.with_name(mark.name + ".poll")
+                pl.write_bytes(raw)
+                self.assertEqual(G._lock_poll(mark), pl)
+                pl.unlink()
+
+
 if __name__ == "__main__":
     unittest.main()
