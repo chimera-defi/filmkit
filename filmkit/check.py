@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Fast CLI pre-ship check: python3 -m filmkit.check <mp4> [--style steel] [--dir <example_dir>].
+"""Fast CLI pre-ship check: python3 -m filmkit.check <mp4> [--style steel] [--dir <example_dir>]
+[--timeline FILM/timeline.json] [--fps N] [--size WxH] [--audio-rate HZ] [--audio-channels N].
+Defaults: 30 fps, 48000 Hz, 2 channels; size is checked only when given.
 Note: when --dir is given, executes <example_dir>/verify_math.py if present."""
 import argparse, json, math, os, pathlib, re, subprocess, sys
 
@@ -57,55 +59,114 @@ def _ebur128_lufs(mp4):
     return float(m[-1]) if m else None
 
 
-def check_mp4(mp4, style=None, ex_dir=None):
+def _parse_probe_json(stdout):
+    info = json.loads(stdout)
+    if not isinstance(info, dict):
+        raise ValueError("expected a JSON object")
+    streams = info.get("streams") or []
+    if not isinstance(streams, list):
+        raise ValueError("streams is not a list")
+    if any(not isinstance(s, dict) for s in streams):
+        raise ValueError("streams entries must be objects")
+    fmt = info.get("format")
+    if fmt is None: fmt = {}
+    if not isinstance(fmt, dict):
+        raise ValueError("format is not an object")
+    return info, streams, fmt
+
+
+def _dur(v):
+    try: return float(str(v).strip().rstrip(","))
+    except (TypeError, ValueError): return 0.0
+
+
+def probe(path):
+    """Return ffprobe facts for path plus the read video frame count; None on error."""
+    p = _run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-count_frames", "-of", "json", str(path)], timeout=120)
+    if p.returncode != 0:
+        return None
+    try:
+        info, streams, fmt = _parse_probe_json(p.stdout)
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return None
+    vs = next((s for s in streams if s.get("codec_type") == "video"), None)
+    aus = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    dur = _dur(fmt.get("duration")) or _dur(vs and vs.get("duration"))
+    return {
+        "duration": dur,
+        "fps": _fps(vs.get("r_frame_rate") or vs.get("avg_frame_rate")) if vs else 0.0,
+        "width": _int(vs.get("width")) if vs else 0,
+        "height": _int(vs.get("height")) if vs else 0,
+        "video_codec": vs.get("codec_name") if vs else None,
+        "pix_fmt": vs.get("pix_fmt") if vs else None,
+        "audio_codec": aus.get("codec_name") if aus else None,
+        "sample_rate": _int(aus.get("sample_rate")) if aus else 0,
+        "channels": _int(aus.get("channels")) if aus else 0,
+        "frames": _int(vs.get("nb_read_frames") or vs.get("nb_read_packets")) if vs else 0,
+        "info": info,
+    }
+
+
+def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
+              audio_rate=None, audio_channels=None, timeline=None):
     results = []
     def rec(name, ok, detail):
         results.append((name, bool(ok), detail))
+
+    if timeline is not None:
+        try:
+            tl = timeline if isinstance(timeline, dict) else json.loads(pathlib.Path(timeline).read_text())
+            if not isinstance(tl, dict):
+                raise ValueError("timeline must be a JSON object")
+            if fps is None and tl.get("fps") is not None:
+                fps = float(tl["fps"])
+            if w is None and tl.get("w") is not None:
+                w = int(tl["w"])
+            if h is None and tl.get("h") is not None:
+                h = int(tl["h"])
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as e:
+            rec("timeline", False, f"cannot read timeline: {e}")
+            return results
+    exp_fps = 30.0 if fps is None else float(fps)
+    exp_rate = 48000 if audio_rate is None else int(audio_rate)
+    exp_ch = 2 if audio_channels is None else int(audio_channels)
 
     mp4 = pathlib.Path(mp4)
     if not mp4.is_file():
         rec("file", False, f"not found: {mp4}")
         return results
 
-    p = _run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(mp4)], timeout=60)
+    p = _run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-count_frames", "-of", "json", str(mp4)], timeout=120)
     if p.returncode != 0:
         rec("ffprobe", False, p.stderr.strip() or "ffprobe failed")
         return results
     try:
-        info = json.loads(p.stdout)
-        if not isinstance(info, dict):
-            raise ValueError("expected a JSON object")
-        streams = info.get("streams") or []
-        if not isinstance(streams, list):
-            raise ValueError("streams is not a list")
-        if any(not isinstance(s, dict) for s in streams):
-            raise ValueError("streams entries must be objects")
-        fmt = info.get("format")
-        if fmt is None: fmt = {}
-        if not isinstance(fmt, dict):
-            raise ValueError("format is not an object")
+        info, streams, fmt = _parse_probe_json(p.stdout)
     except (json.JSONDecodeError, ValueError) as e:
         rec("ffprobe", False, f"invalid JSON: {e}")
         return results
     vs = next((s for s in streams if s.get("codec_type") == "video"), None)
     aus = next((s for s in streams if s.get("codec_type") == "audio"), None)
-    def _dur(v):
-        try: return float(str(v).strip().rstrip(","))
-        except (TypeError, ValueError): return 0.0
     dur = _dur(fmt.get("duration")) or _dur(vs and vs.get("duration"))
 
     rec("duration", dur > 0, f"{dur:.2f}s")
     if vs:
-        fps = _fps(vs.get("r_frame_rate") or vs.get("avg_frame_rate"))
-        v_ok = vs.get("codec_name") == "h264" and vs.get("pix_fmt") == "yuv420p" and abs(fps - 30.0) < 0.1
-        rec("video", v_ok, f"{vs.get('codec_name')} {vs.get('pix_fmt')} {fps:.2f}fps {vs.get('width')}x{vs.get('height')}")
+        vfps = _fps(vs.get("r_frame_rate") or vs.get("avg_frame_rate"))
+        v_ok = (vs.get("codec_name") == "h264" and vs.get("pix_fmt") == "yuv420p"
+                and abs(vfps - exp_fps) < 0.1)
+        if w is not None and h is not None:
+            v_ok = v_ok and _int(vs.get("width")) == int(w) and _int(vs.get("height")) == int(h)
+        rec("video", v_ok, f"{vs.get('codec_name')} {vs.get('pix_fmt')} {vfps:.2f}fps {vs.get('width')}x{vs.get('height')}")
+        nf = _int(vs.get("nb_read_frames") or vs.get("nb_read_packets"))
+        expected = round(dur * exp_fps)
+        rec("frames", dur > 0 and nf == expected, f"{nf} frames (expected {expected} at {exp_fps:g}fps)")
     else:
         rec("video", False, "no video stream")
 
     if aus:
         sr = _int(aus.get("sample_rate"))
         ch = _int(aus.get("channels"))
-        a_ok = aus.get("codec_name") == "aac" and sr == 48000 and ch == 2
+        a_ok = aus.get("codec_name") == "aac" and sr == exp_rate and ch == exp_ch
         rec("audio", a_ok, f"{aus.get('codec_name')} {sr}Hz {ch}ch")
     else:
         rec("audio", False, "no audio stream")
@@ -139,13 +200,27 @@ def check_mp4(mp4, style=None, ex_dir=None):
     return results
 
 
+def _size(text):
+    m = re.fullmatch(r"(\d+)x(\d+)", str(text).strip())
+    if not m:
+        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, e.g. 1920x1080")
+    return int(m.group(1)), int(m.group(2))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="FilmKit fast pre-ship check")
     ap.add_argument("mp4", help="Rendered MP4 to verify")
     ap.add_argument("--style", choices=["steel"], help="Optional style luma check")
     ap.add_argument("--dir", dest="ex_dir", help="Optional example directory (verify_math.py, make.py)")
+    ap.add_argument("--timeline", help="timeline.json to take fps and width/height from")
+    ap.add_argument("--fps", type=float, help="Expected frame rate (default 30)")
+    ap.add_argument("--size", type=_size, help="Expected WIDTHxHEIGHT")
+    ap.add_argument("--audio-rate", type=int, help="Expected audio sample rate (default 48000)")
+    ap.add_argument("--audio-channels", type=int, help="Expected audio channels (default 2)")
     a = ap.parse_args(argv)
-    res = check_mp4(a.mp4, style=a.style, ex_dir=a.ex_dir)
+    w, h = a.size if a.size else (None, None)
+    res = check_mp4(a.mp4, style=a.style, ex_dir=a.ex_dir, timeline=a.timeline,
+                    fps=a.fps, w=w, h=h, audio_rate=a.audio_rate, audio_channels=a.audio_channels)
     ok = True
     for name, passed, detail in res:
         ok = ok and passed
