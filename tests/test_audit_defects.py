@@ -1,5 +1,5 @@
 """Audit reproductions: money caps, stale locks, budget log reconciliation, brief/plan parsing."""
-import pathlib, tempfile, unittest
+import json, pathlib, tempfile, unittest
 from filmkit import make, timeline
 from filmkit.gen import gen, media as M
 
@@ -74,6 +74,9 @@ class MakeParsing(unittest.TestCase):
         q = make.parse_brief("seconds: 4\n- a\n- b\n")
         q["shots"][0]["id"] = 7; q["shots"][1]["id"] = "7"
         self.assertTrue(any("not unique" in e for e in make.check_plan(q)))
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "plan.json").write_text(json.dumps({"shots": [{"id": 7}]}))
+            self.assertEqual(make.load_plan(pathlib.Path(d))["shots"][0]["id"], "7")
 
 
 class LocksAndBriefForms(unittest.TestCase):
@@ -107,7 +110,7 @@ class GenMediaLogHardening(unittest.TestCase):
         return gen.Gen(provider=prov, out=out), prov
 
     def test_malformed_or_nonfinite_media_pending_blocks_before_submit(self):
-        for est in ("nan", "inf", "junk", "-5"):
+        for est in ("nan", "inf", "junk", "-5", "0", ""):
             with self.subTest(est=est), tempfile.TemporaryDirectory() as d:
                 out = pathlib.Path(d); g, prov = self._gen(out)
                 (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key=k task=t0 est={est} x.png\n")
@@ -147,6 +150,15 @@ class PollLockOwnerParsing(unittest.TestCase):
                 pl.write_bytes(raw)
                 self.assertEqual(G._lock_poll(mark), pl)
                 pl.unlink()
+
+
+class MediaPendingEstimateEdges(unittest.TestCase):
+    def test_zero_or_empty_pending_estimates_are_refused(self):
+        for est in ("0", ""):
+            with self.subTest(est=est), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=9")
+                (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key=k task=t0 est={est} f.png\n")
+                with self.assertRaises(M.Refused): M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
 
 
 if __name__ == "__main__":

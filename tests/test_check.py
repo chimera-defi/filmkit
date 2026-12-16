@@ -36,6 +36,7 @@ class ProbeFailures(unittest.TestCase):
         res = dict((n, ok) for n, ok, _ in check.check_mp4(self.d / "nope.mp4"))
         self.assertEqual(res, {"file": False})
 
+    @unittest.skipUnless(FFMPEG, "ffprobe missing")
     def test_ffprobe_error(self):
         bad = self.d / "bad.mp4"; bad.write_bytes(b"not a video")
         res = dict((n, ok) for n, ok, _ in check.check_mp4(bad))
@@ -57,7 +58,8 @@ class ProbeFailures(unittest.TestCase):
                              "r_frame_rate": "30/1", "width": 640, "height": 360, "duration": "N/A"}],
                 "format": {"duration": "N/A"}}
         r = _probe_json(**info)
-        with mock.patch.object(check, "_run", return_value=r):
+        with mock.patch.object(check, "_run", return_value=r), \
+             mock.patch.object(check, "_frame_stats", return_value=(48.0, 7.0)):
             res = check.check_mp4(f)
         rows = dict((n, (ok, d)) for n, ok, d in res)
         self.assertFalse(rows["duration"][0])          # recorded as FAIL, not a crash
@@ -69,7 +71,8 @@ class ProbeFailures(unittest.TestCase):
                              "r_frame_rate": "30/1", "width": 640, "height": 360, "duration": "4.5"}],
                 "format": {}}
         r = _probe_json(**info)
-        with mock.patch.object(check, "_run", return_value=r):
+        with mock.patch.object(check, "_run", return_value=r), \
+             mock.patch.object(check, "_frame_stats", return_value=(48.0, 7.0)):
             res = check.check_mp4(f)
         rows = dict((n, (ok, d)) for n, ok, d in res)
         self.assertTrue(rows["duration"][0])

@@ -224,10 +224,12 @@ class Gen:
         pend = [l for l in sub if task_of(l) not in settled]
         def est_of(l):
             m = re.search(r"est=(\S+)", l)
-            if not m: return est
+            if not m:
+                if "est=" in l: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
+                return est
             try: v = float(m.group(1))
             except ValueError: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
-            if not math.isfinite(v) or v < 0: raise CapRefused(f"media.log has an invalid pending estimate: {l[:120]}")
+            if not math.isfinite(v) or v <= 0: raise CapRefused(f"media.log has an invalid pending estimate: {l[:120]}")
             return v
         reserved = sum(est_of(l) for l in pend)
         tids = {t for l in sub + done + failed for t in [task_of(l)] if t}
