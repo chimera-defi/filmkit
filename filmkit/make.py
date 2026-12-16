@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -280,8 +280,9 @@ def parse_brief(text):
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
     n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
     sm = re.match(r"\s*~?((?:\d+(?:\.\d+)?|\.\d+))(?![\d.])(?!\s*m(?:in|ins|inutes?)?\b)", str(raw_sec))      # leading number as before ('24 seconds', '22s total'); minutes are refused
-    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
-    sec = float(sm[1])
+    try: sec = float(sm[1]) if sm else 0.0
+    except (ValueError, OverflowError): sec = float("nan")
+    if not sm or not math.isfinite(sec) or sec <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -413,11 +414,14 @@ LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffix
 
 def check_plan(p):
     e, sh = [], p["shots"]
-    if len({s["id"] for s in sh}) != len(sh): e.append("shot ids are not unique")
+    if len({str(s.get("id")) for s in sh}) != len(sh): e.append("shot ids are not unique")
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
-    safe_id = lambda v: v is not None and bool(str(v)) and not any(c in str(v) for c in "/\\\0*?[]") and not str(v).startswith(".")   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
+    def safe_id(v):
+        if v is None or isinstance(v, (bool, dict, list, tuple, set)): return False
+        text = str(v)
+        return bool(text) and not text.startswith(".") and not any(c in text for c in "/\\\0*?[]")   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
     bad_chars = [c for c in (p.get("characters") or {}) if not safe_id(c)]
     if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
@@ -465,7 +469,7 @@ def build_timeline(p):
     for i, s in enumerate(p["shots"]):
         a, b = round(t, 3), round(t + s["seconds"], 3)
         if i == len(p["shots"]) - 1: b = p["seconds"]
-        shots.append({"id": s["id"], "start": a, "end": b, "draw": f"shots/{s['id']}.js",
+        shots.append({"id": str(s["id"]), "start": a, "end": b, "draw": f"shots/{s['id']}.js",
                       "in": {"type": s["in"], "dur": 0.6} if s["in"] != "cut" else {"type": "cut"}})
         if i and s["in"] == "dissolve": cues[f"d{i}"] = a
         t = b
@@ -734,13 +738,13 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    clip = {s["id"] for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
-    lit = {s["id"]: s.get("light") for s in p["shots"]}; ids = [s["id"] for s in p["shots"]]
+    clip = {str(s["id"]) for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
+    lit = {str(s["id"]): s.get("light") for s in p["shots"]}; ids = [str(s["id"]) for s in p["shots"]]
     tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
     t0 = {s["id"]: s["start"] for s in tl["shots"]}   # the cut step itself is pops' cut check; after it a video clip's motion is its own
-    late = {s["id"]: (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
+    late = {str(s["id"]): (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}; for code-drawn shots, ease the pose switch over a few frames" if ok else "")
                 + (f"; {len(fl) - len(ok)} in planned clip or gait motion or transitions" if len(fl) > len(ok) else "")))

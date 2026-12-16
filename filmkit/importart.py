@@ -25,7 +25,7 @@ def shot_ids(path):
     p = pathlib.Path(path); ids = []
     for f in sorted(p.glob("*.js")) if p.is_dir() else [p]:
         for m in re.finditer(r"assets:\s*\[([^\]]*)\]", f.read_text()):
-            ids += re.findall(r"['\"]([\w-]+)['\"]", m.group(1))
+            ids += [a or b for a, b in re.findall(r"'([^']*)'|\"([^\"]*)\"", m.group(1))]
     return list(dict.fromkeys(ids))
 
 def import_art(src, film, ids=(), all_=False, keep=False):
@@ -43,6 +43,12 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         if not isinstance(dm, dict):
             print(f"ERROR {mp}: film manifest must be a JSON object", file=sys.stderr); return 1
     else: dm = {}
+    for k in ("images", "cycles", "clips"):
+        if not isinstance(sm.get(k, {}), dict):
+            print(f"ERROR {src}: source manifest section {k} must be an object", file=sys.stderr); return 1
+    for k in ("images", "cycles", "clips", "groups"):
+        if k in dm and not isinstance(dm[k], dict):
+            print(f"ERROR {mp}: film manifest section {k} must be an object", file=sys.stderr); return 1
     groups = sm.get("groups", {})
     if not isinstance(groups, dict): groups = {}
     want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
@@ -65,7 +71,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         try:
             e = _conv(sm[kind][i]); files = e["frames"] if kind == "cycles" else [e["file"]]
             rel = [_rel(f) for f in files]
-        except (KeyError, TypeError, AttributeError, ValueError) as x:
+        except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
         gone = [f for f in rel if not (sd / f).is_file()]
         if gone:
@@ -117,6 +123,10 @@ def main(a):
         sys.exit(__doc__)
     rest = a[2:]; ids = []
     if "--shots" in rest:
-        k = rest.index("--shots"); ids = shot_ids(rest[k + 1]); del rest[k:k + 2]
+        k = rest.index("--shots")
+        if k + 1 >= len(rest): sys.exit("ERROR --shots needs a file or directory path")
+        try: ids = shot_ids(rest[k + 1])
+        except (OSError, UnicodeDecodeError) as e: sys.exit(f"ERROR cannot read shots {rest[k + 1]}: {e}")
+        del rest[k:k + 2]
     ids += [x for x in rest if not x.startswith("--")]
     sys.exit(import_art(a[0], a[1], ids, "--all" in rest, "--keep" in rest))
