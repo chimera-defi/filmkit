@@ -78,6 +78,12 @@ def check_mp4(mp4, style=None, ex_dir=None):
         streams = info.get("streams") or []
         if not isinstance(streams, list):
             raise ValueError("streams is not a list")
+        if any(not isinstance(s, dict) for s in streams):
+            raise ValueError("streams entries must be objects")
+        fmt = info.get("format")
+        if fmt is None: fmt = {}
+        if not isinstance(fmt, dict):
+            raise ValueError("format is not an object")
     except (json.JSONDecodeError, ValueError) as e:
         rec("ffprobe", False, f"invalid JSON: {e}")
         return results
@@ -86,7 +92,7 @@ def check_mp4(mp4, style=None, ex_dir=None):
     def _dur(v):
         try: return float(str(v).strip().rstrip(","))
         except (TypeError, ValueError): return 0.0
-    dur = _dur(info.get("format", {}).get("duration")) or _dur(vs and vs.get("duration"))
+    dur = _dur(fmt.get("duration")) or _dur(vs and vs.get("duration"))
 
     rec("duration", dur > 0, f"{dur:.2f}s")
     if vs:
