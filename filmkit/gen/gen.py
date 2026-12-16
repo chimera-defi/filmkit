@@ -258,7 +258,9 @@ class Gen:
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
                     if self.cap_calls is not None:
-                        g_calls = sum(1 for l in (self.log.read_text().splitlines() if self.log.exists() else []) if l.strip() and "\tmedia " not in l)
+                        try: rows = self.log.read_text().splitlines() if self.log.exists() else []
+                        except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
+                        g_calls = sum(1 for l in rows if l.strip() and "\tmedia " not in l)
                         if g_calls + m_calls + self._res[2] + 1 > self.cap_calls:
                             raise CapRefused(f"{tag}: call cap {self.cap_calls} reached; not submitted")
                     isv = model in video_models() or model.partition("@")[0] in video_models()
@@ -325,7 +327,9 @@ class Gen:
 def spend_costs(log):
     """Strict (total, video) cost sums for a cap decision: every nonblank row must hold a finite, non-negative cost."""
     total, video, vm = 0.0, 0.0, video_models()
-    for n, line in enumerate(pathlib.Path(log).read_text().splitlines(), 1):
+    try: lines = pathlib.Path(log).read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
+    for n, line in enumerate(lines, 1):
         if not line.strip(): continue
         c = line.split("\t")
         try: cost = float(c[2])
