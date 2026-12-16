@@ -190,6 +190,15 @@ class PlanShapeEdges(unittest.TestCase):
                     self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
 
 
+class FalseyEndFadeEdges(unittest.TestCase):
+    def test_non_dict_falsey_end_fade_is_rejected_but_empty_object_stays_legal(self):
+        base = {"fps": 24, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate({**base, "end_fade": {}}, "/tmp")))
+        for bad in ([], 0, False, ""):
+            with self.subTest(bad=bad):
+                self.assertTrue(any("end_fade" in m for m in timeline.validate({**base, "end_fade": bad}, "/tmp")))
+
+
 class StillAccepted(unittest.TestCase):
     def test_short_film_and_empty_end_fade_stay_legal(self):
         t = {"fps": 24, "w": 8, "h": 8, "duration": 0.3, "end_fade": {"start": -0.1, "dur": 0.4},
