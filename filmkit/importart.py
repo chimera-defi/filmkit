@@ -31,6 +31,8 @@ def shot_ids(path):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
+    if film.exists() and not film.is_dir():
+        print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e:
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
