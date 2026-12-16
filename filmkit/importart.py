@@ -58,7 +58,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         i = i.split("=", 1)[0]
         if i in groups:
             gr = groups[i]
-            if not isinstance(gr, dict) or not isinstance(gr.get("members"), list):
+            if not isinstance(gr, dict) or not isinstance(gr.get("members"), list) or not all(isinstance(m, str) for m in gr["members"]):
                 print(f"ERROR {i}: malformed group in source manifest", file=sys.stderr); return 1
             want += gr["members"]
         else:
@@ -108,7 +108,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             done += 1
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
-        if not isinstance(members, list): continue
+        if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
         if any(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in members):
             dm.setdefault("groups", {})[n] = gr
     film.mkdir(parents=True, exist_ok=True)
