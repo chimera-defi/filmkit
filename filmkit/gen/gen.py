@@ -194,19 +194,44 @@ class Gen:
             except requests.RequestException: continue   # transient network error: keep polling
             if st != "pending": return st, url, cost
         return "timeout", None, None
-    def _pending_media(self):
+    def _pending_media(self, est=0.0):
         """Return (reserved_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
         mf = self.log.parent / "media.log"
         if not mf.exists(): return 0.0, 0
-        ml = mf.read_text().splitlines()
+        try: ml = mf.read_text().splitlines()
+        except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"media.log unreadable: {e}")
+        def task_of(l):
+            m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
         sub = [l for l in ml if l.startswith("SUBMITTED ")]
         done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-        settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
-        pend = [l for l in sub for m in [re.search(r"task=(\S+)", l)] if m and m.group(1) not in settled]
-        reserved = sum(float(m.group(1)) for l in pend for m in [re.search(r"est=(\S+)", l)] if m)
-        tids = {m.group(1) for l in sub + done for m in [re.search(r"task=(\S+)", l)] if m}
-        unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
-        return reserved, len(tids) + unkeyed
+        failed = [l for l in ml if l.startswith("FAILED ")]
+        if any(not task_of(l) for l in sub):
+            raise CapRefused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+        if any(not task_of(l) for l in done):
+            raise CapRefused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
+        logged = set()                                   # task ids reconciled in the note column of cost.log
+        sf = self.log.parent / "cost.log"
+        if sf.exists():
+            try: rows = sf.read_text().splitlines()
+            except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
+            for l in rows:
+                cols = l.split("\t")
+                if len(cols) >= 4: logged.update(cols[3].split())
+        for l in done:
+            if task_of(l) not in logged:
+                raise CapRefused(f"media.log has a delivered call (task {task_of(l)}) with no cost.log row: add its cost to cost.log before spending")
+        settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
+        pend = [l for l in sub if task_of(l) not in settled]
+        def est_of(l):
+            m = re.search(r"est=(\S+)", l)
+            if not m: return est
+            try: v = float(m.group(1))
+            except ValueError: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
+            if not math.isfinite(v) or v < 0: raise CapRefused(f"media.log has an invalid pending estimate: {l[:120]}")
+            return v
+        reserved = sum(est_of(l) for l in pend)
+        tids = {t for l in sub + done + failed for t in [task_of(l)] if t}
+        return reserved, len(tids)
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
         dest = self.out / f"{tag}.{ext}"
@@ -220,7 +245,7 @@ class Gen:
         if tid is None:                                     # a resumed task is already paid: no cap gates
             try:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
-                    m_res, m_calls = self._pending_media()
+                    m_res, m_calls = self._pending_media(est)
                     spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0] + m_res
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")

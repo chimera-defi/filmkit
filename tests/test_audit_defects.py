@@ -81,5 +81,49 @@ class LocksAndBriefForms(unittest.TestCase):
         with self.assertRaises(ValueError): make.parse_brief("seconds: 2m\n- a hill\n")
 
 
+class GenMediaLogHardening(unittest.TestCase):
+    class P:
+        sync = True
+        def __init__(self): self.submits = 0
+        def submit_image(self, *a): self.submits += 1; return "t_gen"
+        def poll(self, tid): return "failed", None, 0.01
+
+    def _gen(self, out, dollars="5", calls="10"):
+        (out / "BUDGET").write_text(f"dollars={dollars} calls={calls}")
+        prov = self.P()
+        return gen.Gen(provider=prov, out=out), prov
+
+    def test_malformed_or_nonfinite_media_pending_blocks_before_submit(self):
+        for est in ("nan", "inf", "junk", "-5"):
+            with self.subTest(est=est), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); g, prov = self._gen(out)
+                (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key=k task=t0 est={est} x.png\n")
+                with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+                self.assertEqual(prov.submits, 0)
+
+    def test_delivered_media_row_must_reconcile_with_cost_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); g, prov = self._gen(out)
+            (out / "media.log").write_text("DELIVERED t still gpt-image-2 task=t_old cost=1.0 1B sha256=ab a.png\n")
+            with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+            (out / "cost.log").write_text("a\tgpt-image-2\t1.0\tmedia still t_old\n")
+            (out / "BUDGET").write_text("dollars=5 calls=10")
+            with self.assertRaises(RuntimeError): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 1)
+
+    def test_task_less_media_rows_and_failed_calls_match_budget(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); g, prov = self._gen(out)
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k x.png\n")
+            with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+            (out / "media.log").write_text("FAILED t still gpt-image-2 task=t_dead\n")
+            (out / "BUDGET").write_text("dollars=5 calls=1")
+            g2 = gen.Gen(provider=prov, out=out)
+            with self.assertRaises(gen.CapRefused): g2.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
