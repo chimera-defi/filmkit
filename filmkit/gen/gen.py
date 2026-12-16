@@ -161,10 +161,6 @@ class Gen:
             except FileExistsError:
                 try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
                 except FileNotFoundError: continue          # unlinked under us: claim again
-                except (OSError, UnicodeDecodeError):       # undecodable marker: treat as empty (no task id) until stale
-                    try: age = time.time() - mark.stat().st_mtime
-                    except FileNotFoundError: continue
-                    parts = []
                 if parts: return mark, parts[0], "recorded" in parts[1:]
                 if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
@@ -207,7 +203,8 @@ class Gen:
         def task_of(l):
             m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
         sub = [l for l in ml if l.startswith("SUBMITTED ")]
-        done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
+        def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
+        done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
         failed = [l for l in ml if l.startswith("FAILED ")]
         if any(not task_of(l) for l in sub):
             raise CapRefused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
@@ -252,9 +249,7 @@ class Gen:
             try:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
                     m_res, m_calls = self._pending_media(est)
-                    capped = self.cap is not None or self.cap_video is not None or self.cap_calls is not None
-                    logged_total, logged_video = spend_costs(self.log) if capped and self.log.exists() else (0.0, 0.0)
-                    spent = logged_total + self._res[0] + m_res
+                    spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0] + m_res
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
                     if self.cap_calls is not None:
@@ -262,7 +257,7 @@ class Gen:
                         if g_calls + m_calls + self._res[2] + 1 > self.cap_calls:
                             raise CapRefused(f"{tag}: call cap {self.cap_calls} reached; not submitted")
                     isv = model in video_models() or model.partition("@")[0] in video_models()
-                    if self.cap_video is not None and isv and logged_video + self._res[1] + est > self.cap_video + 1e-9:
+                    if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
                         raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
                     self._res[2] += 1; res[2] = 1
@@ -320,22 +315,6 @@ class Gen:
                 seconds = route.fit_seconds(m, want)
         prov = self._provider_for(model)
         return self._run(tag, model, lambda: prov.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est, prov=prov)
-
-
-def spend_costs(log):
-    """Strict (total, video) cost sums for a cap decision: every nonblank row must hold a finite, non-negative cost."""
-    total, video, vm = 0.0, 0.0, video_models()
-    for n, line in enumerate(pathlib.Path(log).read_text().splitlines(), 1):
-        if not line.strip(): continue
-        c = line.split("\t")
-        try: cost = float(c[2])
-        except (IndexError, ValueError):
-            raise CapRefused(f"cost.log row {n} has no readable cost: repair it before spending")
-        if not math.isfinite(cost) or cost < 0:
-            raise CapRefused(f"cost.log row {n} has an invalid cost {c[2]!r}: repair it before spending")
-        total += cost
-        if c[1].partition("@")[0] in vm: video += cost
-    return total, video
 
 def video_models():
     return {m["model"] for m in json.loads(pathlib.Path(__file__).with_name("models.json").read_text())["video"]}
