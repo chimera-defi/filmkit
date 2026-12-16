@@ -2,7 +2,7 @@
 Idea from ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one; code ours.
 PhyDetEx's finding that targeted defect questions beat a free-form "is this good". No dependency: the judge is any
 program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module is inert and k is 1."""
-import hashlib, json, os, pathlib, re, shlex, shutil, subprocess, tempfile
+import hashlib, json, os, pathlib, re, shlex, shutil, subprocess
 from .gen import CapRefused
 from .. import stale
 
@@ -112,13 +112,7 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     run(1, k)
     if rows and best()["hard_fail"] and not capped: run(k + 1, 2 * k)
     if not rows: raise RuntimeError(f"{tag}: no candidate could be generated")
-    w = best(); fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=out); os.close(fd)
-    tmp = pathlib.Path(tmpname)
-    try:
-        shutil.copyfile(out / f"{w['candidate']}.png", tmp); os.replace(tmp, dest)
-    finally:
-        try: tmp.unlink()
-        except FileNotFoundError: pass
+    w = best(); shutil.copyfile(out / f"{w['candidate']}.png", dest)
     bad = [q[0] for a, q in zip(w["answers"], questions) if a != q[1]]
     reason = (f"{w['candidate']} kept; failed: {'; '.join(bad)}" if bad else f"{w['candidate']} passed every question") + ("; spend cap stopped the candidates" if capped else "")
     pj.write_text(json.dumps({"key": key, "questions": [q[0] for q in questions], "candidates": [r["candidate"] for r in rows],

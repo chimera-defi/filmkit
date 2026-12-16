@@ -86,6 +86,10 @@ class CollectCli(unittest.TestCase):
         with mock.patch.object(collect, "INBOX", str(self.inbox)):
             with self.assertRaises(SystemExit) as cm: collect.main(["--name", "x.png", "--out", str(self.d)])
             self.assertIn("no inbox PNG", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm: collect.main(["--list", "--since", "bad"])
+        self.assertIn("--since", str(cm.exception))
+        with self.assertRaises(SystemExit) as cm: collect.main(["--src", str(self.inbox / "none.png"), "--name", "x.png", "--out", str(self.d)])
+        self.assertIn("cannot read", str(cm.exception))
 
 
 if __name__ == "__main__": unittest.main()
@@ -102,5 +106,6 @@ class InboxScan(unittest.TestCase):
             (ext / "b.png").write_bytes(b"x"); os.symlink(ext, d / "link")
             (d / "deep" / "deeper").mkdir(parents=True); (d / "deep" / "deeper" / "c.png").write_bytes(b"x"); os.symlink(d, d / "deep" / "loop")
             (d / "top.PNG").write_bytes(b"x")
+            os.symlink(d / "missing.png", d / "broken.png")
             got = sorted(pathlib.Path(f).name for f in C.inbox_pngs(str(d)))
             self.assertEqual(got, ["b.png", "c.png", "top.PNG"])
