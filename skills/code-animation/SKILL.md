@@ -51,7 +51,7 @@ helpers in the film's own `lib/`.
   Notes and known gaps: `docs/styles/vox-map/NOTES.md`.
 
 ## Single images and code painting
-- `python3 -m filmkit image gen|edit|key|finish|paint-scene|crop-review`; route choice with cost and speed:
+- `python3 -m filmkit image fetch|dots|sculpt-stills|gen|edit|key|finish|paint-scene|repaint|crop-review`; route choice with cost and speed:
   `docs/IMAGE_TOOLS.md`. Draft free (ChatGPT batch) or with gpt-image-2; flare only where faces or style must be best.
 - `finish` every frame, generated or coded, so they share one film surface (seed per frame for video).
 - Rigid geometry (rails, walls, vehicles) can be painted in code (`filmkit.paint`, `docs/IMAGE_TOOLS.md` "Code painting") or rendered as a
@@ -115,7 +115,7 @@ the walk) and swapped near-hard (a dissolve shows two heads); walk in on a phase
   stretch, and `FK.clip(.., {rate: 0, map})` lets code pick the source frame, so a
   landing can be timed to a cue.
 - `filmkit.review.pops CUT.mp4 --timeline T --k 1.7 --floor 3 --near 0.2` on the old cut first (it must flag the defect you know),
-  then on the new one. `--lock` stills for breathing and other small motion.
+  then on the new one. `render.js --lock` stills for breathing and other small motion.
 - Blind ranking: `filmkit.review.blind` packs with shuffled labels, three judges on three models, the label key kept
   by the lead. Give every seam a strip at the film's frame rate (a 4 or 15 fps strip cannot show in-betweens), put one
   cut in twice to measure each judge, and re-open the frames behind every defect a judge lists before acting on it.

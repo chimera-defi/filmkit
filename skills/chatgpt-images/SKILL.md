@@ -15,7 +15,7 @@ whole batch in your signed-in Chrome; your own context holds only the requests f
    Add `[attach /abs/ref.png]` to give a reference (a redraw or an edit). `#` lines are comments.
 2. Check the brief, free: `python3 -m filmkit.gen.chatgpt req.txt --out art/in --dry`
 3. Run: `CHATGPT_INBOX=/where/pngs/land python3 -m filmkit.gen.chatgpt req.txt --out art/in [--chat URL] [--opaque]`
-4. Each line back reads `name -> path, size, PASS|HAZE` (or `OPAQUE` with `--opaque`, or `FAILED: reason`).
+4. Each line back reads `name -> path, size, PASS|HAZE` (or `OPAQUE (alpha n/a)` with `--opaque`, or `FAILED: reason`).
 5. Open every image yourself. A result line is not a look.
 
 Full setup (browsers, outbox for references, every variable): `recipes/chatgpt-images.md`. Connecting Chrome and the rules
