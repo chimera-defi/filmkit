@@ -58,7 +58,7 @@ def validate(t, base="."):
     if not num(d): e.append(f"duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     ef = t.get("end_fade")
-    if ef:
+    if ef is not None and ef != {}:
         if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):
             e.append("end_fade needs a positive numeric dur (and numeric start, if given)")
         elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")

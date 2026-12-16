@@ -1,6 +1,6 @@
 """Audit reproductions: money caps, stale locks, budget log reconciliation, brief/plan parsing."""
 import pathlib, tempfile, unittest
-from filmkit import make
+from filmkit import make, timeline
 from filmkit.gen import gen, media as M
 
 
@@ -54,13 +54,26 @@ class MakeParsing(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 make.parse_brief(bad)
         self.assertEqual(make.parse_brief("seconds: 22 s\n- a hill\n")["seconds"], 22.0)
+        with self.assertRaises(ValueError): make.parse_brief("seconds: " + "9" * 400 + "\n- a hill\n")
 
     def test_unsafe_shot_id_rejected(self):
-        for sid in ("*", "../escape", "a/b", "s?1"):
+        for sid in ("*", "../escape", "a/b", "s?1", ["x"], {"a": 1}, True):
             p = make.parse_brief("seconds: 4\n- a hill\n")
             p["shots"][0]["id"] = sid
             with self.subTest(sid=sid):
                 self.assertTrue(any("shot id" in e for e in make.check_plan(p)), make.check_plan(p))
+
+    def test_numeric_shot_id_builds_a_valid_timeline_and_string_collisions_duplicate(self):
+        p = make.parse_brief("seconds: 4\n- a hill\n"); p["shots"][0]["id"] = 7
+        self.assertFalse(any("shot id" in e for e in make.check_plan(p)))
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); (base / "shots").mkdir(); (base / "shots/7.js").write_text("//")
+            tl = make.build_timeline({**p, "size": "64x36", "fps": 30})
+            self.assertEqual(tl["shots"][0]["id"], "7")
+            self.assertEqual(timeline.validate(tl, base), [])
+        q = make.parse_brief("seconds: 4\n- a\n- b\n")
+        q["shots"][0]["id"] = 7; q["shots"][1]["id"] = "7"
+        self.assertTrue(any("not unique" in e for e in make.check_plan(q)))
 
 
 class LocksAndBriefForms(unittest.TestCase):
@@ -79,6 +92,61 @@ class LocksAndBriefForms(unittest.TestCase):
         for raw, want in (("24 seconds", 24.0), ("~24s", 24.0), ("22s total", 22.0), ("3 s.", 3.0)):
             self.assertEqual(make.parse_brief(f"seconds: {raw}\n- a hill\n")["seconds"], want)
         with self.assertRaises(ValueError): make.parse_brief("seconds: 2m\n- a hill\n")
+
+
+class GenMediaLogHardening(unittest.TestCase):
+    class P:
+        sync = True
+        def __init__(self): self.submits = 0
+        def submit_image(self, *a): self.submits += 1; return "t_gen"
+        def poll(self, tid): return "failed", None, 0.01
+
+    def _gen(self, out, dollars="5", calls="10"):
+        (out / "BUDGET").write_text(f"dollars={dollars} calls={calls}")
+        prov = self.P()
+        return gen.Gen(provider=prov, out=out), prov
+
+    def test_malformed_or_nonfinite_media_pending_blocks_before_submit(self):
+        for est in ("nan", "inf", "junk", "-5"):
+            with self.subTest(est=est), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); g, prov = self._gen(out)
+                (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key=k task=t0 est={est} x.png\n")
+                with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+                self.assertEqual(prov.submits, 0)
+
+    def test_delivered_media_row_must_reconcile_with_cost_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); g, prov = self._gen(out)
+            (out / "media.log").write_text("DELIVERED t still gpt-image-2 task=t_old cost=1.0 1B sha256=ab a.png\n")
+            with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+            (out / "cost.log").write_text("a\tgpt-image-2\t1.0\tmedia still t_old\n")
+            (out / "BUDGET").write_text("dollars=5 calls=10")
+            with self.assertRaises(RuntimeError): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 1)
+
+    def test_task_less_media_rows_and_failed_calls_match_budget(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); g, prov = self._gen(out)
+            (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k x.png\n")
+            with self.assertRaises(gen.CapRefused): g.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+            (out / "media.log").write_text("FAILED t still gpt-image-2 task=t_dead\n")
+            (out / "BUDGET").write_text("dollars=5 calls=1")
+            g2 = gen.Gen(provider=prov, out=out)
+            with self.assertRaises(gen.CapRefused): g2.image("k", "p", model="gpt-image-2", est=0.01)
+            self.assertEqual(prov.submits, 0)
+
+
+class PollLockOwnerParsing(unittest.TestCase):
+    def test_huge_pid_and_undecodable_lock_are_reclaimed(self):
+        G = [c for c in vars(gen).values() if isinstance(c, type) and hasattr(c, "_lock_poll")][0]
+        for raw in (b"9" * 100, b"\xff\xfe"):
+            with self.subTest(raw=raw[:8]), tempfile.TemporaryDirectory() as d:
+                mark = pathlib.Path(d) / "x.png.inflight"; pl = mark.with_name(mark.name + ".poll")
+                pl.write_bytes(raw)
+                self.assertEqual(G._lock_poll(mark), pl)
+                pl.unlink()
 
 
 if __name__ == "__main__":

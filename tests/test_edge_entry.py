@@ -149,6 +149,32 @@ class MalformedManifestEdges(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
             self.assertIn("malformed manifest entry", r.stderr)
 
+class ImportMoreMalformedEdges(unittest.TestCase):
+    def test_bad_sections_entries_and_shots_path_are_clean_errors(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
+            (src / "img/a.png").write_bytes(b"x")
+            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 0, "h": 1, "ax": 0, "ay": 0}}}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "a"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr); self.assertIn("malformed manifest entry", r.stderr)
+            (src / "manifest.json").write_text(json.dumps({"images": []}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "--all"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr); self.assertIn("section images", r.stderr)
+            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 1, "h": 1, "ax": 0, "ay": 0}}}))
+            film = d / "film"; film.mkdir(parents=True, exist_ok=True); (film / "manifest.json").write_text(json.dumps({"images": []}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), "a"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr); self.assertIn("section images", r.stderr)
+            (film / "manifest.json").unlink()
+            for args in (["--shots"], ["--shots", str(d / "missing.js")]):
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), *args],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+
+
 class SheetRatchetErrorEdges(unittest.TestCase):
     def test_missing_video_and_bad_times_return_clean_error_exit(self):
         import subprocess, sys
@@ -188,6 +214,15 @@ class PlanShapeEdges(unittest.TestCase):
                     r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
                     self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
                     self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
+
+
+class FalseyEndFadeEdges(unittest.TestCase):
+    def test_non_dict_falsey_end_fade_is_rejected_but_empty_object_stays_legal(self):
+        base = {"fps": 24, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]}
+        self.assertFalse(any("end_fade" in m for m in timeline.validate({**base, "end_fade": {}}, "/tmp")))
+        for bad in ([], 0, False, ""):
+            with self.subTest(bad=bad):
+                self.assertTrue(any("end_fade" in m for m in timeline.validate({**base, "end_fade": bad}, "/tmp")))
 
 
 class StillAccepted(unittest.TestCase):
