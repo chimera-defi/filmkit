@@ -33,7 +33,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if brief:
         bp = pathlib.Path(brief)
         if not bp.exists(): sys.exit(f"{name}: brief not found: {brief}")      # exists, not is_file: a pipe (process substitution) is a valid brief and must not be read twice
-        if bp.is_file():
+        if bp.is_file() or bp.is_dir():
             try: bp.read_text()
             except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
     for src in sorted(TEMPLATE.rglob("*")):
