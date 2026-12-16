@@ -96,6 +96,8 @@ def import_art(src, film, ids=(), all_=False, keep=False):
                 e["frames"] = [f"art/{f}" for f in rel]
             else:
                 e["file"] = f"art/{rel[0]}"
+            for f in rel:
+                with open(sd / f, "rb"): pass
             diff = [f for f in rel if (film / "art" / f).exists()
                     and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
         except OSError as x:
@@ -108,16 +110,26 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         for m in missing:
             print("ERROR", m, file=sys.stderr)
         return 1
+    failed = set()
     for f in dict.fromkeys(todo):
         dst = film / "art" / f; srcf = sd / f
-        if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
-            try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
-            finally:
-                try: os.unlink(tmp)
-                except FileNotFoundError: pass
-            done += 1
+        try:
+            if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
+                try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
+                finally:
+                    try: os.unlink(tmp)
+                    except FileNotFoundError: pass
+                done += 1
+        except OSError as x:
+            missing.append(f"{f}: cannot read path: {x}"); failed.add(f)
+    if failed:
+        for kind in ("images", "cycles", "clips"):
+            for k, e in list(dm.get(kind, {}).items()):
+                refs = e.get("frames") if kind == "cycles" else [e.get("file")]
+                if any(isinstance(r, str) and r.startswith("art/") and r[4:] in failed for r in refs or []):
+                    del dm[kind][k]
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
         if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
