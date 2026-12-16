@@ -158,8 +158,9 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
             v_ok = v_ok and _int(vs.get("width")) == int(w) and _int(vs.get("height")) == int(h)
         rec("video", v_ok, f"{vs.get('codec_name')} {vs.get('pix_fmt')} {vfps:.2f}fps {vs.get('width')}x{vs.get('height')}")
         nf = _int(vs.get("nb_read_frames") or vs.get("nb_read_packets"))
-        expected = round(dur * exp_fps)
-        rec("frames", dur > 0 and nf == expected, f"{nf} frames (expected {expected} at {exp_fps:g}fps)")
+        vdur = _dur(vs.get("duration")) or dur
+        expected = round(vdur * exp_fps)
+        rec("frames", vdur > 0 and nf == expected, f"{nf} frames (expected {expected} at {exp_fps:g}fps)")
     else:
         rec("video", False, "no video stream")
 
