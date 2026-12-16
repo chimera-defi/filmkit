@@ -28,8 +28,10 @@ class ArtScaffoldCap(unittest.TestCase):
                              "wheels": [[1, 2, 3]], "faces": "right"}}}))
         shots = self.d / "shots"; shots.mkdir()
         (shots / "s.js").write_text("FK.shot({ id: 's', assets: ['a', \"c\"], draw() {} })")
+        (self.d / "legacy.js").write_text("assets: ['hero close', \"sh.2\"]")
         film = self.d / "film"; film.mkdir(); (film / "manifest.json").write_text('{"helpers": ["look"]}')
         self.assertEqual(importart.shot_ids(shots / "s.js"), ["a", "c"])
+        self.assertEqual(importart.shot_ids(self.d / "legacy.js"), ["hero close", "sh.2"])
         self.assertEqual(importart.import_art(old / "manifest.json", film, importart.shot_ids(shots)), 0)
         man = json.loads((film / "manifest.json").read_text()); a, c = man["images"]["a"], man["cycles"]["c"]
         self.assertEqual((a["fx"], a["fy"], a["file"]), (0.25, 1.0, "art/img/a.png"))
