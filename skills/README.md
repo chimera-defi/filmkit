@@ -9,7 +9,7 @@ Link one into your agent's skills folder (Claude Code: `ln -s $PWD/skills/<name>
 | [chatgpt-images](chatgpt-images/SKILL.md) | many keyframes, plates or cut-out sheets at $0 from ChatGPT Instant in a signed-in Chrome |
 | [google-flow](google-flow/SKILL.md) | video clips from Google Flow plan credits: text, frames or a character sheet |
 | [map-explainer](map-explainer/SKILL.md) | a map-and-collage explainer from a script, $0, in any language with the same timing |
-| [film-reach](film-reach/SKILL.md) | storyboarding, cutting or posting a film for X: frame 0, shape, captions, the post, a fair test. v1, unmeasured |
+| [film-reach](film-reach/SKILL.md) | storyboarding, cutting or posting a film for X: frame 0, shape, captions, the post, a fair test. v2, graded by source; first test low reach |
 | [match-cut](match-cut/SKILL.md) | a match-cut video from open-licence stills: one circle held fixed while the picture changes, credits included |
 | [dolly](dolly/SKILL.md) | a UI product-reveal shot: flat @2x/@4x app screenshots filmed with a simulated macro lens (outside tool, Zig, build from source) |
 
