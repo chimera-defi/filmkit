@@ -108,6 +108,8 @@ class HardLinkEscapes(unittest.TestCase):
         os.link(self.d / "secret.txt", self.src / "img/a.png")
         rc = importart.import_art(self.src / "manifest.json", self.d / "film", ["a"])
         self.assertEqual(rc, 0)
+        self.assertEqual((self.d / "film/art/img/a.png").read_text(), "SECRET")
+        self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
 
     def test_destination_hardlink_not_modified(self):
         (self.src / "img/a.png").write_bytes(b"NEWDATA")
@@ -117,6 +119,16 @@ class HardLinkEscapes(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
         self.assertEqual((film / "art/img/a.png").read_bytes(), b"NEWDATA")
+
+    def test_import_ignores_predictable_temp_symlink(self):
+        (self.src / "img/a.png").write_bytes(b"NEW")
+        victim = self.d / "victim.txt"; victim.write_text("KEEP")
+        film = self.d / "film"; (film / "art/img").mkdir(parents=True)
+        os.symlink(victim, film / "art/img" / f".a.png.tmp.{os.getpid()}")
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(victim.read_text(), "KEEP")
+        self.assertEqual((film / "art/img/a.png").read_bytes(), b"NEW")
 
     def test_destination_hardlink_with_same_content_is_broken(self):
         (self.src / "img/a.png").write_bytes(b"SECRET")
