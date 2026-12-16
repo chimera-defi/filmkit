@@ -419,8 +419,11 @@ def load_plan(film):
         except OverflowError: return False
     if "title" in raw and not isinstance(raw["title"], str): bad("plan title must be a string")
     if "seconds" in raw and not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
-    sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw["size"]) if isinstance(raw.get("size"), str) else None
-    if "size" in raw and (not sm_sz or int(sm_sz[1]) <= 0 or int(sm_sz[2]) <= 0): bad("plan size must look like WIDTHxHEIGHT with positive integers")
+    if "size" in raw:
+        sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw["size"]) if isinstance(raw["size"], str) else None
+        try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
+        except ValueError: ok_sz = False
+        if not ok_sz: bad("plan size must look like WIDTHxHEIGHT with positive integers")
     if "fps" in raw and not (isinstance(raw["fps"], int) and not isinstance(raw["fps"], bool) and raw["fps"] > 0): bad("plan fps must be a positive integer")
     caps = raw.get("caps") or {}
     for k in ("total", "video"):
