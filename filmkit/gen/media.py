@@ -167,8 +167,14 @@ def _sha(path):
 
 def _cached(out, key, dest, kind, model):
     """A line when the same call was already paid for and its file is unchanged (media.cache: key, file name, sha256); copies it to dest."""
-    for l in reversed(_lines(out / "media.cache")):
-        k, nm, sha = l.split("\t")
+    try: lines = _lines(out / "media.cache")
+    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.cache unreadable: {e}")
+    for l in reversed(lines):
+        cols = l.split("\t")
+        if len(cols) != 3: continue
+        k, nm, sha = cols
+        try: out_name(nm)
+        except ValueError: continue
         src = out / nm
         if k == key and src.is_file() and _sha(src) == sha:
             if dest.exists() and not os.path.samefile(src, dest):
