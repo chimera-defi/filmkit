@@ -227,6 +227,12 @@ class MediaBranches(unittest.TestCase):
                                  ("flowmusic", "lyria-3.5", "song", "a song", 12, "120"))
             self.assertEqual(M._url({"music": [{"audio_url": "a.m4a"}]}, "music"), "a.m4a")
 
+    def test_missing_clip_image_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
+                with self.assertRaises(M.Refused): M.make("clip", "a clip", out, name="c", image=str(out / "missing.png"))
+
     def test_clip_upload_failure_is_refused_and_redacted(self):
         from filmkit.gen import media as MM
         with tempfile.TemporaryDirectory() as d:

@@ -158,8 +158,11 @@ def _budget(out, kind, model, p):
 def _key(kind, prompt, model, p, image):
     img = ""
     if image and kind == "clip":
-        with open(image, "rb") as f:
-            img = hashlib.sha256(f.read()).hexdigest()
+        try:
+            with open(image, "rb") as f:
+                img = hashlib.sha256(f.read()).hexdigest()
+        except OSError as e:
+            raise Refused(f"image unreadable: {e}")
     return hashlib.sha256(json.dumps([kind, model, prompt, p, img], sort_keys=True).encode()).hexdigest()[:16]
 
 def _sha(path):
@@ -219,7 +222,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
                                            files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
                         up.raise_for_status()
                         body["image_urls"] = [up.json()["url"]]
-                except (requests.RequestException, KeyError, ValueError, TypeError) as e:
+                except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
                     raise Refused(_red(f"image upload failed: {e}"))
             tid = _post("/v1/videos/generations", body)
         else:
