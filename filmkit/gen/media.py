@@ -8,7 +8,7 @@ twice: it returns "CACHED" and copies the file (`--fresh` to pay again). Every d
   DELIVERED <time> <kind> <model> task=<id> cost=<usd> <bytes>B sha256=<12 hex> <path>
 Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies finished files out of the FlowDrop inbox
 (the inbox is left alone). Recipe: recipes/media-route.md."""
-import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, time
+import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, time
 import requests
 from .gen import load_key, read_budget, Refused
 from .collect import out_name
@@ -29,10 +29,8 @@ def _red(text):
 
 def _post(path, body):
     r = requests.post(BASE + path, headers={**_h(), "Content-Type": "application/json"}, json=body, timeout=120)
-    if 400 <= r.status_code < 500:
+    if r.status_code >= 400:
         raise Refused(_red(f"HTTP {r.status_code} " + r.text[:300]))
-    if r.status_code >= 500:
-        raise RuntimeError(_red(f"submit may have been accepted: HTTP {r.status_code} " + r.text[:300]))
     try: return r.json()["data"][0]["task_id"]
     except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
@@ -50,11 +48,8 @@ def _wait(tid, kind, timeout=900, poll_interval=5):
         if resp.status_code >= 400:
             raise RuntimeError(_red(f"task {tid} HTTP {resp.status_code}: {resp.text[:300]}"))
         try:
-            j = resp.json()
+            d = resp.json().get("data") or {}
         except ValueError:
-            time.sleep(poll_interval); continue
-        d = j.get("data") if isinstance(j, dict) else None
-        if not isinstance(d, dict):
             time.sleep(poll_interval); continue
         st = d.get("status")
         if st in ("completed", "succeeded"):
@@ -71,19 +66,14 @@ def _url(res, kind):
     return u[0] if isinstance(u, list) else u
 
 def _save(src_bytes_iter, dest):
-    fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent)
-    tmp = pathlib.Path(tmpname)
+    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
     h = hashlib.sha256(); n = 0
-    try:
-        with os.fdopen(fd, "wb") as f:
-            for chunk in src_bytes_iter:
-                f.write(chunk); h.update(chunk); n += len(chunk)
-        if n == 0:
-            raise RuntimeError(f"empty download for {dest.name}")
-        os.replace(tmp, dest)
-    finally:
-        try: tmp.unlink()
-        except FileNotFoundError: pass
+    with open(tmp, "wb") as f:
+        for chunk in src_bytes_iter:
+            f.write(chunk); h.update(chunk); n += len(chunk)
+    if n == 0:
+        tmp.unlink(); raise RuntimeError(f"empty download for {dest.name}")
+    os.replace(tmp, dest)
     return n, h.hexdigest()
 
 def _log(out, kind, model, tid, cost, n, sha, dest):
@@ -134,8 +124,7 @@ def _budget(out, kind, model, p):
     def task_of(l):
         m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
     sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
-    def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
-    done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
+    done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
     logged = set()                                         # task ids reconciled in the note column of cost.log
     for l in _lines(out / "cost.log"):
         cols = l.split("\t")
@@ -178,29 +167,13 @@ def _sha(path):
 
 def _cached(out, key, dest, kind, model):
     """A line when the same call was already paid for and its file is unchanged (media.cache: key, file name, sha256); copies it to dest."""
-    try: cache = _lines(out / "media.cache")
-    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.cache unreadable: {e}")
-    for l in reversed(cache):
-        cols = l.split("\t")
-        try: ok_row = len(cols) == 3 and bool(cols[1]) and out_name(cols[1]) == cols[1]
-        except ValueError: ok_row = False
-        if not ok_row:
-            raise Refused("media.cache has a malformed row: repair it before spending")
-        k, nm, sha = cols
+    for l in reversed(_lines(out / "media.cache")):
+        k, nm, sha = l.split("\t")
         src = out / nm
         if k == key and src.is_file() and _sha(src) == sha:
             if dest.exists() and not os.path.samefile(src, dest):
-                try: same = _sha(dest) == sha
-                except OSError as e: raise Refused(f"{dest.name} is not a readable file: {e}")
-                if not same: raise Refused(f"{dest.name} already holds a different file; use another --name")
-            elif not dest.exists():
-                fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent); os.close(fd)
-                tmp = pathlib.Path(tmpname)
-                try:
-                    shutil.copyfile(src, tmp); os.replace(tmp, dest)
-                finally:
-                    try: tmp.unlink()
-                    except FileNotFoundError: pass
+                if _sha(dest) != sha: raise Refused(f"{dest.name} already holds a different file; use another --name")
+            elif not dest.exists(): shutil.copyfile(src, dest)
             return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
 def _pending_task(out, key):
@@ -222,8 +195,6 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     if name is None: name = re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
     try: name = out_name(name)
     except ValueError as e: raise Refused(str(e))
-    if kind == "clip" and kw.get("image") and not pathlib.Path(kw["image"]).is_file():
-        raise Refused(f"image not found: {kw['image']}")
     dest = out / (name + EXT[kind])
     p = _norm(kind, name, kw)
     key = _key(kind, prompt, model, p, kw.get("image"))
@@ -278,13 +249,8 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     lines = []
     for p in new[:n]:
         dest = out / p.name
-        fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=out); os.close(fd)
-        tmp = pathlib.Path(tmpname)
-        try:
-            shutil.copy2(p, tmp); os.replace(tmp, dest)
-        finally:
-            try: tmp.unlink()
-            except FileNotFoundError: pass
+        tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
+        shutil.copy2(p, tmp); os.replace(tmp, dest)
         sha = hashlib.sha256(dest.read_bytes()).hexdigest()
         lines.append(_log(out, "flowdrop", "flow", "-", None, dest.stat().st_size, sha, dest))
     return lines

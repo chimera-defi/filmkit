@@ -30,15 +30,12 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
     if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
         sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
-    brief_text = None
     if brief:
         bp = pathlib.Path(brief)
         if not bp.exists(): sys.exit(f"{name}: brief not found: {brief}")      # exists, not is_file: a pipe (process substitution) is a valid brief and must not be read twice
-        try: brief_text = bp.read_text()
-        except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
-        from . import make as _make
-        try: _make.parse_brief(brief_text)
-        except ValueError as e: sys.exit(str(e))
+        if bp.is_file() or bp.is_dir():
+            try: bp.read_text()
+            except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
     for src in sorted(TEMPLATE.rglob("*")):
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue
@@ -54,7 +51,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         return d
     if brief:
         from . import make
-        make.init_from_brief(d, pathlib.Path(brief), brief_text)
+        make.init_from_brief(d, pathlib.Path(brief))
         from . import env
         print(f"{d}/ ready: edit {d}/plan.json, then `{env.kit() / 'bin/filmkit'} make {d} --until keys`")
         return d
