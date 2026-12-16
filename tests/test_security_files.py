@@ -165,6 +165,23 @@ class PlanAndTimelinePaths(unittest.TestCase):
             self.assertEqual(timeline.validate(t, base), [])
 
 
+class FfmpegRenderPaths(unittest.TestCase):
+    def test_shot_id_cannot_name_a_part_file_outside_the_workdir(self):
+        from PIL import Image
+        from filmkit.cut import render
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (base / "work").mkdir(); (base / "escape").mkdir()
+            Image.new("RGB", (16, 16), (200, 30, 30)).save(film / "a.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "../escape/pwned", "start": 0, "end": 1, "src": "a.png",
+                           "move": [1, 1, .5, .5, .5, .5], "in": {"type": "cut"}}]}))
+            render.render(film / "timeline.json", base / "final.mp4", workdir=base / "work")
+            self.assertTrue((base / "final.mp4").is_file())
+            self.assertFalse((base / "escape/pwned.mp4").exists())
+            self.assertTrue((base / "work/part_000000.mp4").is_file())
+
+
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
         with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
