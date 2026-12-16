@@ -191,6 +191,23 @@ class ImportMoreMalformedEdges(unittest.TestCase):
                                    capture_output=True, text=True)
                 self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
 
+    def test_bad_cycle_frames_are_a_clean_error(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
+            (src / "img/a.png").write_bytes(b"x")
+            for entry in ({"frames": []}, {"frames": "img/a.png"}, {"frames": [1]}, {"frames": ["img/a.png", 2]}):
+                (src / "manifest.json").write_text(json.dumps({"cycles": {"c": entry}}))
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "c"],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, entry); self.assertNotIn("Traceback", r.stderr)
+                self.assertIn("malformed manifest entry", r.stderr)
+            (src / "manifest.json").write_text(json.dumps({"cycles": {"c": {"frames": ["img/a.png"]}}}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "c"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((d / "film/art/img/a.png").is_file())
+
 
 class SheetRatchetErrorEdges(unittest.TestCase):
     def test_missing_video_and_bad_times_return_clean_error_exit(self):

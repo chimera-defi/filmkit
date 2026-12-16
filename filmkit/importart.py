@@ -71,7 +71,14 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         if not kind:
             missing.append(f"{i}: not in manifest"); continue
         try:
-            e = _conv(sm[kind][i]); files = e["frames"] if kind == "cycles" else [e["file"]]
+            e = _conv(sm[kind][i])
+            if kind == "cycles":
+                files = e["frames"]
+                if not isinstance(files, (list, tuple)) or not files or not all(isinstance(f, str) for f in files):
+                    raise ValueError("frames must be a non-empty list of paths")
+            else:
+                files = [e["file"]]
+                if not isinstance(files[0], str): raise ValueError("file must be a path")
             rel = [_rel(f) for f in files]
         except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
