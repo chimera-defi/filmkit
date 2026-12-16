@@ -279,7 +279,8 @@ class MalformedPlanFields(unittest.TestCase):
             bodies = {"utf8": b"\xff\xfe",
                       "bad_caps": json.dumps({**valid, "caps": {"total": "x"}}),
                       "bad_camera": json.dumps({**valid, "shots": [{**valid["shots"][0], "camera": {}}]}),
-                      "bad_seconds": json.dumps({**valid, "seconds": "2"})}
+                      "bad_seconds": json.dumps({**valid, "seconds": "2"}),
+                      "bad_size": json.dumps({**valid, "size": "0x8"})}
             for name, body in bodies.items():
                 f = d / name; f.mkdir()
                 if isinstance(body, bytes): (f / "plan.json").write_bytes(body)
