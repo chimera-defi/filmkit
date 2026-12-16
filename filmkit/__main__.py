@@ -64,12 +64,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         try: brief_text = bp.read_text()
         except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
         from . import make as _make
-        try:
-            plan = _make.parse_brief(brief_text)
-            _make.validate_plan(plan, f"{name}/plan.json")
+        try: _make.validate_plan(_make.parse_brief(brief_text), f"{name}/plan.json")
         except ValueError as e: sys.exit(str(e))
-        errs = _make.check_plan(plan)
-        if errs: sys.exit("brief: " + "; ".join(errs))
     created = not d.exists()
     try:
         d.mkdir(parents=True, exist_ok=True)
