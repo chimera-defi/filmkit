@@ -216,7 +216,7 @@ def _redo_tags(film, plan, sid, issues):
             old = _model_of(film, tag); new = route.next_image(old)
             with open(film / "loop.log", "a") as fh: fh.write(f"model\t{tag}\t{old} -> {new}\n")
         for pl in (disk, plan):
-            sh = next(s for s in pl["shots"] if s["id"] == sid); part = tag[len(sid) + 1:]
+            sh = next(s for s in pl["shots"] if str(s["id"]) == str(sid)); part = tag[len(sid) + 1:]
             if not keyed[tag]: pl.setdefault("keys", {}).setdefault("models", {})[tag] = new; layer = sh
             else: layer = sh["subject"] if part == "subj" else sh["fg"] if part == "fg" else sh["mid"] if part == "mid" else next(x for x in sh.get("props") or [] if x["name"] == part)
             layer["avoid"] = list(dict.fromkeys(list(layer.get("avoid") or []) + iss))

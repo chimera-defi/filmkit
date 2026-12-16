@@ -76,7 +76,7 @@ def effective_k(k, judge=None):
 
 def shot_k(p, shot_id, override=None):
     """Candidates for one shot's keyframes: --pick wins, then the shot's own `k` (tier.py fills it), then plan keys.k; 1 with no judge."""
-    s = next((x for x in p.get("shots") or [] if x.get("id") == shot_id), None) or {}
+    s = next((x for x in p.get("shots") or [] if str(x.get("id")) == str(shot_id)), None) or {}
     return effective_k(override or s.get("k") or (p.get("keys") or {}).get("k"))
 
 def score(answers, questions):

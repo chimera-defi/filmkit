@@ -15,6 +15,7 @@ def _rel(p):
 
 def _conv(e):
     e = dict(e)
+    if any(e.get(d) == 0 for d in ("w", "h")): raise ValueError("zero-size entry")
     if "ax" in e and "w" in e:
         e["fx"] = e.pop("ax") / e["w"]; e["fy"] = e.pop("ay") / e["h"]
     if isinstance(e.get("blur"), dict):      # engine copies b8/b24 -> film-kit builds them: keep the sigmas only
@@ -43,7 +44,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         if not isinstance(dm, dict):
             print(f"ERROR {mp}: film manifest must be a JSON object", file=sys.stderr); return 1
     else: dm = {}
-    for k in ("images", "cycles", "clips"):
+    for k in ("images", "cycles", "clips", "groups"):
         if not isinstance(sm.get(k, {}), dict):
             print(f"ERROR {src}: source manifest section {k} must be an object", file=sys.stderr); return 1
     for k in ("images", "cycles", "clips", "groups"):

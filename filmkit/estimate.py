@@ -80,7 +80,7 @@ def external_art_lines(f, p, shots=None):
 def char_ref(f, p, tag):
     """Reference PNG paths for a job tag: character sheet(s) (ALL `cast` sheets for cast clips; one sheet for subj/char prop)
     plus any external `shot.refs` on plate/cast keyframes."""
-    sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if x["id"] == sid), None)
+    sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if str(x["id"]) == sid), None)
     if s is None: return []
     refs = []
     char_ids = {k for k, _, _ in chars(p)}

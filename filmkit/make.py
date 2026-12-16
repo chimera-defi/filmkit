@@ -409,7 +409,8 @@ def load_plan(film):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
     for k in ("caps", "sound"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
-    return {k: v for k, v in raw.items() if k != "_doc"}
+    shots = [{**x, "id": str(x["id"])} for x in raw["shots"]]
+    return {**{k: v for k, v in raw.items() if k != "_doc"}, "shots": shots}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
 def check_plan(p):
@@ -542,7 +543,7 @@ def s_plan(f, p, o):
     W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
-        body = MARK + f"FK.auto({json.dumps(s, indent=1)});\n"   # a file that still starts with MARK follows plan.json
+        body = MARK + f"FK.auto({json.dumps({**s, 'id': str(s['id'])}, indent=1)});\n"   # a file that still starts with MARK follows plan.json
         if not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): sf.write_text(body)
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
@@ -610,7 +611,7 @@ def s_keys(f, p, o):
             cands = [c for g in (f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json") for c in sorted(art.glob(g))]
             stale.archive(png, "inputs changed", extra=raws + cands)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
+        shot = next((s for s in p["shots"] if str(s["id"]) == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
             if judged: pick.best_of(gen, tag, fp, K, _pick_questions(tag, shot, p), refs=refs, size=size, **kw)
             else: gen.image(tag, fp, refs=refs, size=size, **kw)
@@ -824,8 +825,8 @@ def main(argv=None):
     miss = [n for n, ok, d in env.doctor() if n in need and not ok]
     if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     p = load_plan(f)
-    bad = sorted(o.shots - {s["id"] for s in p["shots"]}) if o.shots else []
-    if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(s['id'] for s in p['shots'])}")
+    bad = sorted(o.shots - {str(s["id"]) for s in p["shots"]}) if o.shots else []
+    if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(str(s['id']) for s in p['shots'])}")
     if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue
