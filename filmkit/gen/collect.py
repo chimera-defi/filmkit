@@ -10,7 +10,7 @@ import argparse, os, shutil, sys, tempfile, time
 INBOX = os.environ.get("CHATGPT_INBOX", "")
 
 def out_name(name):
-    if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name:
+    if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name or any(ord(c) < 32 or ord(c) == 127 for c in name):
         raise ValueError(f"bad output name {name!r}: use a plain file name, not a path")
     return name
 
@@ -33,7 +33,7 @@ def inbox_pngs(inbox, t0=0):
         for n in sorted(names):
             if n.startswith("."): continue
             f = os.path.join(dirpath, n)
-            if os.path.splitext(n)[1].lower() in exts and os.path.getmtime(f) >= t0: files.append(f)
+            if os.path.splitext(n)[1].lower() in exts and os.path.isfile(f) and os.path.getmtime(f) >= t0: files.append(f)
     return sorted(files, key=os.path.getmtime)
 
 def main(argv=None):
@@ -42,7 +42,8 @@ def main(argv=None):
     p.add_argument("--out", default="."); p.add_argument("--preview"); p.add_argument("--bg", default="30,70,40")
     p.add_argument("--list", action="store_true")
     a = p.parse_args(argv)
-    t0 = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0
+    try: t0 = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0
+    except ValueError: sys.exit("--since must look like 'YYYY-MM-DD HH:MM:SS'")
     if a.list or not a.src:
         if not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land), or pass --src")
         files = inbox_pngs(INBOX, t0)
@@ -73,7 +74,9 @@ def main(argv=None):
     with Image.open(dst) as im:
         print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
         if a.preview:
-            bg = tuple(int(x) for x in a.bg.split(","))
+            try: bg = tuple(int(x) for x in a.bg.split(","))
+            except ValueError: sys.exit("--bg must be R,G,B numbers")
+            if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
             prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
             base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
             base.convert("RGB").save(a.preview, quality=85)
