@@ -139,8 +139,7 @@ def main(argv=None):
     p.add_argument("--credit-cap", type=int, default=None, help="max Flow credits to spend in this batch")
     p.add_argument("--dry", action="store_true", help="print worker brief without launching Chrome/claude")
     a = p.parse_args(argv)
-    try: head, reqs = parse(pathlib.Path(a.requests).read_text())
-    except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"flow: {e}")
+    head, reqs = parse(pathlib.Path(a.requests).read_text())
     if not a.dry and not INBOX:
         sys.exit("set FLOW_INBOX (directory where downloaded Flow .mp4 clips land); see recipes/google-flow.md")
     b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)

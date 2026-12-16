@@ -31,8 +31,6 @@ def shot_ids(path):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
-    if film.exists() and not film.is_dir():
-        print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e:
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
@@ -84,24 +82,21 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             rel = [_rel(f) for f in files]
         except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
-        try:
-            gone = [f for f in rel if not (sd / f).is_file()]
-            if gone:
-                missing += [f"{i}: missing {sd / f}" for f in gone]; continue
-            esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
-            if esc:
-                missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
-            bad_dst = [f for f in rel if art_is_symlink or (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
-            if bad_dst:
-                missing += [f"{i}: destination escapes the art dir: {f}" for f in bad_dst]; continue
-            if kind == "cycles":
-                e["frames"] = [f"art/{f}" for f in rel]
-            else:
-                e["file"] = f"art/{rel[0]}"
-            diff = [f for f in rel if (film / "art" / f).exists()
-                    and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
-        except OSError as x:
-            missing.append(f"{i}: cannot read path: {x}"); continue
+        gone = [f for f in rel if not (sd / f).is_file()]
+        if gone:
+            missing += [f"{i}: missing {sd / f}" for f in gone]; continue
+        esc = [f for f in rel if (sd / f).is_symlink() or (sd / f).resolve() == sd or sd not in (sd / f).resolve().parents]
+        if esc:
+            missing += [f"{i}: path escapes the art dir: {f}" for f in esc]; continue
+        bad_dst = [f for f in rel if art_is_symlink or (art_root / f).is_symlink() or (art_root / f).resolve() != art_root and art_root not in (art_root / f).resolve().parents]
+        if bad_dst:
+            missing += [f"{i}: destination escapes the art dir: {f}" for f in bad_dst]; continue
+        if kind == "cycles":
+            e["frames"] = [f"art/{f}" for f in rel]
+        else:
+            e["file"] = f"art/{rel[0]}"
+        diff = [f for f in rel if (film / "art" / f).exists()
+                and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
         d = ren.get(i, i)
         if keep and (diff or dm.get(kind, {}).get(d, e) != e):
             missing.append(f"{i}: already in the film with other content (--keep)"); continue

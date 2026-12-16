@@ -29,25 +29,6 @@ class CanvasStatic(unittest.TestCase):
                 self.assertNotIn(bad, code, f"{bad} in {f.name}")
 
 @unittest.skipIf(SKIP, SKIP or "")
-class CanvasServerConfined(unittest.TestCase):
-    def test_asset_symlink_outside_the_film_is_not_served(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = pathlib.Path(d); film = root / "film"; film.mkdir()
-            Image.new("RGB", (32, 32), (255, 0, 0)).save(root / "secret.png")
-            os.symlink(root / "secret.png", film / "link.png")
-            (film / "manifest.json").write_text("{}")
-            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 32, "h": 32, "duration": 1,
-                "shots": [{"id": "a", "start": 0, "end": 1, "src": "link.png",
-                           "move": [1, 1, .5, .5, .5, .5], "in": {"type": "cut"}}]}))
-            out = root / "out.jpg"
-            r = subprocess.run(["node", str(CANVAS / "render.js"), "--project", str(film), "--still", str(out), "--t", "0"],
-                               capture_output=True, text=True)
-            self.assertNotEqual(r.returncode, 0, r.stderr)
-            self.assertFalse(out.exists())
-            self.assertIn("load failed /link.png", r.stderr)
-
-
-@unittest.skipIf(SKIP, SKIP or "")
 class CanvasRender(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

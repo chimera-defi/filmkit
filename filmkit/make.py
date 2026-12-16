@@ -283,6 +283,15 @@ def parse_brief(text):
     try: sec = float(sm[1]) if sm else 0.0
     except (ValueError, OverflowError): sec = float("nan")
     if not sm or not math.isfinite(sec) or sec <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    raw_size = kv.get("size", "1920x1080")
+    sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw_size) if isinstance(raw_size, str) else None
+    try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: raise ValueError(f"brief: size `{raw_size}` must look like WIDTHxHEIGHT with positive integers")
+    raw_fps = kv.get("fps", 30)
+    try: fps = int(raw_fps)
+    except (ValueError, OverflowError): raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
+    if fps <= 0: raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -384,13 +393,15 @@ def parse_brief(text):
             "light": light,   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
-    return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
+    return {"title": title, "seconds": sec, "size": raw_size, "fps": fps,
             "style": style, **({"look": kv["look"].strip().lower()} if lk else {}), **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
-def init_from_brief(film, brief):
-    try: t = P(brief).read_text()
-    except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+def init_from_brief(film, brief, text=None):
+    if text is None:
+        try: t = P(brief).read_text()
+        except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+    else: t = text
     (film / "brief.md").write_text(t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
@@ -410,6 +421,9 @@ def load_plan(film):
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
+    for x in raw["shots"]:
+        if x["id"] is None or isinstance(x["id"], (bool, dict, list, tuple, set)):
+            sys.exit(f"{path}: plan shot id must be a string or number")
     for k in ("caps", "sound"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
     def bad(msg): sys.exit(f"{path}: {msg}")
@@ -470,28 +484,12 @@ def load_plan(film):
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
 def check_plan(p):
-    sh = p.get("shots") or []
-    if not isinstance(sh, list) or not all(isinstance(s, dict) for s in sh): return ["plan shots must be a list of objects"]
-    e = []
+    e, sh = [], p["shots"]
     if len({str(s.get("id")) for s in sh}) != len(sh): e.append("shot ids are not unique")
     def num(x):
         if not isinstance(x, (int, float)) or isinstance(x, bool): return False
         try: return math.isfinite(x)
         except OverflowError: return False
-    if not (num(p.get("seconds")) and p["seconds"] > 0): e.append("plan seconds must be a positive number")
-    caps = p.get("caps")
-    if not isinstance(caps, dict):
-        e.append("plan caps must be an object"); caps = {}
-    else:
-        for k in ("total", "video"):
-            if not (num(caps.get(k)) and caps[k] >= 0): e.append(f"plan caps.{k} must be a finite non-negative number")
-        if "renders" in caps and not (isinstance(caps["renders"], int) and not isinstance(caps["renders"], bool) and caps["renders"] >= 0):
-            e.append("plan caps.renders must be a non-negative integer")
-    snd = p.get("sound")
-    if not isinstance(snd, dict): e.append("plan sound must be an object")
-    else:
-        if not isinstance(snd.get("bed"), str): e.append("plan sound.bed must be a string")
-        if not isinstance(snd.get("cues"), list): e.append("plan sound.cues must be a list of {t, kind} objects")
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
     def safe_id(v):
@@ -504,17 +502,18 @@ def check_plan(p):
     for s in sh:
         if not safe_id(s.get("id")):
             e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
-        if str(s.get("id")).startswith("char"): e.append(f"{s.get('id')}: shot ids starting with `char` are reserved for character art (art/char*.png)")
-        if not num(s.get("seconds")): e.append(f"{s.get('id')}: seconds must be a number")
-        if isinstance(s.get("clip"), dict) and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s.get('id')}: clip.seconds must be a number")
-        if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s.get('id')}: must_show must be a list of words")
+        if str(s["id"]).startswith("char"): e.append(f"{s['id']}: shot ids starting with `char` are reserved for character art (art/char*.png)")
+        if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
+        if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
+        if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s['id']}: must_show must be a list of words")
     if e and any("must be a number" in x for x in e): return e
-    if num(p.get("seconds")) and abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    if not num(p.get("seconds")): e.append("plan seconds must be a number")
+    elif abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    caps = p.get("caps") if isinstance(p.get("caps"), dict) else {}
     for s in sh:
-        i = s.get("id")
-        cam = s.get("camera")
-        if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): e.append(f"{i}: camera must be an object with a move")
-        elif cam["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
+        i = s["id"]
+        cam = s.get("camera") if isinstance(s.get("camera"), dict) else {}
+        if cam.get("move") not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
         for x in [s.get("subject")] + list(s.get("props") or []):
             if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
         for x in [s.get("subject")]:
@@ -538,8 +537,13 @@ def check_plan(p):
             e.append(f"{i}: mid must be an object {{prompt, side}}")
         if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
         if s.get("in") not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
-    cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
-    if num(caps.get("video")) and cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
+    if not num(caps.get("video")):
+        e.append("plan caps.video must be a finite number")
+    else:
+        try: cost = sum(_clip_plan(s, p)[2] for s in sh if isinstance(s.get("clip"), dict))
+        except (LookupError, TypeError, ValueError) as x: e.append(f"clip routing: {x}")   # a bad clips.model/min_motion pin is an error, not a traceback
+        else:
+            if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
 def build_timeline(p):
@@ -904,6 +908,11 @@ def main(argv=None):
     p = load_plan(f)
     bad = sorted(o.shots - {str(s["id"]) for s in p["shots"]}) if o.shots else []
     if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(str(s['id']) for s in p['shots'])}")
+    if o.dry:
+        errs = check_plan(p)
+        if errs:
+            print(f"[plan] FAIL: plan.json: {'; '.join(errs)}. Fix plan.json and re-run.")
+            return 1
     if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue

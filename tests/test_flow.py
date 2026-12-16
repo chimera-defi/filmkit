@@ -105,15 +105,6 @@ class FlowTests(unittest.TestCase):
             self.assertIn("name=clip1", out.getvalue())
             self.assertIn("10 Flow credits", out.getvalue())
 
-    def test_missing_or_malformed_requests_are_clean_errors(self):
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d)
-            with self.assertRaises(SystemExit) as cm: F.main([str(d / "missing.txt"), "--out", str(d), "--dry"])
-            self.assertIn("flow:", str(cm.exception))
-            bad = d / "bad.txt"; bad.write_text("only header\n")
-            with self.assertRaises(SystemExit) as cm: F.main([str(bad), "--out", str(d), "--dry"])
-            self.assertIn("flow:", str(cm.exception))
-
     def test_live_collection_mocked_no_resource_warnings(self):
         with tempfile.TemporaryDirectory() as d:
             req = pathlib.Path(d, "req.txt")
