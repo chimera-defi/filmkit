@@ -55,6 +55,16 @@ class OutputNames(unittest.TestCase):
             collect.main(["--src", str(src), "--name", "../escaped.png", "--out", str(out)])
         self.assertFalse((self.d / "escaped.png").exists())
 
+    def test_collect_replaces_destination_symlink_not_target(self):
+        from PIL import Image
+        src = self.d / "in.png"; Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(src)
+        out = self.d / "out"; out.mkdir()
+        target = self.d / "target.png"; target.write_bytes(b"KEEP")
+        (out / "x.png").symlink_to(target)
+        collect.main(["--src", str(src), "--name", "x.png", "--out", str(out)])
+        self.assertEqual(target.read_bytes(), b"KEEP")
+        self.assertTrue((out / "x.png").is_file() and not (out / "x.png").is_symlink())
+
     def test_media_make_refuses_path_traversal_name(self):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
         with mock.patch.object(media, "_post", side_effect=AssertionError("must not call")):
