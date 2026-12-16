@@ -1,5 +1,5 @@
 """`filmkit scan`: the temporal checks a single frame cannot show (flashes, a dead opening, still stretches). CPU only."""
-import argparse, math, subprocess, sys
+import argparse, subprocess, sys
 import numpy as np
 
 W, H, GY, GX = 96, 160, 5, 3   # grey copy and the block grid used for local flashes
@@ -9,9 +9,9 @@ def _fps(video):
                         "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
     try:
         a, b = r.stdout.strip().split("/"); fps = float(a) / float(b)
-        if not math.isfinite(fps) or fps <= 0: raise ValueError
+        if fps <= 0: raise ValueError
         return fps
-    except (ValueError, ZeroDivisionError, OverflowError):
+    except (ValueError, ZeroDivisionError):
         raise RuntimeError(f"no video stream in {video}")
 
 def frame_stats(video):
@@ -37,8 +37,6 @@ def frame_stats(video):
     return np.array(diffs), np.array(blocks), fps
 
 def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
-    if not isinstance(still_s, (int, float)) or isinstance(still_s, bool) or not math.isfinite(still_s) or still_s <= 0:
-        raise ValueError("still seconds must be a positive finite number")
     d, blk, fps = frame_stats(video)
     k = int(round(fps)); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
     flashes = []   # a block (or the whole frame) jumps and is back within 6 frames (0.2 s); a hard cut does not come back
@@ -64,7 +62,7 @@ def main_scan(argv=None):
     a = ap.parse_args(argv)
     try:
         r = scan(a.video, a.still)
-    except (RuntimeError, OSError, ValueError) as e:
+    except (RuntimeError, OSError) as e:
         print(f"scan: {e}", file=sys.stderr); return 2
     for k, v in r.items():
         print(f"{k}: {v}")

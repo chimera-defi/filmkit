@@ -13,8 +13,8 @@ def render(tl_path, out, workdir=None):
     fps, W, H = t["fps"], t["w"], t["h"]
     wd = pathlib.Path(workdir or tempfile.mkdtemp(prefix="filmkit_")); wd.mkdir(parents=True, exist_ok=True)
     parts = []
-    for i, s in enumerate(t["shots"]):
-        n = round((s["end"] - s["start"]) * fps); part = wd / f"part_{i:06d}.mp4"
+    for s in t["shots"]:
+        n = round((s["end"] - s["start"]) * fps); part = wd / f"{s['id']}.mp4"
         enc = ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
         if s.get("draw"):
             raise SystemExit(f"shot {s['id']}: draw shots need the canvas renderer (filmkit/canvas/render.sh)")
@@ -23,7 +23,7 @@ def render(tl_path, out, workdir=None):
         else:
             ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, part)
         parts.append(part)
-    lst = wd / "list.txt"; lst.write_text("".join(f"file '{p.name}'\n" for p in parts))
+    lst = wd / "list.txt"; lst.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
     vf = []
     if t.get("end_fade"): vf = ["-vf", f"fade=t=out:st={t['end_fade'].get('start', t['duration'] - t['end_fade']['dur'])}:d={t['end_fade']['dur']}"]
     aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
