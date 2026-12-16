@@ -53,18 +53,26 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
   fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
   fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
 }
-const server = () => http.createServer((req, res) => {
-  let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
-  if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
-  const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
-  const ok = f.startsWith(ROOT + '/filmkit/') || f.startsWith(DIR + '/');
-  if (!ok || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
-    res.writeHead(404); return res.end();
-  }
-  const type = { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type });
-  fs.createReadStream(f).pipe(res);
-});
+const inside = (f, root) => {
+  const r = path.relative(root, f);
+  return r && !r.startsWith('..') && !path.isAbsolute(r);
+};
+const server = () => {
+  const realDir = fs.realpathSync(DIR), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
+  return http.createServer((req, res) => {
+    let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
+    if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
+    const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
+    let real; try { real = fs.realpathSync(f); } catch { res.writeHead(404); return res.end(); }
+    const ok = inside(real, realKit) || inside(real, realDir);
+    if (!ok || fs.statSync(real).isDirectory()) {
+      res.writeHead(404); return res.end();
+    }
+    const type = { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(real)] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': type });
+    fs.createReadStream(real).pipe(res);
+  });
+};
 const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
   '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' + (A.grade ? ',' + A.grade : ''),
   '-c:v', 'libx264', ...(A.x264 || '-crf 16 -preset fast').split(/ +/).filter(Boolean),
