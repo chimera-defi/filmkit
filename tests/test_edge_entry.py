@@ -133,9 +133,12 @@ class NewFailureEdges(unittest.TestCase):
     def test_non_utf8_brief_is_a_clean_error(self):
         from filmkit import make
         with tempfile.TemporaryDirectory() as d:
-            brief = pathlib.Path(d, "brief.md"); brief.write_bytes(b"\xff\xfe")
-            with self.assertRaises(SystemExit) as c: make.init_from_brief(pathlib.Path(d, "film"), brief)
+            d = pathlib.Path(d); brief = d / "brief.md"; brief.write_bytes(b"\xff\xfe")
+            with self.assertRaises(SystemExit) as c: make.init_from_brief(d / "film", brief)
             self.assertIn("brief", str(c.exception))
+            target = d / "newfilm"
+            with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
+            self.assertIn("brief", str(c.exception)); self.assertFalse(target.exists())
 
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
@@ -190,6 +193,37 @@ class ImportMoreMalformedEdges(unittest.TestCase):
                 r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), *args],
                                    capture_output=True, text=True)
                 self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+
+    def test_malformed_groups_are_reported_or_skipped(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; src.mkdir()
+            (src / "x.png").write_bytes(b"x"); film = d / "film"
+            (src / "manifest.json").write_text(json.dumps(
+                {"images": {"a": {"file": "x.png"}}, "groups": {"g": {"members": [["a"]]}}}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), "g"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), "--all"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr); self.assertNotIn("Traceback", r.stderr)
+
+    def test_bad_cycle_frames_are_a_clean_error(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
+            (src / "img/a.png").write_bytes(b"x")
+            for entry in ({"frames": []}, {"frames": "img/a.png"}, {"frames": [1]}, {"frames": ["img/a.png", 2]}):
+                (src / "manifest.json").write_text(json.dumps({"cycles": {"c": entry}}))
+                r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "c"],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, entry); self.assertNotIn("Traceback", r.stderr)
+                self.assertIn("malformed manifest entry", r.stderr)
+            (src / "manifest.json").write_text(json.dumps({"cycles": {"c": {"frames": ["img/a.png"]}}}))
+            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(d / "film"), "c"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((d / "film/art/img/a.png").is_file())
 
 
 class SheetRatchetErrorEdges(unittest.TestCase):
@@ -262,7 +296,9 @@ class MalformedPlanFields(unittest.TestCase):
             bodies = {"utf8": b"\xff\xfe",
                       "bad_caps": json.dumps({**valid, "caps": {"total": "x"}}),
                       "bad_camera": json.dumps({**valid, "shots": [{**valid["shots"][0], "camera": {}}]}),
-                      "bad_seconds": json.dumps({**valid, "seconds": "2"})}
+                      "bad_sound": json.dumps({**valid, "sound": {}}),
+                      "bad_seconds": json.dumps({**valid, "seconds": "2"}),
+                      "bad_size": json.dumps({**valid, "size": "0x8"})}
             for name, body in bodies.items():
                 f = d / name; f.mkdir()
                 if isinstance(body, bytes): (f / "plan.json").write_bytes(body)

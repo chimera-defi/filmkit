@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, os, pathlib, re, shutil, sys
+import json, os, pathlib, re, shutil, sys, tempfile
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -71,7 +71,14 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         if not kind:
             missing.append(f"{i}: not in manifest"); continue
         try:
-            e = _conv(sm[kind][i]); files = e["frames"] if kind == "cycles" else [e["file"]]
+            e = _conv(sm[kind][i])
+            if kind == "cycles":
+                files = e["frames"]
+                if not isinstance(files, (list, tuple)) or not files or not all(isinstance(f, str) for f in files):
+                    raise ValueError("frames must be a non-empty list of paths")
+            else:
+                files = [e["file"]]
+                if not isinstance(files[0], str): raise ValueError("file must be a path")
             rel = [_rel(f) for f in files]
         except (KeyError, TypeError, AttributeError, ValueError, ZeroDivisionError) as x:
             missing.append(f"{i}: malformed manifest entry: {x}"); continue
@@ -100,11 +107,13 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         return 1
     for f in dict.fromkeys(todo):
         dst = film / "art" / f; srcf = sd / f
-        if dst.is_symlink() or not dst.exists() or dst.read_bytes() != srcf.read_bytes():
+        if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
             dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
+            fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
             try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
-            finally: tmp.unlink(missing_ok=True)
+            finally:
+                try: os.unlink(tmp)
+                except FileNotFoundError: pass
             done += 1
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
