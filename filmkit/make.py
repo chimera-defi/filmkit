@@ -427,10 +427,11 @@ def load_plan(film):
         if k in caps and not (num(caps[k]) and caps[k] >= 0): bad(f"plan caps.{k} must be a finite non-negative number")
     if "renders" in caps and not (isinstance(caps["renders"], int) and not isinstance(caps["renders"], bool) and caps["renders"] >= 0):
         bad("plan caps.renders must be a non-negative integer")
-    snd = raw.get("sound") or {}
-    if "bed" in snd and not isinstance(snd["bed"], str): bad("plan sound.bed must be a string")
-    if "cues" in snd and not (isinstance(snd["cues"], list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
-        bad("plan sound.cues must be a list of {t, kind} objects")
+    if "sound" in raw:
+        snd = raw["sound"]
+        if not isinstance(snd.get("bed"), str): bad("plan sound.bed must be a string")
+        if not (isinstance(snd.get("cues"), list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+            bad("plan sound.cues must be a list of {t, kind} objects")
     for k in ("style", "look", "character"):
         if raw.get(k) is not None and not isinstance(raw[k], str): bad(f"plan {k} must be a string")
     if raw.get("keys") is not None and not isinstance(raw["keys"], dict): bad("plan keys must be an object")

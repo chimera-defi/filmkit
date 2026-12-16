@@ -62,6 +62,10 @@ class MakeParsing(unittest.TestCase):
             p["shots"][0]["id"] = sid
             with self.subTest(sid=sid):
                 self.assertTrue(any("shot id" in e for e in make.check_plan(p)), make.check_plan(p))
+        for sid in ("hero close", "sh\u00f6t", 7):
+            p = make.parse_brief("seconds: 4\n- a hill\n")
+            p["shots"][0]["id"] = sid
+            self.assertFalse(any("shot id" in e for e in make.check_plan(p)), (sid, make.check_plan(p)))
 
     def test_numeric_shot_id_builds_a_valid_timeline_and_string_collisions_duplicate(self):
         p = make.parse_brief("seconds: 4\n- a hill\n"); p["shots"][0]["id"] = 7
