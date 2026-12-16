@@ -313,3 +313,12 @@ class MediaPendingEstimateEdges(unittest.TestCase):
             (out / "BUDGET").write_text("dollars=0.025 calls=9")
             with self.assertRaises(M.Refused):
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+    def test_unreadable_media_log_is_refused_not_crashed(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            (out / "media.log").write_bytes(b"SUBMITTED \xff\xfe\n")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+            with self.assertRaises(M.Refused):
+                M._pending_task(out, "k")
