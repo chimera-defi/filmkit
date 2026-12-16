@@ -118,6 +118,15 @@ class HardLinkEscapes(unittest.TestCase):
         self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
         self.assertEqual((film / "art/img/a.png").read_bytes(), b"NEWDATA")
 
+    def test_destination_hardlink_with_same_content_is_broken(self):
+        (self.src / "img/a.png").write_bytes(b"SECRET")
+        film = self.d / "film"; (film / "art/img").mkdir(parents=True)
+        os.link(self.d / "secret.txt", film / "art/img/a.png")
+        rc = importart.import_art(self.src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 0)
+        self.assertEqual((film / "art/img/a.png").stat().st_nlink, 1)
+        self.assertEqual((self.d / "secret.txt").read_text(), "SECRET")
+
 
 class PlanAndTimelinePaths(unittest.TestCase):
     def test_plan_refuses_traversing_ids(self):

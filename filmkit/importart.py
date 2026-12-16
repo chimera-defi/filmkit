@@ -107,7 +107,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         return 1
     for f in dict.fromkeys(todo):
         dst = film / "art" / f; srcf = sd / f
-        if dst.is_symlink() or not dst.exists() or dst.read_bytes() != srcf.read_bytes():
+        if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
             dst.parent.mkdir(parents=True, exist_ok=True)
             tmp = dst.with_name(f".{dst.name}.tmp.{os.getpid()}")
             try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
