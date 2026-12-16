@@ -161,6 +161,10 @@ class Gen:
             except FileExistsError:
                 try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
                 except FileNotFoundError: continue          # unlinked under us: claim again
+                except (OSError, UnicodeDecodeError):       # undecodable marker: treat as empty (no task id) until stale
+                    try: age = time.time() - mark.stat().st_mtime
+                    except FileNotFoundError: continue
+                    parts = []
                 if parts: return mark, parts[0], "recorded" in parts[1:]
                 if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
