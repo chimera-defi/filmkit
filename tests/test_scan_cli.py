@@ -28,6 +28,15 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(cli.main(["scan", str(t / "still.mp4")]), 1)
             self.assertEqual(cli.main(["scan", str(t / "missing.mp4")]), 2)
 
+    def test_low_fps_still_and_first_motion(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            clip(t / "slow.mp4", "color=c=gray:s=160x240:r={fps}:d={d}", vf="fps=1/4", d=20, fps=4)
+            r = scan.scan(t / "slow.mp4")
+            self.assertEqual(r["fps"], 0.25)
+            self.assertGreaterEqual(r["first_s_motion"], 0.0)   # a sub-1 fps clip must not report nan
+            self.assertTrue(r["still_from_s"])                  # one frame lasts seconds, so the freeze still counts
+
     def test_bad_still_seconds_are_a_clean_error(self):
         import contextlib, io
         from filmkit import __main__ as cli
