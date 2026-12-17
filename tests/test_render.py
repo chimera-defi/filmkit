@@ -138,13 +138,87 @@ class SpecResolution(unittest.TestCase):
         with self.assertRaises(render.RenderError):
             render.resolve_spec(self.d / "nope")
 
-    def test_sandbox_main_not_yet_wired(self):
-        film = make_film(self.d)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            rc = render.main([str(film), "--where", "sandbox"])
-        self.assertEqual(rc, 2)
-        self.assertIn("not yet wired", out.getvalue())
+    def _fake_swarm(self, rows, files=None):
+        swarm = self.d / "swarm"
+        (swarm / "queue").mkdir(parents=True, exist_ok=True)
+        (swarm / "out").mkdir(parents=True, exist_ok=True)
+        (swarm / "STATUS.tsv").write_text("\n".join("\t".join(r) for r in rows) + "\n")
+        if files:
+            base = swarm / "out" / f"{rows[-1][2]}.files"
+            for rel, data in files.items():
+                p = base / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(data)
+        return swarm
+
+    def test_sandbox_queue_content_and_success_collect(self):
+        film = make_film(self.d, w=1920, h=1080)
+        job_id = "render-film-20261217-000000"
+        swarm = self._fake_swarm([
+            ["06:00Z", "devin", job_id, "start"],
+            ["06:01Z", "devin", job_id, "ok", "no-change", "20s", f"{job_id}.devin.log"],
+        ], files={
+            "out/final.mp4": b"MP4",
+            "REPORT.md": b"# report\n",
+        })
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FILMKIT_SWARM_DIR": str(swarm)}), \
+             mock.patch.object(render, "_stamp", return_value="20261217-000000"), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = render.main([str(film), "--where", "sandbox", "--preset", "final", "--res", "1080p"])
+        self.assertEqual(rc, 0, out.getvalue() + err.getvalue())
+        queues = list((swarm / "queue").glob("render-film-*.md"))
+        self.assertEqual([q.name for q in queues], [f"{job_id}.md"])
+        text = queues[0].read_text()
+        lines = text.splitlines()
+        headers = {ln.split(":", 1)[0]: ln.split(":", 1)[1].strip() for ln in lines[:6]}
+        self.assertEqual(headers["cwd"], str(film.parent))
+        self.assertEqual(headers["lane"], "devin")
+        self.assertEqual(headers["where"], "sandbox")
+        self.assertIn(":(exclude)*.mp4", headers["paths"])
+        run = headers["run"]
+        self.assertTrue(run.startswith("set -o pipefail"))
+        self.assertIn("/tmp/pw", run)
+        self.assertIn("PW=/tmp/pw/node_modules/playwright", run)
+        self.assertIn("command -v google-chrome", run)
+        self.assertIn("CHROME", run)
+        self.assertIn("npx playwright install --with-deps chromium", run)
+        self.assertIn("filmkit render film --preset final --res 1080p --where host", run)
+        self.assertNotIn("\n", run)
+        self.assertIn("out/final.mp4", headers["collect"])
+        self.assertIn("REPORT.md", headers["collect"])
+        self.assertEqual((film / "out" / "final.mp4").read_bytes(), b"MP4")
+        self.assertEqual((film / "out" / "REPORT.md").read_bytes(), b"# report\n")
+
+    def test_sandbox_poll_waits_for_status_and_failure_never_runs_host(self):
+        film = make_film(self.d, w=1920, h=1080)
+        job_id = "render-film-20261217-000000"
+        swarm = self._fake_swarm([["06:00Z", "devin", job_id, "start"]])
+        status = swarm / "STATUS.tsv"
+
+        def finish(_seconds):
+            with open(status, "a") as fh:
+                fh.write("\t".join(["06:01Z", "devin", job_id, "ok", "no-change", "5s", f"{job_id}.devin.log"]) + "\n")
+
+        with mock.patch.object(render.time, "sleep", side_effect=finish):
+            kind, state, log = render.poll_status(swarm, job_id, interval=0, timeout=5)
+        self.assertEqual((kind, state), ("ok", "ok"))
+        self.assertEqual(log, swarm / "out" / f"{job_id}.devin.log")
+
+        fail_swarm = self.d / "fail-swarm"
+        (fail_swarm / "out").mkdir(parents=True)
+        log = fail_swarm / "out" / f"{job_id}.devin.log"
+        log.write_text("boom\n")
+        (fail_swarm / "STATUS.tsv").write_text(
+            "\t".join(["06:02Z", "devin", job_id, "fail rc=2", "no-change", "9s", log.name]) + "\n")
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"FILMKIT_SWARM_DIR": str(fail_swarm)}), \
+             mock.patch.object(render, "_stamp", return_value="20261217-000000"), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = render.main([str(film), "--where", "sandbox", "--preset", "final", "--res", "1080p"])
+        self.assertNotEqual(rc, 0)
+        self.assertIn(str(log), out.getvalue() + err.getvalue())
+        self.assertFalse((film / "out" / "final.mp4").exists())
 
 
 class Preflight(unittest.TestCase):
