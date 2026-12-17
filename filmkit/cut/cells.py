@@ -2,10 +2,11 @@
 python -m filmkit.cut.cells sheet.png outdir name --cols 4 --rows 2 [--key ff00ff] [--tol 70] [--spill 40] [--ref walk_0.png]
 Writes outdir/name_0.png .. name_N-1.png (same size, same registration, union-trimmed), ground line removed, and prints
 a manifest 'cycles' entry: {"frames": [...], "fx": .., "fy": .., "stride": px per full cycle (front-paw to rear-paw travel x2)}."""
-import sys, json, pathlib
+import os, sys, json, pathlib, tempfile
 import numpy as np
 from PIL import Image
 from . import key as K
+from ..safeio import atomic_replace
 
 def _longest(m):                                   # longest unbroken True run of each row of a bool array
     m = np.asarray(m, dtype=bool); h, w = m.shape; out = np.zeros(h, np.int64)
@@ -68,7 +69,9 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     x1 = max(rw, max(b[2] + ox + dxs[i] for i, b in enumerate(bs))); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
     for i, c in enumerate(cells):
         cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox + dxs[i] - x0, oy - y0), c)
-        f = pathlib.Path(outdir) / f"{name}_{i}.png"; cv.save(f); files.append(str(f))
+        f = pathlib.Path(outdir) / f"{name}_{i}.png"
+        with atomic_replace(f) as tmp: cv.save(tmp, format="PNG")
+        files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
@@ -120,13 +123,20 @@ def grid_ok(sheet, cols=4, rows=2, tol=70):
 
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
           spill=0, check=True):
+    from ..gen.collect import out_name
+    name = out_name(name)
     if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
+    pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
     for r in range(rows):
         for c in range(cols):
-            t = pathlib.Path(outdir) / "_c.png"; pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
-            sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill, require=0)
-            cells.append(_ground(Image.open(t).convert("RGBA")))
+            fd, tmpname = tempfile.mkstemp(prefix="._c.", suffix=".png", dir=outdir); os.close(fd)
+            t = pathlib.Path(tmpname)
+            try:
+                sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill, require=0)
+                cells.append(_ground(Image.open(t).convert("RGBA")))
+            finally:
+                t.unlink(missing_ok=True)
     if ref:
         return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale,
                        Image.open(align).convert("RGBA") if align else None, alignfx)
@@ -136,7 +146,9 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
         box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
     files = []
     for i, im in enumerate(cells):
-        f = pathlib.Path(outdir) / f"{name}_{i}.png"; im.crop(box).save(f); files.append(str(f))
+        f = pathlib.Path(outdir) / f"{name}_{i}.png"
+        with atomic_replace(f) as tmp: im.crop(box).save(tmp, format="PNG")
+        files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     fr = [feet(Image.open(f)) for f in files]
     spread = max(b for a, b in fr) - min(a for a, b in fr)     # planted front paw to planted rear paw; stride = 2 x that

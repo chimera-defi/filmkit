@@ -66,6 +66,20 @@ def validate(t, base="."):
     d = t.get("duration", prev)
     if not num(d): e.append(f"duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
+    aud = t.get("audio")
+    if aud is not None:
+        q = pathlib.PurePosixPath(aud) if isinstance(aud, str) else None
+        if not q or q.is_absolute() or ".." in q.parts or "\\" in aud:
+            e.append(f"path must be inside the film: {aud}")
+        else:
+            try: exists = (base / aud).is_file()
+            except OSError: exists = False
+            if not exists: e.append(f"file not found: {aud}")
+            else:
+                try: rp = (base / aud).resolve()
+                except OSError: rp = None
+                if rp is None or rp == base_root or base_root not in rp.parents:
+                    e.append(f"path must be inside the film: {aud}")
     ef = t.get("end_fade")
     if ef is not None and ef != {}:
         if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):

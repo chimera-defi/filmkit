@@ -6,6 +6,7 @@ film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in it
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
 import contextlib, fcntl, json, os, pathlib, re, shutil, stat, sys, tempfile, threading
+from .safeio import atomic_replace
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -81,6 +82,8 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         ren[s] = d
     mp = film / "manifest.json"
     with _film_lock(film):
+        if mp.is_symlink() and mp.exists():
+            print(f"ERROR {mp}: film manifest is a symlink", file=sys.stderr); return 1
         if mp.exists():
             try: dm = json.loads(mp.read_text())
             except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
@@ -179,12 +182,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             film.mkdir(parents=True, exist_ok=True)
             new = json.dumps(dm, indent=1) + "\n"
             if not mp.exists() or mp.read_text() != new:
-                fd, tmp = tempfile.mkstemp(prefix=".manifest.json.tmp.", dir=film); os.close(fd)
-                try:
-                    pathlib.Path(tmp).write_text(new); os.replace(tmp, mp)
-                finally:
-                    try: os.unlink(tmp)
-                    except FileNotFoundError: pass
+                with atomic_replace(mp) as tmp: tmp.write_text(new)
         except OSError as x:
             print(f"ERROR {mp}: cannot write film manifest: {x}", file=sys.stderr); return 1
         for m in missing:

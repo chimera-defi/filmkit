@@ -6,6 +6,7 @@ Any story, model timing only (no voice): "match": the original film's timing.jso
 linearly onto the same beat there, so a translation starts every beat on the original's frame; with the same "tail" it
 also has the same length."""
 import json, math, pathlib, re, subprocess, sys
+from ... import env
 from ...cut import audio
 from .earth import earth
 
@@ -48,7 +49,7 @@ def paced_timing(script, story):
 
 def speech_spans(voice, thresh="-35dB", d=.15):
     r = subprocess.run(["ffmpeg", "-nostdin", "-i", str(voice), "-af", f"silencedetect=noise={thresh}:d={d}", "-f", "null", "-"],
-                       capture_output=True, text=True).stderr
+                       capture_output=True, text=True, env=env.clean_env()).stderr
     m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r)
     total = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0.0
     ss = [float(x) for x in re.findall(r"silence_start: ([\d.-]+)", r)]; se = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r)]
@@ -203,7 +204,7 @@ def audio_events(r, voice=None, base="."):
     vp = 0
     if voice:
         cues["voice"] = V0 / fps; v44 = pathlib.Path(base) / "audio/voice44.wav"; v44.parent.mkdir(exist_ok=True)
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(voice), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(v44)], check=True)
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(voice), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(v44)], check=True, env=env.clean_env())
         vp = max(map(abs, audio.read_wav(v44)), default=1)
     pk = max(map(abs, audio.mix(tl, evs, base)), default=1) or 1
     g = REL * vp / pk if voice else 10 ** (PEAK / 20) / pk
@@ -223,13 +224,12 @@ def timeline(r, cues):
             "shots": [{"id": "vox", "start": 0, "end": d, "draw": "shots/vox.js"}]}
 
 def sheet(film, d):
-    from ... import env
     pw, kit = env.playwright(), env.kit()
     if not (kit / "filmkit/styles/vox_map/vox.js").is_file(): return "skipped sheet: filmkit/styles/vox_map/vox.js not there yet"
     if not pw: return "skipped sheet: no playwright (python3 -m filmkit pw)"
     (film / "review").mkdir(exist_ok=True); ts = ",".join(f"{.4 + k * (d - .8) / 11:.2f}" for k in range(12))
     r = subprocess.run(["node", str(kit / "filmkit/canvas/render.js"), "--project", str(film), "--sheet", str(film / "review/sheet.jpg"), "--times", ts],
-                       capture_output=True, text=True, env={**__import__("os").environ, "PW": str(pw)})
+                       capture_output=True, text=True, env=env.clean_env({"PW": str(pw)}))
     return "review/sheet.jpg" if r.returncode == 0 else f"sheet failed: {(r.stderr or r.stdout).strip()[-300:]}"
 
 def main(a=None):
@@ -241,7 +241,12 @@ def main(a=None):
         story = json.loads((film / "story.json").read_text())
         words, src = timing(story["script"], voice, story)
         if "match" in story and src != "model": raise ValueError(f"match: needs model timing, not {src} (a voice is not retimed)")
-        if "match" in story: words = match_timing(words, json.loads((film / story["match"]).read_text())["words"])
+        if "match" in story:
+            rel = story["match"]; q = pathlib.PurePosixPath(rel) if isinstance(rel, str) else None
+            root = film.resolve()
+            mp = (root / rel).resolve() if q and not q.is_absolute() and ".." not in q.parts and "\\" not in rel else None
+            if mp is None or root not in mp.parents: raise ValueError(f"match: path must be inside the film: {rel}")
+            words = match_timing(words, json.loads(mp.read_text())["words"])
         r = resolve(story, words, src)
         j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
         j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)

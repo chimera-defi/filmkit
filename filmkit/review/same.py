@@ -5,13 +5,15 @@ Exit 1 when any diff > tol. Also holds probe() and frame(), reused by the other 
 import sys, io, json, argparse, subprocess
 import numpy as np
 from PIL import Image
+from .. import env
 
 STILL = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 def probe(video):
     """(width, height, duration seconds) of a video; falls back to the stream duration when the container has none."""
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                 "stream=width,height,duration:format=duration", "-of", "json", video])
+                                 "stream=width,height,duration:format=duration", "-of", "json", video],
+                                env=env.clean_env())
     j = json.loads(o)
     if not isinstance(j, dict): raise ValueError(f"invalid ffprobe JSON for {video}")
     streams = j.get("streams") or []
@@ -35,7 +37,8 @@ def frame(video, t=0.0, w=None, crop=None):
     if video.lower().endswith(STILL): im = Image.open(video).convert("RGB")
     else:
         png = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
-                                       "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+                                       "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                                      env=env.clean_env())
         im = Image.open(io.BytesIO(png)).convert("RGB")
     if crop: x, y, cw, ch = crop; im = im.crop((x, y, x + cw, y + ch))
     if w: im = im.resize((w, max(1, round(im.height * w / im.width))), Image.LANCZOS)

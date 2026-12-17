@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import os
 import pathlib
 import subprocess
+from .. import env
 
 
 def output_path(path):
@@ -25,7 +26,7 @@ class Source:
                             pathlib.Path.home() / '.cache' / 'filmkit' / self.name).expanduser().resolve()
 
     def _head(self, d):
-        r = subprocess.run(['git', '-C', str(d), 'rev-parse', 'HEAD'], capture_output=True, text=True)
+        r = subprocess.run(['git', '-C', str(d), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=env.clean_env())
         return r.stdout.strip() if r.returncode == 0 else ''
 
     def _pinned(self, d):
@@ -41,7 +42,7 @@ class Source:
             for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
                          ['fetch', '-q', '--depth', '1', 'origin', self.sha],
                          ['checkout', '-q', '--detach', 'FETCH_HEAD']):
-                subprocess.run(['git', '-C', str(d), *args], check=True)
+                subprocess.run(['git', '-C', str(d), *args], check=True, env=env.clean_env())
         self._pinned(d)
         print(f'{d} at {self.sha}')
         return d
@@ -53,7 +54,7 @@ class Source:
         self._pinned(d)
         for rel in files:
             p = d / rel
-            r = subprocess.run(['git', '-C', str(d), 'show', f'{self.sha}:{rel}'], capture_output=True)
+            r = subprocess.run(['git', '-C', str(d), 'show', f'{self.sha}:{rel}'], capture_output=True, env=env.clean_env())
             if r.returncode or not p.is_file() or p.is_symlink() or d not in p.resolve().parents:
                 raise ValueError(f'{self.name}: missing pinned file {rel}')
             if p.read_bytes() != r.stdout:

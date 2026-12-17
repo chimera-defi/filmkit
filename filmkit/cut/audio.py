@@ -1,6 +1,6 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
-import array, math, random, struct, sys, wave
+import array, math, os, pathlib, random, struct, sys, wave
 from .. import timeline
 SR = 44100
 
@@ -46,10 +46,22 @@ def read_wav(path):
         s = struct.unpack("<%dh" % (len(d) // 2), d)
         return [sum(s[i:i + ch]) / ch / 32768 for i in range(0, len(s), ch)]  # assumes 44.1k 16-bit
 
+def _wav_path(base, rel):
+    if not isinstance(rel, str) or not rel:
+        raise ValueError("wav event needs a relative file path inside the film")
+    q = pathlib.PurePosixPath(rel)
+    root = pathlib.Path(base).resolve()
+    if q.is_absolute() or ".." in q.parts or "\\" in rel:
+        raise ValueError(f"wav path must be inside the film: {rel}")
+    p = (root / rel).resolve()
+    if root not in p.parents:
+        raise ValueError(f"wav path must be inside the film: {rel}")
+    return p
+
 def mix(tl, events, base="."):
     buf = [0.0] * int(SR * tl["duration"])
     for e in events:
-        s = read_wav(f"{base}/{e['file']}") if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
+        s = read_wav(_wav_path(base, e["file"])) if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
         o = int((timeline.cue(tl, e["cue"]) + e.get("offset", 0)) * SR); g = e.get("gain", 1)
         k = min(int(.01 * SR), len(s) // 2)   # 10 ms linear edge fades so placed samples never click
         n, b = len(s), buf

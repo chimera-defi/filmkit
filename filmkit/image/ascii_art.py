@@ -2,6 +2,7 @@
 import pathlib
 import subprocess
 import sys
+from .. import env
 
 from ._source import Source, output_path
 
@@ -26,7 +27,7 @@ def dots(photo, out, rows=48):
     boot = ("import runpy, sys; sys.path = [p for p in sys.path if p]; "
             "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
     subprocess.run([sys.executable, '-E', '-c', boot, str(src / 'scripts/photo_dots.py'),
-                    str(photo), str(out), str(rows)], check=True)
+                    str(photo), str(out), str(rows)], check=True, env=env.clean_env())
     SOURCE.notice(src, out.parent, 'Dot map made with `scripts/photo_dots.py`. '
                   '`assets/lattice.json` is fetched only: its third-party grid has no stated licence '
                   'and is not copied into the film. The canvas helper uses an independent grid.')

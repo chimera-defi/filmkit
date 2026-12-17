@@ -1,10 +1,12 @@
 """Loudness: measure integrated LUFS + true peak, normalise a wav to -16 LUFS / -1.5 dBTP (idea from makevoid/claude-make-an-anime, MIT)."""
 import os, re, subprocess, sys
+from ..safeio import atomic_replace
+from .. import env
 
 def measure(path):
     """(I LUFS, true peak dBFS) of an audio or video file, or None for a genuinely silent track; RuntimeError when ffmpeg fails or the file is unreadable"""
     r = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env.clean_env())
     if r.returncode or "Summary:" not in r.stderr: raise RuntimeError(f"loudness unreadable: ffmpeg exit {r.returncode}: {r.stderr.strip()[-200:]}")
     s = r.stderr[r.stderr.rfind("Summary:"):]
     i, tp = re.search(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", s), re.search(r"Peak:\s+(-?[\d.]+|-inf)\s+dBFS", s)
@@ -15,11 +17,11 @@ def measure(path):
 def normalise(src, dst=None, I=-16, TP=-1.5):
     """loudnorm to a temp file, then replace dst (default src). None and untouched when silent. -ar is explicit: loudnorm upsamples to 192k"""
     if measure(src) is None: return None
-    dst = str(dst or src); tmp = dst + ".tmp.wav"
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"loudnorm=I={I}:TP={TP}:LRA=11",
-                        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", tmp], capture_output=True, text=True)
-    if r.returncode: raise RuntimeError(r.stderr[-300:])
-    os.replace(tmp, dst)
+    dst = str(dst or src)
+    with atomic_replace(dst) as tmp:
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"loudnorm=I={I}:TP={TP}:LRA=11",
+                            "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)], capture_output=True, text=True, env=env.clean_env())
+        if r.returncode: raise RuntimeError(r.stderr[-300:])
     return measure(dst)
 
 if __name__ == "__main__":  # python -m filmkit.cut.loud in.wav [out.wav]
