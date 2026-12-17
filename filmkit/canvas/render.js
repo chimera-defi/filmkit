@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process');
+const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -30,7 +30,7 @@ function filmFile(rel) { // a manifest/timeline asset must resolve inside the fi
 }
 const tempName = file => {
   const ext = path.extname(file);
-  return path.join(path.dirname(file), `.${path.basename(file, ext)}.tmp.${process.pid}.${Math.random().toString(36).slice(2)}${ext}`);
+  return path.join(path.dirname(file), `.${path.basename(file, ext)}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}${ext}`);
 };
 const replaceFile = (file, data) => {
   const tmp = tempName(file);
