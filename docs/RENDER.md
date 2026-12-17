@@ -37,8 +37,8 @@ audio, and writes per-film history to `out/renders.log` (or `out/draft/renders.l
   `ffprobe`, a JS runtime, Playwright, Chrome (or Playwright Chromium) and the Python
   image/audio dependencies.
 - `--where sandbox` does not render locally. It writes a queue brief
-  `render-<film>-<stamp>.md` in the swarm queue (the default swarm directory, overridden
-  by `FILMKIT_SWARM_DIR` for tests) with `lane: devin`, `where: sandbox`, `paths:` (git
+  `render-<film>-<stamp>.md` in the swarm queue (the swarm directory is `FILMKIT_SWARM_DIR`,
+  default `~/.filmkit/swarm`) with `lane: devin`, `where: sandbox`, `paths:` (git
   pathspecs: film plus kit code, excluding mp4/video/audio, `out/` and large art so the
   gzipped tarball stays under 3 MB), `run:` (installs Playwright into `/tmp/pw`, exports
   `PW` and `CHROME` from `command -v google-chrome`, falls back to

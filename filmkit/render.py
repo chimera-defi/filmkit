@@ -670,7 +670,7 @@ def _swarm_dir():
     override = os.environ.get("FILMKIT_SWARM_DIR")
     if override:
         return pathlib.Path(override).expanduser().resolve()
-    return pathlib.Path.home() / ".sessions" / "launcher-ledger" / "swarm"
+    return pathlib.Path.home() / ".filmkit" / "swarm"
 
 
 def _stamp():
