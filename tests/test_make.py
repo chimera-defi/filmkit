@@ -130,6 +130,17 @@ class Plan(unittest.TestCase):
             with redirect_stdout(out): rc = make.main([str(d), "--only", "keys"])
             self.assertEqual(rc, 1); self.assertIn("[plan] FAIL", out.getvalue()); self.assertEqual(FakeGen.calls, [])
 
+    def test_null_plate_is_reported_as_a_plan_error(self):
+        P = make.parse_brief("title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+        P["shots"][0]["plate"] = None
+        self.assertTrue(any("plate must be a string" in e for e in make.check_plan(P)), make.check_plan(P))
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp, "title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+            p = json.loads((d / "plan.json").read_text()); p["shots"][0]["plate"] = None
+            (d / "plan.json").write_text(json.dumps(p)); out = io.StringIO()
+            with redirect_stdout(out): rc = make.main([str(d), "--only", "plan"])
+            self.assertEqual(rc, 1); self.assertIn("plate must be a string", out.getvalue()); self.assertNotIn("TypeError", out.getvalue())
+
     def test_gait_detection_and_plan_checks(self):
         def sh(beat):
             return make.parse_brief(f"character: a small girl\n- Wide: a valley\n- {beat}\n")["shots"][1]["subject"]
