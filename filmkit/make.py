@@ -416,6 +416,8 @@ def init_from_brief(film, brief, text=None):
         sys.exit(f"{message} Edit {film / 'plan.json'}, then run `filmkit make {shlex.quote(str(film))} --only plan` (bin/filmkit in the kit) to finish here.")
     print(message)
 
+num = timeline.is_num
+
 def load_plan(film):
     path = P(film) / "plan.json"
     try: raw = J(path)
@@ -432,10 +434,6 @@ def load_plan(film):
     for k in ("caps", "sound"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
     def bad(msg): sys.exit(f"{path}: {msg}")
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
     if "title" in raw and not isinstance(raw["title"], str): bad("plan title must be a string")
     if "seconds" in raw and not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
     if "size" in raw:
@@ -494,10 +492,6 @@ def check_plan(p):
     if not isinstance(sh, list) or not all(isinstance(s, dict) for s in sh): return ["plan shots must be a list of objects"]
     e = []
     if len({str(s.get("id")) for s in sh}) != len(sh): e.append("shot ids are not unique")
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
     if not isinstance(p.get("title"), str): e.append("plan title must be a string")
     if not isinstance(p.get("style"), str): e.append("plan style must be a string")
     sz = p.get("size"); sm = re.fullmatch(r"(\d+)[xX](\d+)", sz) if isinstance(sz, str) else None

@@ -13,14 +13,16 @@ import json, math, sys, pathlib
 def load(path):
     with open(path) as f: return json.load(f)
 
+def is_num(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+    try: return math.isfinite(x)
+    except OverflowError: return False
+
 def validate(t, base="."):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
     e = []; base = pathlib.Path(base); base_root = base.resolve()
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
+    num = is_num
     for k in ("fps", "w", "h", "shots"):
         if k not in t: e.append(f"missing '{k}'")
     if e: return e

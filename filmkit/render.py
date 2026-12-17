@@ -63,10 +63,7 @@ class RenderSpec:
     timeline_errors: list[str] = dataclasses.field(default_factory=list)
 
 
-def _is_num(x):
-    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-    try: return math.isfinite(x)
-    except OverflowError: return False
+_is_num = timeline.is_num
 
 
 def _even(n, scale):
