@@ -46,6 +46,8 @@ def tree():
 
 def fetch():
     d = root()
+    if d.exists() and not d.is_dir():
+        sys.exit(f"{d} is not a directory; set FILMKIT_SHADER_SKILLS to an empty directory")
     if not d.exists() or not any(d.iterdir()):
         d.mkdir(parents=True, exist_ok=True)
         git(d, "init", "-q")

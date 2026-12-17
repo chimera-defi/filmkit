@@ -233,7 +233,9 @@ def _pending_task(out, key):
 
 def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
-    out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(out)
+    try: out.mkdir(parents=True, exist_ok=True)
+    except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     model = model or DEFAULT[kind]
     if name is None: name = re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
     try: name = out_name(name)
@@ -283,7 +285,9 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
     inbox = pathlib.Path(inbox)
     if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
-    out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(out)
+    try: out.mkdir(parents=True, exist_ok=True)
+    except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     t0 = time.time()
     while True:
         new = sorted((p for p in inbox.iterdir()
@@ -319,12 +323,13 @@ def main(argv=None):
         try:
             since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
             lines = collect(a.out, a.inbox, since, a.n, a.wait)
-        except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
+        except (Refused, ValueError, OSError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
     secs = a.seconds if a.seconds is not None else (10 if a.kind == "music" else 3)
     try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
-    except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
+    except (Refused, OSError) as e: print("REFUSED:", e, file=sys.stderr); return 2
+    except (RuntimeError, requests.RequestException, TimeoutError) as e: print("ERROR:", e, file=sys.stderr); return 1
     return 0
 
 if __name__ == "__main__": sys.exit(main())

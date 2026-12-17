@@ -65,7 +65,8 @@ def main(argv=None):
         if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
     src = a.src or (files[-1] if files else None)
     if not src: sys.exit("no inbox PNG after --since")
-    os.makedirs(a.out, exist_ok=True)
+    try: os.makedirs(a.out, exist_ok=True)
+    except OSError as e: sys.exit(f"cannot create output directory {a.out}: {e}")
     dst = os.path.abspath(os.path.join(a.out, a.name))
     from PIL import Image
     try:
@@ -83,11 +84,13 @@ def main(argv=None):
                 except FileNotFoundError: pass
         clear, half, v = verdict(dst)
     except OSError as e: sys.exit(f"{a.name}: cannot read {src}: {e}")
-    with Image.open(dst) as im:
-        print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
-        if a.preview:
-            prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
-            base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
-            base.convert("RGB").save(a.preview, quality=85)
+    try:
+        with Image.open(dst) as im:
+            print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
+            if a.preview:
+                prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
+                base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
+                base.convert("RGB").save(a.preview, quality=85)
+    except (OSError, ValueError) as e: sys.exit(f"{a.name}: cannot process {dst}: {e}")
 
 if __name__ == "__main__": main()
