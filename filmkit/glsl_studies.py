@@ -6,6 +6,7 @@ add    copy one study into FILM/glsl/ with a NOTICE.md (MIT licence, third-party
        STUDY is COLLECTION/NN or COLLECTION/NN_name, e.g. print/11. Draw it with the "glsl" helper (docs/GLSL_STUDIES.md).
 """
 import os, pathlib, re, subprocess, sys
+from . import env
 
 REPO = "https://github.com/gokayfem/glsl-studies"
 SHA = "bda440a49f1601735a5247e66304b60281463c2d"  # 2026-11-29; bump with care: re-read LICENSE and notices first
@@ -18,7 +19,7 @@ def root():
 
 
 def head(d):
-    r = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True)
+    r = subprocess.run(["git", "-C", str(d), "rev-parse", "HEAD"], capture_output=True, text=True, env=env.clean_env())
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -28,7 +29,7 @@ def fetch():
         d.mkdir(parents=True, exist_ok=True)
         for c in (["init", "-q"], ["remote", "add", "origin", REPO], ["fetch", "-q", "--depth", "1", "origin", SHA],
                   ["checkout", "-q", "FETCH_HEAD"]):
-            subprocess.run(["git", "-C", str(d), *c], check=True)
+            subprocess.run(["git", "-C", str(d), *c], check=True, env=env.clean_env())
     h = head(d)
     if h != SHA:
         sys.exit(f"{d} is at {h or 'no commit'}, not the pinned {SHA}; remove it or set FILMKIT_GLSL_STUDIES")

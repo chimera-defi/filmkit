@@ -1,6 +1,6 @@
 """Stale-art keys: a sidecar `<art>.key` holds a hash of what made an image, so an edited prompt or reference is noticed
 instead of silently kept (idea from makevoid/claude-make-an-anime, MIT). Nothing here ever pays; a redo archives the old art."""
-import datetime, hashlib, json, pathlib
+import datetime, errno, hashlib, json, os, pathlib, tempfile
 
 def input_key(prompt, refs, size, model=None):
     """The exact final prompt, the size and the bytes of each ref in order, plus the model when the plan names one (a changed model is a changed input)."""
@@ -11,7 +11,13 @@ def side(dest): return dest.with_name(dest.name + ".key")
 
 def stamp(dest, key, model=None):
     mdl = model.strip() or None if isinstance(model, str) else model
-    side(dest).write_text(key + (f"\n{mdl}" if mdl else ""))
+    p = side(dest)
+    fd, name = tempfile.mkstemp(prefix=f".{p.name}.", dir=p.parent); os.close(fd)
+    tmp = pathlib.Path(name)
+    try:
+        tmp.write_text(key + (f"\n{mdl}" if mdl else "")); os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 def model_of(dest):
     """The image model recorded in the sidecar (second line), or None."""
@@ -46,4 +52,14 @@ def archive(dest, reason, extra=()):
         if p.exists():
             q = free(p); p.rename(q)
             if side(p).exists(): side(p).rename(side(q))
-    with open(rej / "rejected.log", "a") as f: f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')}\t{dest.stem}\t{reason}\n")
+    log = rej / "rejected.log"
+    for _ in range(2):
+        try:
+            fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o644)
+            break
+        except OSError as e:
+            if e.errno == errno.ELOOP: log.unlink(missing_ok=True); continue
+            raise
+    else:
+        raise OSError(f"cannot open {log}")
+    with os.fdopen(fd, "a") as f: f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')}\t{dest.stem}\t{reason}\n")

@@ -1,10 +1,11 @@
 """Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
 import sys, subprocess, pathlib, tempfile
-from .. import timeline
+from .. import env, timeline
+from ..safeio import atomic_replace
 from . import camera
 
 def ff(*a):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True, env=env.clean_env())
 
 def render(tl_path, out, workdir=None):
     tl_path = pathlib.Path(tl_path); base = tl_path.parent; t = timeline.load(tl_path)
@@ -18,16 +19,20 @@ def render(tl_path, out, workdir=None):
         enc = ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
         if s.get("draw"):
             raise SystemExit(f"shot {s['id']}: draw shots need the canvas renderer (filmkit/canvas/render.sh)")
-        if s.get("clip"):
-            ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, part)
-        else:
-            ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, part)
+        with atomic_replace(part) as tmp:
+            if s.get("clip"):
+                ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, tmp)
+            else:
+                ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, tmp)
         parts.append(part)
-    lst = wd / "list.txt"; lst.write_text("".join(f"file '{p.name}'\n" for p in parts))
+    lst = wd / "list.txt"
+    with atomic_replace(lst) as tmp:
+        tmp.write_text("".join(f"file '{p.name}'\n" for p in parts))
     vf = []
     if t.get("end_fade"): vf = ["-vf", f"fade=t=out:st={t['end_fade'].get('start', t['duration'] - t['end_fade']['dur'])}:d={t['end_fade']['dur']}"]
     aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
-    ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", out)
+    with atomic_replace(out) as tmp:
+        ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", tmp)
     return out
 
 if __name__ == "__main__":

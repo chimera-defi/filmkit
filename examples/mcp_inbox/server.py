@@ -115,7 +115,7 @@ def guard(app, token):
     async def run(scope, receive, send):
         if scope["type"] == "http":
             h = dict(scope["headers"])
-            if not hmac.compare_digest(h.get(b"authorization", b"").decode().encode(), f"Bearer {token}".encode()):
+            if not hmac.compare_digest(h.get(b"authorization", b""), f"Bearer {token}".encode()):
                 return await reply(send, 401, b"unauthorized")
             try: n = int(h.get(b"content-length", b"0") or 0)
             except ValueError: n = 1 << 30

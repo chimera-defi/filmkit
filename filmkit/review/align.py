@@ -13,6 +13,7 @@ Exit 0 always; --strict exits 1 when any contact exceeds --tol."""
 import sys, json, glob, subprocess, argparse, os
 import numpy as np
 from filmkit.review import pops
+from .. import env
 
 def gray(f):
     return f.astype(np.float32) @ np.array([.299, .587, .114], np.float32)
@@ -28,7 +29,7 @@ def load(src, c, fps, off):
     W, H, vf = pops.probe(src)
     n = int(round((c["t1"] - c["t0"]) * vf)) + 1
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(c["t0"]), "-i", src, "-frames:v", str(n), "-f",
-        "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, env=env.clean_env()).stdout
     fr = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
     return fr, [c["t0"] + i / vf for i in range(len(fr))]
 

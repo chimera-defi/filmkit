@@ -14,6 +14,21 @@ def out_name(name):
         raise ValueError(f"bad output name {name!r}: use a plain file name, not a path")
     return name
 
+def inbox_files(inbox, exts, since=0.0, skip_hidden=False):
+    """[(path, mtime)] for regular non-symlink files under inbox with a suffix in exts and mtime >= since; broken links are skipped."""
+    found = []
+    for d, _, names in os.walk(inbox):
+        for n in names:
+            if skip_hidden and n.startswith("."): continue
+            if os.path.splitext(n)[1].lower() not in exts: continue
+            f = os.path.join(d, n)
+            try:
+                if os.path.islink(f) or not os.path.isfile(f): continue
+                m = os.path.getmtime(f)
+            except OSError: continue
+            if m >= since: found.append((f, m))
+    return found
+
 def verdict(path):
     import numpy as np
     from PIL import Image

@@ -3,19 +3,20 @@ Usage: python -m filmkit.review.strip ref.mp4 cut.mp4 out.jpg [--n 12] [--w 240]
 Timestamped strips of one window: strip.sh; camera-move check: camcheck.py (see README.md)."""
 import sys, subprocess, pathlib, tempfile
 from .same import probe
+from .. import env
 
 def _frames(video, n, w, d):
     dur = probe(video)[2]
     out = pathlib.Path(d) / (pathlib.Path(video).stem + ".jpg")
     # n frames evenly spread over the whole video, tiled into one row
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf",
-                    f"fps={n / dur:.6f},scale={w}:-2,tile={n}x1", "-frames:v", "1", out], check=True)
+                    f"fps={n / dur:.6f},scale={w}:-2,tile={n}x1", "-frames:v", "1", out], check=True, env=env.clean_env())
     return out
 
 def compare(ref, cut, out, n=12, w=240):
     with tempfile.TemporaryDirectory() as d:
         a, b = _frames(ref, n, w, d), _frames(cut, n, w, d)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", out], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", out], check=True, env=env.clean_env())
     return out
 
 if __name__ == "__main__":

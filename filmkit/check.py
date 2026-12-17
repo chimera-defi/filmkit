@@ -4,11 +4,12 @@
 Defaults: 30 fps, 48000 Hz, 2 channels; size is checked only when given.
 Note: when --dir is given, executes <example_dir>/verify_math.py if present."""
 import argparse, json, math, os, pathlib, re, subprocess, sys
+from . import env
 
 
 def _run(cmd, timeout=60):
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env.clean_env())
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(cmd, 124, "", f"timed out after {timeout}s")
 
@@ -40,7 +41,7 @@ def _frame_stats(mp4, t=0.0, dur=None):
     cmd = ["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(mp4),
            "-frames:v", "1", "-vf", "scale=160:-1,format=gray", "-f", "rawvideo", "-"]
     try:
-        p = subprocess.run(cmd, capture_output=True, timeout=60)
+        p = subprocess.run(cmd, capture_output=True, timeout=60, env=env.clean_env())
     except subprocess.TimeoutExpired:
         return None, None
     if p.returncode != 0 or not p.stdout:

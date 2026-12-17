@@ -14,6 +14,7 @@ class H(http.server.BaseHTTPRequestHandler):
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=s.serve_forever, daemon=True).start()
 prof = tempfile.mkdtemp()
 p = subprocess.Popen(["/usr/bin/google-chrome", "--headless=new", "--no-sandbox", f"--user-data-dir={prof}", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-                      "--ignore-gpu-blocklist", f"http://127.0.0.1:{s.server_port}/?{q}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                      "--ignore-gpu-blocklist", f"http://127.0.0.1:{s.server_port}/?{q}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     env={k: v for k, v in os.environ.items() if k != "GEN_API_KEY"})
 done.wait(600); p.terminate(); p.wait(); shutil.rmtree(prof, ignore_errors=True); s.shutdown()
 print("ERR", err) if err else print("frames", len(list(out.glob("b_*.png"))))

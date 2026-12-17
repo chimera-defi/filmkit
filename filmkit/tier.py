@@ -2,7 +2,7 @@
 hero = real motion worth a paid clip or a best-of-k key; simple = code-animated subject or props over a plate;
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
-import inspect, json, re, sys
+import inspect, json, os, pathlib, re, sys, tempfile
 from .lint import ZOOM, TRAVEL
 
 TIERS = ["still", "simple", "hero"]
@@ -98,8 +98,15 @@ def log_curve(f, p, verdict="-", append=True):
 
 def persist(f, p, fields=FIELDS):
     """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""
-    if not (f / "plan.json").exists(): return
-    raw = json.loads((f / "plan.json").read_text())
+    f = pathlib.Path(f); path = f / "plan.json"
+    if not path.exists(): return
+    raw = json.loads(path.read_text())
     for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in fields if k in s})
     t = json.dumps(raw, indent=1) + "\n"
-    if (f / "plan.json").read_text() != t: (f / "plan.json").write_text(t)
+    if path.is_symlink() or path.read_text() != t:
+        fd, tmpname = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".json", dir=f); os.close(fd)
+        tmp = pathlib.Path(tmpname)
+        try:
+            tmp.write_text(t); os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)

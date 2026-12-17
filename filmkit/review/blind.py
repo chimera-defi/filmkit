@@ -3,13 +3,14 @@ Usage: python3 -m filmkit.review.blind spec.json --out dir --reviewers fable,opu
 spec: {"cuts": {name: {"video","beats": {beat:[t0,t1]},"cuts":[t,...]}}, "tiles": {beat or "_film": {"fps","cols","w"}},
  "reference": {"video","fps"}}. Writes dir/<reviewer>/<label>_<beat>.jpg, _film.jpg, _cuts.jpg, ref.jpg, README.txt; the
 label->cut mapping goes only to dir/KEY.json. No times are drawn on tiles. Jpgs are written with metadata stripped."""
-import sys, json, argparse, os, random, subprocess, tempfile, math
+import sys, json, argparse, os, random, re, subprocess, tempfile, math
 from fractions import Fraction
 import numpy as np
 from PIL import Image
 from filmkit.review.same import probe, frame
+from .. import env
 
-def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True)
+def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True, env=env.clean_env())
 
 def tile(video, t0, t1, cfg, out):
     n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
@@ -19,7 +20,8 @@ def tile(video, t0, t1, cfg, out):
 
 def pairs(video, times, w, out):
     fps = float(Fraction(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                              "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip().rstrip(",")))
+                                              "stream=r_frame_rate", "-of", "csv=p=0", video],
+                                             env=env.clean_env()).decode().strip().rstrip(",")))
     p = 1 / fps
     # ffmpeg -ss gives the first frame at or after the time asked: t - 1.5 p is the last frame of the old shot,
     # t - p / 2
@@ -37,7 +39,13 @@ def main(argv=None):
     with open(o.spec) as fh: spec = json.load(fh)
     names = list(spec["cuts"]); tiles = spec.get("tiles", {})
     dflt = {"fps": 4, "cols": 8, "w": 320}; key, used = {}, set()
+    def safe_name(n):
+        return isinstance(n, str) and bool(n) and n not in (".", "..") and not n.startswith(".") and not any(c in n for c in "/\\\0")
+    for n in names:
+        for beat in spec["cuts"][n].get("beats", {}):
+            if not safe_name(beat): raise SystemExit(f"blind: bad beat name {beat!r}")
     for rv in o.reviewers.split(","):
+        if not safe_name(rv): raise SystemExit(f"blind: bad reviewer name {rv!r}")
         rng = random.Random(f"{o.seed}:{rv}"); perm = names[:]
         for _ in range(200):
             rng.shuffle(perm)

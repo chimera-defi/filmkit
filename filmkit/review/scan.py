@@ -1,12 +1,13 @@
 """`filmkit scan`: the temporal checks a single frame cannot show (flashes, a dead opening, still stretches). CPU only."""
 import argparse, math, subprocess, sys
 import numpy as np
+from .. import env
 
 W, H, GY, GX = 96, 160, 5, 3   # grey copy and the block grid used for local flashes
 
 def _fps(video):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
-                        "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
+                        "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True, env=env.clean_env())
     try:
         a, b = r.stdout.strip().split("/"); fps = float(a) / float(b)
         if not math.isfinite(fps) or fps <= 0: raise ValueError
@@ -18,7 +19,7 @@ def frame_stats(video):
     """Stream the film once: per-step mean abs luma diff, and the block-mean luma grid per frame. Returns (diffs, blocks, fps)."""
     fps = _fps(video)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
-                         stdout=subprocess.PIPE)
+                         stdout=subprocess.PIPE, env=env.clean_env())
     n, prev, diffs, blocks = W * H, None, [], []
     while True:
         b = p.stdout.read(n)

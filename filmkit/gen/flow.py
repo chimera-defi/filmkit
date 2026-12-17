@@ -8,6 +8,9 @@ Mac Chrome, paths must be on the Mac or staged there first).
 Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJECT/STOP/FAIL lines from the worker).
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
+from ..safeio import atomic_replace
+from .collect import inbox_files
+from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
 BROWSER = os.environ.get("FLOW_BROWSER", "")            # optional browser id from list_connected_browsers (signed in to Google Flow)
@@ -125,9 +128,8 @@ def parse_log(log):
 def collect_mp4(src, out_dir, name):
     """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
     dest = pathlib.Path(out_dir) / f"{name}.mp4"
-    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dest)
+    with atomic_replace(dest) as tmp:
+        shutil.copy2(src, tmp)
     return str(dest), dest.stat().st_size
 
 def main(argv=None):
@@ -153,20 +155,19 @@ def main(argv=None):
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
     os.makedirs(a.out, exist_ok=True)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs))
+        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs), env=env.clean_env())
         log = r.stdout
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         print("worker timed out")
-    pathlib.Path(a.out, "flow_worker.log").write_text(log)
+    with atomic_replace(pathlib.Path(a.out, "flow_worker.log")) as tmp:
+        tmp.write_text(log)
     ev = parse_log(log)
     for line in ev["notes"]:
         print(line)
     done = [n for n, _ in ev["sent"] if n in ev["done"]]
     def scan():
-        return [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
-                for d, _, fs in os.walk(INBOX) for f in fs
-                if f.lower().endswith(".mp4") and not f.startswith(".") and os.path.getmtime(os.path.join(d, f)) >= t0]   # arrival is stamped on this host, after the batch started
+        return inbox_files(INBOX, (".mp4",), t0, skip_hidden=True)   # arrival is stamped on this host, after the batch started
     files = scan()
     for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break
