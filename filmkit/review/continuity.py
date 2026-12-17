@@ -16,6 +16,16 @@ from .. import env
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
 # and one reference film.
 LIM = dict(luma=0.14, sat=0.20, a=10.0, b=24.0, black=0.15, white=0.15)
+LIGHT_ORDER = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
+
+def planned_light(stats, i, a, b, lim=LIM):
+    """True when a planned light change explains the jump between shots i-1 and i: luma must not move
+    against the plan (darker for dusk/night, brighter for dawn/day) and no channel may jump 2x."""
+    if a == b: return False
+    d = {k: stats[i][k] - stats[i - 1][k] for k in lim}
+    if a in LIGHT_ORDER and b in LIGHT_ORDER and LIGHT_ORDER[a] != LIGHT_ORDER[b]:
+        return not (abs(d["luma"]) > lim["luma"] and (d["luma"] < 0) != (LIGHT_ORDER[b] < LIGHT_ORDER[a]))
+    return not any(abs(d[k]) > 2 * lim[k] for k in lim)
 
 def lab(rgb):
     c = rgb / 255.0

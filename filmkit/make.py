@@ -887,12 +887,8 @@ def s_review(f, p, o):
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
     def bad(s):   # a planned light change (e.g. day<->dusk) excuses palette/highlight shifts when luma does not move the wrong way
-        i = tl["shots"].index(s); a, b = lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"])
-        if a == b: return True
-        d = {k: st[i][k] - st[i - 1][k] for k in L}; o = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
-        if a in o and b in o and o[a] != o[b]:
-            return abs(d["luma"]) > L["luma"] and (d["luma"] < 0) != (o[b] < o[a])
-        return any(abs(d[k]) > 2 * L[k] for k in L)
+        i = tl["shots"].index(s)
+        return not continuity.planned_light(st, i, lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"]), L)
     hard = [s["id"] for s in jumps if s["in"]["type"] == "cut" and bad(s)]
     soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
     chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
