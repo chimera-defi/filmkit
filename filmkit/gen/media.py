@@ -100,8 +100,13 @@ MARGIN = 1.02                                                                   
 
 def _norm(kind, name, kw):
     """The request fields that are really sent, defaults filled in; this is what makes two calls 'the same'."""
-    secs = kw.get("seconds") or (10 if kind == "music" else 3)
     if kind == "still": return {"size": kw.get("size") or "16:9"}
+    secs = kw.get("seconds")
+    if secs is None: secs = 10 if kind == "music" else 3
+    try: ok_secs = isinstance(secs, (int, float)) and not isinstance(secs, bool) and math.isfinite(secs) and secs > 0
+    except OverflowError: ok_secs = False
+    if not ok_secs:
+        raise Refused(f"{kind} needs seconds > 0, got {secs!r}")
     if kind == "clip": return {"seconds": secs, "res": kw.get("res") or "360p"}
     return {"seconds": secs, "bpm": str(kw["bpm"]) if kw.get("bpm") else "", "title": name}
 
@@ -169,8 +174,11 @@ def _budget(out, kind, model, p):
 def _key(kind, prompt, model, p, image):
     img = ""
     if image and kind == "clip":
-        with open(image, "rb") as f:
-            img = hashlib.sha256(f.read()).hexdigest()
+        try:
+            with open(image, "rb") as f:
+                img = hashlib.sha256(f.read()).hexdigest()
+        except OSError as e:
+            raise Refused(f"image unreadable: {e}")
     return hashlib.sha256(json.dumps([kind, model, prompt, p, img], sort_keys=True).encode()).hexdigest()[:16]
 
 def _sha(path):
@@ -187,8 +195,15 @@ def _cached(out, key, dest, kind, model):
         if not ok_row:
             raise Refused("media.cache has a malformed row: repair it before spending")
         k, nm, sha = cols
+        if k != key: continue
         src = out / nm
-        if k == key and src.is_file() and _sha(src) == sha:
+        try: src_ok = src.is_file()
+        except OSError as e: raise Refused(f"media.cache file unreadable: {e}")
+        if not src_ok: continue
+        try: src_sha = _sha(src)
+        except OSError as e: raise Refused(f"media.cache file unreadable: {e}")
+        if src_sha != sha: continue
+        try:
             if dest.exists() and not os.path.samefile(src, dest):
                 try: same = _sha(dest) == sha
                 except OSError as e: raise Refused(f"{dest.name} is not a readable file: {e}")
@@ -201,7 +216,8 @@ def _cached(out, key, dest, kind, model):
                 finally:
                     try: tmp.unlink()
                     except FileNotFoundError: pass
-            return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
+        except OSError as e: raise Refused(f"media.cache copy failed: {e}")
+        return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
 def _pending_task(out, key):
     """Return the task_id of an unsettled SUBMITTED call matching `key` so a crashed poll resumes instead of paying twice."""
@@ -242,7 +258,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
                                            files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
                         up.raise_for_status()
                         body["image_urls"] = [up.json()["url"]]
-                except (requests.RequestException, KeyError, ValueError, TypeError) as e:
+                except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
                     raise Refused(_red(f"image upload failed: {e}"))
             tid = _post("/v1/videos/generations", body)
         else:
@@ -306,7 +322,7 @@ def main(argv=None):
         except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
-    secs = a.seconds or (10 if a.kind == "music" else 3)
+    secs = a.seconds if a.seconds is not None else (10 if a.kind == "music" else 3)
     try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
     except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
     return 0

@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, os, pathlib, re, shutil, sys, tempfile
+import json, os, pathlib, re, shutil, stat, sys, tempfile
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -31,6 +31,16 @@ def shot_ids(path):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
+    try: st = film.stat()
+    except FileNotFoundError:
+        try: broken = film.is_symlink()
+        except OSError: broken = False
+        if broken: print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
+        st = None
+    except (OSError, ValueError) as e:
+        print(f"ERROR {film}: cannot access film dir: {e}", file=sys.stderr); return 1
+    if st is not None and not stat.S_ISDIR(st.st_mode):
+        print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e:
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1

@@ -500,13 +500,15 @@ def check_plan(p):
     else:
         for k in ("total", "video"):
             if not (num(caps.get(k)) and caps[k] >= 0): e.append(f"plan caps.{k} must be a finite number and non-negative")
-        if "renders" in caps and not (isinstance(caps["renders"], int) and not isinstance(caps["renders"], bool) and caps["renders"] >= 0):
+        if not (isinstance(caps.get("renders"), int) and not isinstance(caps.get("renders"), bool) and caps["renders"] >= 0):
             e.append("plan caps.renders must be a non-negative integer")
     snd = p.get("sound")
     if not isinstance(snd, dict): e.append("plan sound must be an object")
     else:
         if not isinstance(snd.get("bed"), str): e.append("plan sound.bed must be a string")
-        if not isinstance(snd.get("cues"), list): e.append("plan sound.cues must be a list of {t, kind} objects")
+        if not (isinstance(snd.get("cues"), list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+            e.append("plan sound.cues must be a list of {t, kind} objects")
+    if p.get("character") is not None and not isinstance(p["character"], str): e.append("plan character must be a string")
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
     def safe_id(v):
@@ -553,7 +555,7 @@ def check_plan(p):
             elif subject.get("motion") in PACE and ch != next(iter(p.get("characters") or [ch])):
                 e.append(f"{i}: walk or run cycles are drawn for the first (default) character only; use ride, wave, hold, look or breathe for {ch}")
         if any(x.get("motion") in VERBS for x in props): e.append(f"{i}: ride, hold, wave and look are for the subject only, not props")
-        if s.get("scale") is not None and not (isinstance(s["scale"], (int, float)) and 0 < s["scale"] <= 2): e.append(f"{i}: scale must be a number in (0, 2]")
+        if s.get("scale") is not None and not (num(s["scale"]) and 0 < s["scale"] <= 2): e.append(f"{i}: scale must be a number in (0, 2]")
         if any(x.get("motion") in PACE for x in props): e.append(f"{i}: motion walk or run is for the subject only, not props")
         if not p.get("character") and ((subject or {}).get("motion") in PACE or clip.get("cast")):
             e.append(f"{i}: a walk or run subject, or a cast clip, needs plan `character` (the sheet and keyframe are drawn from it)")
@@ -574,10 +576,13 @@ def check_plan(p):
         if not any(x.startswith("plan caps.video ") for x in e):
             e.append("plan caps.video must be a finite number")
     elif caps["video"] >= 0:
-        try: cost = sum(_clip_plan(s, p)[2] for s in sh if isinstance(s.get("clip"), dict))
-        except (LookupError, TypeError, ValueError) as x: e.append(f"clip routing: {x}")   # a bad clips.model/min_motion pin is an error, not a traceback
-        else:
-            if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
+        cost = 0.0
+        for s in sh:
+            clip = s.get("clip")
+            if isinstance(clip, dict):
+                try: cost += _clip_plan(s, p)[2]
+                except (LookupError, TypeError, ValueError) as x: e.append(f"{s.get('id')}: clip routing: {x}")
+        if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
 def build_timeline(p):
