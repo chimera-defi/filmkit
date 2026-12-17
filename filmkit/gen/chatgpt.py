@@ -9,6 +9,7 @@ Note on HAZE: CHATGPT_COLLECT's PASS|HAZE verdict checks alpha transparency (cle
 sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meaningless -- pass --opaque or judge by eye.
 Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
+from ..safeio import atomic_replace
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
 # Script: --src FILE --name N --out DIR -> line containing size=(W, H) and PASS|HAZE (alpha check for transparent cut-outs; meaningless for opaque plates).
@@ -43,9 +44,11 @@ def export(path, out, tag, limit=CHUNK * CHUNKS, write=True):
     data = b.getvalue(); sha = hashlib.sha256(data).hexdigest(); name = f"fk_{tag}_{sha[:8]}.jpg"
     if write:
         o = pathlib.Path(out); side = o / ".sha-cache"; side.mkdir(mode=0o750, parents=True, exist_ok=True)
-        f = o / name; tmp = o / f".{name}.tmp"; tmp.write_bytes(data); os.replace(tmp, f); st = f.stat()
-        tj = side / f".{name}.json.tmp"; tj.write_text(json.dumps({"mtime_ns": st.st_mtime_ns, "sha256": sha, "size": st.st_size}))
-        os.replace(tj, side / (name + ".json"))
+        f = o / name
+        with atomic_replace(f) as tmp: tmp.write_bytes(data)
+        st = f.stat()
+        with atomic_replace(side / (name + ".json")) as tj:
+            tj.write_text(json.dumps({"mtime_ns": st.st_mtime_ns, "sha256": sha, "size": st.st_size}))
     return name, len(data), t.size
 
 def stage(reqs, out=None, write=True):

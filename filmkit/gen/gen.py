@@ -7,6 +7,7 @@ Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or l
 """
 import os, re, time, json, math, base64, pathlib, threading
 import requests
+from ..safeio import atomic_replace
 
 class Provider:
     name = "base"
@@ -171,7 +172,8 @@ class Gen:
         raise RuntimeError(f"{dest.name}: already in flight")
     @staticmethod
     def _mark(mark, text):
-        tmp = mark.with_name(f"{mark.name}.tmp.{os.getpid()}"); tmp.write_text(text); os.replace(tmp, mark)
+        with atomic_replace(mark) as tmp:
+            tmp.write_text(text)
     @staticmethod
     def _lock_poll(mark):
         """O_EXCL `<marker>.poll` holding our pid: two live runs never poll one task. A dead owner's lock is taken over."""
@@ -311,7 +313,9 @@ class Gen:
                 r = requests.get(url, timeout=180); r.raise_for_status()
                 if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
                 data = r.content
-            tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(data); os.replace(tmp, dest); done = True; return dest
+            with atomic_replace(dest) as tmp:
+                tmp.write_bytes(data)
+            done = True; return dest
         finally:
             with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]; self._res[2] -= res[2]
             pl.unlink(missing_ok=True)

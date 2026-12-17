@@ -8,6 +8,7 @@ Mac Chrome, paths must be on the Mac or staged there first).
 Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJECT/STOP/FAIL lines from the worker).
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
+from ..safeio import atomic_replace
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
 BROWSER = os.environ.get("FLOW_BROWSER", "")            # optional browser id from list_connected_browsers (signed in to Google Flow)
@@ -125,9 +126,8 @@ def parse_log(log):
 def collect_mp4(src, out_dir, name):
     """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
     dest = pathlib.Path(out_dir) / f"{name}.mp4"
-    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dest)
+    with atomic_replace(dest) as tmp:
+        shutil.copy2(src, tmp)
     return str(dest), dest.stat().st_size
 
 def main(argv=None):

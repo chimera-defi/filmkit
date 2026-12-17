@@ -5,6 +5,7 @@ program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module
 import hashlib, json, os, pathlib, re, shlex, shutil, subprocess, tempfile
 from .gen import CapRefused
 from .. import stale
+from ..safeio import atomic_replace
 
 HARD_W = 100   # a failed hard question outweighs any number of soft ones
 
@@ -129,17 +130,14 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     run(1, k)
     if rows and best()["hard_fail"] and not capped: run(k + 1, 2 * k)
     if not rows: raise RuntimeError(f"{tag}: no candidate could be generated")
-    w = best(); fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=out); os.close(fd)
-    tmp = pathlib.Path(tmpname)
-    try:
-        shutil.copyfile(out / f"{w['candidate']}.png", tmp); os.replace(tmp, dest)
-    finally:
-        try: tmp.unlink()
-        except FileNotFoundError: pass
+    w = best()
+    with atomic_replace(dest) as tmp:
+        shutil.copyfile(out / f"{w['candidate']}.png", tmp)
     bad = [q[0] for a, q in zip(w["answers"], questions) if a != q[1]]
     reason = (f"{w['candidate']} kept; failed: {'; '.join(bad)}" if bad else f"{w['candidate']} passed every question") + ("; spend cap stopped the candidates" if capped else "")
-    pj.write_text(json.dumps({"key": key, "questions": [q[0] for q in questions], "candidates": [r["candidate"] for r in rows],
-                              "answers": rows, "skipped": skipped, "winner": w["candidate"], "reason": reason, "unresolved": w["hard_fail"]}, indent=1))
+    with atomic_replace(pj) as tmp:
+        tmp.write_text(json.dumps({"key": key, "questions": [q[0] for q in questions], "candidates": [r["candidate"] for r in rows],
+                                   "answers": rows, "skipped": skipped, "winner": w["candidate"], "reason": reason, "unresolved": w["hard_fail"]}, indent=1))
     return dest
 
 def unresolved(art):

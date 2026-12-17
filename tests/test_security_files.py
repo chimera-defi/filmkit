@@ -222,3 +222,104 @@ class MediaWriteSafety(unittest.TestCase):
         from filmkit.gen.collect import out_name
         for bad in ("a\nb.png", "a\tb.png", "a\x00b.png"):
             with self.assertRaises(ValueError): out_name(bad)
+
+
+class PredictableTempSafety(unittest.TestCase):
+    def test_gen_download_and_marker_ignore_predictable_temp_symlinks(self):
+        class P:
+            sync = True
+            def submit_image(self, *a): return "t"
+            def poll(self, t): return "done", "http://x/y", 0.01
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (d / f"k.png.part.{os.getpid()}").symlink_to(victim)
+            with mock.patch.object(genmod.requests, "get") as g:
+                g.return_value.content = b"PNG"
+                genmod.Gen(provider=P(), out=d).image("k", "p")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual((d / "k.png").read_bytes(), b"PNG")
+            m = d / "z.inflight"; (d / f"z.inflight.tmp.{os.getpid()}").symlink_to(victim)
+            genmod.Gen._mark(m, "t")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual(m.read_text(), "t")
+
+    def test_flow_collect_ignores_predictable_temp_symlink(self):
+        from filmkit.gen import flow
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src.mp4"; src.write_bytes(b"MP4")
+            out = d / "out"; out.mkdir(); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (out / f".c.mp4.tmp.{os.getpid()}").symlink_to(victim)
+            flow.collect_mp4(src, out, "c")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual((out / "c.mp4").read_bytes(), b"MP4")
+
+    def test_chatgpt_export_ignores_predictable_temp_symlinks(self):
+        from PIL import Image
+        from filmkit.gen import chatgpt
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "a.png"; Image.new("RGB", (16, 16), (1, 2, 3)).save(src)
+            out = d / "out"; out.mkdir(); victim = d / "victim.txt"; victim.write_text("KEEP")
+            name, _, _ = chatgpt.export(src, out, "tag", write=False)
+            (out / f".{name}.tmp").symlink_to(victim)
+            side = out / ".sha-cache"; side.mkdir(); (side / f".{name}.json.tmp").symlink_to(victim)
+            chatgpt.export(src, out, "tag", write=True)
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertTrue((out / name).is_file() and not (out / name).is_symlink())
+            self.assertTrue((side / (name + ".json")).is_file())
+
+    def test_loud_normalise_ignores_predictable_temp_symlink(self):
+        from filmkit.cut import loud
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "in.wav"; src.write_bytes(b"IN")
+            dst = d / "out.wav"; victim = d / "victim.txt"; victim.write_text("KEEP")
+            (d / "out.wav.tmp.wav").symlink_to(victim)
+            def fake_run(cmd, **kw):
+                pathlib.Path(cmd[-1]).write_bytes(b"WAV")
+                return type("R", (), {"returncode": 0, "stderr": ""})()
+            with mock.patch.object(loud, "measure", return_value=(-16.0, -1.5)), \
+                 mock.patch.object(loud.subprocess, "run", side_effect=fake_run):
+                loud.normalise(src, dst)
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual(dst.read_bytes(), b"WAV")
+
+    def test_cut_render_replaces_symlink_part_and_final_outputs(self):
+        from PIL import Image
+        from filmkit.cut import render
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir(); work = base / "work"; work.mkdir()
+            Image.new("RGB", (16, 16), (200, 30, 30)).save(film / "a.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png",
+                           "move": [1, 1, .5, .5, .5, .5], "in": {"type": "cut"}}]}))
+            v1 = base / "victim1"; v1.write_bytes(b"KEEP1"); v2 = base / "victim2"; v2.write_bytes(b"KEEP2")
+            (work / "part_000000.mp4").symlink_to(v1)
+            final = base / "final.mp4"; final.symlink_to(v2)
+            render.render(film / "timeline.json", final, workdir=work)
+            self.assertEqual(v1.read_bytes(), b"KEEP1")
+            self.assertEqual(v2.read_bytes(), b"KEEP2")
+            self.assertFalse((work / "part_000000.mp4").is_symlink())
+            self.assertFalse(final.is_symlink())
+            self.assertTrue(final.is_file())
+
+    def test_render_audio_temps_ignore_predictable_symlinks(self):
+        from filmkit import render
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "in.wav"; src.write_bytes(b"IN")
+            dst = d / "out.wav"; victim = d / "victim.txt"; victim.write_text("KEEP")
+            def fake_run(cmd, **kw):
+                if "print_format=json" in " ".join(cmd):
+                    return type("R", (), {"returncode": 0, "stdout": "", "stderr":
+                        '{"input_i":"-16","input_tp":"-1.5","input_lra":"7","input_thresh":"-26","target_offset":"0"}'})()
+                pathlib.Path(cmd[-1]).write_bytes(b"WAV")
+                return type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+            (d / "out.wav.tmp.wav").symlink_to(victim)
+            with mock.patch.object(render.loud, "measure", return_value=(-16.0, -1.5)), \
+                 mock.patch.object(render.subprocess, "run", side_effect=fake_run):
+                render._normalise_two_pass(src, dst)
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual(dst.read_bytes(), b"WAV")
+            (d / "out.wav.pad.wav").symlink_to(victim)
+            with mock.patch.object(render.subprocess, "run", side_effect=fake_run):
+                render._pad_track(dst, 2.0)
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertEqual(dst.read_bytes(), b"WAV")

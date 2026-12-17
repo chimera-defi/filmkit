@@ -10,6 +10,7 @@ from .cut.key import feather, key, on_key
 from .gen import pick, route
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
+from .safeio import atomic_replace
 
 P = pathlib.Path
 STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
@@ -752,10 +753,11 @@ def s_keys(f, p, o):
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        tmp = png.with_name(f"{tag}.tmp.png"); key(raw, tmp)   # the png appears only finished: a half-made one would be adopted as fresh
-        if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
-            sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
-        tmp.replace(png); stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
+        with atomic_replace(png) as tmp:   # the png appears only finished: a half-made one would be adopted as fresh
+            key(raw, tmp)
+            if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
+                sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
+        stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)

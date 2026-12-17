@@ -9,6 +9,7 @@ import argparse, dataclasses, json, math, os, pathlib, re, shutil, subprocess, s
 
 from . import check, env, styles, timeline
 from .cut import loud
+from .safeio import atomic_replace
 
 RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
 
@@ -312,18 +313,21 @@ def render_picture(spec):
     """Capture the picture with the canvas pool or a film render.sh, then verify frames/size/fps."""
     spec.raw.parent.mkdir(parents=True, exist_ok=True)
     if spec.engine == "canvas":
-        cmd = ["bash", str(env.kit() / "filmkit" / "canvas" / "render.sh"),
-               str(spec.film), str(spec.raw), str(spec.jobs), _scale_str(spec.scale),
-               "--x264", spec.x264]
+        rs = env.kit() / "filmkit" / "canvas" / "render.sh"
     else:
         rs = spec.film / "render.sh"
         if not rs.is_file():
             raise RenderError(f"script engine needs {rs}")
-        cmd = ["bash", str(rs), str(spec.raw), str(spec.jobs), _scale_str(spec.scale)]
-    r = subprocess.run([str(c) for c in cmd], cwd=spec.film, env=env.env(), capture_output=True, text=True)
-    if r.returncode:
-        detail = ((r.stderr or "") + "\n" + (r.stdout or "")).strip()[-600:]
-        raise RenderError(f"{spec.engine} render failed ({r.returncode}): {detail}")
+    with atomic_replace(spec.raw) as tmp:
+        if spec.engine == "canvas":
+            cmd = ["bash", str(rs), str(spec.film), str(tmp), str(spec.jobs), _scale_str(spec.scale),
+                   "--x264", spec.x264]
+        else:
+            cmd = ["bash", str(rs), str(tmp), str(spec.jobs), _scale_str(spec.scale)]
+        r = subprocess.run([str(c) for c in cmd], cwd=spec.film, env=env.env(), capture_output=True, text=True)
+        if r.returncode:
+            detail = ((r.stderr or "") + "\n" + (r.stdout or "")).strip()[-600:]
+            raise RenderError(f"{spec.engine} render failed ({r.returncode}): {detail}")
     rows = verify_output(spec, spec.raw, require_audio=False)
     bad = [(n, d) for n, ok, d in rows if ok is False]
     if bad:
@@ -362,32 +366,24 @@ def _normalise_two_pass(src, dst=None, I=-16, TP=-1.5, LRA=11):
           f"measured_LRA={data.get('input_lra')}:measured_thresh={data.get('input_thresh')}:"
           f"offset={data.get('target_offset')}:linear=true,aresample=48000")
     dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(dst.name + ".tmp.wav")
-    try:
+    with atomic_replace(dst) as tmp:
         p2 = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", af,
                              "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(tmp)],
                             capture_output=True, text=True)
         if p2.returncode:
             raise RenderError(f"loudnorm pass 2 failed: {p2.stderr.strip()[-300:]}")
-        os.replace(tmp, dst)
-    finally:
-        if tmp.exists():
-            tmp.unlink(missing_ok=True)
     return dst
 
 
 def _pad_track(path, seconds):
     """Pad or trim a track to seconds: a shorter audio stream must not cut the last picture frame at mux time."""
-    path = pathlib.Path(path); tmp = path.with_name(path.name + ".pad.wav")
-    try:
+    path = pathlib.Path(path)
+    with atomic_replace(path) as tmp:
         r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path),
                             "-af", "apad", "-t", f"{seconds:.6f}", str(tmp)],
                            capture_output=True, text=True)
         if r.returncode:
             raise RenderError(f"audio pad failed: {r.stderr.strip()[-300:]}")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def synthesize_audio(spec):
@@ -395,15 +391,17 @@ def synthesize_audio(spec):
     spec.track.parent.mkdir(parents=True, exist_ok=True)
     source = None
     if spec.events.is_file():
-        cmd = [sys.executable, "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", str(spec.track)]
-        r = subprocess.run(cmd, cwd=spec.film, env=env.env(), capture_output=True, text=True)
-        if r.returncode:
-            raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+        with atomic_replace(spec.track) as tmp:
+            cmd = [sys.executable, "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", str(tmp)]
+            r = subprocess.run(cmd, cwd=spec.film, env=env.env(), capture_output=True, text=True)
+            if r.returncode:
+                raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
         source = spec.track
     elif spec.preset == "draft":
         canonical = spec.film / "out" / "track.wav"
         if canonical.is_file():
-            shutil.copy2(canonical, spec.track)
+            with atomic_replace(spec.track) as tmp:
+                shutil.copy2(canonical, tmp)
             source = spec.track
     elif spec.track.is_file():
         source = spec.track
@@ -437,33 +435,38 @@ def finish_film(spec, raw_mp4):
     spec.out.parent.mkdir(parents=True, exist_ok=True)
     if spec.preset == "draft":
         track = spec.track if spec.track.is_file() else None
-        if track:
-            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", track,
-                         "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-                         "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                         "-shortest", "-movflags", "+faststart", spec.out], "draft remux")
-        else:
-            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-c", "copy",
-                         "-movflags", "+faststart", spec.out], "draft remux")
+        with atomic_replace(spec.out) as tmp:
+            if track:
+                _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", track,
+                             "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                             "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                             "-shortest", "-movflags", "+faststart", tmp], "draft remux")
+            else:
+                _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-c", "copy",
+                             "-movflags", "+faststart", tmp], "draft remux")
         return spec.out
 
     track = str(spec.track) if spec.track.is_file() else ""
     grade = spec.grade or (styles.look() or {}).get("grade", "")
-    _run_ffmpeg(["bash", env.kit() / "filmkit" / "cut" / "finish.sh",
-                 raw, track, spec.out, grade], "finish")
+    with atomic_replace(spec.out) as tmp:
+        _run_ffmpeg(["bash", env.kit() / "filmkit" / "cut" / "finish.sh",
+                     raw, track, tmp, grade], "finish")
     if spec.final_720p is not None:
-        _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", spec.out,
-                     "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", "22", "-c:a", "copy",
-                     spec.final_720p], "720p copy")
+        with atomic_replace(spec.final_720p) as tmp:
+            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", spec.out,
+                         "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", "22", "-c:a", "copy",
+                         tmp], "720p copy")
     if spec.poster is not None:
-        _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{spec.duration * 0.4:.3f}",
-                     "-i", spec.out, "-frames:v", "1", "-q:v", "2", spec.poster], "poster frame")
+        with atomic_replace(spec.poster) as tmp:
+            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{spec.duration * 0.4:.3f}",
+                         "-i", spec.out, "-frames:v", "1", "-q:v", "2", tmp], "poster frame")
     return spec.out
 
 
 def _write_checks(spec, rows):
     spec.checks.parent.mkdir(parents=True, exist_ok=True)
-    spec.checks.write_text(json.dumps([[n, ok, d] for n, ok, d in rows], indent=1) + "\n")
+    with atomic_replace(spec.checks) as tmp:
+        tmp.write_text(json.dumps([[n, ok, d] for n, ok, d in rows], indent=1) + "\n")
 
 
 def check_film(spec, final_mp4):
@@ -651,7 +654,8 @@ def write_report(spec, checks, timings):
     if not failed:
         L.append("- none flagged; still read the output and review strip yourself")
     spec.report.parent.mkdir(parents=True, exist_ok=True)
-    spec.report.write_text("\n".join(L) + "\n")
+    with atomic_replace(spec.report) as tmp:
+        tmp.write_text("\n".join(L) + "\n")
     return spec.report
 
 
