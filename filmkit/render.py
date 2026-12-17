@@ -719,7 +719,7 @@ def _sandbox_pathspecs(film, cwd, rel):
             includes.append(p)
     if rel not in ("", "."):
         includes.append(rel)
-    elif not includes:
+    else:
         includes.append(".")
 
     excludes = []
@@ -731,8 +731,9 @@ def _sandbox_pathspecs(film, cwd, rel):
             excludes.append(s)
 
     for ext in _SANDBOX_EXCLUDE_EXT:
-        add_exclude(f":(exclude)**/*.{ext}")
+        add_exclude(f":(exclude)*.{ext}")
     add_exclude(":(exclude)**/out/**")
+    add_exclude(":(exclude)out/**")
     if rel not in ("", "."):
         add_exclude(f":(exclude){rel}/out/**")
 
@@ -790,6 +791,7 @@ def _sandbox_collect(spec, cwd):
 
 def _sandbox_run_cmd(spec, film_arg, res):
     q = shlex.quote(film_arg)
+    res_opt = f" --res {shlex.quote(str(res))}" if res else ""
     return (
         "set -o pipefail; "
         "mkdir -p /tmp/pw && (cd /tmp/pw && npm i playwright >/dev/null 2>&1); "
@@ -799,7 +801,8 @@ def _sandbox_run_cmd(spec, film_arg, res):
         "export CHROME=\"$(node -e \"console.log(require('/tmp/pw/node_modules/playwright').chromium.executablePath())\")\"; }; "
         "(uv venv -q && uv pip install -q --python .venv/bin/python pillow numpy scipy requests) >/dev/null 2>&1 || true; "
         "export PATH=\"$PWD/.venv/bin:$PWD/bin:$PATH\"; "
-        f"filmkit render {q} --preset {spec.preset} --res {res} --where host"
+        f"filmkit render {q} --preset {spec.preset}{res_opt} --where host "
+        f"--jobs {spec.jobs} --engine {spec.engine}"
     )
 
 
@@ -827,7 +830,7 @@ def write_queue(spec, res, swarm=None, stamp=None):
         f"paths: {paths}\n"
         f"run: {run}\n"
         f"collect: {collect}\n"
-        f"Render {spec.film.name} ({spec.preset}, {res}) with the sandbox command above. "
+        f"Render {spec.film.name} ({spec.preset}, {res or 'default res'}) with the sandbox command above. "
         "Do not edit the film or add a render script; the queue is driven by `filmkit render --where sandbox`.\n"
     )
     path.write_text(text)
@@ -876,17 +879,16 @@ def poll_status(swarm, job_id, interval=None, timeout=None):
 
 def _collect_dest(rel, film):
     parts = [p for p in rel.split("/") if p not in ("", ".")]
-    if any(p == ".." for p in parts):
+    if not parts or any(p == ".." for p in parts):
         return None
-    if "out" in parts:
-        i = len(parts) - 1 - parts[::-1].index("out")
-        sub = parts[i + 1:] or [parts[-1]]
-    elif film.name in parts:
+    if film.name in parts:
         i = len(parts) - 1 - parts[::-1].index(film.name)
-        sub = parts[i + 1:] or [parts[-1]]
-    else:
-        sub = parts
-    return pathlib.Path(*sub) if sub else None
+        parts = parts[i + 1:]
+    if not parts:
+        return None
+    if parts[0] == "out":
+        parts = parts[1:]
+    return pathlib.Path(*parts) if parts else None
 
 
 def collect_results(swarm, job_id, film):
@@ -955,12 +957,16 @@ def main(argv=None):
     ap.add_argument("--engine", choices=["auto", "canvas", "script"], default="auto")
     o = ap.parse_args(argv)
     if o.where == "sandbox":
-        res = o.res or ("960x540" if o.preset == "draft" else "1080p")
+        res = o.res
         try:
             spec = resolve_spec(o.film, preset=o.preset, where="sandbox", res=res,
                                 jobs=o.jobs, engine=o.engine)
         except RenderError as e:
             print(f"filmkit render: {e}", file=sys.stderr)
+            return 2
+        if spec.timeline_errors:
+            for e in spec.timeline_errors:
+                print(f"filmkit render: timeline: {e}", file=sys.stderr)
             return 2
         try:
             return run_sandbox(spec, res)

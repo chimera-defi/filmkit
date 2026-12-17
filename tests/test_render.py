@@ -175,7 +175,7 @@ class SpecResolution(unittest.TestCase):
         self.assertEqual(headers["cwd"], str(film.parent))
         self.assertEqual(headers["lane"], "devin")
         self.assertEqual(headers["where"], "sandbox")
-        self.assertIn(":(exclude)**/*.mp4", headers["paths"])
+        self.assertIn(":(exclude)*.mp4", headers["paths"])
         run = headers["run"]
         self.assertTrue(run.startswith("set -o pipefail"))
         self.assertIn("/tmp/pw", run)

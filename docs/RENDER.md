@@ -43,7 +43,8 @@ audio, and writes per-film history to `out/renders.log` (or `out/draft/renders.l
   gzipped tarball stays under 3 MB), `run:` (installs Playwright into `/tmp/pw`, exports
   `PW` and `CHROME` from `command -v google-chrome`, falls back to
   `npx playwright install --with-deps chromium`, then runs
-  `filmkit render <film> --preset <p> --res <r> --where host` inside the sandbox) and
+  `filmkit render <film> --preset <p> [--res <r>] --where host` plus `--jobs`/`--engine` inside the
+  sandbox) and
   `collect:` (the rendered mp4, poster/720p/checks when present, and the report).
   It then polls `STATUS.tsv` for the job id until `ok` or `fail` and copies
   `out/<id>.files/` into `<film>/out/`. A sandbox failure never falls back to the host:
