@@ -143,7 +143,12 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
     return {"frames": files, "fx": 0.5, "fy": 1.0, "stride": 2 * spread, "w": box[2] - box[0]}
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
-    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
-                           float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
-                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))
+    a = sys.argv[1:]
+    if len(a) < 3 or a[0].startswith("-"):
+        sys.exit("usage: python -m filmkit.cut.cells sheet.png outdir name [--cols 4 --rows 2 ...]")
+    try:
+        kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
+        print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
+                               float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
+                               align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))
+    except (OSError, ValueError, TypeError, KeyError, IndexError) as e: sys.exit(f"cells: {e}")

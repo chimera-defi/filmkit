@@ -83,20 +83,30 @@ def main(a=None):
         try: print(key(o.src, o.out, key=o.key))
         except (OSError, ValueError) as e: _die(f"key failed: {str(e).splitlines()[0]}")
     elif o.cmd == "finish":
-        from .paint.finish import finish; _save(finish(_open(o.src), o.seed, o.strength), o.out); print(o.out)
+        from .paint.finish import finish
+        try: im = finish(_open(o.src), o.seed, o.strength)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"finish failed: {e}")
+        _save(im, o.out); print(o.out)
     elif o.cmd == "paint-scene":
         from .paint.scene import paint_scene, SCENES
         if o.name not in SCENES: _die(f"unknown scene {o.name!r}; have {sorted(SCENES)}")
-        r = paint_scene(o.name, seed=o.seed); _save(r.image, o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
+        try: r = paint_scene(o.name, seed=o.seed)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"paint-scene failed: {e}")
+        _save(r.image, o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
         if o.layers:
-            d = pathlib.Path(o.layers); d.mkdir(parents=True, exist_ok=True)
-            for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
+            d = pathlib.Path(o.layers)
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+                for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
+            except (OSError, ValueError) as e: _die(f"cannot write layers to {d}: {e}")
     elif o.cmd == "repaint":
         from .paint.strokes import repaint
         im = _open(o.src).convert("RGB"); lab = None
         if o.labels:
             L = np.asarray(_open(o.labels).convert("RGB").resize(im.size, Image.NEAREST)).astype(np.int64); lab = np.unique((L[..., 0] << 16) | (L[..., 1] << 8) | L[..., 2], return_inverse=True)[1].reshape(L.shape[:2])
-        _save(Image.fromarray(np.round(repaint(im, lab, seed=o.seed) * 255).astype(np.uint8)), o.out); print(o.out)
+        try: arr = repaint(im, lab, seed=o.seed)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"repaint failed: {e}")
+        _save(Image.fromarray(np.round(arr * 255).astype(np.uint8)), o.out); print(o.out)
     else:
         print(crop_review(o.src, o.out, o.n, size))
     return 0

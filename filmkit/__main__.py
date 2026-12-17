@@ -31,6 +31,10 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
     if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
         sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
+    script_text = None
+    if style and script:
+        try: script_text = pathlib.Path(script).read_text()
+        except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read script {script}: {e}")
     brief_text = None
     if brief:
         bp = pathlib.Path(brief)
@@ -52,7 +56,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     (d / "out").mkdir(exist_ok=True)
     if style:
         from .styles import vox_map
-        vox_map.scaffold(d, script, size, fps)
+        vox_map.scaffold(d, script, size, fps, script_text=script_text)
         print(f"{d}/ ready (vox-map): see {d}/README.txt; first `PYTHONPATH={KIT} python3 -m filmkit.styles.vox_map.build {d}`")
         return d
     if brief:
@@ -135,6 +139,7 @@ def main(a=None):
     if o.cmd == "repoint":
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
+        if o.script and not o.style: sys.exit("--script needs --style vox-map")
         sz = o.size or ("1920x1080" if o.style else "1280x720")
         try:
             dims = tuple(int(x) for x in sz.lower().split("x"))

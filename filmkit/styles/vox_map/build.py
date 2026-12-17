@@ -237,19 +237,19 @@ def main(a=None):
     if not a or a[0].startswith("-"): sys.exit(__doc__)
     film = pathlib.Path(a[0]); voice = a[a.index("--voice") + 1] if "--voice" in a else None
     if voice and not pathlib.Path(voice).is_absolute(): voice = film / voice if (film / voice).exists() else voice
-    story = json.loads((film / "story.json").read_text())
     try:
+        story = json.loads((film / "story.json").read_text())
         words, src = timing(story["script"], voice, story)
         if "match" in story and src != "model": raise ValueError(f"match: needs model timing, not {src} (a voice is not retimed)")
         if "match" in story: words = match_timing(words, json.loads((film / story["match"]).read_text())["words"])
         r = resolve(story, words, src)
-    except ValueError as e: sys.exit(f"build: {e}")
-    j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
-    j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
-    (film / "audio").mkdir(exist_ok=True); (film / "out").mkdir(exist_ok=True)
-    evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)
-    audio.write(master(audio.mix(tl, evs, film)), film / "out/track.wav")
-    print(f"timing: {src}; {r['frames']} frames ({tl['duration']:.1f}s); {len(evs)} sound events; {sheet(film, tl['duration'])}")
+        j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
+        j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
+        (film / "audio").mkdir(exist_ok=True); (film / "out").mkdir(exist_ok=True)
+        evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)
+        audio.write(master(audio.mix(tl, evs, film)), film / "out/track.wav")
+        print(f"timing: {src}; {r['frames']} frames ({tl['duration']:.1f}s); {len(evs)} sound events; {sheet(film, tl['duration'])}")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"build: {e}")
 
 if __name__ == "__main__":
     main()

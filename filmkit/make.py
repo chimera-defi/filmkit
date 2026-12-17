@@ -418,6 +418,7 @@ def load_plan(film):
     except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
     except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
+    except (ValueError, RecursionError) as e: sys.exit(f"{path} invalid JSON: {e}")
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
@@ -493,6 +494,14 @@ def check_plan(p):
         if not isinstance(x, (int, float)) or isinstance(x, bool): return False
         try: return math.isfinite(x)
         except OverflowError: return False
+    if not isinstance(p.get("title"), str): e.append("plan title must be a string")
+    if not isinstance(p.get("style"), str): e.append("plan style must be a string")
+    sz = p.get("size"); sm = re.fullmatch(r"(\d+)[xX](\d+)", sz) if isinstance(sz, str) else None
+    try: ok_sz = bool(sm) and int(sm[1]) > 0 and int(sm[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: e.append("plan size must look like WIDTHxHEIGHT with positive integers")
+    fps0 = p.get("fps")
+    if not (isinstance(fps0, int) and not isinstance(fps0, bool) and fps0 > 0 and num(fps0)): e.append("plan fps must be a positive integer")
     if not (num(p.get("seconds")) and p["seconds"] > 0): e.append("plan seconds must be a positive number")
     caps = p.get("caps")
     if not isinstance(caps, dict):
@@ -937,6 +946,7 @@ def main(argv=None):
     ap.add_argument("--pick", type=int, metavar="K", help="candidates per keyframe, 1-3; needs env FILMKIT_JUDGE")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     o.shots = {x for a in o.shot or [] for x in a.split(",") if x} or None
+    if STAGES.index(o.a) > STAGES.index(o.until): sys.exit(f"make: --from {o.a} is after --until {o.until}")
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
         stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
@@ -962,5 +972,7 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+    if o.dry and {"keys", "clips"} & set(stages):
+        try: print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+        except Exception as e: print(f"[dry] FAIL: {type(e).__name__}: {e}"); return 1
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))
