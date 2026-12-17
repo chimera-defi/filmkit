@@ -42,12 +42,16 @@ def story(script, size=(1920, 1080), fps=30):
                 {"type": "sheet", "line": "Only one ship made it back", "word": "eighteen", "at": b(5)},
                 {"type": "highlight", "target": "sheet", "at": b(5, 15)}] if live(e)]}
 
-def scaffold(d, script=None, size=(1920, 1080), fps=30):
+def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
     """Add the vox-map files to an already-copied template film dir d."""
     from .paper import paper
     d = pathlib.Path(d); sents = SCRIPT
-    if script:
-        t = pathlib.Path(script).read_text().strip()
+    if script_text is not None:
+        t = script_text.strip()
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
+    elif script:
+        try: t = pathlib.Path(script).read_text().strip()
+        except (OSError, UnicodeError) as e: raise ValueError(f"cannot read script {script}: {e}")
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
     (d / "story.json").write_text(json.dumps(story(sents, size, fps), indent=1) + "\n")
     (d / "script.txt").write_text("\n".join(sents) + "\n")

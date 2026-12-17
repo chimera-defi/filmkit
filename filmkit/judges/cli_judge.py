@@ -30,7 +30,9 @@ def window():
     return min(28.0, max(1.0, t))
 
 def main():
-    d = json.load(sys.stdin); image, qs = str(d["image"]), list(d["questions"])
+    try:
+        d = json.load(sys.stdin); image, qs = str(d["image"]), list(d["questions"])
+    except (ValueError, TypeError, KeyError) as e: sys.exit(f"cli_judge: bad input JSON: {e}")
     name = os.environ.get("FILMKIT_JUDGE_CLI", "claude").strip() or "claude"
     if name not in CLIS: sys.exit(f"cli_judge: FILMKIT_JUDGE_CLI must be one of {', '.join(CLIS)}")
     if not os.path.isfile(image): sys.exit("cli_judge: image not found")

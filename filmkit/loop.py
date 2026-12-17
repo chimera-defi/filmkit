@@ -417,7 +417,10 @@ def run_loop(film, stage=None, ref=None, dry=False, reader=None, gate_judge=None
         for x in warns: print(f"[plan] warn: {x}")
         for x in errs: print(f"[plan] error: {x}")
         if not errs:
-            with _with_judge(): t = estimate.table(film, pc, k=lambda sid: pick.shot_k(pc, sid)); over = t["over"]; print(f"[dry] {estimate.render(t)}")
+            try:
+                with _with_judge(): t = estimate.table(film, pc, k=lambda sid: pick.shot_k(pc, sid)); over = t["over"]; print(f"[dry] {estimate.render(t)}")
+            except Exception as e:
+                print(f"[dry] error: {type(e).__name__}: {e}"); return 1
         for st in stages: print(f"[{st}] would run")
         return 1 if errs or over else 0
     for st in stages:

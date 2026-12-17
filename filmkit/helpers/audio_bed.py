@@ -3,7 +3,7 @@
 CLI: python3 -m filmkit.helpers.audio_bed schedule.json out.wav [--seed 42] [--lufs -16.0] [--no-loudnorm]
 API: from filmkit.helpers.audio_bed import render_bed, loudnorm_wav
 """
-import argparse, json, os, re, subprocess, tempfile, wave
+import argparse, json, os, re, subprocess, sys, tempfile, wave
 import numpy as np
 
 SR = 48000
@@ -140,8 +140,11 @@ def main(argv=None):
     ap.add_argument("schedule"); ap.add_argument("out_wav")
     ap.add_argument("--seed", type=int, default=42); ap.add_argument("--lufs", type=float, default=-16.0)
     ap.add_argument("--no-loudnorm", action="store_true")
-    a = ap.parse_args(argv); sch = json.load(open(a.schedule))
-    render_bed(sch, a.out_wav, seed=a.seed, lufs=a.lufs, normalize=not a.no_loudnorm)
+    a = ap.parse_args(argv)
+    try:
+        sch = json.load(open(a.schedule))
+        render_bed(sch, a.out_wav, seed=a.seed, lufs=a.lufs, normalize=not a.no_loudnorm)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, RuntimeError) as e: sys.exit(f"audio_bed: {e}")
     print(f"wrote {a.out_wav} ({sch['dur']}s, {'raw' if a.no_loudnorm else f'{a.lufs} LUFS'})")
 
 if __name__ == "__main__":

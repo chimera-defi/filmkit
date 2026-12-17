@@ -96,7 +96,7 @@ if __name__ == "__main__":
     p = sys.argv[1]
     try: t = load(p)
     except OSError as e: sys.exit(f"timeline: cannot read {p}: {e.strerror or e}")
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+    except (ValueError, RecursionError) as e:
         sys.exit(f"timeline: invalid JSON in {p}: {e}")
     errs = validate(t, pathlib.Path(p).parent)
     print("\n".join(errs) or "timeline ok"); sys.exit(1 if errs else 0)

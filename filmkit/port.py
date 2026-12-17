@@ -38,11 +38,27 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if "--into" not in a or len(a) < 3:
         sys.exit(__doc__)
-    into = pathlib.Path(a[a.index("--into") + 1]); into.mkdir(parents=True, exist_ok=True); known = kit_names()
-    for f in (pathlib.Path(x) for i, x in enumerate(a) if not x.startswith("--") and a[i - 1] != "--into"):
-        src = f.read_text()
+    if a.count("--into") != 1:
+        sys.exit("port: give --into once")
+    k = a.index("--into")
+    if k + 1 >= len(a):
+        sys.exit("port: --into needs a directory")
+    files = [pathlib.Path(x) for i, x in enumerate(a) if not x.startswith("--") and a[i - 1] != "--into"]
+    try:
+        srcs = [f.read_text() for f in files]
+    except (OSError, UnicodeDecodeError) as e:
+        sys.exit(f"port: {e}")
+    outs = []
+    for f, src in zip(files, srcs):
         if re.search(r"\bFK\b", src):
             sys.exit(f"{f}: already uses the name FK; rename that variable first")
-        out = port(src); (into / f.name).write_text(out)
+        outs.append((f, port(src)))
+    into = pathlib.Path(a[k + 1])
+    try: into.mkdir(parents=True, exist_ok=True)
+    except OSError as e: sys.exit(f"port: cannot create {into}: {e}")
+    known = kit_names()
+    for f, out in outs:
+        try: (into / f.name).write_text(out)
+        except OSError as e: sys.exit(f"port: cannot write {into / f.name}: {e}")
         missing = sorted(set(re.findall(r"FK[.](\w+)", out)) - known)
         print(f"{f.name}: not in kit: {', '.join(missing) or '-'}")

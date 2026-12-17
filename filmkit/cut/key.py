@@ -69,11 +69,16 @@ def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
     im.putalpha(a); im.save(dst); return cuts
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[2::2], a[3::2])}
-    if "tol" in kw: kw["tol"] = float(kw["tol"])
-    if "pad" in kw: kw["pad"] = int(kw["pad"])
-    if "spill" in kw: kw["spill"] = int(kw["spill"])
-    print(key(a[0], a[1], **kw))
+    a = sys.argv[1:]
+    if len(a) < 2 or a[0].startswith("-") or a[1].startswith("-"):
+        sys.exit("usage: python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8] [--spill 40]")
+    try:
+        kw = {k[2:]: v for k, v in zip(a[2::2], a[3::2])}
+        if "tol" in kw: kw["tol"] = float(kw["tol"])
+        if "pad" in kw: kw["pad"] = int(kw["pad"])
+        if "spill" in kw: kw["spill"] = int(kw["spill"])
+        print(key(a[0], a[1], **kw))
+    except (OSError, ValueError, TypeError, IndexError) as e: sys.exit(f"key: {e}")
 
 def fade_alpha(src, dst, y0, y1, keep_x=None):
     """Make the top of an opaque plate transparent (alpha 0 above y0, ramp to 1 at y1, fractions of height) so a farther

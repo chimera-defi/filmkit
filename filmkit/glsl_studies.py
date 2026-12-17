@@ -112,14 +112,17 @@ def add(film, study):
 
 
 def main(a):
-    if a[:1] == ["fetch"] and len(a) == 1:
-        fetch(); return 0
-    if a[:1] == ["list"] and len(a) <= 2:
-        d = tree()
-        for c, f in studies(d, a[1] if len(a) > 1 else None):
-            u = extras(f.read_text()); p = d / "previews" / c / f"{f.stem}.jpg"
-            print(f"{c}/{f.stem}\t{' '.join(u) or '-'}\t{p if p.exists() else ''}")
-        return 0
-    if a[:1] == ["add"] and len(a) == 3:
-        add(a[1], a[2]); return 0
+    try:
+        if a[:1] == ["fetch"] and len(a) == 1:
+            fetch(); return 0
+        if a[:1] == ["list"] and len(a) <= 2:
+            d = tree()
+            for c, f in studies(d, a[1] if len(a) > 1 else None):
+                u = extras(f.read_text()); p = d / "previews" / c / f"{f.stem}.jpg"
+                print(f"{c}/{f.stem}\t{' '.join(u) or '-'}\t{p if p.exists() else ''}")
+            return 0
+        if a[:1] == ["add"] and len(a) == 3:
+            add(a[1], a[2]); return 0
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as e:
+        sys.exit(f"glsl: {e}")
     sys.exit(__doc__)

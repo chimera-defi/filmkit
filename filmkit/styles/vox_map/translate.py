@@ -21,9 +21,11 @@ def translate(story, script, text, cue):
 def main(a=None):
     a = sys.argv[1:] if a is None else list(a)
     if len(a) != 3: sys.exit(__doc__)
-    tr = json.load(open(a[1])); out = translate(json.load(open(a[0])), tr["script"], tr["text"], tr["cue"])
-    if tr.get("lang"): out["lang"] = tr["lang"]
-    open(a[2], "w").write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    try:
+        tr = json.load(open(a[1])); out = translate(json.load(open(a[0])), tr["script"], tr["text"], tr["cue"])
+        if tr.get("lang"): out["lang"] = tr["lang"]
+        open(a[2], "w").write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"translate: {e}")
 
 if __name__ == "__main__":
     main()

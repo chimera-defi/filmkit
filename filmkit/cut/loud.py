@@ -24,5 +24,6 @@ def normalise(src, dst=None, I=-16, TP=-1.5):
 
 if __name__ == "__main__":  # python -m filmkit.cut.loud in.wav [out.wav]
     if len(sys.argv) not in (2, 3): sys.exit("usage: python -m filmkit.cut.loud in.wav [out.wav]")
-    m = normalise(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    try: m = normalise(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
+    except (OSError, RuntimeError, ValueError) as e: sys.exit(f"loud: {e}")
     print("silent" if m is None else f"I {m[0]:.1f} LUFS, TP {m[1]:.1f} dBFS")

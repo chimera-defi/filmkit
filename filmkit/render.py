@@ -52,7 +52,9 @@ class RenderSpec:
 
 
 def _is_num(x):
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+    try: return math.isfinite(x)
+    except OverflowError: return False
 
 
 def _even(n, scale):
@@ -77,7 +79,7 @@ def _read_json(path, what, errors="raise"):
         if errors == "raise":
             raise RenderError(f"missing {what}: {path}")
         return None
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
         if errors == "raise":
             raise RenderError(f"cannot read {what} {path}: {e}")
         return None
@@ -116,9 +118,9 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
     for k in ("w", "h", "fps", "shots"):
         if k not in tl:
             raise RenderError("invalid timeline: " + "; ".join(tl_errors or [f"missing '{k}'"]))
-    if not (isinstance(tl["w"], int) and not isinstance(tl["w"], bool) and tl["w"] > 0):
+    if not (isinstance(tl["w"], int) and not isinstance(tl["w"], bool) and tl["w"] > 0 and _is_num(tl["w"])):
         raise RenderError("invalid timeline: 'w' must be a positive integer")
-    if not (isinstance(tl["h"], int) and not isinstance(tl["h"], bool) and tl["h"] > 0):
+    if not (isinstance(tl["h"], int) and not isinstance(tl["h"], bool) and tl["h"] > 0 and _is_num(tl["h"])):
         raise RenderError("invalid timeline: 'h' must be a positive integer")
     if not (_is_num(tl["fps"]) and tl["fps"] > 0):
         raise RenderError("invalid timeline: 'fps' must be a positive number")

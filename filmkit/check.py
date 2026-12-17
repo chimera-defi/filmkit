@@ -124,7 +124,7 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
                 w = int(tl["w"])
             if h is None and tl.get("h") is not None:
                 h = int(tl["h"])
-        except (OSError, json.JSONDecodeError, ValueError, TypeError) as e:
+        except (OSError, json.JSONDecodeError, ValueError, TypeError, OverflowError, RecursionError) as e:
             rec("timeline", False, f"cannot read timeline: {e}")
             return results
     exp_fps = 30.0 if fps is None else float(fps)
