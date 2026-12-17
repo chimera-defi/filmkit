@@ -8,6 +8,7 @@ Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or l
 import os, re, time, json, math, base64, pathlib, threading
 import requests
 from ..safeio import atomic_replace
+from .collect import out_name
 
 class Provider:
     name = "base"
@@ -256,6 +257,7 @@ class Gen:
         return reserved, video_reserved, len(tids)
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
+        tag = out_name(tag)
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
         mark, tid, recorded = self._claim(dest, timeout)

@@ -323,3 +323,63 @@ class PredictableTempSafety(unittest.TestCase):
                 render._pad_track(dst, 2.0)
             self.assertEqual(victim.read_text(), "KEEP")
             self.assertEqual(dst.read_bytes(), b"WAV")
+
+
+class PathAndNameValidation(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        self.d = pathlib.Path(self.t.name)
+
+    def test_gen_tag_refuses_path_traversal_before_submitting(self):
+        class P:
+            def submit_image(self, *args): raise AssertionError("must not submit")
+        out = self.d / "out"
+        for bad in ("../escaped", "x/y", "\\x", "a\nb"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    genmod.Gen(provider=P(), out=out).image(bad, "prompt", model="m")
+        self.assertFalse((self.d / "escaped.png").exists())
+        self.assertFalse((out / "escaped.png.inflight").exists())
+
+    def test_cells_build_rejects_traversing_name_and_replaces_output_symlink(self):
+        from PIL import Image, ImageDraw
+        from filmkit.cut import cells
+        sheet = self.d / "sheet.png"; im = Image.new("RGB", (800, 400), (255, 0, 255)); g = ImageDraw.Draw(im)
+        for r in range(2):
+            for c in range(4):
+                x, y = c * 200, r * 200; g.ellipse((x + 60, y + 30, x + 140, y + 170), fill=(40, 40, 90))
+        im.save(sheet)
+        out = self.d / "out"; out.mkdir()
+        with self.assertRaises(ValueError): cells.build(sheet, out, "../escaped", 4, 2)
+        self.assertFalse((self.d / "escaped_0.png").exists())
+        victim = self.d / "victim.txt"; victim.write_text("KEEP")
+        (out / "w_0.png").symlink_to(victim)
+        cells.build(sheet, out, "w", 4, 2)
+        self.assertEqual(victim.read_text(), "KEEP")
+        self.assertTrue((out / "w_0.png").is_file() and not (out / "w_0.png").is_symlink())
+
+    def test_import_manifest_symlink_outside_is_refused_without_writing(self):
+        from filmkit import importart
+        src = self.d / "src"; (src / "img").mkdir(parents=True)
+        (src / "img/a.png").write_bytes(b"PNG")
+        (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 1, "h": 1, "ax": 0, "ay": 0}}}))
+        outside = self.d / "outside.json"; outside.write_text('{"keep": true}')
+        film = self.d / "film"; film.mkdir(); (film / "manifest.json").symlink_to(outside)
+        rc = importart.import_art(src / "manifest.json", film, ["a"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(outside.read_text(), '{"keep": true}')
+        self.assertFalse((film / "art/a.png").exists())
+
+    def test_media_collect_skips_names_that_would_inject_log_rows_and_symlinks(self):
+        from filmkit.gen import media as M
+        inbox = self.d / "in"; inbox.mkdir(); out = self.d / "out"
+        bad = inbox / "evil\nFAKE DELIVERED.mp4"; bad.write_bytes(b"x")
+        good = inbox / "ok.mp4"; good.write_bytes(b"ok")
+        secret = self.d / "secret.mp4"; secret.write_bytes(b"secret")
+        (inbox / "link.mp4").symlink_to(secret)
+        lines = M.collect(out, inbox, since=0, n=5)
+        self.assertEqual([p.name for p in out.iterdir() if p.name != "media.log"], ["ok.mp4"])
+        self.assertEqual(len(lines), 1)
+        log = (out / "media.log").read_text(); self.assertEqual(log.count("\n"), 1)
+        self.assertNotIn("FAKE", log)
+        self.assertNotIn("secret", log)

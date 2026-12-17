@@ -304,10 +304,18 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     try: out.mkdir(parents=True, exist_ok=True)
     except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     t0 = time.time()
+    def ready():
+        out_rows = []
+        for p in inbox.iterdir():
+            if not p.is_file() or p.is_symlink() or p.name.startswith(".") or p.suffix.lower() not in MEDIA: continue
+            try: out_name(p.name)
+            except ValueError: continue
+            try: st = p.stat()
+            except OSError: continue
+            if st.st_size > 0 and st.st_mtime >= since: out_rows.append((st.st_mtime, p))
+        return [p for _, p in sorted(out_rows, key=lambda row: row[0])]
     while True:
-        new = sorted((p for p in inbox.iterdir()
-                      if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in MEDIA and p.stat().st_size > 0 and p.stat().st_mtime >= since),
-                     key=lambda p: p.stat().st_mtime)
+        new = ready()
         if len(new) >= n or time.time() - t0 >= wait: break
         time.sleep(5)
     lines = []
