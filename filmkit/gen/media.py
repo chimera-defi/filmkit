@@ -151,7 +151,7 @@ def _budget(out, kind, model, p):
     except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.log unreadable: {e}")
     def task_of(l):
         m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
-    sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
+    sub = [l for l in ml if l.startswith("SUBMITTED ")]
     def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
     done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
     logged = set()                                         # task ids reconciled in the note column of cost.log

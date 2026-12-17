@@ -30,7 +30,7 @@ def ascend(x, steps, lr, fox_w):
     return x.detach()
 def dream(img, strength):  # strength 1..5: more steps, more fox weight, more octaves of detail
     steps, fox_w, octs = 8 + 3 * strength, 0.4 * strength, 3
-    base = img; detail = None
+    base = img
     shapes = [(int(H / 1.4 ** i), int(W / 1.4 ** i)) for i in range(octs)][::-1]
     x = F.interpolate(base, size=shapes[0], mode='bilinear', align_corners=False)
     for i, s in enumerate(shapes):

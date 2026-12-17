@@ -64,7 +64,7 @@ def validate(t, base="."):
             if not isinstance(tr, dict) or tr.get("type", "cut") not in ("cut", "fade", "dissolve"): e.append(f"{p}: bad transition type")
             elif "dur" in tr and not (num(tr["dur"]) and tr["dur"] >= 0): e.append(f"{p}: transition dur must be a non-negative number")
     d = t.get("duration", prev)
-    if not num(d): e.append(f"duration must be a number"); d = None
+    if not num(d): e.append("duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     aud = t.get("audio")
     if aud is not None:

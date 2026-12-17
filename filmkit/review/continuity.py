@@ -149,14 +149,14 @@ def main(argv=None):
         specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
         st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
     print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
-    res, nflag = [], 0
+    res = []
     for j, (i, s) in enumerate(st):
         line, fl = "", []
         if j:
             d = {k: s[k] - st[j - 1][1][k] for k in s}
             fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
             line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
-        nflag += bool(fl); res.append(dict(shot=i, **s, flags=fl))
+        res.append(dict(shot=i, **s, flags=fl))
         print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
               f"{s['black']:.2f} {s['white']:.2f}  | {line}")
     if a.json:
