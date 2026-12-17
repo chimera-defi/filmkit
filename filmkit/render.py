@@ -63,10 +63,7 @@ class RenderSpec:
     timeline_errors: list[str] = dataclasses.field(default_factory=list)
 
 
-def _is_num(x):
-    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-    try: return math.isfinite(x)
-    except OverflowError: return False
+_is_num = timeline.is_num
 
 
 def _even(n, scale):
@@ -573,21 +570,10 @@ def check_film(spec, final_mp4):
             for s in shots])
         lim = continuity.LIM
         lit = {str(s.get("id")): s.get("light") for s in plan.get("shots", []) if isinstance(s, dict)}
-        order = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
-
-        def planned_light(i):   # a planned light change is not a continuity error (same rule as make.py)
-            a, b = lit.get(str(shots[i - 1].get("id"))), lit.get(str(shots[i].get("id")))
-            if a == b:
-                return False
-            d = {k: stats[i][k] - stats[i - 1][k] for k in lim}
-            if a in order and b in order and order[a] != order[b]:
-                return not (abs(d["luma"]) > lim["luma"] and (d["luma"] < 0) != (order[b] < order[a]))
-            return not any(abs(d[k]) > 2 * lim[k] for k in lim)
-
         hard = [shots[i].get("id") for i in range(1, len(stats))
                 if any(abs(stats[i][k] - stats[i - 1][k]) > lim[k] for k in lim)
                 and (shots[i].get("in") or {}).get("type", "cut") == "cut"
-                and not planned_light(i)]
+                and not continuity.planned_light(stats, i, lit.get(str(shots[i - 1].get("id"))), lit.get(str(shots[i].get("id"))), lim)]
         rows.append(("continuity", not hard,
                      f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")))
     except Exception as e:

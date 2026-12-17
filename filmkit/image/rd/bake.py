@@ -1,5 +1,5 @@
 """Serve rd.html, run it in headless Chrome, collect the per-frame B-field PNGs. usage: bake.py OUTDIR 'query'"""
-import http.server, threading, subprocess, sys, pathlib, tempfile, time, os, shutil
+import http.server, threading, subprocess, sys, pathlib, tempfile, os, shutil
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); q = sys.argv[2]
 here = pathlib.Path(__file__).parent; done = threading.Event(); err = []
 class H(http.server.BaseHTTPRequestHandler):

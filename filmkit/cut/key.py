@@ -25,7 +25,7 @@ def on_key(src, key="ff00ff", tol=70):
 
 def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02):
     """require: least fraction of the image that must key out; an image with no key-colour background raises."""
-    im = flat(src, key); kc = kr, kg, kb = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
+    im = flat(src, key); kc = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
     w, h = im.size; rgb = np.asarray(im, np.int32).copy(); alpha = np.full((h, w), 255, np.uint8)
     d = np.sqrt(((rgb - np.array(kc, np.int32)) ** 2).sum(2).astype(np.float64))
     key_m = d < tol; edge = (~key_m) & (d < tol * 2.2)

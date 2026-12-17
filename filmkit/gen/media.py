@@ -10,7 +10,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate
 from .collect import out_name
 
 BASE = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
@@ -147,40 +147,19 @@ def _budget(out, kind, model, p):
         assert all(math.isfinite(x) and x >= 0 for x in (spent, *rows))
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
-    try: ml = _lines(out / "media.log")
-    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.log unreadable: {e}")
-    def task_of(l):
-        m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
-    sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
-    def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
-    done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
-    logged = set()                                         # task ids reconciled in the note column of cost.log
-    for l in _lines(out / "cost.log"):
-        cols = l.split("\t")
-        if len(cols) >= 4: logged.update(cols[3].split())
-    if any(not task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    ml, sub, done, failed, logged, pend, tids = media_log_state(out, Refused)
+    if any(not media_task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
     for l in done:
-        tid = task_of(l)
+        tid = media_task_of(l)
         if tid not in logged:
             if " cost=? " in l:
                 raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
             raise Refused(f"a delivered call (task {tid}) has no cost.log row: add its cost to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
-    if any(not task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
-    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
-    pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
-    def est_of(l):
-        m = re.search(r"est=(\S+)", l)
-        if not m:
-            if "est=" in l: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
-            return est
-        try: v = float(m.group(1))
-        except ValueError: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
-        if not math.isfinite(v) or v <= 0: raise Refused(f"media.log has an invalid pending estimate: {l[:120]}")
-        return v
-    reserved = sum(est_of(l) for l in pend)
-    calls = len({task_of(l) for l in sub + done + [l for l in ml if l.startswith("FAILED ")] if task_of(l)}) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
+    if any(not media_task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    reserved = sum(pending_estimate(l, est, Refused) for l in pend)
+    calls = len(tids) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
