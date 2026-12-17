@@ -28,6 +28,15 @@ function filmFile(rel) { // a manifest/timeline asset must resolve inside the fi
   if (!inside(real, root)) throw new Error('asset path escapes the film: ' + rel);
   return real;
 }
+const tempName = file => {
+  const ext = path.extname(file);
+  return path.join(path.dirname(file), `.${path.basename(file, ext)}.tmp.${process.pid}.${Math.random().toString(36).slice(2)}${ext}`);
+};
+const replaceFile = (file, data) => {
+  const tmp = tempName(file);
+  try { fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); }
+  finally { fs.rmSync(tmp, { force: true }); }
+};
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
@@ -37,13 +46,16 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
     const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = filmFile(file), st = fs.statSync(mp4);
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
-    const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : ''), tmp = d + '.tmp';
+    const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : '');
     if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
-      fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
-      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''),
-        '-q:v', '2',
-        tmp + '/%05d.jpg']);
-      fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); fs.writeFileSync(d + '.stamp', stamp);
+      const tmp = tempName(d);
+      try {
+        fs.mkdirSync(tmp);
+        cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''),
+          '-q:v', '2',
+          tmp + '/%05d.jpg']);
+        fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); replaceFile(d + '.stamp', stamp);
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
     clips[id] = { n: fs.readdirSync(d).length, fps: r };
   }
@@ -53,15 +65,15 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
       const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
       fs.mkdirSync(path.dirname(out), { recursive: true });
       if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
-        const vf = 'gblur=sigma=' + sg;
-        cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2',
-          out + '.tmp.jpg']);
-        fs.renameSync(out + '.tmp.jpg', out); fs.writeFileSync(out + '.stamp', stamp);
+        const vf = 'gblur=sigma=' + sg, tmp = tempName(out);
+        try {
+          cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2', tmp]);
+          fs.renameSync(tmp, out); replaceFile(out + '.stamp', stamp);
+        } finally { fs.rmSync(tmp, { force: true }); }
       }
     }
   }
-  fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
-  fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
+  replaceFile(DIR + '/.fk_cache/clips.json', JSON.stringify(clips));
 }
 const server = () => {
   const realDir = fs.realpathSync(DIR), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
@@ -90,21 +102,25 @@ async function* frames(page, f0, f1) {
 }
 // Feed the same JPEG stream to one temporal filter chain and one x264 encoder for any worker split.
 async function encode(source, outFile) {
-  const ff = cp.spawn('ffmpeg', [...FFMPEG, outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const tmpOut = tempName(outFile);
+  const ff = cp.spawn('ffmpeg', [...FFMPEG, tmpOut], { stdio: ['pipe', 'inherit', 'inherit'] });
   const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
   // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
   let pipeError; ff.stdin.on('error', e => { pipeError = e; });
   const dead = closed.then(c => { throw new Error('ffmpeg exited ' + c); });   // only awaited while writing: an early exit must not hang a drain wait
   dead.catch(() => {});
   try {
-    for await (const buf of source) {
-      if (pipeError) throw pipeError;
-      if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
-    }
-  } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
-  ff.stdin.end();
-  const code = await closed;
-  if (code !== 0) throw new Error('ffmpeg exited ' + code);
+    try {
+      for await (const buf of source) {
+        if (pipeError) throw pipeError;
+        if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
+      }
+    } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
+    ff.stdin.end();
+    const code = await closed;
+    if (code !== 0) throw new Error('ffmpeg exited ' + code);
+    fs.renameSync(tmpOut, outFile);   // replace a planted output symlink instead of following it
+  } finally { fs.rmSync(tmpOut, { force: true }); }
 }
 (async () => {
   const jobs = +(A.jobs || 1), chunk = +(A.chunk || 30);

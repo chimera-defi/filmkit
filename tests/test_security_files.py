@@ -463,3 +463,25 @@ class FilmDataPaths(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("escapes the film", r.stderr)
         self.assertFalse((self.film / ".fk_cache/clip_c").exists())
+
+
+class CanvasPrepWriteSafety(unittest.TestCase):
+    def test_prep_ignores_predictable_temp_and_cache_symlinks(self):
+        import subprocess
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "art").mkdir(parents=True)
+            Image.new("RGB", (16, 16), (90, 120, 150)).save(film / "art/p.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 24, "w": 16, "h": 16, "duration": 1, "shots": []}))
+            (film / "manifest.json").write_text(json.dumps({"images": {"p": {"file": "art/p.png", "blur": [8]}}}))
+            blur = film / ".fk_cache/blur"; blur.mkdir(parents=True)
+            victim = d / "victim.txt"; victim.write_text("KEEP")
+            (blur / "p_b8.jpg.tmp.jpg").symlink_to(victim)
+            (film / ".fk_cache/clips.tmp").symlink_to(victim)
+            root = pathlib.Path(__file__).resolve().parents[1]
+            r = subprocess.run(["node", str(root / "filmkit/canvas/render.js"), "--project", str(film), "--prep"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertTrue((blur / "p_b8.jpg").is_file() and not (blur / "p_b8.jpg").is_symlink())
+            self.assertTrue((film / ".fk_cache/clips.json").is_file())
