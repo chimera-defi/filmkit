@@ -1,6 +1,6 @@
 import sys
 """File-handling security: importart must not read or write outside its art dirs through symlinks."""
-import json, pathlib, tempfile, unittest
+import json, pathlib, tempfile, types, unittest
 from filmkit import importart
 
 class SymlinkEscapes(unittest.TestCase):
@@ -73,6 +73,17 @@ class OutputNames(unittest.TestCase):
                 media.make("still", "x", out, name="../escaped")
         self.assertFalse((self.d / "escaped.png").exists())
 
+    def test_gen_tag_refuses_path_traversal_before_submitting(self):
+        class P:
+            def submit_image(self, *args): raise AssertionError("must not submit")
+        out = self.d / "out"
+        for bad in ("../escaped", "x/y", "\\x"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    genmod.Gen(provider=P(), out=out).image(bad, "prompt", model="m")
+        self.assertFalse((self.d / "escaped.png").exists())
+        self.assertFalse((out / "escaped.png.inflight").exists())
+
     def test_media_make_still_accepts_plain_name(self):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
         get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
@@ -96,6 +107,23 @@ class KeyPermissions(unittest.TestCase):
                     genmod.load_key("apimart")
                 os.chmod(f, 0o600)
                 self.assertEqual(genmod.load_key("apimart"), "SECRET")
+
+
+class ManifestSymlinks(unittest.TestCase):
+    def test_film_manifest_write_replaces_a_broken_symlink_not_its_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
+            (src / "img/a.png").write_bytes(b"PNG")
+            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png", "w": 1, "h": 1, "ax": 0, "ay": 0}}}))
+            film = d / "film"; film.mkdir()
+            outside = d / "outside.json"
+            (film / "manifest.json").symlink_to(outside)
+            rc = importart.import_art(src / "manifest.json", film, ["a"])
+            self.assertEqual(rc, 0)
+            self.assertFalse(outside.exists())
+            self.assertFalse((film / "manifest.json").is_symlink())
+            self.assertIn("images", json.loads((film / "manifest.json").read_text()))
+
 
 
 class HardLinkEscapes(unittest.TestCase):
@@ -181,6 +209,25 @@ class FfmpegRenderPaths(unittest.TestCase):
             self.assertTrue((base / "final.mp4").is_file())
             self.assertFalse((base / "escape/pwned.mp4").exists())
             self.assertTrue((base / "work/part_000000.mp4").is_file())
+
+
+    def test_part_symlink_is_replaced_not_followed(self):
+        from PIL import Image
+        from filmkit.cut import render
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (base / "work").mkdir()
+            Image.new("RGB", (16, 16), (200, 30, 30)).save(film / "a.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png",
+                           "move": [1, 1, .5, .5, .5, .5], "in": {"type": "cut"}}]}))
+            victim = base / "victim.bin"; victim.write_bytes(b"KEEP")
+            (base / "work/part_000000.mp4").symlink_to(victim)
+            render.render(film / "timeline.json", base / "final.mp4", workdir=base / "work")
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            self.assertFalse((base / "work/part_000000.mp4").is_symlink())
+            self.assertTrue((base / "final.mp4").is_file())
+
 
 
 class SubprocessEnv(unittest.TestCase):
@@ -485,3 +532,167 @@ class CanvasPrepWriteSafety(unittest.TestCase):
             self.assertEqual(victim.read_text(), "KEEP")
             self.assertTrue((blur / "p_b8.jpg").is_file() and not (blur / "p_b8.jpg").is_symlink())
             self.assertTrue((film / ".fk_cache/clips.json").is_file())
+
+
+class GenTempSymlinks(unittest.TestCase):
+    def test_inflight_marker_and_download_temp_do_not_follow_symlinks(self):
+        import base64
+        from filmkit.gen import gen as G
+        class P:
+            sync = True
+            def submit_image(self, *a): return "t1"
+            def poll(self, tid): return "done", "data:image/png;base64," + base64.b64encode(b"NEWPNG").decode(), 0.01
+        for target in ("mark", "part"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
+                d = pathlib.Path(d); out = d / "art"; out.mkdir()
+                victim = d / "victim.txt"; victim.write_bytes(b"KEEP")
+                name = f"k.png.inflight.tmp.{os.getpid()}" if target == "mark" else f"k.png.part.{os.getpid()}"
+                os.symlink(victim, out / name)
+                G.Gen(provider=P(), out=out).image("k", "prompt", model="gpt-image-2", est=0)
+                self.assertEqual(victim.read_bytes(), b"KEEP")
+                self.assertEqual((out / "k.png").read_bytes(), b"NEWPNG")
+                self.assertFalse((out / "k.png").is_symlink())
+
+class FlowTempSymlinks(unittest.TestCase):
+    def test_collect_mp4_and_worker_log_do_not_follow_symlinks(self):
+        from filmkit.gen import flow
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; out.mkdir(); src = d / "src.mp4"; src.write_bytes(b"MP4")
+            victim = d / "victim.txt"; victim.write_bytes(b"KEEP")
+            os.symlink(victim, out / f".clip.mp4.tmp.{os.getpid()}")
+            dest, size = flow.collect_mp4(src, out, "clip")
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            self.assertEqual(pathlib.Path(dest).read_bytes(), b"MP4")
+            self.assertFalse(pathlib.Path(dest).is_symlink())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; out.mkdir(); inbox = d / "inbox"; inbox.mkdir()
+            req = d / "req.txt"; req.write_text("header\nclip: a clip\n")
+            victim = d / "victim.txt"; victim.write_text("KEEP")
+            (out / "flow_worker.log").symlink_to(victim)
+            with mock.patch.object(flow, "INBOX", str(inbox)), \
+                 mock.patch.object(flow, "FLOW_WAIT", "0", create=True), \
+                 mock.patch.object(flow.subprocess, "run", return_value=mock.Mock(stdout="")):
+                flow.main([str(req), "--out", str(out)])
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((out / "flow_worker.log").is_symlink())
+
+class ChatgptTempSymlinks(unittest.TestCase):
+    def test_export_and_sidecar_and_worker_log_do_not_follow_symlinks(self):
+        from PIL import Image
+        from filmkit.gen import chatgpt
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "outbox"; out.mkdir(); src = d / "src.png"
+            Image.new("RGB", (32, 32), (200, 30, 30)).save(src)
+            name, _, _ = chatgpt.export(src, out, "t", write=False)
+            victim = d / "victim.txt"; victim.write_bytes(b"KEEP")
+            os.symlink(victim, out / f".{name}.tmp")
+            os.makedirs(out / ".sha-cache", exist_ok=True)
+            os.symlink(victim, out / ".sha-cache" / f".{name}.json.tmp")
+            chatgpt.export(src, out, "t", write=True)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            self.assertFalse((out / name).is_symlink())
+            self.assertFalse((out / ".sha-cache" / f"{name}.json").is_symlink())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; out.mkdir(); inbox = d / "inbox"; inbox.mkdir()
+            req = d / "req.txt"; req.write_text("header\nclip: a clip\n")
+            victim = d / "victim.txt"; victim.write_text("KEEP")
+            (out / "chatgpt_worker.log").symlink_to(victim)
+            with mock.patch.object(chatgpt, "INBOX", str(inbox)), \
+                 mock.patch.object(chatgpt.subprocess, "run", return_value=mock.Mock(stdout="")):
+                chatgpt.main([str(req), "--out", str(out)])
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((out / "chatgpt_worker.log").is_symlink())
+
+class PickSymlinks(unittest.TestCase):
+    def test_pick_json_write_replaces_a_broken_symlink_not_its_target(self):
+        from PIL import Image
+        from filmkit.gen import pick
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "art"; out.mkdir()
+            class G:
+                def __init__(self): self.out = out
+                def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                    p = out / f"{tag}.png"; Image.new("RGB", (8, 8), (100, 0, 0)).save(p); return p
+            outside = d / "outside.json"
+            (out / "k.pick.json").symlink_to(outside)
+            pick.best_of(G(), "k", "prompt", 2, [("is it ok", True, True)], judge=lambda p, q: [True] * len(q), log=lambda *a: None)
+            self.assertFalse(outside.exists())
+            self.assertFalse((out / "k.pick.json").is_symlink())
+            self.assertIn("winner", (out / "k.pick.json").read_text())
+
+class StaleWrites(unittest.TestCase):
+    def test_key_sidecar_and_rejected_log_do_not_follow_symlinks(self):
+        from filmkit import stale
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); art = d / "art"; art.mkdir(); dest = art / "a.png"; dest.write_bytes(b"PNG")
+            outside = d / "outside.key"
+            (art / "a.png.key").symlink_to(outside)
+            stale.stamp(dest, "abc")
+            self.assertFalse(outside.exists())
+            self.assertFalse((art / "a.png.key").is_symlink())
+            self.assertEqual((art / "a.png.key").read_text(), "abc")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); art = d / "art"; art.mkdir(); dest = art / "a.png"; dest.write_bytes(b"PNG")
+            (art / "rejected").mkdir(); victim = d / "victim.log"; victim.write_text("KEEP")
+            (art / "rejected/rejected.log").symlink_to(victim)
+            stale.archive(dest, "test")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((art / "rejected/rejected.log").is_symlink())
+            self.assertIn("test", (art / "rejected/rejected.log").read_text())
+
+class MakeKeyTempSymlink(unittest.TestCase):
+    def test_keyed_png_temp_does_not_follow_a_symlink(self):
+        from PIL import Image
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d); art = f / "art"; art.mkdir(); (f / "review").mkdir()
+            (f / "manifest.json").write_text(json.dumps({"images": {}, "cycles": {}, "clips": {}, "helpers": []}))
+            plan = {"seconds": 2, "size": "64x36", "fps": 30, "style": "s", "caps": {"total": 10, "video": 10},
+                    "sound": {"bed": "none", "cues": []}, "shots": [{"id": "s1", "seconds": 2, "beat": "a hill",
+                        "plate": "hill", "subject": {"prompt": "a cat on magenta", "h": .5, "y": .9, "x": .5, "motion": "breathe"},
+                        "props": [], "fg": None, "mid": None}]}
+            class FakeGen:
+                def __init__(self, out, cap=None, cap_video=None): self.out = pathlib.Path(out)
+                def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                    p = self.out / f"{tag}.png"; Image.new("RGB", (32, 32), (255, 0, 255)).save(p); return p
+            victim = f / "victim.png"; Image.new("RGB", (8, 8), (10, 20, 30)).save(victim); keep = victim.read_bytes()
+            (art / "s1_subj.tmp.png").symlink_to(victim)
+            with mock.patch.object(make, "Gen", FakeGen):
+                ok, msg = make.s_keys(f, plan, types.SimpleNamespace(shots=None, pick=None, redo=False))
+            self.assertTrue(ok, msg)
+            self.assertEqual(victim.read_bytes(), keep)
+            self.assertFalse((art / "s1_subj.png").is_symlink())
+
+class BrokenInboxSymlinks(unittest.TestCase):
+    def test_flow_and_chatgpt_skip_broken_inbox_symlinks(self):
+        from filmkit.gen import chatgpt, flow
+        for mod, name in ((flow, "bad.mp4"), (chatgpt, "bad.png")):
+            with self.subTest(mod=mod.__name__), tempfile.TemporaryDirectory() as d:
+                d = pathlib.Path(d); out = d / "out"; out.mkdir(); inbox = d / "inbox"; inbox.mkdir()
+                (inbox / name).symlink_to(d / "missing")
+                req = d / "req.txt"; req.write_text("header\nclip: a clip\n")
+                patches = [mock.patch.object(mod, "INBOX", str(inbox)),
+                           mock.patch.object(mod.subprocess, "run", return_value=mock.Mock(stdout=""))]
+                if mod is chatgpt: patches.append(mock.patch.object(mod, "COLLECT", "true"))
+                for p in patches: p.start()
+                try: rc = mod.main([str(req), "--out", str(out)])
+                finally:
+                    for p in reversed(patches): p.stop()
+                self.assertIn(rc, (0, None))
+
+class MakeOutputSymlinks(unittest.TestCase):
+    def test_w_and_brief_writes_replace_broken_symlinks_not_their_targets(self):
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); outside = d / "outside.json"
+            p = d / "plan.json"; p.symlink_to(outside)
+            make.W(p, {"a": 1})
+            self.assertFalse(outside.exists())
+            self.assertFalse(p.is_symlink())
+            self.assertEqual(json.loads(p.read_text()), {"a": 1})
+            outside = d / "outside.md"
+            f = d / "film"; (f / "review").mkdir(parents=True)
+            (f / "brief.md").symlink_to(outside)
+            make.init_from_brief(f, None, "seconds: 2\n- a hill\n")
+            self.assertFalse(outside.exists())
+            self.assertFalse((f / "brief.md").is_symlink())

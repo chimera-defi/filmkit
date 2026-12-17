@@ -10,6 +10,7 @@ sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meanin
 Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 from ..safeio import atomic_replace
+from .collect import inbox_files
 from .. import env
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
@@ -145,12 +146,11 @@ def main(argv=None):
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)
     try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs), env=env.clean_env()); log = r.stdout
     except subprocess.TimeoutExpired as e: log = (e.stdout or b"").decode(); print("worker timed out")   # TimeoutExpired keeps bytes
-    pathlib.Path(a.out, "chatgpt_worker.log").write_text(log)
+    with atomic_replace(pathlib.Path(a.out, "chatgpt_worker.log")) as tmp:
+        tmp.write_text(log)
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     for m in re.finditer(r"^(STOP .*|FAIL .*|CHAT .*)$", log, re.M): print(m[1])
-    files = [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f))) for d, _, fs in os.walk(INBOX) for f in fs
-             if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.islink(os.path.join(d, f))
-             and os.path.getmtime(os.path.join(d, f)) >= t0 - 5]
+    files = inbox_files(INBOX, (".png", ".jpg", ".jpeg", ".webp"), t0 - 5)
     got = assign(sent, files)
     for q in reqs:
         n = q["name"]

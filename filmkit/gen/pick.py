@@ -165,4 +165,7 @@ def contact_sheet(art, dest):
             dr.text((4, 4), name, fill=(255, 255, 0))
             if name == d.get("winner"): dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d.get("unresolved") else (40, 220, 60), width=4)
             sheet.paste(tile, (i * c[0], r * c[1]))
-    pathlib.Path(dest).parent.mkdir(exist_ok=True); sheet.save(dest, quality=88); return dest
+    dest = pathlib.Path(dest); dest.parent.mkdir(exist_ok=True)
+    with atomic_replace(dest) as tmp:
+        sheet.save(tmp, format="JPEG", quality=88)
+    return dest

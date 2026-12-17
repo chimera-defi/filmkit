@@ -1,5 +1,6 @@
 """Audit reproductions: money caps, stale locks, budget log reconciliation, brief/plan parsing."""
 import json, pathlib, tempfile, unittest
+from unittest import mock
 from filmkit import make, timeline
 from filmkit.gen import gen, media as M
 
@@ -156,6 +157,31 @@ class GenMediaLogHardening(unittest.TestCase):
             g2 = gen.Gen(provider=prov, out=out)
             with self.assertRaises(gen.CapRefused): g2.image("k", "p", model="gpt-image-2", est=0.01)
             self.assertEqual(prov.submits, 0)
+
+
+class MediaConcurrency(unittest.TestCase):
+    def test_parallel_calls_cannot_both_pass_the_call_cap(self):
+        import threading, time
+        from filmkit.gen import media
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=10 calls=1")
+            tids = []; lock = threading.Lock()
+            def fake_post(path, body):
+                time.sleep(0.1)
+                with lock:
+                    tids.append(len(tids) + 1); return f"t{len(tids)}"
+            def fake_wait(tid, kind): raise RuntimeError("simulated fail")
+            errs = []
+            def run(name):
+                try: media.make("still", "prompt", out, name=name, model="gpt-image-2")
+                except Exception as e: errs.append(type(e).__name__)
+            with mock.patch.object(media, "_post", fake_post), mock.patch.object(media, "_wait", fake_wait):
+                ts = [threading.Thread(target=run, args=(n,)) for n in ("a", "b")]
+                for t in ts: t.start()
+                for t in ts: t.join()
+            self.assertEqual(len(tids), 1)
+            self.assertIn("Refused", errs)
+
 
 
 class PollLockOwnerParsing(unittest.TestCase):

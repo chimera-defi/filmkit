@@ -9,6 +9,7 @@ Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJ
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
 from ..safeio import atomic_replace
+from .collect import inbox_files
 from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
@@ -159,16 +160,14 @@ def main(argv=None):
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         print("worker timed out")
-    pathlib.Path(a.out, "flow_worker.log").write_text(log)
+    with atomic_replace(pathlib.Path(a.out, "flow_worker.log")) as tmp:
+        tmp.write_text(log)
     ev = parse_log(log)
     for line in ev["notes"]:
         print(line)
     done = [n for n, _ in ev["sent"] if n in ev["done"]]
     def scan():
-        return [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
-                for d, _, fs in os.walk(INBOX) for f in fs
-                if f.lower().endswith(".mp4") and not f.startswith(".") and not os.path.islink(os.path.join(d, f))
-                and os.path.getmtime(os.path.join(d, f)) >= t0]   # arrival is stamped on this host, after the batch started
+        return inbox_files(INBOX, (".mp4",), t0, skip_hidden=True)   # arrival is stamped on this host, after the batch started
     files = scan()
     for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break

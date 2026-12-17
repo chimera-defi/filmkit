@@ -95,9 +95,12 @@ MARK = "// made from plan.json by make: edit plan.json, or delete this line to k
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
 J = lambda p: json.loads(P(p).read_text())
+def _write_text(path, text):
+    with atomic_replace(P(path)) as tmp: tmp.write_text(text)
 def W(p, o):  # only touch the file when the content changes: a re-run must not make the film look out of date
     t = json.dumps(o, indent=1) + "\n"
-    if not P(p).exists() or P(p).read_text() != t: P(p).write_text(t)
+    p = P(p)
+    if p.is_symlink() or not p.exists() or p.read_text() != t: _write_text(p, t)
 def run(cmd, f): return subprocess.run([str(c) for c in cmd], cwd=f, env=env.env(), capture_output=True, text=True)
 def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
@@ -403,7 +406,7 @@ def init_from_brief(film, brief, text=None):
         try: t = P(brief).read_text()
         except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
     else: t = text
-    (film / "brief.md").write_text(t)
+    _write_text(film / "brief.md", t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
     W(film / "plan.json", {"_doc": DOC, **plan})
@@ -677,7 +680,7 @@ def s_plan(f, p, o):
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
         body = MARK + f"FK.auto({json.dumps({**s, 'id': str(s['id'])}, indent=1)});\n"   # a file that still starts with MARK follows plan.json
-        if not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): sf.write_text(body)
+        if sf.is_symlink() or not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): _write_text(sf, body)
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
 
@@ -784,7 +787,8 @@ def sheet_keys(f):
         tile.alpha_composite(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2))
         ImageDraw.Draw(tile).text((4, 4), x.name, fill=(255, 255, 0))
         out.paste(tile.convert("RGB"), (i % 4 * c[0], i // 4 * c[1]))
-    out.save(f / "review" / "keys.jpg", quality=88)
+    target = f / "review" / "keys.jpg"
+    with atomic_replace(target) as tmp: out.save(tmp, format="JPEG", quality=88)
 
 def s_clips(f, p, o):
     t = estimate.table(f, p, getattr(o, "shots", None), clips_only=True)
@@ -936,7 +940,7 @@ def s_report(f, p, o):
     if all(ok is not False for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
     tier.log_curve(f, p, "fail" if any(c[1] is False for c in chk) else "pass" if chk else "-")
     L += ["", "## Tiers"] + [f"- {i}: {t}" + (f" ({w})" if w else "") for (i, t, _), w in zip(tier.cost_table(p)["rows"], (s.get("tier_why") for s in p["shots"]))]
-    (f / "REPORT.md").write_text("\n".join(L) + "\n"); return True, "REPORT.md written"
+    _write_text(f / "REPORT.md", "\n".join(L) + "\n"); return True, "REPORT.md written"
 
 
 def main(argv=None):
