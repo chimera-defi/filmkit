@@ -494,6 +494,14 @@ def check_plan(p):
         if not isinstance(x, (int, float)) or isinstance(x, bool): return False
         try: return math.isfinite(x)
         except OverflowError: return False
+    if not isinstance(p.get("title"), str): e.append("plan title must be a string")
+    if not isinstance(p.get("style"), str): e.append("plan style must be a string")
+    sz = p.get("size"); sm = re.fullmatch(r"(\d+)[xX](\d+)", sz) if isinstance(sz, str) else None
+    try: ok_sz = bool(sm) and int(sm[1]) > 0 and int(sm[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: e.append("plan size must look like WIDTHxHEIGHT with positive integers")
+    fps0 = p.get("fps")
+    if not (isinstance(fps0, int) and not isinstance(fps0, bool) and fps0 > 0 and num(fps0)): e.append("plan fps must be a positive integer")
     if not (num(p.get("seconds")) and p["seconds"] > 0): e.append("plan seconds must be a positive number")
     caps = p.get("caps")
     if not isinstance(caps, dict):

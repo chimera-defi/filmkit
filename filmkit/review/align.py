@@ -104,11 +104,16 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=1.5); ap.add_argument("--json"); ap.add_argument("--strips")
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args(argv)
-    res = analyse(a.src, json.load(open(a.contacts)), a.fps, a.t0, a.tol, a.strips)
+    try:
+        res = analyse(a.src, json.load(open(a.contacts)), a.fps, a.t0, a.tol, a.strips)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        print(f"align: {e}", file=sys.stderr); return 2
     print(f"{'contact':<16}{'max px':>8}{'frame':>7}{'t':>8}{'mean':>8}  over {a.tol}")
     for r in res:
         print(f"{r['name']:<16}{r['max']:>8.2f}{r['frame']:>7}{r['t']:>8.3f}{r['mean']:>8.2f}  {r['over'] or '-'}")
-    if a.json: json.dump(res, open(a.json, "w"), indent=1)
+    if a.json:
+        try: json.dump(res, open(a.json, "w"), indent=1)
+        except OSError as e: print(f"align: {e}", file=sys.stderr); return 2
     return 1 if a.strict and any(r["over"] for r in res) else 0
 
 if __name__ == "__main__":
