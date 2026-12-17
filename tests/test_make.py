@@ -681,6 +681,10 @@ class OpenFaults(unittest.TestCase):
     def test_dawn_word_not_a_character_id_and_beat_beats_style(self):
         sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\ncharacter: dawn = a girl in a red coat\ncharacter: tom = a man\n- Wide: a hill.\n- Medium: Dawn walks along the path. (who: dawn)\n")["shots"]
         self.assertEqual(sh[1]["light"], "dusk")      # the style line says night; "Dawn" is a name, not a time
+        self.assertNotIn("lighting", sh[1]); self.assertIn("same place and light as: a hill", sh[1]["plate"])   # nor a lighting override
+        sh = make.parse_brief("title: T\nseconds: 10\ncharacter: dawn = a girl in a red coat\ncharacter: tom = a man\n- Wide: a hill at noon.\n- Medium: Dawn walks along the path at noon. (who: dawn)\n")["shots"]
+        self.assertEqual(sh[1]["light"], "day"); self.assertNotIn("lighting", sh[1])
+        self.assertIn("along the path at noon; same place and light as: a hill at noon", sh[1]["plate"])
         sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\n- Wide: A hill at sunrise.\n")["shots"]; self.assertEqual(sh[0]["light"], "dawn")
     def test_no_character_id_in_any_empty_plate(self):
         beats = ["Mira walks along the quay past the boats.", "Mira's lantern swings on the quay as Tom waves from the boat.", "mira and tom and pip sit on the pier.",

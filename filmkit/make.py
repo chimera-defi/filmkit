@@ -338,7 +338,10 @@ def parse_brief(text):
         prev = cast or prev
         cdesc = chars[cast[0]] if cast else char
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(b0); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
+        ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""
+        no_ids = lambda text: re.sub(rf"(?i)\b(?:{ids})\b", " ", text) if ids else text   # a character id "Dawn" is no time word
+        bt = no_ids(beat)
+        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(no_ids(b0)); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
         for c in (chars if len(chars) > 1 else ()):   # every character, cast or only named ("who:" subset, a name in the setting), leaves the empty plate
             if c != (cast or [None])[0]: where = setting_of(where, chars[c], lt, chars) or where
         cid = cast[0] if cast else hn
@@ -353,7 +356,6 @@ def parse_brief(text):
         d = -1 if mot and (gait or verb == "ride") and LEFT.search(b0) else 1
         if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"\d*\.?\d+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
-        ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""; bt = re.sub(rf"(?i)\b(?:{ids})\b", " ", beat) if ids else beat   # a character id "Dawn" is no time word
         light = ("dusk" if re.search("dusk|sunset|evening|twilight|night", bt, re.I) else "dawn" if re.search(r"\b(?:dawn|sunrise)\b", bt, re.I)   # the beat beats the style line
                  else "dusk" if re.search("dusk|sunset|evening|twilight|night", kv.get("style") or kv.get("look") or "", re.I)
                  else shots[-1]["light"] if shots and not lt and not DAYW.search(beat) else "day")   # no time word: the plate is "same place and light as" the shot before
