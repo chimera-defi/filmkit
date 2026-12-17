@@ -20,6 +20,7 @@ EXT = {"still": ".png", "clip": ".mp4", "music": ".wav"}
 
 MEDIA = (".mp4", ".mov", ".wav", ".mp3", ".m4a", ".png", ".jpg", ".jpeg", ".webp")   # what `collect` takes from the inbox
 _LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+_INFLIGHT, _INFLIGHT_GUARD = set(), threading.Lock()   # task ids this process is already polling
 
 @contextlib.contextmanager
 def _dir_lock(out):
@@ -223,6 +224,17 @@ def _pending_task(out, key):
                 return m.group(1)
     return None
 
+def _claim(tid):
+    """Reserve a submitted task for this process; a parallel call for the same task is refused instead of polling it too."""
+    with _INFLIGHT_GUARD:
+        if tid in _INFLIGHT:
+            raise Refused(f"the same call (task {tid}) is already in flight: wait for it to finish instead of paying twice")
+        _INFLIGHT.add(tid)
+
+def _release(tid):
+    with _INFLIGHT_GUARD:
+        _INFLIGHT.discard(tid)
+
 def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
     out = pathlib.Path(out)
@@ -263,15 +275,19 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
                 tid = _post("/v1/music/generations", body)
             with open(out / "media.log", "a") as f:
                 f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
-    try: url, cost = _wait(tid, kind)
-    except RuntimeError:                              # the task failed on the vendor side (billed nothing)
-        with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
-        raise
-    with requests.get(url, stream=True, timeout=300) as r:
-        r.raise_for_status()
-        n, sha = _save(r.iter_content(1 << 16), dest)
-    with open(out / "media.cache", "a") as f: f.write(f"{key}\t{dest.name}\t{sha}\n")
-    return _log(out, kind, model, tid, cost, n, sha, dest)
+        _claim(tid)                                  # inside the lock: a parallel caller for the same task is refused, not polled twice
+    try:
+        try: url, cost = _wait(tid, kind)
+        except RuntimeError:                              # the task failed on the vendor side (billed nothing)
+            with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
+            raise
+        with requests.get(url, stream=True, timeout=300) as r:
+            r.raise_for_status()
+            n, sha = _save(r.iter_content(1 << 16), dest)
+        with open(out / "media.cache", "a") as f: f.write(f"{key}\t{dest.name}\t{sha}\n")
+        return _log(out, kind, model, tid, cost, n, sha, dest)
+    finally:
+        _release(tid)
 
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
