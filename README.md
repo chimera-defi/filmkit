@@ -155,11 +155,11 @@ More:
 
 ## How it works
 
-`make` runs these stages in order. Each one skips work whose output exists, so a re-run is free.
+`new --brief` turns brief lines into `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed. `make` then runs these stages in order; each one skips work whose output exists, so a re-run is free.
 
 | stage | what happens | you look at |
 |---|---|---|
-| `new --brief` | brief lines become `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed | `plan.json` |
+| `plan` | tiers filled by rule, schema checks, lint and blocking warnings, clip lengths snapped to the model; writes `timeline.json`, `manifest.json` and a `shots/<id>.js` per shot | plan warnings, `tier_curve.tsv` |
 | `keys` | one character reference, then per shot an empty plate and the subject and props on magenta, keyed to alpha (one retry when the model paints a scene instead) | `review/keys.jpg` |
 | `clips` | a video clip from the shot's plate, only for flagged shots, inside `caps.video` | |
 | `sheet` | a free contact sheet of every shot | `review/sheet.jpg` |
