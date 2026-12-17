@@ -132,6 +132,19 @@ class GenMediaLogHardening(unittest.TestCase):
             with self.assertRaises(RuntimeError): g.image("k", "p", model="gpt-image-2", est=0.01)
             self.assertEqual(prov.submits, 1)
 
+    def test_pending_media_clip_counts_against_video_cap(self):
+        class P:
+            sync = True
+            def __init__(self): self.submits = 0
+            def submit_video(self, *a): self.submits += 1; return "t_new"
+            def poll(self, tid): return "done", "data:video/mp4;base64,", 0.3
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); prov = P()
+            (out / "media.log").write_text("SUBMITTED 2026-12-17 00:00:00 clip seedance-2.5 key=k task=t_pend est=0.7 v.mp4\n")
+            g = gen.Gen(provider=prov, out=out, cap_video=1.0)
+            with self.assertRaises(gen.CapRefused): g.video("v", "p", image=out / "x.png", model="seedance-2.5", est=0.5)
+            self.assertEqual(prov.submits, 0)
+
     def test_task_less_media_rows_and_failed_calls_match_budget(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); g, prov = self._gen(out)
