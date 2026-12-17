@@ -5,12 +5,23 @@ cut/finish.sh look + two-pass loudnorm (-16 LUFS / TP -1.5) + AAC 192k, 720p cop
 into out/. Reuses timeline.py, canvas/render.sh, cut/audio.py, cut/loud.py, cut/finish.sh,
 check.probe/check_mp4 and env.py.
 """
-import argparse, dataclasses, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import argparse, dataclasses, json, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 
 from . import check, env, styles, timeline
 from .cut import loud
 
 RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
+SANDBOX_TARBALL_LIMIT = 3_000_000
+SANDBOX_ART_LIMIT = 300_000
+_SANDBOX_EXCLUDE_EXT = (
+    "mp4", "mov", "m4v", "webm", "mkv", "avi",
+    "wav", "mp3", "flac", "ogg", "aac",
+    "blend", "glb", "gltf", "psd", "tif", "tiff", "zip", "tar", "gz",
+)
+_SANDBOX_CODE_EXT = {
+    ".py", ".js", ".cjs", ".mjs", ".ts", ".json", ".md", ".txt", ".sh", ".bash",
+    ".html", ".css", ".svg", ".toml", ".yaml", ".yml", ".cfg", ".ini",
+}
 
 
 class RenderError(RuntimeError):
@@ -655,6 +666,288 @@ def write_report(spec, checks, timings):
     return spec.report
 
 
+def _swarm_dir():
+    override = os.environ.get("FILMKIT_SWARM_DIR")
+    if override:
+        return pathlib.Path(override).expanduser().resolve()
+    return pathlib.Path.home() / ".sessions" / "launcher-ledger" / "swarm"
+
+
+def _stamp():
+    return time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+
+
+def _slug(name):
+    s = re.sub(r"[^A-Za-z0-9._-]+", "-", str(name)).strip("-")
+    return s or "film"
+
+
+def _git(top, *args):
+    try:
+        r = subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True)
+    except OSError:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _repo_context(film):
+    """(cwd, film relative to cwd) for the sandbox brief: repo root when the film is in git, else its parent."""
+    film = pathlib.Path(film).resolve()
+    out = _git(film, "rev-parse", "--show-toplevel")
+    top = pathlib.Path(out.strip()).resolve() if out and out.strip() else None
+    if top and top != film:
+        try:
+            return top, film.relative_to(top).as_posix()
+        except ValueError:
+            pass
+    if top and top == film:
+        return top, "."
+    return film.parent, film.name
+
+
+def _tracked_files(top, paths):
+    out = _git(top, "ls-files", "-z", "--", *paths)
+    if not out:
+        return []
+    return [p for p in out.split("\0") if p]
+
+
+def _sandbox_pathspecs(film, cwd, rel):
+    """Narrow git pathspecs: kit code plus the film, excluding video/audio, generated out/ and large art."""
+    top = pathlib.Path(cwd).resolve()
+    includes = []
+    for p in ("filmkit", "bin", "pyproject.toml", "uv.lock"):
+        if (top / p).exists():
+            includes.append(p)
+    if rel not in ("", "."):
+        includes.append(rel)
+    else:
+        includes.append(".")
+
+    excludes = []
+    seen = set()
+
+    def add_exclude(s):
+        if s not in seen:
+            seen.add(s)
+            excludes.append(s)
+
+    for ext in _SANDBOX_EXCLUDE_EXT:
+        add_exclude(f":(exclude)*.{ext}")
+    add_exclude(":(exclude)**/out/**")
+    add_exclude(":(exclude)out/**")
+    if rel not in ("", "."):
+        add_exclude(f":(exclude){rel}/out/**")
+
+    tracked = _tracked_files(top, includes)
+    if tracked:
+        keep_total = 0
+        trimmable = []
+        for f in tracked:
+            p = top / f
+            try:
+                size = p.stat().st_size
+            except OSError:
+                continue
+            if rel not in ("", ".") and not (f == rel or f.startswith(rel.rstrip("/") + "/")):
+                continue
+            if "/out/" in f"/{f}" or f.endswith(("/out",)):
+                continue
+            ext = p.suffix.lower()
+            if ext.lstrip(".") in _SANDBOX_EXCLUDE_EXT:
+                continue
+            if ext not in _SANDBOX_CODE_EXT and size > SANDBOX_ART_LIMIT:
+                add_exclude(f":(exclude){f}")
+                continue
+            keep_total += size
+            if ext not in _SANDBOX_CODE_EXT:
+                trimmable.append((size, f))
+        # Keep the selected tree comfortably under the 3 MB gzip cap; trim the largest non-code art first.
+        for size, f in sorted(trimmable, reverse=True):
+            if keep_total <= SANDBOX_TARBALL_LIMIT:
+                break
+            add_exclude(f":(exclude){f}")
+            keep_total -= size
+    return " ".join(includes + excludes)
+
+
+def _sandbox_collect(spec, cwd):
+    cwd = pathlib.Path(cwd).resolve()
+    wanted = [spec.out, spec.report]
+    if spec.final_720p is not None:
+        wanted.append(spec.final_720p)
+    if spec.poster is not None:
+        wanted.append(spec.poster)
+    wanted.append(spec.checks)
+    paths = []
+    for p in wanted:
+        p = pathlib.Path(p)
+        try:
+            rel = p.resolve().relative_to(cwd).as_posix()
+        except ValueError:
+            rel = p.name
+        if rel not in paths:
+            paths.append(rel)
+    return " ".join(shlex.quote(p) for p in paths)
+
+
+def _sandbox_run_cmd(spec, film_arg, res):
+    q = shlex.quote(film_arg)
+    res_opt = f" --res {shlex.quote(str(res))}" if res else ""
+    return (
+        "set -o pipefail; "
+        "mkdir -p /tmp/pw && (cd /tmp/pw && npm i playwright >/dev/null 2>&1); "
+        "export PW=/tmp/pw/node_modules/playwright; "
+        "export CHROME=\"$(command -v google-chrome || true)\"; "
+        "[ -n \"$CHROME\" ] || { (cd /tmp/pw && npx playwright install --with-deps chromium) >/dev/null 2>&1; "
+        "export CHROME=\"$(node -e \"console.log(require('/tmp/pw/node_modules/playwright').chromium.executablePath())\")\"; }; "
+        "(uv venv -q && uv pip install -q --python .venv/bin/python pillow numpy scipy requests) >/dev/null 2>&1 || true; "
+        "export PATH=\"$PWD/.venv/bin:$PWD/bin:$PATH\"; "
+        f"filmkit render {q} --preset {spec.preset}{res_opt} --where host "
+        f"--jobs {spec.jobs} --engine {spec.engine}"
+    )
+
+
+def write_queue(spec, res, swarm=None, stamp=None):
+    """Write the sandbox brief; returns (job_id, queue_path, cwd, rel)."""
+    swarm = pathlib.Path(swarm) if swarm is not None else _swarm_dir()
+    queue = swarm / "queue"
+    queue.mkdir(parents=True, exist_ok=True)
+    cwd, rel = _repo_context(spec.film)
+    film_arg = "." if rel == "." else rel
+    job_id = f"render-{_slug(spec.film.name)}-{stamp or _stamp()}"
+    path = queue / f"{job_id}.md"
+    n = 2
+    while path.exists():
+        path = queue / f"{job_id}-{n}.md"
+        n += 1
+    job_id = path.stem
+    paths = _sandbox_pathspecs(spec.film, cwd, rel)
+    run = _sandbox_run_cmd(spec, film_arg, res)
+    collect = _sandbox_collect(spec, cwd)
+    text = (
+        f"cwd: {cwd}\n"
+        f"lane: devin\n"
+        f"where: sandbox\n"
+        f"paths: {paths}\n"
+        f"run: {run}\n"
+        f"collect: {collect}\n"
+        f"Render {spec.film.name} ({spec.preset}, {res or 'default res'}) with the sandbox command above. "
+        "Do not edit the film or add a render script; the queue is driven by `filmkit render --where sandbox`.\n"
+    )
+    path.write_text(text)
+    return job_id, path, cwd, rel
+
+
+def _status_log_path(swarm, job_id, cells):
+    for c in reversed(cells):
+        c = c.strip()
+        if c.endswith(".log"):
+            p = pathlib.Path(c)
+            return p if p.is_absolute() else swarm / "out" / p
+    return swarm / "out" / f"{job_id}.devin.log"
+
+
+def poll_status(swarm, job_id, interval=None, timeout=None):
+    """Wait for a terminal ok/fail STATUS.tsv row for job_id; returns (kind, raw_state, log_path)."""
+    swarm = pathlib.Path(swarm)
+    status = swarm / "STATUS.tsv"
+    interval = float(os.environ.get("FILMKIT_SWARM_POLL", "2") if interval is None else interval)
+    if timeout is None:
+        timeout = float(os.environ.get("FILMKIT_SWARM_TIMEOUT", "3600"))
+    deadline = time.time() + timeout if timeout and timeout > 0 else None
+    last = None
+    while True:
+        if status.is_file():
+            try:
+                lines = status.read_text().splitlines()
+            except OSError:
+                lines = []
+            for line in lines:
+                cells = line.split("\t")
+                if len(cells) >= 4 and cells[2].strip() == job_id:
+                    last = cells
+            if last:
+                state = last[3].strip()
+                if state == "ok" or state.startswith("ok "):
+                    return "ok", state, _status_log_path(swarm, job_id, last)
+                if state.startswith("fail"):
+                    return "fail", state, _status_log_path(swarm, job_id, last)
+        if deadline is not None and time.time() >= deadline:
+            log = _status_log_path(swarm, job_id, last or [])
+            raise RenderError(f"sandbox job {job_id} timed out after {timeout:g}s; log: {log}")
+        time.sleep(interval)
+
+
+def _collect_dest(rel, film):
+    parts = [p for p in rel.split("/") if p not in ("", ".")]
+    if not parts or any(p == ".." for p in parts):
+        return None
+    if film.name in parts:
+        i = len(parts) - 1 - parts[::-1].index(film.name)
+        parts = parts[i + 1:]
+    if not parts:
+        return None
+    if parts[0] == "out":
+        parts = parts[1:]
+    return pathlib.Path(*parts) if parts else None
+
+
+def collect_results(swarm, job_id, film):
+    """Copy swarm/out/<id>.files/ into the film's out/ directory; returns copied paths."""
+    swarm = pathlib.Path(swarm)
+    src = swarm / "out" / f"{job_id}.files"
+    if not src.is_dir():
+        raise RenderError(f"sandbox job {job_id} produced no collected files: {src}")
+    film = pathlib.Path(film).resolve()
+    out = film / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for p in sorted(src.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(src).as_posix()
+        sub = _collect_dest(rel, film)
+        if sub is None:
+            continue
+        dest = (out / sub).resolve()
+        try:
+            dest.relative_to(out.resolve())
+        except ValueError:
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, dest)
+        copied.append(dest)
+    if not copied:
+        raise RenderError(f"sandbox job {job_id} collected no usable files from {src}")
+    return copied
+
+
+def run_sandbox(spec, res):
+    """Queue the render in a sandbox, wait for STATUS.tsv, and collect its files. Never runs on the host."""
+    swarm = _swarm_dir()
+    job_id, qpath, cwd, rel = write_queue(spec, res, swarm=swarm)
+    print(f"sandbox job: {job_id}", flush=True)
+    print(f"queue: {qpath}", flush=True)
+    try:
+        kind, state, log = poll_status(swarm, job_id)
+    except RenderError:
+        raise
+    if kind != "ok":
+        print(f"filmkit render: sandbox failed ({state}); log: {log}", file=sys.stderr)
+        print(f"log: {log}", flush=True)
+        return 1
+    print(f"sandbox ok; log: {log}", flush=True)
+    try:
+        copied = collect_results(swarm, job_id, spec.film)
+    except RenderError as e:
+        print(f"filmkit render: {e}", file=sys.stderr)
+        return 1
+    for p in copied:
+        print(f"collected: {_rel(p, spec.film)}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="filmkit render",
                                  description="Render a film directory (draft 540p fast, or final with look + 720p + poster).")
@@ -666,8 +959,22 @@ def main(argv=None):
     ap.add_argument("--engine", choices=["auto", "canvas", "script"], default="auto")
     o = ap.parse_args(argv)
     if o.where == "sandbox":
-        print("filmkit render --where sandbox: not yet wired")
-        return 2
+        res = o.res
+        try:
+            spec = resolve_spec(o.film, preset=o.preset, where="sandbox", res=res,
+                                jobs=o.jobs, engine=o.engine)
+        except RenderError as e:
+            print(f"filmkit render: {e}", file=sys.stderr)
+            return 2
+        if spec.timeline_errors:
+            for e in spec.timeline_errors:
+                print(f"filmkit render: timeline: {e}", file=sys.stderr)
+            return 2
+        try:
+            return run_sandbox(spec, res)
+        except RenderError as e:
+            print(f"filmkit render: {e}", file=sys.stderr)
+            return 1
     try:
         spec = resolve_spec(o.film, preset=o.preset, where=o.where, res=o.res,
                             jobs=o.jobs, engine=o.engine)
