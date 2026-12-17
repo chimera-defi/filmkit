@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, os, pathlib, re, shutil, sys, tempfile
+import json, os, pathlib, re, shutil, stat, sys, tempfile
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -31,7 +31,15 @@ def shot_ids(path):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
-    if film.exists() and not film.is_dir():
+    try: st = film.stat()
+    except FileNotFoundError:
+        try: broken = film.is_symlink()
+        except OSError: broken = False
+        if broken: print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
+        st = None
+    except (OSError, ValueError) as e:
+        print(f"ERROR {film}: cannot access film dir: {e}", file=sys.stderr); return 1
+    if st is not None and not stat.S_ISDIR(st.st_mode):
         print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e:
@@ -98,6 +106,8 @@ def import_art(src, film, ids=(), all_=False, keep=False):
                 e["frames"] = [f"art/{f}" for f in rel]
             else:
                 e["file"] = f"art/{rel[0]}"
+            for f in rel:
+                with open(sd / f, "rb"): pass
             diff = [f for f in rel if (film / "art" / f).exists()
                     and (film / "art" / f).read_bytes() != (sd / f).read_bytes()]
         except OSError as x:
@@ -110,16 +120,24 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         for m in missing:
             print("ERROR", m, file=sys.stderr)
         return 1
+    copy_failed = False
     for f in dict.fromkeys(todo):
         dst = film / "art" / f; srcf = sd / f
-        if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
-            try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
-            finally:
-                try: os.unlink(tmp)
-                except FileNotFoundError: pass
-            done += 1
+        try:
+            if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
+                try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
+                finally:
+                    try: os.unlink(tmp)
+                    except FileNotFoundError: pass
+                done += 1
+        except OSError as x:
+            missing.append(f"cannot copy {f}: {x}"); copy_failed = True
+    if copy_failed:
+        for m in missing:
+            print("ERROR", m, file=sys.stderr)
+        return 1
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
         if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
