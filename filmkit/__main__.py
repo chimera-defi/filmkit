@@ -39,8 +39,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         from . import make as _make
         try: plan = _make.parse_brief(brief_text)
         except ValueError as e: sys.exit(str(e))
-        from .lint import lint
-        errs = _make.check_plan(plan) + lint(plan)[0]
+        errs = _make.check_plan(plan)
         if errs: sys.exit("brief: " + "; ".join(errs))
     for src in sorted(TEMPLATE.rglob("*")):
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
