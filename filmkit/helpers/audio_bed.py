@@ -5,6 +5,7 @@ API: from filmkit.helpers.audio_bed import render_bed, loudnorm_wav
 """
 import argparse, json, os, re, subprocess, sys, tempfile, wave
 import numpy as np
+from .. import env
 
 SR = 48000
 PENT = [0, 3, 5, 7, 10, 12]
@@ -54,16 +55,16 @@ def loudnorm_wav(in_wav, out_wav, lufs=-16.0, tp=-1.5, lra=7.0):
     comp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
     try:
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", in_wav, "-af",
-                        "acompressor=threshold=-26dB:ratio=4:attack=3:release=120:makeup=6,alimiter=limit=0.5:level=0", comp], check=True)
+                        "acompressor=threshold=-26dB:ratio=4:attack=3:release=120:makeup=6,alimiter=limit=0.5:level=0", comp], check=True, env=env.clean_env())
         p1 = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", comp, "-af", f"loudnorm={ln}:print_format=json", "-f", "null", "-"],
-                            capture_output=True, text=True, check=True)
+                            capture_output=True, text=True, check=True, env=env.clean_env())
         m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", p1.stderr, re.S)
         if not m:
             raise RuntimeError("loudnorm pass-1 JSON missing")
         d = json.loads(m.group(0))
         af = (f"loudnorm={ln}:measured_I={d['input_i']}:measured_TP={d['input_tp']}:measured_LRA={d['input_lra']}:"
               f"measured_thresh={d['input_thresh']}:offset={d['target_offset']}:linear=true,aresample={SR}")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", comp, "-af", af, "-c:a", "pcm_s16le", "-ar", str(SR), "-ac", "2", out_wav], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", comp, "-af", af, "-c:a", "pcm_s16le", "-ar", str(SR), "-ac", "2", out_wav], check=True, env=env.clean_env())
     finally:
         if os.path.exists(comp):
             os.remove(comp)

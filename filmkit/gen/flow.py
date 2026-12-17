@@ -9,6 +9,7 @@ Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJ
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
 from ..safeio import atomic_replace
+from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
 BROWSER = os.environ.get("FLOW_BROWSER", "")            # optional browser id from list_connected_browsers (signed in to Google Flow)
@@ -153,7 +154,7 @@ def main(argv=None):
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
     os.makedirs(a.out, exist_ok=True)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs))
+        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs), env=env.clean_env())
         log = r.stdout
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")

@@ -1,3 +1,4 @@
+import sys
 """File-handling security: importart must not read or write outside its art dirs through symlinks."""
 import json, pathlib, tempfile, unittest
 from filmkit import importart
@@ -383,3 +384,26 @@ class PathAndNameValidation(unittest.TestCase):
         log = (out / "media.log").read_text(); self.assertEqual(log.count("\n"), 1)
         self.assertNotIn("FAKE", log)
         self.assertNotIn("secret", log)
+
+
+class ChildEnvSecrets(unittest.TestCase):
+    def test_clean_env_and_children_do_not_receive_api_key(self):
+        from filmkit import env
+        from filmkit.gen import pick
+        with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
+            self.assertNotIn("GEN_API_KEY", env.clean_env())
+            with tempfile.TemporaryDirectory() as d:
+                d = pathlib.Path(d); seen = d / "seen.txt"
+                script = d / "probe.py"
+                script.write_text("import json, os, sys\nopen(sys.argv[1], 'w').write(repr(os.environ.get('GEN_API_KEY')))\n"
+                                  "print(json.dumps({'answers': [True]}))\n")
+                with mock.patch.dict(os.environ, {"FILMKIT_JUDGE": f"{__import__('sys').executable} {script} {seen}"}):
+                    self.assertEqual(pick.command_judge()("x.png", ["q"]), [True])
+                self.assertEqual(seen.read_text(), "None")
+                seen2 = d / "seen2.txt"; script2 = d / "reader.py"
+                script2.write_text("import os, sys\nopen(sys.argv[1], 'w').write(repr(os.environ.get('GEN_API_KEY')))\n"
+                                   "print('{\"findings\": {}}')\n")
+                from filmkit import loop
+                with mock.patch.dict(os.environ, {"FILMKIT_READER": f"{__import__('sys').executable} {script2} {seen2}"}):
+                    loop.command_reader()("keys", [str(d / "x.png")], {"s1": []}, "p")
+                self.assertEqual(seen2.read_text(), "None")

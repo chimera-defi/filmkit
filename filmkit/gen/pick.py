@@ -6,6 +6,7 @@ import hashlib, json, os, pathlib, re, shlex, shutil, subprocess, tempfile
 from .gen import CapRefused
 from .. import stale
 from ..safeio import atomic_replace
+from .. import env
 
 HARD_W = 100   # a failed hard question outweighs any number of soft ones
 
@@ -59,7 +60,7 @@ def command_judge(timeout=30):
         raise RuntimeError("FILMKIT_JUDGE must start with a program, not NAME=value (no env prefix; wrap it in a script)")
     def judge(image, questions):
         try: r = subprocess.run(argv, input=json.dumps({"image": str(image), "questions": list(questions)}),
-                                capture_output=True, text=True, timeout=timeout)
+                                capture_output=True, text=True, timeout=timeout, env=env.clean_env())
         except subprocess.TimeoutExpired: raise RuntimeError(f"judge timed out after {timeout} s")
         except OSError as e: raise RuntimeError(f"judge could not start ({type(e).__name__})")
         if r.returncode: raise RuntimeError(f"judge exited with code {r.returncode}")

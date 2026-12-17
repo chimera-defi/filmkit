@@ -369,7 +369,7 @@ def _normalise_two_pass(src, dst=None, I=-16, TP=-1.5, LRA=11):
     with atomic_replace(dst) as tmp:
         p2 = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", af,
                              "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(tmp)],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, env=env.clean_env())
         if p2.returncode:
             raise RenderError(f"loudnorm pass 2 failed: {p2.stderr.strip()[-300:]}")
     return dst
@@ -381,7 +381,7 @@ def _pad_track(path, seconds):
     with atomic_replace(path) as tmp:
         r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path),
                             "-af", "apad", "-t", f"{seconds:.6f}", str(tmp)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=env.clean_env())
         if r.returncode:
             raise RenderError(f"audio pad failed: {r.stderr.strip()[-300:]}")
 

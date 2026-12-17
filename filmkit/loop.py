@@ -1,7 +1,7 @@
 """Gated review loop: plan -> keys (best-of-k + reader) -> clips -> render -> blind gate.
 Usage: python3 -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]."""
 import argparse, contextlib, copy, json, os, pathlib, re, shlex, subprocess, sys
-from . import estimate, make, stale, tier, timeline
+from . import env, estimate, make, stale, tier, timeline
 from .gen import pick, route
 from .lint import lint
 from .review import blind, same
@@ -130,7 +130,7 @@ def command_reader(timeout=120):
             dirs = list(dict.fromkeys(str(pathlib.Path(p).resolve().parent) for p in images or () if p))
             cmd = argv + [x for d in dirs for x in ("--add-dir", d)] if pathlib.Path(argv[0]).name == "claude" else argv   # Read outside cwd
             kw = {"input": prompt}
-        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+        try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env.clean_env(), **kw)
         except subprocess.TimeoutExpired: raise RuntimeError(f"reader timed out after {timeout} s")
         except OSError as e: raise RuntimeError(f"reader could not start ({type(e).__name__})")
         if r.returncode: raise RuntimeError(f"reader exited with code {r.returncode}")
@@ -307,7 +307,7 @@ def _stage_render(film, plan, ref, reader):
     if ok and any(v is False for _, v, _ in checks()[0]): ok, verdict = False, "fail: checks"
     log_ledger(film, "render", _delta_spend(film, s0), passes, verdict); return ok
 
-def _ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True)
+def _ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True, env=env.clean_env())
 def _make_twin(ref, twin): w, h, _ = same.probe(str(ref)); _ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", twin)
 
 def parse_gate_scores(text):
@@ -367,7 +367,7 @@ def _default_gate_judge(rv, rvd, prompt):
     else:
         cmd = ["claude", "-p", "--model", model, "--allowed-tools=Read", "--add-dir", str(rvd)]
         kw = {"input": prompt}
-    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, **kw)
+    try: r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=env.clean_env(), **kw)
     except subprocess.TimeoutExpired: raise RuntimeError(f"gate judge {rv} timed out after 600 s")
     except OSError as e: raise RuntimeError(f"gate judge {rv} could not start ({type(e).__name__})")
     if r.returncode: raise RuntimeError(f"gate judge {rv} exited with code {r.returncode}")

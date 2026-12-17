@@ -10,6 +10,7 @@ sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meanin
 Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 from ..safeio import atomic_replace
+from .. import env
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
 # Script: --src FILE --name N --out DIR -> line containing size=(W, H) and PASS|HAZE (alpha check for transparent cut-outs; meaningless for opaque plates).
@@ -142,7 +143,7 @@ def main(argv=None):
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", *[x for d in dirs for x in ("--add-dir", d)],
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)
-    try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs)); log = r.stdout
+    try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs), env=env.clean_env()); log = r.stdout
     except subprocess.TimeoutExpired as e: log = (e.stdout or b"").decode(); print("worker timed out")   # TimeoutExpired keeps bytes
     pathlib.Path(a.out, "chatgpt_worker.log").write_text(log)
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
@@ -154,7 +155,7 @@ def main(argv=None):
     for q in reqs:
         n = q["name"]
         if n not in got: print(f"{n} -> FAILED: no inbox PNG"); continue
-        c = subprocess.run([sys.executable, COLLECT, "--src", got[n], "--name", n + ".png", "--out", a.out], capture_output=True, text=True)
+        c = subprocess.run([sys.executable, COLLECT, "--src", got[n], "--name", n + ".png", "--out", a.out], capture_output=True, text=True, env=env.clean_env())
         parsed = collect_label(c.stdout, opaque=a.opaque) if c.returncode == 0 else None
         print(f"{n} -> {os.path.join(a.out, n + '.png')}, {parsed[0]}, {parsed[1]}" if parsed else f"{n} -> FAILED: {(c.stderr or c.stdout).strip()[-80:]}")
 
