@@ -199,9 +199,9 @@ class Gen:
             if st != "pending": return st, url, cost
         return "timeout", None, None
     def _pending_media(self, est=0.0):
-        """Return (reserved_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
+        """Return (reserved_usd, reserved_video_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
         mf = self.log.parent / "media.log"
-        if not mf.exists(): return 0.0, 0
+        if not mf.exists(): return 0.0, 0.0, 0
         try: ml = mf.read_text().splitlines()
         except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"media.log unreadable: {e}")
         def task_of(l):
@@ -236,9 +236,22 @@ class Gen:
             except ValueError: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
             if not math.isfinite(v) or v <= 0: raise CapRefused(f"media.log has an invalid pending estimate: {l[:120]}")
             return v
-        reserved = sum(est_of(l) for l in pend)
+        def kind_model(l):
+            toks = l.split()
+            for i, t in enumerate(toks[:6]):
+                if t in ("still", "clip", "music"):
+                    return t, (toks[i + 1] if i + 1 < len(toks) else "")
+            return "", ""
+        vid = video_models()
+        reserved = video_reserved = 0.0
+        for l in pend:
+            v = est_of(l)
+            reserved += v
+            kind, model = kind_model(l)
+            if kind == "clip" or model.partition("@")[0] in vid:
+                video_reserved += v
         tids = {t for l in sub + done + failed for t in [task_of(l)] if t}
-        return reserved, len(tids)
+        return reserved, video_reserved, len(tids)
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
         dest = self.out / f"{tag}.{ext}"
@@ -252,7 +265,7 @@ class Gen:
         if tid is None:                                     # a resumed task is already paid: no cap gates
             try:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
-                    m_res, m_calls = self._pending_media(est)
+                    m_res, m_vres, m_calls = self._pending_media(est)
                     capped = self.cap is not None or self.cap_video is not None or self.cap_calls is not None
                     logged_total, logged_video = spend_costs(self.log) if capped and self.log.exists() else (0.0, 0.0)
                     spent = logged_total + self._res[0] + m_res
@@ -265,7 +278,7 @@ class Gen:
                         if g_calls + m_calls + self._res[2] + 1 > self.cap_calls:
                             raise CapRefused(f"{tag}: call cap {self.cap_calls} reached; not submitted")
                     isv = model in video_models() or model.partition("@")[0] in video_models()
-                    if self.cap_video is not None and isv and logged_video + self._res[1] + est > self.cap_video + 1e-9:
+                    if self.cap_video is not None and isv and logged_video + m_vres + self._res[1] + est > self.cap_video + 1e-9:
                         raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
                     self._res[2] += 1; res[2] = 1
