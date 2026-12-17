@@ -1,6 +1,7 @@
 """python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--pick K] [--dry]: brief to film.
 python -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]: gated review loop.
+python -m filmkit render FILM [--preset draft|final] [--where host|sandbox] [--res 960x540|1080p]: render draft or final.
 python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit sheet FILM.mp4 [--out DIR] [--w 390]: cut Catchy Pass phone-width sheets (first3.png, all.png).
 python -m filmkit scan FILM.mp4 [--fps 30] [--still 2.5]: first-second motion, flashes, still stretches (exit 1 on a flash or still).
@@ -81,6 +82,9 @@ def main(a=None):
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])
+    if a[:1] == ["render"]:
+        from . import render
+        return render.main(a[1:])
     if a[:1] == ["loop"]:
         from . import loop
         return loop.main(a[1:])
