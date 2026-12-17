@@ -527,6 +527,8 @@ def check_plan(p):
         if clip0 is not None and not isinstance(clip0, dict): e.append(f"{s.get('id')}: clip must be an object or null")
         elif isinstance(clip0, dict) and clip0.get("seconds") is not None and not num(clip0["seconds"]): e.append(f"{s.get('id')}: clip.seconds must be a number")
         if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s.get('id')}: must_show must be a list of words")
+        for k in ("plate", "lighting", "light", "beat"):
+            if k in s and not isinstance(s[k], str): e.append(f"{s.get('id')}: {k} must be a string")
     if e and any("must be a number" in x for x in e): return e
     if num(p.get("seconds")) and abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
     for s in sh:
@@ -637,7 +639,8 @@ def s_plan(f, p, o):
     clip_ch = snap_clips(p) if not chk else False
     if not chk and (changed or clip_ch): tier.persist(f, p, tier.FIELDS + (("clip",) if clip_ch else ()))
     if chk: print("[plan] plan.json has errors: tiers not written")
-    ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
+    if not chk:
+        ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
         if s.get("lint_ok"): print(f"[plan] lint override {s['id']}: {s['lint_ok']}")
