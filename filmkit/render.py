@@ -1,0 +1,649 @@
+"""Canonical render driver: `filmkit render FILM [--preset draft|final] [--where host|sandbox] [--res 960x540|1080p]`.
+
+Draft: 540p fast canvas encode into out/draft/. Final: native resolution crf16 fast master,
+cut/finish.sh look + two-pass loudnorm (-16 LUFS / TP -1.5) + AAC 192k, 720p copy and poster
+into out/. Reuses timeline.py, canvas/render.sh, cut/audio.py, cut/loud.py, cut/finish.sh,
+check.probe/check_mp4 and env.py.
+"""
+import argparse, dataclasses, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+
+from . import check, env, styles, timeline
+from .cut import loud
+
+RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
+
+
+class RenderError(RuntimeError):
+    """A clear, user-facing render failure (bad film/spec, preflight error, or failed step)."""
+
+
+@dataclasses.dataclass
+class RenderSpec:
+    film: pathlib.Path
+    preset: str
+    where: str
+    engine: str
+    jobs: int
+    timeline: dict
+    manifest: dict
+    fps: float
+    duration: float
+    frames: int
+    src_w: int
+    src_h: int
+    width: int
+    height: int
+    scale: float
+    x264: str
+    grade: str | None
+    finish: bool
+    title: str
+    output_dir: pathlib.Path
+    raw: pathlib.Path
+    out: pathlib.Path
+    final_720p: pathlib.Path | None
+    poster: pathlib.Path | None
+    track: pathlib.Path
+    events: pathlib.Path
+    log: pathlib.Path
+    report: pathlib.Path
+    checks: pathlib.Path
+    timeline_errors: list[str] = dataclasses.field(default_factory=list)
+
+
+def _is_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _even(n, scale):
+    return max(2, 2 * int(n * scale / 2 + 0.5))
+
+
+def _scale_str(scale):
+    return f"{scale:.8f}".rstrip("0").rstrip(".") or "0"
+
+
+def _rel(path, film):
+    try:
+        return str(pathlib.Path(path).relative_to(film))
+    except ValueError:
+        return str(path)
+
+
+def _read_json(path, what, errors="raise"):
+    try:
+        return json.loads(pathlib.Path(path).read_text())
+    except FileNotFoundError:
+        if errors == "raise":
+            raise RenderError(f"missing {what}: {path}")
+        return None
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        if errors == "raise":
+            raise RenderError(f"cannot read {what} {path}: {e}")
+        return None
+
+
+def _res_height(res):
+    if res is None:
+        return None
+    key = str(res).strip().lower()
+    if key not in RES_HEIGHTS:
+        raise RenderError(f"unsupported --res {res!r}: use 960x540 or 1080p")
+    return RES_HEIGHTS[key]
+
+
+def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine="auto"):
+    """Resolve a film directory into a RenderSpec, validating arguments, timeline basics and paths."""
+    if preset not in ("draft", "final"):
+        raise RenderError(f"unsupported --preset {preset!r}: use draft or final")
+    if where not in ("host", "sandbox"):
+        raise RenderError(f"unsupported --where {where!r}: use host or sandbox")
+    if engine not in ("auto", "canvas", "script"):
+        raise RenderError(f"unsupported --engine {engine!r}: use auto, canvas or script")
+    if jobs is None:
+        jobs = 3
+    if isinstance(jobs, bool) or not isinstance(jobs, int) or jobs < 1:
+        raise RenderError(f"jobs must be a positive integer, got {jobs!r}")
+
+    film = pathlib.Path(film).resolve()
+    if not film.is_dir():
+        raise RenderError(f"film directory not found: {film}")
+    tl = _read_json(film / "timeline.json", "timeline.json")
+    if not isinstance(tl, dict):
+        raise RenderError("timeline.json must be a JSON object")
+
+    tl_errors = timeline.validate(tl, film)
+    for k in ("w", "h", "fps", "shots"):
+        if k not in tl:
+            raise RenderError("invalid timeline: " + "; ".join(tl_errors or [f"missing '{k}'"]))
+    if not (isinstance(tl["w"], int) and not isinstance(tl["w"], bool) and tl["w"] > 0):
+        raise RenderError("invalid timeline: 'w' must be a positive integer")
+    if not (isinstance(tl["h"], int) and not isinstance(tl["h"], bool) and tl["h"] > 0):
+        raise RenderError("invalid timeline: 'h' must be a positive integer")
+    if not (_is_num(tl["fps"]) and tl["fps"] > 0):
+        raise RenderError("invalid timeline: 'fps' must be a positive number")
+    shots = tl["shots"]
+    if not isinstance(shots, list) or not shots:
+        raise RenderError("invalid timeline: 'shots' must be a non-empty list")
+    duration = tl.get("duration")
+    if not (_is_num(duration) and duration > 0):
+        last = shots[-1] if isinstance(shots[-1], dict) else {}
+        duration = last.get("end")
+        if not (_is_num(duration) and duration > 0):
+            raise RenderError("invalid timeline: cannot determine a positive duration")
+
+    manifest = {}
+    mpath = film / "manifest.json"
+    if mpath.exists():
+        manifest = _read_json(mpath, "manifest.json")
+        if not isinstance(manifest, dict):
+            raise RenderError("manifest.json must be a JSON object")
+
+    plan = _read_json(film / "plan.json", "plan.json", errors="quiet")
+    if not isinstance(plan, dict):
+        plan = {}
+
+    draws = any(isinstance(s, dict) and s.get("draw") for s in shots)
+    render_sh = film / "render.sh"
+    if engine == "auto":
+        if draws:
+            engine = "canvas"
+        elif render_sh.is_file():
+            engine = "script"
+        else:
+            raise RenderError(
+                "cannot choose a render engine: no shot has 'draw' and no render.sh exists; "
+                "custom drivers are not supported by `filmkit render` (add a render.sh adapter)")
+    if engine == "script" and not render_sh.is_file():
+        raise RenderError(f"script engine needs {render_sh}")
+
+    src_w, src_h = int(tl["w"]), int(tl["h"])
+    fps = float(tl["fps"])
+    duration = float(duration)
+    res_h = _res_height(res)
+    if res_h is not None:
+        target_h = res_h
+    elif preset == "draft":
+        target_h = 540
+    else:
+        target_h = src_h
+    scale = target_h / float(src_h)
+    if not math.isfinite(scale) or scale <= 0:
+        raise RenderError(f"invalid scale {scale!r} from target height {target_h} and timeline height {src_h}")
+    width, height = _even(src_w, scale), _even(src_h, scale)
+    if width <= 0 or height <= 0 or width % 2 or height % 2:
+        raise RenderError(f"invalid target dimensions {width}x{height}")
+    frames = max(1 if duration > 0 else 0, int(duration * fps + 0.5))
+
+    look = styles.look(plan.get("look")) or styles.look()
+    grade = look.get("grade") if preset == "final" else None
+    x264 = "-crf 16 -preset fast" if preset == "final" else "-crf 20 -preset fast"
+
+    out_root = film / "out"
+    if preset == "draft":
+        d = out_root / "draft"
+        out_dir = d
+        raw, out, track = d / "raw.mp4", d / "draft.mp4", d / "track.wav"
+        final_720p = poster = None
+        log, report, checks_path = d / "renders.log", d / "REPORT.md", d / "checks.json"
+    else:
+        out_dir = out_root
+        raw, out, track = out_root / "film.mp4", out_root / "final.mp4", out_root / "track.wav"
+        final_720p, poster = out_root / "final_720p.mp4", out_root / "poster.jpg"
+        log, report, checks_path = out_root / "renders.log", film / "REPORT.md", film / "review" / "checks.json"
+
+    title = plan.get("title") if isinstance(plan.get("title"), str) else film.name
+    return RenderSpec(
+        film=film, preset=preset, where=where, engine=engine, jobs=jobs, timeline=tl,
+        manifest=manifest, fps=fps, duration=duration, frames=frames,
+        src_w=src_w, src_h=src_h, width=width, height=height, scale=scale,
+        x264=x264, grade=grade, finish=(preset == "final"), title=title,
+        output_dir=out_dir, raw=raw, out=out, final_720p=final_720p, poster=poster,
+        track=track, events=film / "audio" / "events.json", log=log, report=report,
+        checks=checks_path, timeline_errors=tl_errors,
+    )
+
+
+def _output_dirs(spec):
+    dirs = {spec.out.parent, spec.raw.parent, spec.track.parent, spec.log.parent, spec.report.parent, spec.checks.parent}
+    if spec.final_720p is not None:
+        dirs.add(spec.final_720p.parent)
+    if spec.poster is not None:
+        dirs.add(spec.poster.parent)
+    return sorted(dirs)
+
+
+def preflight(spec):
+    """Required tools, timeline validity and writable output dirs; returns a list of clear error strings."""
+    errs = []
+    for e in timeline.validate(spec.timeline, spec.film):
+        errs.append(f"timeline: {e}")
+    if not spec.film.is_dir():
+        errs.append(f"film directory not found: {spec.film}")
+    for d in _output_dirs(spec):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            errs.append(f"cannot create output dir {d}: {e}")
+            continue
+        try:
+            with tempfile.NamedTemporaryFile(dir=d, prefix=".filmkit-preflight-", delete=True):
+                pass
+        except OSError as e:
+            errs.append(f"output dir not writable: {d}: {e}")
+    rows = {n: (ok, d) for n, ok, d in env.doctor()}
+    for tool in ("ffmpeg", "ffprobe"):
+        ok, detail = rows.get(tool, (False, "not checked"))
+        if not ok:
+            errs.append(f"missing {tool}: {detail or 'not on PATH'}")
+    node_ok = rows.get("node", (False, ""))[0] or bool(shutil.which("node") or shutil.which("bun"))
+    if not node_ok:
+        errs.append("missing node or bun: needed to run the canvas renderer")
+    if spec.engine == "canvas":
+        ok, detail = rows.get("playwright", (False, "not checked"))
+        if not ok:
+            errs.append(f"playwright not found: {detail or 'set PW=/path/to/node_modules/playwright'}")
+    if spec.finish:
+        for mod in ("PIL", "numpy"):
+            ok, detail = rows.get(mod, (False, "not checked"))
+            if not ok:
+                errs.append(f"missing Python module {mod}: needed for final checks")
+    return errs
+
+
+def _runtime():
+    rt = os.environ.get("FK_JS") or shutil.which("bun") or shutil.which("node")
+    if not rt:
+        raise RenderError("missing node or bun: needed to run the canvas renderer")
+    return rt
+
+
+def prep(spec):
+    """Run canvas/render.js --prep once for canvas films and verify .fk_cache/clips.json exists."""
+    if spec.engine != "canvas":
+        return None
+    js = env.kit() / "filmkit" / "canvas" / "render.js"
+    (spec.film / ".fk_cache").mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([_runtime(), str(js), "--project", str(spec.film), "--prep"],
+                       cwd=spec.film, env=env.env(), capture_output=True, text=True)
+    if r.returncode:
+        raise RenderError(f"prep failed ({r.returncode}): {(r.stderr or r.stdout).strip()[-400:]}")
+    clips = spec.film / ".fk_cache" / "clips.json"
+    if not clips.is_file():
+        raise RenderError("prep did not write .fk_cache/clips.json")
+    return clips
+
+
+def verify_output(spec, path, require_audio=False):
+    """ffprobe assertions against the timeline spec: video format/size/fps, frame count, duration, optional AAC."""
+    path = pathlib.Path(path)
+    p = check.probe(path)
+    if p is None:
+        return [("file", False, f"missing or unreadable: {path}")]
+    rows = []
+    dur = p["duration"]
+    tol = 1.0 / spec.fps + 0.02
+    rows.append(("duration", abs(dur - spec.duration) <= tol, f"{dur:.3f}s of {spec.duration:g}s"))
+
+    info_streams = p.get("info", {}).get("streams") or []
+    vs = next((s for s in info_streams if isinstance(s, dict) and s.get("codec_type") == "video"), {})
+    r_fps = check._fps(vs.get("r_frame_rate")) or p["fps"]
+    a_fps = check._fps(vs.get("avg_frame_rate")) or r_fps
+    video_ok = (
+        p["video_codec"] == "h264" and p["pix_fmt"] == "yuv420p"
+        and p["width"] == spec.width and p["height"] == spec.height
+        and abs(r_fps - spec.fps) < 0.1 and abs(a_fps - spec.fps) < 0.1
+    )
+    rows.append(("video", video_ok,
+                 f"{p['video_codec']} {p['pix_fmt']} {r_fps:.2f}fps {p['width']}x{p['height']} "
+                 f"(expected h264 yuv420p {spec.fps:g}fps {spec.width}x{spec.height})"))
+    nf = p["frames"]
+    rows.append(("frames", nf == spec.frames, f"{nf} frames (expected {spec.frames} at {spec.fps:g}fps)"))
+    if require_audio:
+        audio_ok = p["audio_codec"] == "aac" and p["sample_rate"] == 48000 and p["channels"] == 2
+        rows.append(("audio", audio_ok,
+                     f"{p['audio_codec']} {p['sample_rate']}Hz {p['channels']}ch (expected aac 48000Hz 2ch)"))
+    return rows
+
+
+def render_picture(spec):
+    """Capture the picture with the canvas pool or a film render.sh, then verify frames/size/fps."""
+    spec.raw.parent.mkdir(parents=True, exist_ok=True)
+    if spec.engine == "canvas":
+        cmd = ["bash", str(env.kit() / "filmkit" / "canvas" / "render.sh"),
+               str(spec.film), str(spec.raw), str(spec.jobs), _scale_str(spec.scale),
+               "--x264", spec.x264]
+    else:
+        rs = spec.film / "render.sh"
+        if not rs.is_file():
+            raise RenderError(f"script engine needs {rs}")
+        cmd = ["bash", str(rs), str(spec.raw), str(spec.jobs), _scale_str(spec.scale)]
+    r = subprocess.run([str(c) for c in cmd], cwd=spec.film, env=env.env(), capture_output=True, text=True)
+    if r.returncode:
+        detail = ((r.stderr or "") + "\n" + (r.stdout or "")).strip()[-600:]
+        raise RenderError(f"{spec.engine} render failed ({r.returncode}): {detail}")
+    rows = verify_output(spec, spec.raw, require_audio=False)
+    bad = [(n, d) for n, ok, d in rows if ok is False]
+    if bad:
+        raise RenderError("render verification failed: " + "; ".join(f"{n}: {d}" for n, d in bad))
+    return rows
+
+
+def _normalise_two_pass(src, dst=None, I=-16, TP=-1.5, LRA=11):
+    """Two-pass ffmpeg loudnorm to 48 kHz stereo 16-bit WAV; silent tracks are left alone."""
+    src = pathlib.Path(src); dst = pathlib.Path(dst or src)
+    try:
+        if loud.measure(src) is None:
+            return None
+    except RuntimeError as e:
+        raise RenderError(f"audio unreadable: {e}")
+
+    base = f"loudnorm=I={I}:TP={TP}:LRA={LRA}"
+    p1 = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src),
+                         "-af", base + ":print_format=json", "-f", "null", "-"],
+                        capture_output=True, text=True)
+    if p1.returncode:
+        raise RenderError(f"loudnorm pass 1 failed: {p1.stderr.strip()[-300:]}")
+    blocks = re.findall(r"\{[^{}]*\}", p1.stderr)
+    data = None
+    for b in reversed(blocks):
+        try:
+            obj = json.loads(b)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and "input_i" in obj:
+            data = obj
+            break
+    if not data:
+        raise RenderError("loudnorm pass 1 did not report measurements")
+    af = (f"{base}:measured_I={data.get('input_i')}:measured_TP={data.get('input_tp')}:"
+          f"measured_LRA={data.get('input_lra')}:measured_thresh={data.get('input_thresh')}:"
+          f"offset={data.get('target_offset')}:linear=true,aresample=48000")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp.wav")
+    try:
+        p2 = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", af,
+                             "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(tmp)],
+                            capture_output=True, text=True)
+        if p2.returncode:
+            raise RenderError(f"loudnorm pass 2 failed: {p2.stderr.strip()[-300:]}")
+        os.replace(tmp, dst)
+    finally:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+    return dst
+
+
+def synthesize_audio(spec):
+    """Cue audio from audio/events.json or reuse an existing track.wav; normalise for the preset. Silent -> None."""
+    spec.track.parent.mkdir(parents=True, exist_ok=True)
+    source = None
+    if spec.events.is_file():
+        cmd = [sys.executable, "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", str(spec.track)]
+        r = subprocess.run(cmd, cwd=spec.film, env=env.env(), capture_output=True, text=True)
+        if r.returncode:
+            raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+        source = spec.track
+    elif spec.preset == "draft":
+        canonical = spec.film / "out" / "track.wav"
+        if canonical.is_file():
+            shutil.copy2(canonical, spec.track)
+            source = spec.track
+    elif spec.track.is_file():
+        source = spec.track
+    if source is None or not pathlib.Path(source).is_file():
+        return None
+    if spec.preset == "final":
+        return _normalise_two_pass(source)
+    loud.normalise(spec.track)
+    return spec.track
+
+
+def _run_ffmpeg(cmd, what):
+    r = subprocess.run([str(c) for c in cmd], env=env.env(), capture_output=True, text=True)
+    if r.returncode:
+        raise RenderError(f"{what} failed ({r.returncode}): {(r.stderr or r.stdout).strip()[-400:]}")
+    return r
+
+
+def finish_film(spec, raw_mp4):
+    """Draft: remux 540p raw with fast audio into out/draft/draft.mp4. Final: look finish, 720p copy, poster."""
+    raw = pathlib.Path(raw_mp4)
+    if not raw.is_file():
+        raise RenderError(f"rendered picture not found: {raw}")
+    spec.out.parent.mkdir(parents=True, exist_ok=True)
+    if spec.preset == "draft":
+        track = spec.track if spec.track.is_file() else None
+        if track:
+            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", track,
+                         "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                         "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                         "-shortest", "-movflags", "+faststart", spec.out], "draft remux")
+        else:
+            _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-c", "copy",
+                         "-movflags", "+faststart", spec.out], "draft remux")
+        return spec.out
+
+    track = str(spec.track) if spec.track.is_file() else ""
+    grade = spec.grade or (styles.look() or {}).get("grade", "")
+    _run_ffmpeg(["bash", env.kit() / "filmkit" / "cut" / "finish.sh",
+                 raw, track, spec.out, grade], "finish")
+    if spec.final_720p is not None:
+        _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", spec.out,
+                     "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", "22", "-c:a", "copy",
+                     spec.final_720p], "720p copy")
+    if spec.poster is not None:
+        _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{spec.duration * 0.4:.3f}",
+                     "-i", spec.out, "-frames:v", "1", "-q:v", "2", spec.poster], "poster frame")
+    return spec.out
+
+
+def _write_checks(spec, rows):
+    spec.checks.parent.mkdir(parents=True, exist_ok=True)
+    spec.checks.write_text(json.dumps([[n, ok, d] for n, ok, d in rows], indent=1) + "\n")
+
+
+def check_film(spec, final_mp4):
+    """Timeline-aware verification plus review checks; draft only runs the output assertions."""
+    final_mp4 = pathlib.Path(final_mp4)
+    if spec.preset == "draft":
+        rows = verify_output(spec, final_mp4, require_audio=False)
+        _write_checks(spec, rows)
+        return rows
+
+    expected_audio = False
+    if spec.track.is_file():
+        try:
+            expected_audio = loud.measure(spec.track) is not None
+        except RuntimeError:
+            expected_audio = True
+    rows = verify_output(spec, final_mp4, require_audio=expected_audio)
+    if not expected_audio:
+        rows.append(("audio", None, "silent film (no audio track)"))
+
+    try:
+        cmp_rows = check.check_mp4(final_mp4, timeline=spec.timeline, fps=spec.fps,
+                                   w=spec.width, h=spec.height, audio_rate=48000, audio_channels=2)
+    except Exception as e:
+        cmp_rows = [("check_mp4", False, f"{type(e).__name__}: {e}")]
+    seen = {n for n, _, _ in rows}
+    for n, ok, d in cmp_rows:
+        if n in seen or n in ("duration", "video", "frames", "audio"):
+            continue
+        if n == "loudness" and not expected_audio:
+            continue
+        rows.append((n, ok, d))
+        seen.add(n)
+    if not expected_audio and "loudness" not in seen:
+        rows.append(("loudness", None, "silent film"))
+        seen.add("loudness")
+
+    try:
+        r = subprocess.run(["ffmpeg", "-i", str(final_mp4), "-vf", "blackdetect=d=0.2", "-an",
+                            "-f", "null", "-"], capture_output=True, text=True)
+        blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", r.stderr)
+               if 0.5 < float(x) < spec.duration - 0.9]
+        rows.append(("black frames", not blk,
+                     f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
+    except Exception as e:
+        rows.append(("black frames", None, f"skipped: {type(e).__name__}: {e}"[:200]))
+
+    tl = spec.timeline
+    shots = [s for s in tl.get("shots", []) if isinstance(s, dict)]
+    plan = _read_json(spec.film / "plan.json", "plan.json", errors="quiet")
+    plan = plan if isinstance(plan, dict) else {}
+
+    try:
+        from .review import pops
+        fl = pops.analyse(str(final_mp4), str(spec.film / "timeline.json"))["flags"]
+        tr = {s.get("id"): (s.get("start", 0), s.get("start", 0) + (s.get("in") or {}).get("dur", 0) + 0.2)
+              for s in shots if (s.get("in") or {}).get("type", "cut") != "cut"}
+        clip_ids = {str(s.get("id")) for s in plan.get("shots", []) if isinstance(s, dict) and s.get("clip")}
+        t0 = {s.get("id"): s.get("start", 0) for s in shots}
+        flags = [x for x in fl if not (
+            x.get("shot") in clip_ids and x.get("t", 0) > t0.get(x.get("shot"), 0) + 0.5 / spec.fps)
+            and not (x.get("shot") in tr and tr[x.get("shot")][0] <= x.get("t", 0) <= tr[x.get("shot")][1])]
+        rows.append(("pops", not flags,
+                     f"{len(flags)} flagged" + (f" at {[x.get('t') for x in flags][:8]}" if flags else "")))
+    except Exception as e:
+        rows.append(("pops", None, f"skipped: {type(e).__name__}: {e}"[:200]))
+
+    try:
+        from .review import continuity
+        stats = continuity.seg_stats_many(str(final_mp4), [
+            (s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
+            for s in shots])
+        lim = continuity.LIM
+        hard = [shots[i].get("id") for i in range(1, len(stats))
+                if any(abs(stats[i][k] - stats[i - 1][k]) > lim[k] for k in lim)
+                and (shots[i].get("in") or {}).get("type", "cut") == "cut"]
+        rows.append(("continuity", not hard,
+                     f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")))
+    except Exception as e:
+        rows.append(("continuity", None, f"skipped: {type(e).__name__}: {e}"[:200]))
+
+    try:
+        from .review import scan
+        sr = scan.scan(str(final_mp4))
+        rows.append(("scan", None,
+                     f"{sr.get('seconds')}s, first/rest motion {sr.get('first_vs_rest')}, "
+                     f"{len(sr.get('flash_candidates_s', []))} flash candidates, still from {sr.get('still_from_s')}"))
+    except Exception as e:
+        rows.append(("scan", None, f"skipped: {type(e).__name__}: {e}"[:200]))
+
+    try:
+        strip_out = spec.film / "review" / "strip.jpg"
+        strip_out.parent.mkdir(parents=True, exist_ok=True)
+        r = subprocess.run(["bash", str(env.kit() / "filmkit" / "review" / "strip.sh"),
+                            str(final_mp4), "0", f"{spec.duration:g}", "4", str(strip_out)],
+                           cwd=spec.film, env=env.env(), capture_output=True, text=True)
+        if r.returncode == 0 and strip_out.is_file():
+            rows.append(("strip", True, _rel(strip_out, spec.film)))
+        else:
+            rows.append(("strip", None, f"skipped: ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}"))
+    except Exception as e:
+        rows.append(("strip", None, f"skipped: {type(e).__name__}: {e}"[:200]))
+
+    _write_checks(spec, rows)
+    return rows
+
+
+def write_report(spec, checks, timings):
+    """Append a renders.log line and write REPORT.md (checks, files, open questions)."""
+    spec.log.parent.mkdir(parents=True, exist_ok=True)
+    render_s = timings.get("render", timings.get("total", 0.0)) if timings else 0.0
+    with open(spec.log, "a") as fh:
+        fh.write(f"{time.strftime('%F %T')}\t{render_s:.0f}s\t{spec.frames} frames\n")
+    used = len(spec.log.read_text().splitlines())
+
+    L = [f"# {spec.title}", "",
+         f"{spec.preset} render: {spec.width}x{spec.height} at {spec.fps:g} fps, {spec.frames} frames, {spec.duration:g} s",
+         f"- engine: {spec.engine}, where: {spec.where}, scale: {spec.scale:g} (native {spec.src_w}x{spec.src_h})",
+         f"- renders: {used}"]
+    if timings:
+        order = [k for k in ("prep", "render", "audio", "finish", "checks", "total") if k in timings]
+        L.append("- timings: " + ", ".join(f"{k} {timings[k]:.1f}s" for k in order))
+    if (spec.film / "cost.log").is_file():
+        try:
+            from . import make
+            img, vid = make.spend(spec.film)
+            L.append(f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}")
+        except Exception:
+            pass
+
+    L += ["", "## Checks"]
+    if checks:
+        L += [f"- {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} {n}: {d}" for n, ok, d in checks]
+    else:
+        L.append("- none")
+    L += ["", "## Files"]
+    files = [spec.out]
+    if spec.final_720p is not None:
+        files.append(spec.final_720p)
+    if spec.poster is not None:
+        files.append(spec.poster)
+    files += [spec.checks, spec.report]
+    strip_jpg = spec.film / "review" / "strip.jpg" if spec.finish else spec.film / "out" / "draft" / "strip.jpg"
+    if spec.finish and strip_jpg.is_file():
+        files.append(strip_jpg)
+    L += [f"- {_rel(p, spec.film)}" for p in files]
+
+    L += ["", "## Open questions"]
+    failed = [(n, d) for n, ok, d in checks if ok is False]
+    L += [f"- {n}: {d}. Look at the output around it." for n, d in failed]
+    if not failed:
+        L.append("- none flagged; still read the output and review strip yourself")
+    spec.report.parent.mkdir(parents=True, exist_ok=True)
+    spec.report.write_text("\n".join(L) + "\n")
+    return spec.report
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="filmkit render",
+                                 description="Render a film directory (draft 540p fast, or final with look + 720p + poster).")
+    ap.add_argument("film", help="film directory containing timeline.json")
+    ap.add_argument("--preset", choices=["draft", "final"], default="final")
+    ap.add_argument("--where", choices=["host", "sandbox"], default="host")
+    ap.add_argument("--res", help="target resolution: 960x540 or 1080p")
+    ap.add_argument("--jobs", type=int, help="canvas pool jobs (default 3)")
+    ap.add_argument("--engine", choices=["auto", "canvas", "script"], default="auto")
+    o = ap.parse_args(argv)
+    if o.where == "sandbox":
+        print("filmkit render --where sandbox: not yet wired")
+        return 2
+    try:
+        spec = resolve_spec(o.film, preset=o.preset, where=o.where, res=o.res,
+                            jobs=o.jobs, engine=o.engine)
+    except RenderError as e:
+        print(f"filmkit render: {e}", file=sys.stderr)
+        return 2
+    errs = preflight(spec)
+    if errs:
+        for e in errs:
+            print(f"filmkit render: {e}", file=sys.stderr)
+        return 2
+
+    print(f"render: {spec.preset} {spec.engine} {spec.width}x{spec.height} @ {spec.fps:g} fps, "
+          f"{spec.frames} frames -> {_rel(spec.out, spec.film)}", flush=True)
+    timings = {}
+    start = time.time()
+    try:
+        t = time.time(); prep(spec); timings["prep"] = time.time() - t
+        t = time.time(); render_picture(spec); timings["render"] = time.time() - t
+        t = time.time(); synthesize_audio(spec); timings["audio"] = time.time() - t
+        t = time.time(); finish_film(spec, spec.raw); timings["finish"] = time.time() - t
+        t = time.time(); checks = check_film(spec, spec.out); timings["checks"] = time.time() - t
+        timings["total"] = time.time() - start
+        write_report(spec, checks, timings)
+    except RenderError as e:
+        print(f"filmkit render: {e}", file=sys.stderr)
+        return 1
+    for n, ok, d in checks:
+        tag = "INFO" if ok is None else "PASS" if ok else "FAIL"
+        print(f"[{tag}] {n}: {d}")
+    print(f"report: {_rel(spec.report, spec.film)}")
+    return 1 if any(ok is False for _, ok, _ in checks) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
