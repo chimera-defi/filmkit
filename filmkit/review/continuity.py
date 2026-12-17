@@ -6,7 +6,7 @@ crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row
 comparison and prints, per name, the colour distance (delta E, CIE76, of the crop means) of each crop from the first:
 FLAG over --de (default 15). Keep a box inside one flat colour (a cap, a scarf); a box that takes in skin or
 background measures those."""
-import sys, json, argparse, subprocess, io, math
+import sys, json, argparse, subprocess, math
 import numpy as np
 from .pops import probe
 from . import same
@@ -40,10 +40,9 @@ def sample(video, t, w=320):
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
 
-def frames_at(video, times, w=320):
-    """Frames at all `times`, matching `sample(video, t, w)` exactly, in one ffmpeg decode pass instead of two
-    ffmpeg/ffprobe subprocesses per time (`-ss` picks the first frame with pts >= the requested time)."""
-    W, H, fps = probe(video); h = int(round(w * H / W / 2)) * 2
+def _grab_frames(video, times, w, h, fps=None):
+    """RGB frames at `times`, matching `-ss` first-frame-at-or-after selection, in one ffmpeg decode pass."""
+    if fps is None: _, _, fps = probe(video)
     req = [float(f"{t:.3f}") for t in times]
     idx = [max(0, math.ceil(t * fps - 1e-9)) for t in req]
     want, size = sorted(set(i for i in idx if i is not None)), w * h * 3
@@ -55,6 +54,12 @@ def frames_at(video, times, w=320):
     got = {i: np.frombuffer(raw[k * size:k * size + size], np.uint8).reshape(h, w, 3)
            for k, i in enumerate(want[:len(raw) // size])}
     return [got.get(i) if i is not None else None for i in idx]
+
+def frames_at(video, times, w=320):
+    """Frames at all `times`, matching `sample(video, t, w)` exactly, in one ffmpeg decode pass instead of two
+    ffmpeg/ffprobe subprocesses per time (`-ss` picks the first frame with pts >= the requested time)."""
+    W, H, fps = probe(video); h = int(round(w * H / W / 2)) * 2
+    return _grab_frames(video, times, w, h, fps)
 
 def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
     ml = max(margin, lo_margin or 0.0)
@@ -97,14 +102,15 @@ def shot_margins(tl, shot):
 
 def sheet(video, crops, out, hgt=240, de=15.0):
     from PIL import Image, ImageDraw
+    reqs = [(name, t, x, y, w, h) for name, lst in crops.items() for t, x, y, w, h in lst]
+    frames = iter(_grab_frames(str(video), [r[1] for r in reqs], 1920, 1080) if reqs else [])
     rows, res = [], {}
     for name, lst in crops.items():
         tiles, labs = [], []
         for t, x, y, w, h in lst:
-            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
-                                  "scale=1920:1080", "-f", "image2pipe", "-c:v", "png", "-"],
-                                 capture_output=True, check=True).stdout
-            im = Image.open(io.BytesIO(raw)).convert("RGB").crop((x, y, x + w, y + h))
+            fr = next(frames)
+            if fr is None: raise OSError(f"ffmpeg gave no frame at {t:.3f}s of {video}")
+            im = Image.fromarray(fr, "RGB").crop((x, y, x + w, y + h))
             labs.append([float(v.mean()) for v in lab(np.asarray(im, np.float32).reshape(-1, 3))])
             im = im.resize((max(int(w * hgt / h), 1), hgt)); ImageDraw.Draw(im).text((4, 4), f"{name} {t:.1f}s",
                 fill=(255, 255, 0))
