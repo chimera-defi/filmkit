@@ -52,6 +52,45 @@ def never_sent(e):
     return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
         isinstance(e, requests.ConnectionError) and ("NewConnectionError" in str(e) or "Failed to establish" in str(e)))
 
+def media_task_of(line):
+    """Task id from a media.log line (`task=...`), or None."""
+    m = re.search(r"task=(\S+)", line); return m.group(1) if m else None
+
+def media_log_state(folder, err):
+    """Parse a folder's media.log/cost.log for budget gates. Returns (ml, sub, done, failed, logged, pend, tids).
+    `err` is the refusal exception class (CapRefused for Gen, Refused for media)."""
+    mf = pathlib.Path(folder) / "media.log"
+    if not mf.exists(): return [], [], [], [], set(), [], set()
+    try: ml = mf.read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as e: raise err(f"media.log unreadable: {e}")
+    def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
+    sub = [l for l in ml if l.startswith("SUBMITTED ")]
+    failed = [l for l in ml if l.startswith("FAILED ")]
+    done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
+    logged = set()                                   # task ids reconciled in the note column of cost.log
+    sf = pathlib.Path(folder) / "cost.log"
+    if sf.exists():
+        try: rows = sf.read_text().splitlines()
+        except (OSError, UnicodeDecodeError) as e: raise err(f"cost.log unreadable: {e}")
+        for l in rows:
+            cols = l.split("\t")
+            if len(cols) >= 4: logged.update(cols[3].split())
+    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [media_task_of(l)] if t}
+    pend = [l for l in sub if media_task_of(l) not in settled]
+    tids = {t for l in sub + done + failed for t in [media_task_of(l)] if t}
+    return ml, sub, done, failed, logged, pend, tids
+
+def pending_estimate(line, est, err):
+    """est= value of a SUBMITTED media.log line, or `est` when the line predates est=; a bad value raises `err`."""
+    m = re.search(r"est=(\S+)", line)
+    if not m:
+        if "est=" in line: raise err(f"media.log has an unreadable pending estimate: {line[:120]}")
+        return est
+    try: v = float(m.group(1))
+    except ValueError: raise err(f"media.log has an unreadable pending estimate: {line[:120]}")
+    if not math.isfinite(v) or v <= 0: raise err(f"media.log has an invalid pending estimate: {line[:120]}")
+    return v
+
 def _video_body(model, prompt, image_url, seconds):
     """Build /v1/videos/generations body; seedance-* uses image_with_roles (first_frame) + resolution (supports model@720p alias)."""
     base, _, res = model.partition("@")
@@ -203,42 +242,14 @@ class Gen:
         return "timeout", None, None
     def _pending_media(self, est=0.0):
         """Return (reserved_usd, reserved_video_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
-        mf = self.log.parent / "media.log"
-        if not mf.exists(): return 0.0, 0.0, 0
-        try: ml = mf.read_text().splitlines()
-        except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"media.log unreadable: {e}")
-        def task_of(l):
-            m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
-        sub = [l for l in ml if l.startswith("SUBMITTED ")]
-        def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
-        done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
-        failed = [l for l in ml if l.startswith("FAILED ")]
-        if any(not task_of(l) for l in sub):
+        ml, sub, done, failed, logged, pend, tids = media_log_state(self.log.parent, CapRefused)
+        if any(not media_task_of(l) for l in sub):
             raise CapRefused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
-        if any(not task_of(l) for l in done):
+        if any(not media_task_of(l) for l in done):
             raise CapRefused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
-        logged = set()                                   # task ids reconciled in the note column of cost.log
-        sf = self.log.parent / "cost.log"
-        if sf.exists():
-            try: rows = sf.read_text().splitlines()
-            except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
-            for l in rows:
-                cols = l.split("\t")
-                if len(cols) >= 4: logged.update(cols[3].split())
         for l in done:
-            if task_of(l) not in logged:
-                raise CapRefused(f"media.log has a delivered call (task {task_of(l)}) with no cost.log row: add its cost to cost.log before spending")
-        settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
-        pend = [l for l in sub if task_of(l) not in settled]
-        def est_of(l):
-            m = re.search(r"est=(\S+)", l)
-            if not m:
-                if "est=" in l: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
-                return est
-            try: v = float(m.group(1))
-            except ValueError: raise CapRefused(f"media.log has an unreadable pending estimate: {l[:120]}")
-            if not math.isfinite(v) or v <= 0: raise CapRefused(f"media.log has an invalid pending estimate: {l[:120]}")
-            return v
+            if media_task_of(l) not in logged:
+                raise CapRefused(f"media.log has a delivered call (task {media_task_of(l)}) with no cost.log row: add its cost to cost.log before spending")
         def kind_model(l):
             toks = l.split()
             for i, t in enumerate(toks[:6]):
@@ -248,12 +259,11 @@ class Gen:
         vid = video_models()
         reserved = video_reserved = 0.0
         for l in pend:
-            v = est_of(l)
+            v = pending_estimate(l, est, CapRefused)
             reserved += v
             kind, model = kind_model(l)
             if kind == "clip" or model.partition("@")[0] in vid:
                 video_reserved += v
-        tids = {t for l in sub + done + failed for t in [task_of(l)] if t}
         return reserved, video_reserved, len(tids)
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p

@@ -16,6 +16,16 @@ from .. import env
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
 # and one reference film.
 LIM = dict(luma=0.14, sat=0.20, a=10.0, b=24.0, black=0.15, white=0.15)
+LIGHT_ORDER = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
+
+def planned_light(stats, i, a, b, lim=LIM):
+    """True when a planned light change explains the jump between shots i-1 and i: luma must not move
+    against the plan (darker for dusk/night, brighter for dawn/day) and no channel may jump 2x."""
+    if a == b: return False
+    d = {k: stats[i][k] - stats[i - 1][k] for k in lim}
+    if a in LIGHT_ORDER and b in LIGHT_ORDER and LIGHT_ORDER[a] != LIGHT_ORDER[b]:
+        return not (abs(d["luma"]) > lim["luma"] and (d["luma"] < 0) != (LIGHT_ORDER[b] < LIGHT_ORDER[a]))
+    return not any(abs(d[k]) > 2 * lim[k] for k in lim)
 
 def lab(rgb):
     c = rgb / 255.0
@@ -149,14 +159,14 @@ def main(argv=None):
         specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
         st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
     print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
-    res, nflag = [], 0
+    res = []
     for j, (i, s) in enumerate(st):
         line, fl = "", []
         if j:
             d = {k: s[k] - st[j - 1][1][k] for k in s}
             fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
             line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
-        nflag += bool(fl); res.append(dict(shot=i, **s, flags=fl))
+        res.append(dict(shot=i, **s, flags=fl))
         print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
               f"{s['black']:.2f} {s['white']:.2f}  | {line}")
     if a.json:

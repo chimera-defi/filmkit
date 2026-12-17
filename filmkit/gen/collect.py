@@ -29,6 +29,15 @@ def inbox_files(inbox, exts, since=0.0, skip_hidden=False):
             if m >= since: found.append((f, m))
     return found
 
+def assign(sent, files):
+    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest file after its send and before the next send}."""
+    out = {}
+    for i, (n, t0) in enumerate(sent):
+        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
+        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
+        if hit: out[n] = hit[-1]
+    return out
+
 def verdict(path):
     import numpy as np
     from PIL import Image

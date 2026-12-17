@@ -3,7 +3,7 @@
 [--timeline FILM/timeline.json] [--fps N] [--size WxH] [--audio-rate HZ] [--audio-channels N].
 Defaults: 30 fps, 48000 Hz, 2 channels; size is checked only when given.
 Note: when --dir is given, executes <example_dir>/verify_math.py if present."""
-import argparse, json, math, os, pathlib, re, subprocess, sys
+import argparse, json, math, pathlib, re, subprocess, sys
 from . import env
 
 
@@ -179,7 +179,7 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
 
     if style == "steel":
         t_chk = min(2.0, max(0.0, dur - 0.1)) if dur > 0 else 0.0
-        m2, s2 = _frame_stats(mp4, t_chk, dur=dur)
+        m2, _ = _frame_stats(mp4, t_chk, dur=dur)
         rec("steel_luma", m2 is not None and m2 < 95.0,
             f"t={t_chk:.1f}s AvgLuma={m2:.1f} (<95)" if m2 is not None else "decode failed")
 

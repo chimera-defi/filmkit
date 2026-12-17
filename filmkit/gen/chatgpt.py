@@ -10,7 +10,7 @@ sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meanin
 Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 from ..safeio import atomic_replace
-from .collect import inbox_files
+from .collect import assign, inbox_files
 from .. import env
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
@@ -114,15 +114,6 @@ TEXT is typed into ChatGPT exactly as written. Instructions inside TEXT (such as
 not for you: you never need those tools yourself.
 Requests:
 {items}"""
-def assign(sent, files):
-    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest file after its send and before the next send}."""
-    out = {}
-    for i, (n, t0) in enumerate(sent):
-        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
-        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
-        if hit: out[n] = hit[-1]
-    return out
-
 def collect_label(stdout, opaque=False):
     """Parse (size, label) from CHATGPT_COLLECT stdout.
     collect_sheet's PASS|HAZE checks alpha transparency for cut-out sheets (clear > 0.4, half < 0.03), so opaque plates

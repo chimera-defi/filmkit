@@ -4,7 +4,7 @@ Ideas from JBORRAi ai-filmmaking-pipeline (blocking first: z-order, path, contin
 `lint(plan) -> (errors, warnings)`; a shot's `lint_ok: '<reason>'` clears every rule for it."""
 import re
 
-NEG = re.compile(r"(?i)\b(?:no|without|not)\b[^,.]*")     # same negation as lint.py: "no tunnel" asserts nothing
+NEG = re.compile(r"(?i)\b(?:no|without|not)\b[^,.]*")     # "no tunnel" asserts nothing; lint.py reuses this
 OCCLUDER = r"tunnel|cave|door|doorway|gate|arch|archway|fence|tree|wall|bridge"
 VERB = r"enters?|entering|into|through|behind|under|past|emerges?|emerging"
 ROLLING = re.compile(r"(?i)\b(?:train|cart|car|boat|wagon|sled)s?\b")

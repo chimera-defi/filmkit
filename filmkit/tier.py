@@ -3,7 +3,7 @@ hero = real motion worth a paid clip or a best-of-k key; simple = code-animated 
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
 import inspect, json, os, pathlib, re, sys, tempfile
-from .lint import ZOOM, TRAVEL
+from .lint import ZOOM, TRAVEL, speed, width
 
 TIERS = ["still", "simple", "hero"]
 FLOOR = {"still": .04, "simple": .02, "hero": .03}            # least camera travel, fraction of the frame per second
@@ -11,17 +11,6 @@ KEYS = {"still": 1, "simple": 1, "hero": 2}                    # key candidates 
 CUE = re.compile(r"(?i)\b(act|acts|transform\w*|turns? into|enters?|entrance|appears?|arrives?|bursts?|reveals?)\b")
 IDLE = (None, "", "still", "breathe")                          # subject motions that do not move across the frame
 FIELDS = ("tier", "tier_why", "k", "camera", "fx")
-
-def _w(p):
-    try: return int(str(p["size"]).lower().split("x")[0])
-    except (KeyError, ValueError, TypeError): return 0
-
-def speed(c, w, sec):
-    """Camera travel as a fraction of the frame per second: lint.py's own formula."""
-    if not isinstance(c, dict) or not sec: return 0.0
-    a = c.get("amount"); a = 1.0 if a is None else a; m = c.get("move")
-    v = ZOOM[m] * a if m in ZOOM else (TRAVEL.get(m, 0) * a / w if w else 0)
-    return v / sec
 
 def _moves(s):
     subj = s.get("subject") or {}
@@ -35,7 +24,7 @@ def pick(p, i):
 
 def _fill(p, s):
     """Fill only what the shot left out. Returns True if anything changed."""
-    t, w, was = s["tier"], _w(p), json.dumps(s, sort_keys=True)
+    t, w, was = s["tier"], width(p), json.dumps(s, sort_keys=True)
     if KEYS[t] > 1: s.setdefault("k", KEYS[t])
     if t == "still": s.setdefault("fx", ["motes"])
     c = s.get("camera"); sec = s.get("seconds") or 0

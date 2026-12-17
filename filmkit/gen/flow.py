@@ -9,7 +9,7 @@ Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJ
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
 from ..safeio import atomic_replace
-from .collect import inbox_files
+from .collect import assign, inbox_files
 from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
@@ -100,15 +100,6 @@ Before you end, on success, FAIL or STOP alike, close every tab you opened, and 
 Final output: only the BROWSER/PROJECT/SENT/DONE/FAIL/STOP lines.
 Requests:
 {items}"""
-
-def assign(sent, files):
-    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest mp4 after its send and before the next send}."""
-    out = {}
-    for i, (n, t0) in enumerate(sent):
-        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
-        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
-        if hit: out[n] = hit[-1]
-    return out
 
 def assign_in_order(done, files):
     """FlowDrop stamps a file when it reaches the host, seconds after the click, so send windows can mix clips up.

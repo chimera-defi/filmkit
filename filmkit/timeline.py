@@ -13,14 +13,16 @@ import json, math, sys, pathlib
 def load(path):
     with open(path) as f: return json.load(f)
 
+def is_num(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+    try: return math.isfinite(x)
+    except OverflowError: return False
+
 def validate(t, base="."):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
     e = []; base = pathlib.Path(base); base_root = base.resolve()
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
+    num = is_num
     for k in ("fps", "w", "h", "shots"):
         if k not in t: e.append(f"missing '{k}'")
     if e: return e
@@ -64,7 +66,7 @@ def validate(t, base="."):
             if not isinstance(tr, dict) or tr.get("type", "cut") not in ("cut", "fade", "dissolve"): e.append(f"{p}: bad transition type")
             elif "dur" in tr and not (num(tr["dur"]) and tr["dur"] >= 0): e.append(f"{p}: transition dur must be a non-negative number")
     d = t.get("duration", prev)
-    if not num(d): e.append(f"duration must be a number"); d = None
+    if not num(d): e.append("duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
     aud = t.get("audio")
     if aud is not None:
