@@ -8,21 +8,22 @@ from PIL import Image
 from . import key as K
 
 def _longest(m):                                   # longest unbroken True run of each row of a bool array
-    out = []
-    for r in m:
-        d = np.diff(np.concatenate(([0], r.astype(np.int8), [0]))); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
-        out.append(int((en - st).max()) if len(st) else 0)
-    return np.array(out)
+    m = np.asarray(m, dtype=bool); h, w = m.shape; out = np.zeros(h, np.int64)
+    if not h or not w: return out
+    p = np.zeros((h, w + 2), np.int8); p[:, 1:-1] = m; d = np.diff(p, axis=1)
+    st, en = np.argwhere(d == 1), np.argwhere(d == -1)
+    if len(st): np.maximum.at(out, st[:, 0], en[:, 1] - st[:, 1])
+    return out
 
 def ground_rows(m):
     """Rows of the thin ground line the model likes to draw under the feet (dark or light; feet are separate blobs): in the bottom
     6 % of the figure, rows whose longest run is > max(.35 cell width, 1.25 x the widest run above that band), so a wide hem or
     cape survives and a line sticking out past the figure goes."""
-    ys = np.where(m.any(1))[0]
+    m = np.asarray(m, dtype=bool); ys = np.where(m.any(1))[0]
     if not len(ys): return []
-    y0, y1 = ys[0], ys[-1] + 1; b = int(y1 - 0.06 * (y1 - y0)); L = _longest(m[y0:y1]); above = L[:max(0, b - y0)]
-    lim = max(.35 * m.shape[1], 1.25 * (above.max() if len(above) else 0))
-    return [y for y in range(b, y1) if L[y - y0] > lim]
+    y0, y1 = int(ys[0]), int(ys[-1]) + 1; b = int(y1 - 0.06 * (y1 - y0)); L = _longest(m[y0:y1]); above = L[:max(0, b - y0)]
+    lim = max(.35 * m.shape[1], 1.25 * (above.max() if len(above) else 0)); lo = max(0, b - y0)
+    return (np.nonzero(L[lo:] > lim)[0] + y0 + lo).tolist()
 
 def _ground(im):
     a = im.getchannel("A"); m = np.array(a) > 20; rows = ground_rows(m)
@@ -33,8 +34,8 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
     a = im.getchannel("A"); box = a.point(lambda v: 255 if v > 128 else 0).getbbox()
     if box is None: return 0, im.width
     h0 = int(box[3] - (box[3] - box[1]) * frac)
-    xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
-    return min(xs), max(xs)
+    cols = np.flatnonzero((np.asarray(a)[h0:box[3]] > 128).any(0))
+    return int(cols[0]), int(cols[-1])
 
 def contacts(im, frac=0.08, gap=6):
     """x centres (px) of the foot contact patches: runs of opaque columns in the bottom `frac` of the sprite, left to right."""
@@ -77,11 +78,11 @@ def _runs(v, gap):   # widths of the True runs of a 1-D bool array after merging
     cuts = np.where(np.diff(idx) > gap)[0]; starts, ends = np.r_[idx[0], idx[cuts + 1]], np.r_[idx[cuts], idx[-1]]
     return [int(e - s + 1) for s, e in zip(starts, ends) if e - s + 1 >= max(2, .01 * len(v))]
 
-def grid_mismatch(sheet, cols=4, rows=2, tol=70):
-    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
-    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
-    than requested, an axis with no key-colour gutter, or noise never refuse."""
-    fm = np.sqrt(((np.array(K.flat(sheet), float) - [255, 0, 255]) ** 2).sum(2)) > tol; H, W = fm.shape; cw, ch = W // cols, H // rows
+def _off_key(a, tol, key=(255, 0, 255)):           # distance from the key colour, exact integer squares up to the sqrt
+    return np.sqrt(((a - np.array(key, np.int32)) ** 2).sum(2)) > tol
+
+def _mismatch(fm, cols, rows):
+    fm = np.array(fm, dtype=bool, copy=True); H, W = fm.shape; cw, ch = W // cols, H // rows
     for r in range(rows):
         for c in range(cols): sub = fm[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; sub[ground_rows(sub)] = False   # ground lines are not figures
     wc, wr = _runs(fm.any(0), .03 * W), _runs(fm.any(1), .03 * H); why = []
@@ -94,12 +95,18 @@ def grid_mismatch(sheet, cols=4, rows=2, tol=70):
     if (dc, dr) in ((cols, rows), ("?", "?")): return f"a figure crosses a {cols}x{rows} cut line ({'; '.join(why)})"   # nothing says the grid is wrong
     return f"sheet looks {dc}x{dr}, sliced as {cols}x{rows} ({'; '.join(why)})"
 
+def grid_mismatch(sheet, cols=4, rows=2, tol=70):
+    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
+    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
+    than requested, an axis with no key-colour gutter, or noise never refuse."""
+    return _mismatch(_off_key(np.asarray(K.flat(sheet), np.int32), tol), cols, rows)
+
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
     empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
-    im = np.array(K.flat(sheet), float); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
-    if (g := grid_mismatch(sheet, cols, rows, tol)): out.append(g)
-    fig = np.sqrt(((im - [255, 0, 255]) ** 2).sum(2)) > tol
+    im = np.asarray(K.flat(sheet), np.int32); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
+    fig = _off_key(im, tol)
+    if (g := _mismatch(fig, cols, rows)): out.append(g)
     for r in range(rows):
         for c in range(cols):
             m = fig[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw].copy(); n = f"cell {r * cols + c}"; m[ground_rows(m)] = False   # the line goes first
