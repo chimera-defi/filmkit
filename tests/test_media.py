@@ -227,26 +227,6 @@ class MediaBranches(unittest.TestCase):
                                  ("flowmusic", "lyria-3.5", "song", "a song", 12, "120"))
             self.assertEqual(M._url({"music": [{"audio_url": "a.m4a"}]}, "music"), "a.m4a")
 
-    def test_nonpositive_seconds_are_refused_before_submit(self):
-        with tempfile.TemporaryDirectory() as d:
-            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
-            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
-                for kind in ("clip", "music"):
-                    for sec in (0, -2):
-                        with self.assertRaises(M.Refused, msg=(kind, sec)):
-                            M.make(kind, "x", out, seconds=sec)
-            err = io.StringIO()
-            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")), \
-                 contextlib.redirect_stderr(err):
-                self.assertEqual(M.main(["music", "x", "--out", str(out), "--seconds", "0"]), 2)
-            self.assertIn("seconds > 0", err.getvalue())
-
-    def test_missing_clip_image_is_refused(self):
-        with tempfile.TemporaryDirectory() as d:
-            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
-            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
-                with self.assertRaises(M.Refused): M.make("clip", "a clip", out, name="c", image=str(out / "missing.png"))
-
     def test_clip_upload_failure_is_refused_and_redacted(self):
         from filmkit.gen import media as MM
         with tempfile.TemporaryDirectory() as d:

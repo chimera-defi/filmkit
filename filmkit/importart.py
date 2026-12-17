@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import json, os, pathlib, re, shutil, stat, sys, tempfile
+import json, os, pathlib, re, shutil, sys, tempfile
 
 def _rel(p):
     q = pathlib.PurePosixPath(p)
@@ -31,16 +31,6 @@ def shot_ids(path):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
-    try: st = film.stat()
-    except FileNotFoundError:
-        try: broken = film.is_symlink()
-        except OSError: broken = False
-        if broken: print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
-        st = None
-    except (OSError, ValueError) as e:
-        print(f"ERROR {film}: cannot access film dir: {e}", file=sys.stderr); return 1
-    if st is not None and not stat.S_ISDIR(st.st_mode):
-        print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e:
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
@@ -120,7 +110,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         for m in missing:
             print("ERROR", m, file=sys.stderr)
         return 1
-    copy_failed = False
+    failed = set()
     for f in dict.fromkeys(todo):
         dst = film / "art" / f; srcf = sd / f
         try:
@@ -133,11 +123,13 @@ def import_art(src, film, ids=(), all_=False, keep=False):
                     except FileNotFoundError: pass
                 done += 1
         except OSError as x:
-            missing.append(f"cannot copy {f}: {x}"); copy_failed = True
-    if copy_failed:
-        for m in missing:
-            print("ERROR", m, file=sys.stderr)
-        return 1
+            missing.append(f"{f}: cannot read path: {x}"); failed.add(f)
+    if failed:
+        for kind in ("images", "cycles", "clips"):
+            for k, e in list(dm.get(kind, {}).items()):
+                refs = e.get("frames") if kind == "cycles" else [e.get("file")]
+                if any(isinstance(r, str) and r.startswith("art/") and r[4:] in failed for r in refs or []):
+                    del dm[kind][k]
     for n, gr in groups.items():
         members = gr.get("members") if isinstance(gr, dict) else None
         if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue

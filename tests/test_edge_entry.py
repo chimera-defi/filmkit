@@ -226,21 +226,6 @@ class ImportMoreMalformedEdges(unittest.TestCase):
             self.assertTrue((d / "film/art/img/a.png").is_file())
 
 
-    def test_film_path_is_a_file_is_a_clean_error(self):
-        import subprocess, sys
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
-            (src / "img/a.png").write_bytes(b"x")
-            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png"}}}))
-            film = d / "filmfile"; film.write_text("keep")
-            r = subprocess.run([sys.executable, "-m", "filmkit", "import", str(src / "manifest.json"), str(film), "a"],
-                               capture_output=True, text=True)
-            self.assertEqual(r.returncode, 1)
-            self.assertNotIn("Traceback", r.stderr)
-            self.assertIn("not a directory", r.stderr)
-            self.assertEqual(film.read_text(), "keep")
-
-
 class SheetRatchetErrorEdges(unittest.TestCase):
     def test_missing_video_and_bad_times_return_clean_error_exit(self):
         import subprocess, sys

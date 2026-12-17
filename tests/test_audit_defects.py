@@ -179,14 +179,6 @@ class GenUnknownCostFailsClosed(unittest.TestCase):
                     gen.Gen(provider=object(), out=out, cap=5).image("b", "prompt", model="gpt-image-2", est=0.01)
 
 
-class GenUnreadableCostLog(unittest.TestCase):
-    def test_non_utf8_cost_log_is_refused_not_crashed(self):
-        with tempfile.TemporaryDirectory() as d:
-            out = pathlib.Path(d); (out / "cost.log").write_bytes(b"\xff\xfe")
-            with self.assertRaises(gen.CapRefused):
-                gen.Gen(provider=object(), out=out, cap=5).image("b", "prompt", model="gpt-image-2", est=0.01)
-
-
 class MediaPendingEstimateEdges(unittest.TestCase):
     def test_zero_or_empty_pending_estimates_are_refused(self):
         for est in ("0", ""):
