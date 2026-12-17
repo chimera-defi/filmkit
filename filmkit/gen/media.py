@@ -93,7 +93,9 @@ def _norm(kind, name, kw):
     if kind == "still": return {"size": kw.get("size") or "16:9"}
     secs = kw.get("seconds")
     if secs is None: secs = 10 if kind == "music" else 3
-    if not isinstance(secs, (int, float)) or isinstance(secs, bool) or not math.isfinite(secs) or secs <= 0:
+    try: ok_secs = isinstance(secs, (int, float)) and not isinstance(secs, bool) and math.isfinite(secs) and secs > 0
+    except OverflowError: ok_secs = False
+    if not ok_secs:
         raise Refused(f"{kind} needs seconds > 0, got {secs!r}")
     if kind == "clip": return {"seconds": secs, "res": kw.get("res") or "360p"}
     return {"seconds": secs, "bpm": str(kw["bpm"]) if kw.get("bpm") else "", "title": name}
@@ -179,14 +181,23 @@ def _cached(out, key, dest, kind, model):
         cols = l.split("\t")
         if len(cols) != 3: continue
         k, nm, sha = cols
-        try: out_name(nm)
-        except ValueError: continue
-        src = out / nm
-        if k == key and src.is_file() and _sha(src) == sha:
+        if k != key: continue
+        try:
+            out_name(nm)
+            src = out / nm
+            src_ok = src.is_file()
+        except (OSError, ValueError): continue
+        if not src_ok: continue
+        try:
+            src_sha = _sha(src)
+        except OSError as e: raise Refused(f"media.cache file unreadable: {e}")
+        if src_sha != sha: continue
+        try:
             if dest.exists() and not os.path.samefile(src, dest):
                 if _sha(dest) != sha: raise Refused(f"{dest.name} already holds a different file; use another --name")
             elif not dest.exists(): shutil.copyfile(src, dest)
-            return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
+        except OSError as e: raise Refused(f"media.cache copy failed: {e}")
+        return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
 def _pending_task(out, key):
     """Return the task_id of an unsettled SUBMITTED call matching `key` so a crashed poll resumes instead of paying twice."""
