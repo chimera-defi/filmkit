@@ -28,5 +28,14 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(cli.main(["scan", str(t / "still.mp4")]), 1)
             self.assertEqual(cli.main(["scan", str(t / "missing.mp4")]), 2)
 
+    def test_bad_still_seconds_are_a_clean_error(self):
+        import contextlib, io
+        from filmkit import __main__ as cli
+        for bad in ("nan", "0", "-1"):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli.main(["scan", "missing.mp4", "--still", bad]), 2)
+            self.assertIn("still seconds", err.getvalue())
+
 if __name__ == "__main__":
     unittest.main()
