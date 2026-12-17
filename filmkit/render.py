@@ -236,10 +236,10 @@ def preflight(spec):
         ok, detail = rows.get(tool, (False, "not checked"))
         if not ok:
             errs.append(f"missing {tool}: {detail or 'not on PATH'}")
-    node_ok = rows.get("node", (False, ""))[0] or bool(shutil.which("node") or shutil.which("bun"))
-    if not node_ok:
-        errs.append("missing node or bun: needed to run the canvas renderer")
     if spec.engine == "canvas":
+        node_ok = rows.get("node", (False, ""))[0] or bool(shutil.which("node") or shutil.which("bun"))
+        if not node_ok:
+            errs.append("missing node or bun: needed to run the canvas renderer")
         ok, detail = rows.get("playwright", (False, "not checked"))
         if not ok:
             errs.append(f"playwright not found: {detail or 'set PW=/path/to/node_modules/playwright'}")
@@ -374,6 +374,20 @@ def _normalise_two_pass(src, dst=None, I=-16, TP=-1.5, LRA=11):
     return dst
 
 
+def _pad_track(path, seconds):
+    """Pad or trim a track to seconds: a shorter audio stream must not cut the last picture frame at mux time."""
+    path = pathlib.Path(path); tmp = path.with_name(path.name + ".pad.wav")
+    try:
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path),
+                            "-af", "apad", "-t", f"{seconds:.6f}", str(tmp)],
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise RenderError(f"audio pad failed: {r.stderr.strip()[-300:]}")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def synthesize_audio(spec):
     """Cue audio from audio/events.json or reuse an existing track.wav; normalise for the preset. Silent -> None."""
     spec.track.parent.mkdir(parents=True, exist_ok=True)
@@ -394,9 +408,16 @@ def synthesize_audio(spec):
     if source is None or not pathlib.Path(source).is_file():
         return None
     if spec.preset == "final":
-        return _normalise_two_pass(source)
-    loud.normalise(spec.track)
-    return spec.track
+        out = _normalise_two_pass(source)
+    else:
+        try:
+            loud.normalise(spec.track)
+        except RuntimeError as e:
+            raise RenderError(f"audio normalise failed: {e}")
+        out = spec.track
+    if spec.track.is_file():   # finish.sh and the draft remux mux with -shortest: pad so audio never truncates the picture
+        _pad_track(spec.track, spec.frames / spec.fps + 0.05)
+    return out
 
 
 def _run_ffmpeg(cmd, what):
@@ -461,6 +482,8 @@ def check_film(spec, final_mp4):
     if not expected_audio:
         rows.append(("audio", None, "silent film (no audio track)"))
 
+    tl = spec.timeline
+    shots = [s for s in tl.get("shots", []) if isinstance(s, dict)]
     try:
         cmp_rows = check.check_mp4(final_mp4, timeline=spec.timeline, fps=spec.fps,
                                    w=spec.width, h=spec.height, audio_rate=48000, audio_channels=2)
@@ -472,6 +495,16 @@ def check_film(spec, final_mp4):
             continue
         if n == "loudness" and not expected_audio:
             continue
+        if n == "frame0" and ok is False and shots:   # a planned fade-in opens on black: re-sample after it
+            fade = shots[0].get("in") or {}
+            fd = fade.get("dur") if fade.get("type") == "fade" else None
+            if _is_num(fd) and fd > 0:
+                end = shots[0].get("end")
+                at = min(fd + 0.2, end) if _is_num(end) else fd + 0.2
+                m, sd = check._frame_stats(final_mp4, at, dur=spec.duration)
+                ok = sd is not None and sd > 5.0
+                d = (f"after the {fd:g}s fade-in: mean={m:.1f} std={sd:.1f}" if sd is not None
+                     else f"after the {fd:g}s fade-in: decode failed")
         rows.append((n, ok, d))
         seen.add(n)
     if not expected_audio and "loudness" not in seen:
@@ -488,8 +521,6 @@ def check_film(spec, final_mp4):
     except Exception as e:
         rows.append(("black frames", None, f"skipped: {type(e).__name__}: {e}"[:200]))
 
-    tl = spec.timeline
-    shots = [s for s in tl.get("shots", []) if isinstance(s, dict)]
     plan = _read_json(spec.film / "plan.json", "plan.json", errors="quiet")
     plan = plan if isinstance(plan, dict) else {}
 
@@ -500,9 +531,20 @@ def check_film(spec, final_mp4):
               for s in shots if (s.get("in") or {}).get("type", "cut") != "cut"}
         clip_ids = {str(s.get("id")) for s in plan.get("shots", []) if isinstance(s, dict) and s.get("clip")}
         t0 = {s.get("id"): s.get("start", 0) for s in shots}
+        ec = tl.get("endcard")
+        tail = []
+        if isinstance(ec, dict):
+            secs = ec.get("seconds", 4)
+            if _is_num(secs) and secs > 0:
+                tail.append(spec.duration - min(secs, spec.duration * 0.4))
+        ef = tl.get("end_fade")
+        if isinstance(ef, dict) and _is_num(ef.get("dur")) and ef["dur"] > 0:
+            tail.append(ef["start"] if _is_num(ef.get("start")) else spec.duration - ef["dur"])
+        tail_start = min(tail) - 0.05 if tail else None   # planned closing overlay/fade is not a pop
         flags = [x for x in fl if not (
             x.get("shot") in clip_ids and x.get("t", 0) > t0.get(x.get("shot"), 0) + 0.5 / spec.fps)
-            and not (x.get("shot") in tr and tr[x.get("shot")][0] <= x.get("t", 0) <= tr[x.get("shot")][1])]
+            and not (x.get("shot") in tr and tr[x.get("shot")][0] <= x.get("t", 0) <= tr[x.get("shot")][1])
+            and not (tail_start is not None and x.get("t", 0) >= tail_start)]
         rows.append(("pops", not flags,
                      f"{len(flags)} flagged" + (f" at {[x.get('t') for x in flags][:8]}" if flags else "")))
     except Exception as e:
@@ -514,9 +556,22 @@ def check_film(spec, final_mp4):
             (s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
             for s in shots])
         lim = continuity.LIM
+        lit = {str(s.get("id")): s.get("light") for s in plan.get("shots", []) if isinstance(s, dict)}
+        order = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
+
+        def planned_light(i):   # a planned light change is not a continuity error (same rule as make.py)
+            a, b = lit.get(str(shots[i - 1].get("id"))), lit.get(str(shots[i].get("id")))
+            if a == b:
+                return False
+            d = {k: stats[i][k] - stats[i - 1][k] for k in lim}
+            if a in order and b in order and order[a] != order[b]:
+                return not (abs(d["luma"]) > lim["luma"] and (d["luma"] < 0) != (order[b] < order[a]))
+            return not any(abs(d[k]) > 2 * lim[k] for k in lim)
+
         hard = [shots[i].get("id") for i in range(1, len(stats))
                 if any(abs(stats[i][k] - stats[i - 1][k]) > lim[k] for k in lim)
-                and (shots[i].get("in") or {}).get("type", "cut") == "cut"]
+                and (shots[i].get("in") or {}).get("type", "cut") == "cut"
+                and not planned_light(i)]
         rows.append(("continuity", not hard,
                      f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")))
     except Exception as e:
