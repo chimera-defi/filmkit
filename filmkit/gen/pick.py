@@ -88,7 +88,7 @@ def score(answers, questions):
 def _pick(path):
     """Read a pick.json object, or None when it is unreadable or malformed (stale, not a crash)."""
     try: d = json.loads(pathlib.Path(path).read_text())
-    except (OSError, UnicodeDecodeError, ValueError): return None
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError): return None
     return d if isinstance(d, dict) else None
 
 def _inputs_key(prompt, refs, size, k, questions, model):

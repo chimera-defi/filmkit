@@ -42,14 +42,14 @@ def import_art(src, film, ids=(), all_=False, keep=False):
     if st is not None and not stat.S_ISDIR(st.st_mode):
         print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
     try: sm = json.loads(src.read_text())
-    except (OSError, UnicodeDecodeError, ValueError) as e:
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
         print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
     if not isinstance(sm, dict):
         print(f"ERROR {src}: source manifest must be a JSON object", file=sys.stderr); return 1
     mp = film / "manifest.json"
     if mp.exists():
         try: dm = json.loads(mp.read_text())
-        except (OSError, UnicodeDecodeError, ValueError) as e:
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
             print(f"ERROR {mp}: cannot read film manifest: {e}", file=sys.stderr); return 1
         if not isinstance(dm, dict):
             print(f"ERROR {mp}: film manifest must be a JSON object", file=sys.stderr); return 1

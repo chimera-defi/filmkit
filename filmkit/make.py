@@ -418,6 +418,7 @@ def load_plan(film):
     except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
     except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
+    except (ValueError, RecursionError) as e: sys.exit(f"{path} invalid JSON: {e}")
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
@@ -959,5 +960,7 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+    if o.dry and {"keys", "clips"} & set(stages):
+        try: print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+        except Exception as e: print(f"[dry] FAIL: {type(e).__name__}: {e}"); return 1
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))
