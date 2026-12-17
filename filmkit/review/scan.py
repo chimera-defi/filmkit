@@ -43,9 +43,9 @@ def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
     if not ok_still:
         raise ValueError("still seconds must be a positive finite number")
     d, blk, fps = frame_stats(video)
-    try: still_frames = int(still_s * fps)
+    try: still_frames = max(1, int(still_s * fps))
     except OverflowError: raise ValueError("still seconds must be a positive finite number")
-    k = int(round(fps)); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
+    k = max(1, int(round(fps))); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
     flashes = []   # a block (or the whole frame) jumps and is back within 6 frames (0.2 s); a hard cut does not come back
     for i in range(1, len(blk) - 6):
         jump = blk[i] - blk[i - 1]
