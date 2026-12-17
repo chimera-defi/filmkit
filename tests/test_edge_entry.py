@@ -1,5 +1,5 @@
 """Edge cases at the CLI entry points: malformed timelines, new() paths/sizes, negative collect counts."""
-import io, json, os, pathlib, tempfile, unittest
+import io, json, os, pathlib, tempfile, threading, time, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 from filmkit import timeline, __main__ as cli
@@ -323,3 +323,112 @@ class MalformedPlanFields(unittest.TestCase):
                     r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
                     self.assertNotEqual(r.returncode, 0, (name, cmd, r.stdout))
                     self.assertNotIn("Traceback", r.stderr, (name, cmd, r.stderr))
+
+
+class JsonHugeDeepEdges(unittest.TestCase):
+    def test_huge_deep_json_rejected_cleanly_at_entry_points(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); huge = "9" * 5000; deep = "[" * 200000 + "]" * 200000
+            for body in ('{"fps": 30, "seconds": %s, "shots":[{"id":"a","seconds":1}]}' % huge, deep):
+                f = d / "plan"; f.mkdir(exist_ok=True); (f / "plan.json").write_text(body)
+                for cmd in (["make", str(f), "--dry"], ["blocking", str(f)], ["tier", str(f)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, cmd); self.assertNotIn("Traceback", r.stderr)
+            tl = d / "tl.json"; tl.write_text('{"fps":30,"w":64,"h":36,"duration":%s,"shots":[]}' % huge)
+            r = subprocess.run([sys.executable, "-m", "filmkit.timeline", str(tl)], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+
+    def test_render_and_check_reject_float_overflow_and_deep_manifest(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for name, tl in (("w", {"fps": 30, "w": 10**400, "h": 36, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]}),
+                             ("dur", {"fps": 30, "w": 64, "h": 36, "duration": 10**400, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]})):
+                f = d / name; f.mkdir(); (f / "timeline.json").write_text(json.dumps(tl))
+                r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(f), "--preset", "draft"], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2); self.assertNotIn("Traceback", r.stderr)
+            f = d / "deep"; f.mkdir(); (f / "timeline.json").write_text(json.dumps({"fps": 30, "w": 64, "h": 36, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "draw": "."}]}))
+            (f / "manifest.json").write_text("[" * 200000 + "]" * 200000)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(f), "--preset", "draft"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2); self.assertNotIn("Traceback", r.stderr)
+            tlh = d / "tlh.json"; tlh.write_text(json.dumps({"fps": 10**400, "w": 64, "h": 36}))
+            r = subprocess.run([sys.executable, "-m", "filmkit.check", "/no.mp4", "--timeline", str(tlh)], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+
+    def test_dry_with_malformed_manifest_is_a_clean_failure(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d, "film")
+            with redirect_stdout(io.StringIO()): cli.new(str(f), seconds=2, size=(64, 36), fps=30)
+            (f / "manifest.json").write_text("{oops")
+            for cmd in (["make", str(f), "--dry"], ["loop", str(f), "--dry"]):
+                r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, cmd); self.assertNotIn("Traceback", r.stderr)
+
+
+class NewStyleScriptEdges(unittest.TestCase):
+    def test_bad_script_leaves_no_dir_and_retry_works(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); target = d / "vox"; bad = d / "bad.txt"; bad.write_bytes(b"\xff\xfe")
+            for script in (str(d / "missing.txt"), str(bad), str(d)):
+                with self.assertRaises(SystemExit) as c: cli.new(str(target), style="vox-map", script=script)
+                self.assertIn("script", str(c.exception)); self.assertFalse(target.exists())
+            good = d / "s.txt"; good.write_text("One line.\nTwo lines.\n")
+            with redirect_stdout(io.StringIO()): cli.new(str(target), style="vox-map", script=str(good))
+            self.assertEqual(json.loads((target / "story.json").read_text())["script"], ["One line.", "Two lines."])
+
+    def test_make_rejects_reversed_stage_range(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d, "film")
+            with redirect_stdout(io.StringIO()): cli.new(str(f), seconds=2, size=(64, 36), fps=30)
+            r = __import__("subprocess").run([__import__("sys").executable, "-m", "filmkit", "make", str(f),
+                                              "--from", "report", "--until", "plan", "--dry"], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+
+    def test_plan_requires_core_fields(self):
+        p = {"seconds": 1, "caps": {"total": 1, "video": 1, "renders": 1}, "sound": {"bed": "none", "cues": []},
+             "shots": [{"id": "s1", "seconds": 1, "camera": {"move": "push"}, "in": "cut"}]}
+        errs = " ".join(__import__("filmkit.make", fromlist=["make"]).check_plan(p))
+        for needle in ("title", "style", "size", "fps"): self.assertIn(needle, errs)
+
+
+class ConcurrentEdges(unittest.TestCase):
+    def test_import_concurrent_remembers_both_entries_and_rejects_bad_dst(self):
+        from filmkit import importart
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; (src / "img").mkdir(parents=True)
+            for n in ("a", "b"): (src / f"img/{n}.png").write_bytes(n.encode())
+            (src / "manifest.json").write_text(json.dumps({"images": {"a": {"file": "img/a.png"}, "b": {"file": "img/b.png"}}}))
+            for bad in ("a=", "a=../x", "a=*"):
+                self.assertEqual(importart.import_art(src / "manifest.json", d / "bad", [bad]), 1)
+                self.assertFalse((d / "bad").exists())
+            film = d / "film"; film.mkdir(); (film / "manifest.json").write_text("{}")
+            orig = importart.shutil.copyfile
+            def slow(a, b): time.sleep(0.15); return orig(a, b)
+            with mock.patch.object(importart.shutil, "copyfile", slow):
+                ts = [threading.Thread(target=importart.import_art, args=(src / "manifest.json", film, [i])) for i in ("a", "b")]
+                for t in ts: t.start()
+                for t in ts: t.join()
+            man = json.loads((film / "manifest.json").read_text())
+            self.assertEqual(sorted(man.get("images", {})), ["a", "b"])
+
+    def test_media_concurrent_calls_respect_call_cap(self):
+        from filmkit.gen import media as M
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=5 calls=1"); posts = []
+            def post(path, body): posts.append(body); time.sleep(0.2); return "t1"
+            get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
+            resp.iter_content = lambda n: iter([b"png"]); resp.raise_for_status = lambda: None
+            res = []
+            def go(p):
+                try: res.append(M.make("still", p, out, name=p))
+                except M.Refused as e: res.append(e)
+            with mock.patch.object(M, "_post", side_effect=post), mock.patch.object(M, "_wait", return_value=("http://x", 0.01)), \
+                 mock.patch.object(M.requests, "get", get):
+                ts = [threading.Thread(target=go, args=(p,)) for p in ("one", "two")]
+                for t in ts: t.start()
+                for t in ts: t.join()
+            self.assertEqual(len(posts), 1); self.assertTrue(any(isinstance(x, M.Refused) for x in res))
