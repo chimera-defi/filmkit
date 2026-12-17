@@ -23,7 +23,7 @@ built and tested, and rewriting them cost most of the time on earlier films.
   per-shot motion decision, strips against the reference, three-reviewer loop).
 - `examples/code_only`: every layer a shot can draw from code alone, switched on one at a time with captions.
 - `docs/CANVAS.md`: the compositor API (`FK.shot`, camera layers, plate, sprite, clip layer, water, petals,
-  splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s shot using every feature.
+  splash, rig) and the renderer. `examples/canvas_demo` is a complete 3 s film using every feature.
 - `docs/DESIGN.md`: model routing and cost table from our bench (`filmkit.gen.route`), the ffmpeg edit path.
 - `examples/code_only`: an 18 s shot that is 100 % code (no image file) and switches its nine layers on in turn; read
   it to see each technique alone.
