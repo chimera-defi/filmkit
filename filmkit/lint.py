@@ -5,17 +5,25 @@ from . import blocking
 from .gen import route
 
 SETTING = "scene landscape background ground floor grass river bridge sky room shadow".split()
-NEG = re.compile(r"(?i)\b(?:no|without|not)\b[^,.]*")
 ZOOM, TRAVEL = {"push": .12, "pull": .12}, {"pan-left": 320, "pan-right": 320, "rise": 120, "drift": 80}   # helpers/auto.js MOVES
 LIMIT = .08   # per second
+asserted = blocking.asserted
 
-def asserted(text): return NEG.sub("", text or "")
+def width(p):
+    try: return int(str(p["size"]).lower().split("x")[0])
+    except (KeyError, ValueError, TypeError): return 0      # no usable size: skip the camera check, check_plan reports it
+
+def speed(c, w, sec):
+    """Camera travel as a fraction of the frame per second (lint and tier share one formula)."""
+    if not isinstance(c, dict) or not sec: return 0.0
+    a = c.get("amount"); a = 1.0 if a is None else a; m = c.get("move")
+    v = ZOOM[m] * a if m in ZOOM else (TRAVEL.get(m, 0) * a / w if w else 0)
+    return v / sec
 
 def lint(p):
     """(errors, warnings). A `lint_ok: '<reason>'` on a shot clears both rules for it."""
     err, warn = [], []
-    try: w = int(str(p["size"]).lower().split("x")[0])
-    except (KeyError, ValueError, TypeError): w = 0      # no usable size: skip the camera check, check_plan reports it
+    w = width(p)
     for s in p["shots"]:
         if s.get("lint_ok"): continue
         i, subj = s["id"], s.get("subject") or {}
@@ -43,9 +51,9 @@ def lint(p):
             if sec > csecs + 1e-6:
                 warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
-        a = c.get("amount"); a = 1.0 if a is None else a; v = ZOOM.get(c["move"], 0) * a if c["move"] in ZOOM else TRAVEL.get(c["move"], 0) * a / w
-        if v / sec > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
-            warn.append(f"{i}: camera {c['move']} x{a:g} moves {v / sec:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
+        a = c.get("amount"); a = 1.0 if a is None else a; v = speed(c, w, sec)
+        if v > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
+            warn.append(f"{i}: camera {c['move']} x{a:g} moves {v:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
     warn += payoff(p) + permanence(p) + reaction(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
