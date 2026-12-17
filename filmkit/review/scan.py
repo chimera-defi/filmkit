@@ -37,7 +37,9 @@ def frame_stats(video):
     return np.array(diffs), np.array(blocks), fps
 
 def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
-    if not isinstance(still_s, (int, float)) or isinstance(still_s, bool) or not math.isfinite(still_s) or still_s <= 0:
+    try: ok_still = isinstance(still_s, (int, float)) and not isinstance(still_s, bool) and math.isfinite(still_s) and still_s > 0
+    except OverflowError: ok_still = False
+    if not ok_still:
         raise ValueError("still seconds must be a positive finite number")
     d, blk, fps = frame_stats(video)
     k = int(round(fps)); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
