@@ -16,6 +16,17 @@ class DurationProbe(unittest.TestCase):
             continuity.main(["v.mp4", "--every", "1"])
         self.assertEqual([c.args[1:3] for c in ss.call_args_list], [(0, 1), (1, 2), (2, 2.6)])
 
+class SameCliErrors(unittest.TestCase):
+    def test_malformed_times_and_missing_input_are_clean_errors(self):
+        from filmkit.review import same
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(same.main(["/no/a", "/no/b", "--map", "1:2:3"]), 2)
+            self.assertEqual(same.main(["/no/a", "/no/b", "--times", "0"]), 2)
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertIn("same:", err.getvalue())
+
+
 class SameProbe(unittest.TestCase):
     def test_probe_falls_back_to_stream_duration_and_reports_bad_data(self):
         from filmkit.review import same

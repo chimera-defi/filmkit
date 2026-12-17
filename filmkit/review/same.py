@@ -56,14 +56,23 @@ def main(argv=None):
     p.add_argument("--map", default=""); p.add_argument("--tol", type=float, default=2.0)
     p.add_argument("--w", type=int, default=640); p.add_argument("--out")
     o = p.parse_args(argv)
-    pairs = [tuple(map(float, s.split(":"))) for s in o.map.split(",") if s]
-    pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
+    try:
+        pairs = [tuple(map(float, s.split(":"))) for s in o.map.split(",") if s]
+        if any(len(x) != 2 for x in pairs): raise ValueError("--map needs comma-separated tA:tB pairs")
+        pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
+    except ValueError as e:
+        print(f"same: {e}", file=sys.stderr); return 2
     if not pairs: p.error("give --times or --map")
-    rows = compare(o.a, o.b, pairs, o.w, o.tol)
+    try: rows = compare(o.a, o.b, pairs, o.w, o.tol)
+    except (OSError, subprocess.CalledProcessError, ValueError) as e:
+        print(f"same: {e}", file=sys.stderr); return 2
     for r in rows: print(f"tA {r['tA']:7.2f}  tB {r['tB']:7.2f}  diff {r['diff']:7.3f}  "
                                    f"{'PASS' if r['pass'] else 'FAIL'}")
     ok = all(r["pass"] for r in rows); print("OK" if ok else "FAIL", f"(tol {o.tol})")
-    if o.out: json.dump({"tol": o.tol, "rows": rows, "pass": ok}, open(o.out, "w"), indent=1)
+    if o.out:
+        try:
+            with open(o.out, "w") as f: json.dump({"tol": o.tol, "rows": rows, "pass": ok}, f, indent=1)
+        except OSError as e: print(f"same: {e}", file=sys.stderr); return 2
     return 0 if ok else 1
 
 if __name__ == "__main__": sys.exit(main())
