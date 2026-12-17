@@ -1,0 +1,63 @@
+# Rendering a film
+
+`filmkit render` is the one render driver for every film. A film is a directory with
+`timeline.json`, its data (`manifest.json`, `plan.json`, `audio/`) and the draw/model code
+those files point at. The driver owns capture, audio, finish, verification and the report.
+
+## CLI contract
+
+```
+filmkit render FILM [--preset draft|final] [--where host|sandbox]
+                    [--res 960x540|1080p] [--jobs N] [--engine auto|canvas|script]
+```
+
+- `FILM` is a film directory containing a valid `timeline.json`; the driver validates the
+  timeline, chooses an engine (`canvas` when any shot uses `draw`, else `script` for a
+  legacy `render.sh` adapter), and writes outputs under `FILM/out/`.
+- Exit codes: `0` all checks passed, `1` render/check/sandbox failure, `2` bad arguments,
+  timeline or preflight.
+- `--jobs N` sets the canvas capture pool size (default 3). `--engine` overrides auto
+  detection and is only needed for diagnostics or legacy `render.sh` films.
+
+## Presets
+
+| Preset | Size | Output | Finish |
+|---|---|---|---|
+| `draft` | 540p by default (`960x540` unless `--res` changes it) | `out/draft/draft.mp4`, report `out/draft/REPORT.md` | fast encode (`crf20`), fast remux/conform, no look or poster |
+| `final` | source height by default, or `--res 1080p` / `960x540` | `out/final.mp4`, `out/final_720p.mp4`, `out/poster.jpg`, report `REPORT.md` | `crf16` master, look grade, two-pass loudnorm (-16 LUFS / TP -1.5), AAC 192k, checks, poster |
+
+`--res` is an output height selector: `960x540` or `1080p` (width follows the timeline
+aspect ratio, rounded to even pixels); portrait and other aspects are supported. Every
+render verifies duration, codec/pixel format, dimensions, frame rate, frame count and
+audio, and writes per-film history to `out/renders.log` (or `out/draft/renders.log`).
+
+## Host vs sandbox
+
+- `--where host` (default) renders on this machine. Preflight requires `ffmpeg`,
+  `ffprobe`, a JS runtime, Playwright, Chrome (or Playwright Chromium) and the Python
+  image/audio dependencies.
+- `--where sandbox` does not render locally. It writes a queue brief
+  `render-<film>-<stamp>.md` in the swarm queue (the default swarm directory, overridden
+  by `FILMKIT_SWARM_DIR` for tests) with `lane: devin`, `where: sandbox`, `paths:` (git
+  pathspecs: film plus kit code, excluding mp4/video/audio, `out/` and large art so the
+  gzipped tarball stays under 3 MB), `run:` (installs Playwright into `/tmp/pw`, exports
+  `PW` and `CHROME` from `command -v google-chrome`, falls back to
+  `npx playwright install --with-deps chromium`, then runs
+  `filmkit render <film> --preset <p> --res <r> --where host` inside the sandbox) and
+  `collect:` (the rendered mp4, poster/720p/checks when present, and the report).
+  It then polls `STATUS.tsv` for the job id until `ok` or `fail` and copies
+  `out/<id>.files/` into `<film>/out/`. A sandbox failure never falls back to the host:
+  the driver prints the log path and exits nonzero. `FILMKIT_SWARM_DIR` selects the fake
+  or real swarm directory.
+
+## Film file layout
+
+Keep each film small: `timeline.json`, `manifest.json`/`plan.json` (models and data
+references), draw/model modules under `shots/` or `lib/`, and audio data under `audio/`.
+Generated media, caches and renders stay out of git (`.fk_cache/`, `out/`, `*.mp4`, and
+large art are excluded from the sandbox tarball).
+
+**Rule:** new model or new film = new timeline and data only; extend `filmkit render`,
+never write a new render script. Add fields to the timeline/manifest or a small reusable
+module under `filmkit/` instead of a per-film `render.sh`/`render.py`; the legacy
+`script` engine exists only to keep old films renderable.
