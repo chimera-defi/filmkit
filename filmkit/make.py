@@ -935,6 +935,7 @@ def main(argv=None):
     ap.add_argument("--pick", type=int, metavar="K", help="candidates per keyframe, 1-3; needs env FILMKIT_JUDGE")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     o.shots = {x for a in o.shot or [] for x in a.split(",") if x} or None
+    if STAGES.index(o.a) > STAGES.index(o.until): sys.exit(f"make: --from {o.a} is after --until {o.until}")
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
         stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)

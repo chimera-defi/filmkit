@@ -8,7 +8,7 @@ twice: it returns "CACHED" and copies the file (`--fresh` to pay again). Every d
   DELIVERED <time> <kind> <model> task=<id> cost=<usd> <bytes>B sha256=<12 hex> <path>
 Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies finished files out of the FlowDrop inbox
 (the inbox is left alone). Recipe: recipes/media-route.md."""
-import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, time
+import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
 from .gen import load_key, read_budget, Refused
 from .collect import out_name
@@ -19,6 +19,19 @@ DEFAULT = dict(still="gpt-image-2", clip="gemini-omni-1.2-flash", music="flowmus
 EXT = {"still": ".png", "clip": ".mp4", "music": ".wav"}
 
 MEDIA = (".mp4", ".mov", ".wav", ".mp3", ".m4a", ".png", ".jpg", ".jpeg", ".webp")   # what `collect` takes from the inbox
+_LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+
+@contextlib.contextmanager
+def _dir_lock(out):
+    """Serialize budget checks and submits per output directory across threads (global process lock) and processes (flock on the dir)."""
+    with _LOCKS_GUARD: local = _LOCKS.setdefault(str(out), threading.Lock())
+    with local:
+        fd = os.open(out, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN); os.close(fd)
 
 def _h():
     return {"Authorization": "Bearer " + load_key("apimart")}
@@ -246,29 +259,31 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     p = _norm(kind, name, kw)
     key = _key(kind, prompt, model, p, kw.get("image"))
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-    tid = None if fresh else _pending_task(out, key)
-    if tid is None:
-        _budget(out, kind, model, p)
-        if kind == "still":
-            tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
-        elif kind == "clip":
-            body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
-            if kw.get("image"):
-                try:
-                    with open(kw["image"], "rb") as fh:
-                        up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
-                                           files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
-                        up.raise_for_status()
-                        body["image_urls"] = [up.json()["url"]]
-                except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
-                    raise Refused(_red(f"image upload failed: {e}"))
-            tid = _post("/v1/videos/generations", body)
-        else:
-            body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
-            if p["bpm"]: body["bpm"] = p["bpm"]
-            tid = _post("/v1/music/generations", body)
-        with open(out / "media.log", "a") as f:
-            f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
+    with _dir_lock(out):
+        if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
+        tid = None if fresh else _pending_task(out, key)
+        if tid is None:
+            _budget(out, kind, model, p)
+            if kind == "still":
+                tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
+            elif kind == "clip":
+                body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
+                if kw.get("image"):
+                    try:
+                        with open(kw["image"], "rb") as fh:
+                            up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
+                                               files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
+                            up.raise_for_status()
+                            body["image_urls"] = [up.json()["url"]]
+                    except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
+                        raise Refused(_red(f"image upload failed: {e}"))
+                tid = _post("/v1/videos/generations", body)
+            else:
+                body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
+                if p["bpm"]: body["bpm"] = p["bpm"]
+                tid = _post("/v1/music/generations", body)
+            with open(out / "media.log", "a") as f:
+                f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
     try: url, cost = _wait(tid, kind)
     except RuntimeError:                              # the task failed on the vendor side (billed nothing)
         with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
