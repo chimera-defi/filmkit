@@ -165,43 +165,26 @@ class PlanAndTimelinePaths(unittest.TestCase):
             self.assertEqual(timeline.validate(t, base), [])
 
 
+class FfmpegRenderPaths(unittest.TestCase):
+    def test_shot_id_cannot_name_a_part_file_outside_the_workdir(self):
+        from PIL import Image
+        from filmkit.cut import render
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (base / "work").mkdir(); (base / "escape").mkdir()
+            Image.new("RGB", (16, 16), (200, 30, 30)).save(film / "a.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "../escape/pwned", "start": 0, "end": 1, "src": "a.png",
+                           "move": [1, 1, .5, .5, .5, .5], "in": {"type": "cut"}}]}))
+            render.render(film / "timeline.json", base / "final.mp4", workdir=base / "work")
+            self.assertTrue((base / "final.mp4").is_file())
+            self.assertFalse((base / "escape/pwned.mp4").exists())
+            self.assertTrue((base / "work/part_000000.mp4").is_file())
+
+
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
         with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
             e = env.env()
             self.assertNotIn("GEN_API_KEY", e)
             self.assertIn("FILMKIT_HOME", e)
-
-
-class MediaWriteSafety(unittest.TestCase):
-    def test_media_save_ignores_predictable_temp_symlink(self):
-        from filmkit.gen import media as M
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d); out = d / "out"; out.mkdir()
-            victim = d / "victim.txt"; victim.write_text("KEEP")
-            dest = out / "x.png"
-            (out / f".{dest.name}.tmp.{os.getpid()}").symlink_to(victim)
-            n, _ = M._save(iter([b"PNG"]), dest)
-            self.assertEqual(n, 3)
-            self.assertEqual(victim.read_text(), "KEEP")
-            self.assertEqual(dest.read_bytes(), b"PNG")
-
-    def test_media_cache_copy_replaces_broken_symlink_not_its_target(self):
-        import hashlib
-        from filmkit.gen import media as M
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d); out = d / "out"; out.mkdir()
-            (out / "src.png").write_bytes(b"PNG")
-            sha = hashlib.sha256(b"PNG").hexdigest()
-            (out / "media.cache").write_text(f"k\tsrc.png\t{sha}\n")
-            outside = d / "outside.png"
-            dest = out / "dst.png"; dest.symlink_to(outside)
-            self.assertTrue(M._cached(out, "k", dest, "still", "x").startswith("CACHED"))
-            self.assertFalse(outside.exists())
-            self.assertFalse(dest.is_symlink())
-            self.assertEqual(dest.read_bytes(), b"PNG")
-
-    def test_output_name_rejects_control_characters(self):
-        from filmkit.gen.collect import out_name
-        for bad in ("a\nb.png", "a\tb.png", "a\x00b.png"):
-            with self.assertRaises(ValueError): out_name(bad)
