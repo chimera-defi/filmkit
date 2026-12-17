@@ -241,7 +241,12 @@ def main(a=None):
         story = json.loads((film / "story.json").read_text())
         words, src = timing(story["script"], voice, story)
         if "match" in story and src != "model": raise ValueError(f"match: needs model timing, not {src} (a voice is not retimed)")
-        if "match" in story: words = match_timing(words, json.loads((film / story["match"]).read_text())["words"])
+        if "match" in story:
+            rel = story["match"]; q = pathlib.PurePosixPath(rel) if isinstance(rel, str) else None
+            root = film.resolve()
+            mp = (root / rel).resolve() if q and not q.is_absolute() and ".." not in q.parts and "\\" not in rel else None
+            if mp is None or root not in mp.parents: raise ValueError(f"match: path must be inside the film: {rel}")
+            words = match_timing(words, json.loads(mp.read_text())["words"])
         r = resolve(story, words, src)
         j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
         j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)

@@ -18,13 +18,23 @@ const total = Math.max(duration > 0 ? 1 : 0, ~~(duration * fps + 0.5));
 // A shot-local preview can refer to a script outside the film.
 const last = A.shot && A.shot !== true ? Infinity : total - 1;
 const frameAt = t => Math.max(0, Math.min(last, Math.round(t * fps)));
+const inside = (f, root) => {
+  const r = path.relative(root, f);
+  return r && !r.startsWith('..') && !path.isAbsolute(r);
+};
+function filmFile(rel) { // a manifest/timeline asset must resolve inside the film dir (no ../ or symlink escape)
+  if (typeof rel !== 'string' || !rel) throw new Error('bad asset path: ' + rel);
+  const real = fs.realpathSync(path.resolve(DIR, rel)), root = fs.realpathSync(DIR);
+  if (!inside(real, root)) throw new Error('asset path escapes the film: ' + rel);
+  return real;
+}
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
   for (const [id, file, r, vf, from, to] of todo) { // from/to: seconds of the take kept (cut A..B)
-    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = DIR + '/' + file, st = fs.statSync(mp4);
+    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = filmFile(file), st = fs.statSync(mp4);
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
     const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : ''), tmp = d + '.tmp';
@@ -39,7 +49,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
   }
   for (const [id, im] of Object.entries(MAN.images || {})) { // FK.plate blur copies; an object blur is used as is
     for (const sg of Array.isArray(im.blur) ? im.blur : []) {
-      const src = DIR + '/' + im.file, st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
+      const src = filmFile(im.file), st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
       const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
       fs.mkdirSync(path.dirname(out), { recursive: true });
       if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
@@ -53,10 +63,6 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
   fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
   fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
 }
-const inside = (f, root) => {
-  const r = path.relative(root, f);
-  return r && !r.startsWith('..') && !path.isAbsolute(r);
-};
 const server = () => {
   const realDir = fs.realpathSync(DIR), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
   return http.createServer((req, res) => {

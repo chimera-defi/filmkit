@@ -407,3 +407,59 @@ class ChildEnvSecrets(unittest.TestCase):
                 with mock.patch.dict(os.environ, {"FILMKIT_READER": f"{__import__('sys').executable} {script2} {seen2}"}):
                     loop.command_reader()("keys", [str(d / "x.png")], {"s1": []}, "p")
                 self.assertEqual(seen2.read_text(), "None")
+
+
+class FilmDataPaths(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        self.d = pathlib.Path(self.t.name); self.film = self.d / "film"; self.film.mkdir()
+
+    def test_timeline_audio_path_outside_film_or_symlink_is_refused(self):
+        (self.d / "secret.wav").write_bytes(b"WAV"); (self.film / "ok.png").write_bytes(b"x"); (self.film / "ok.wav").write_bytes(b"x")
+        (self.film / "link.wav").symlink_to(self.d / "secret.wav")
+        def tl(audio): return {"fps": 30, "w": 8, "h": 8, "duration": 1, "audio": audio,
+                               "shots": [{"id": "a", "start": 0, "end": 1, "src": "ok.png"}]}
+        for bad in ("../secret.wav", "/etc/passwd", "link.wav"):
+            self.assertTrue(any("inside the film" in e for e in timeline.validate(tl(bad), self.film)), bad)
+        self.assertEqual(timeline.validate(tl("ok.wav"), self.film), [])
+
+    def test_audio_mix_refuses_wav_events_outside_base(self):
+        from filmkit.cut import audio
+        (self.d / "secret.wav").write_bytes(b"WAV"); (self.film / "link.wav").symlink_to(self.d / "secret.wav")
+        tl = {"duration": 0.1, "cues": {"a": 0.0}}
+        for bad in ("../secret.wav", "/etc/passwd", "link.wav"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                audio.mix(tl, [{"cue": "a", "kind": "wav", "file": bad}], str(self.film))
+
+    def test_vox_match_path_outside_film_is_refused(self):
+        from filmkit.styles.vox_map import build as B
+        outside = self.d / "timing.json"
+        outside.write_text(json.dumps({"words": [{"w": "Hi.", "beat": 0, "i": 0, "t0": 0.0, "t1": 0.2}]}))
+        (self.film / "story.json").write_text(json.dumps({
+            "script": ["Hi."], "fps": 30, "size": "64x36", "match": "../timing.json",
+            "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+        with mock.patch.object(B, "sheet", return_value="skipped"):
+            with self.assertRaises(SystemExit) as cm: B.main([str(self.film)])
+        self.assertIn("inside the film", str(cm.exception))
+
+    def test_blind_refuses_traversing_reviewer_and_beat_names(self):
+        from filmkit.review import blind
+        out = self.d / "out"; spec = self.d / "spec.json"
+        spec.write_text(json.dumps({"cuts": {"a": {"video": "x.mp4", "beats": {"../owned": [0, 1]}}}}))
+        with self.assertRaises(SystemExit): blind.main([str(spec), "--out", str(out), "--reviewers", "rev"])
+        self.assertFalse((self.d / "owned.jpg").exists())
+        spec.write_text(json.dumps({"cuts": {}}))
+        with self.assertRaises(SystemExit): blind.main([str(spec), "--out", str(out), "--reviewers", "../escaped"])
+        self.assertFalse((self.d / "escaped").exists())
+
+    def test_canvas_prep_refuses_manifest_clip_outside_film(self):
+        import subprocess
+        (self.film / "timeline.json").write_text(json.dumps({"fps": 24, "w": 16, "h": 16, "duration": 1, "shots": []}))
+        (self.film / "manifest.json").write_text(json.dumps({"clips": {"c": {"file": "../outside.mp4", "fps": 24}}}))
+        (self.d / "outside.mp4").write_bytes(b"not a video")
+        root = pathlib.Path(__file__).resolve().parents[1]
+        r = subprocess.run(["node", str(root / "filmkit/canvas/render.js"), "--project", str(self.film), "--prep"],
+                           capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("escapes the film", r.stderr)
+        self.assertFalse((self.film / ".fk_cache/clip_c").exists())
