@@ -30,8 +30,9 @@ wisteria arch whose pillar sweeps the whole frame in about a second; that is the
 move.
 
 Encode:
-- Give each shot a camera track in `timeline.json`: `{x, y, zoom}` keyframes with ease-in-out, sampled as a
-  pure function of t. Wide shots get nonzero travel; inserts get drift under 1% per second.
+- Give each shot a camera track in its shot script (`FK.camera(g, {x, y, zoom, t})`, or `move` on a `src`
+  shot in `timeline.json`): keyframes with ease-in-out, sampled as a pure function of t. Wide shots get
+  nonzero travel; inserts get drift under 1% per second.
 - Name the move in the shot's plan (pull-back, dolly, pan, tilt) so a reviewer can check it is not a pan over
   a flat image.
 - Start a pull-back on the full image. A fade from black hides the move that the opening is for.
@@ -76,8 +77,8 @@ What it is, in three layers:
 
 Encode:
 - Keep a `PROPS.md` with plant time and payoff time per object, and check it against the cut list.
-- Define one palette per story beat as a grade (lift, gamma, tint) applied in `finish.sh` per shot range, with
-  no per-frame grade drift.
+- Define one palette per story beat as a grade (lift, gamma, tint) applied per shot (`FK.grade`), with no
+  per-frame grade drift.
 - Check the grade with a contact sheet at 4 fps across all shots: dark brown or near-black frames mean the
   grade broke continuity.
 - Keep a window frame as a sliding prop that re-frames the shot (about 15% shift in 1.5 s), not a fixed dark
