@@ -85,6 +85,22 @@ def score(answers, questions):
     hard = any(not o for o, (_, _, h) in zip(ok, questions) if h)
     return hard, sum((HARD_W if h else 1) for o, (_, _, h) in zip(ok, questions) if o)
 
+def _pick(path):
+    """Read a pick.json object, or None when it is unreadable or malformed (stale, not a crash)."""
+    try: d = json.loads(pathlib.Path(path).read_text())
+    except (OSError, UnicodeDecodeError, ValueError): return None
+    return d if isinstance(d, dict) else None
+
+def _inputs_key(prompt, refs, size, k, questions, model):
+    parts = [prompt, size, k, [list(q) for q in questions]]
+    extra = []
+    if refs:
+        try: extra.append([hashlib.sha256(pathlib.Path(r).read_bytes()).hexdigest() for r in refs])
+        except OSError as e: raise RuntimeError(f"cannot read reference image: {e}")
+    mdl = model.strip() or None if isinstance(model, str) else model
+    if mdl: extra.append(mdl)
+    return hashlib.sha256(json.dumps(parts + extra).encode()).hexdigest()
+
 def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", log=print, model=None):
     """Generate up to k candidates `<tag>_c1..ck` via gen.image, judge each, copy the winner to `<tag>.png`, write
     `<tag>.pick.json`. One regeneration round (k more) if every candidate fails a hard question. A cap refusal stops
@@ -92,10 +108,11 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     kw = {"model": model} if model else {}
     judge = judge or command_judge(); out = pathlib.Path(gen.out); dest = out / f"{tag}.png"; pj = out / f"{tag}.pick.json"
     if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size, **kw)
-    key = hashlib.sha256(json.dumps([prompt, size, k, [list(q) for q in questions]]).encode()).hexdigest()
-    if dest.exists() and pj.exists() and json.loads(pj.read_text()).get("key") == key: return dest   # judged already
+    key = _inputs_key(prompt, refs, size, k, questions, model)
+    saved = _pick(pj) if pj.exists() else None
+    if dest.exists() and saved and saved.get("key") == key: return dest   # judged already
     old = sorted(out.glob(f"{tag}_c[0-9]*.png")) + ([pj] if pj.exists() else [])   # other inputs or a missing winner: old candidates are stale
-    if old and (not dest.exists() or (pj.exists() and json.loads(pj.read_text()).get("key") != key)): stale.archive(old[0], "pick inputs changed or winner missing", extra=old[1:])
+    if old and (not dest.exists() or (pj.exists() and (saved or {}).get("key") != key)): stale.archive(old[0], "pick inputs changed or winner missing", extra=old[1:])
     rows, capped, skipped = [], False, []
     def run(lo, hi):
         nonlocal capped
@@ -129,24 +146,24 @@ def unresolved(art):
     """[(tag, reason)] for picks that still fail a hard question: the REPORT.md 'needs your eyes' list."""
     r = []
     for f in sorted(pathlib.Path(art).glob("*.pick.json")):
-        d = json.loads(f.read_text())
-        if d.get("unresolved"): r.append((f.name[:-len(".pick.json")], d["reason"]))
+        d = _pick(f)
+        if d and d.get("unresolved"): r.append((f.name[:-len(".pick.json")], d.get("reason", "")))
     return r
 
 def contact_sheet(art, dest):
     """review/picks.jpg: one row per judged tag, its candidates side by side, the winner outlined green (red if unresolved)."""
     from PIL import Image, ImageDraw
-    art = pathlib.Path(art); picks = sorted(art.glob("*.pick.json"))
-    if not picks: return None
-    c = (240, 135); n = max(len(json.loads(p.read_text())["candidates"]) for p in picks)
-    sheet = Image.new("RGB", (n * c[0], len(picks) * c[1]), (110,) * 3)
-    for r, p in enumerate(picks):
-        d = json.loads(p.read_text())
+    art = pathlib.Path(art); rows = [(p, _pick(p)) for p in sorted(art.glob("*.pick.json"))]
+    rows = [(p, d) for p, d in rows if d and isinstance(d.get("candidates"), list)]
+    if not rows: return None
+    c = (240, 135); n = max(len(d["candidates"]) for _, d in rows)
+    sheet = Image.new("RGB", (n * c[0], len(rows) * c[1]), (110,) * 3)
+    for r, (p, d) in enumerate(rows):
         for i, name in enumerate(d["candidates"]):
-            if not (art / f"{name}.png").exists(): continue
+            if not isinstance(name, str) or not (art / f"{name}.png").exists(): continue
             im = Image.open(art / f"{name}.png").convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
             tile.paste(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2)); dr = ImageDraw.Draw(tile)
             dr.text((4, 4), name, fill=(255, 255, 0))
-            if name == d["winner"]: dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d["unresolved"] else (40, 220, 60), width=4)
+            if name == d.get("winner"): dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d.get("unresolved") else (40, 220, 60), width=4)
             sheet.paste(tile, (i * c[0], r * c[1]))
     pathlib.Path(dest).parent.mkdir(exist_ok=True); sheet.save(dest, quality=88); return dest
