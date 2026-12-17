@@ -10,6 +10,7 @@ import re
 import runpy
 import subprocess
 import sys
+from . import env
 
 REPO = "https://github.com/gokayfem/shader-skills"
 SHA = "2e3d0b30d9b588d727159cc7e21b4a0dce50bb3e"
@@ -23,7 +24,7 @@ def root():
 
 
 def git(d, *args):
-    return subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True, check=True, env=env.clean_env()).stdout.strip()
 
 
 def tree():

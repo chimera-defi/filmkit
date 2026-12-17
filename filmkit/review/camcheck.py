@@ -4,13 +4,14 @@ Usage: python -m filmkit.review.camcheck in.mp4 timeline.json out.jpg
 Needs ffmpeg and Pillow. Shots come from timeline["shots"] (id, start, end or dur)."""
 import sys, json, subprocess, tempfile, os
 from PIL import Image, ImageDraw
+from .. import env
 
 W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
 
 def _frame(video, t, path):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
-                    "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True)
+                    "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True, env=env.clean_env())
     with Image.open(path) as im:
         return im.copy()
 

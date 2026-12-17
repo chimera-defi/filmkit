@@ -347,7 +347,7 @@ def _normalise_two_pass(src, dst=None, I=-16, TP=-1.5, LRA=11):
     base = f"loudnorm=I={I}:TP={TP}:LRA={LRA}"
     p1 = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src),
                          "-af", base + ":print_format=json", "-f", "null", "-"],
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, env=env.clean_env())
     if p1.returncode:
         raise RenderError(f"loudnorm pass 1 failed: {p1.stderr.strip()[-300:]}")
     blocks = re.findall(r"\{[^{}]*\}", p1.stderr)
@@ -518,7 +518,7 @@ def check_film(spec, final_mp4):
 
     try:
         r = subprocess.run(["ffmpeg", "-i", str(final_mp4), "-vf", "blackdetect=d=0.2", "-an",
-                            "-f", "null", "-"], capture_output=True, text=True)
+                            "-f", "null", "-"], capture_output=True, text=True, env=env.clean_env())
         blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", r.stderr)
                if 0.5 < float(x) < spec.duration - 0.9]
         rows.append(("black frames", not blk,

@@ -8,10 +8,11 @@ Fix: a rising slope cut off at the window edge is no longer counted as an onset.
 import sys, json, argparse, subprocess
 import math
 import numpy as np
+from .. import env
 
 def onsets(media, hop=0.01, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", media, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
-                         capture_output=True, check=True).stdout
+                         capture_output=True, check=True, env=env.clean_env()).stdout
     x = np.frombuffer(raw, np.float32); n = int(sr * hop); m = len(x) // n
     if not m:
         return np.empty(0), hop

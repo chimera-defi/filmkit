@@ -9,10 +9,12 @@ a dissolve or fade must not ("cuts" in the result). Takes that move on threes un
 difference: scan them with --k 1.7 --floor 3 and run an older cut as a control (docs: filmkit/review/README.md)."""
 import sys, json, subprocess, argparse
 import numpy as np
+from .. import env
 
 def probe(video):
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                 "stream=width,height,r_frame_rate", "-of", "csv=p=0", video]).decode().split(",")
+                                 "stream=width,height,r_frame_rate", "-of", "csv=p=0", video],
+                                env=env.clean_env()).decode().split(",")
     n, d = o[2].split("/")
     return int(o[0]), int(o[1]), float(n) / float(d)
 
@@ -23,7 +25,7 @@ def read_gray(video, width=480, rgb=False):
     fmt, c = ("rgb24", 3) if rgb else ("gray", 1)
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-vf", f"scale={w}:{h}", "-f", "rawvideo",
         "-pix_fmt", fmt, "-"],
-                         capture_output=True, check=True).stdout
+                         capture_output=True, check=True, env=env.clean_env()).stdout
     a = np.frombuffer(raw, np.uint8)
     return a.reshape(-1, h, w, 3) if rgb else a.reshape(-1, h, w)
 

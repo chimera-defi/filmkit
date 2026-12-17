@@ -72,13 +72,13 @@ def validate(t, base="."):
         if not q or q.is_absolute() or ".." in q.parts or "\\" in aud:
             e.append(f"path must be inside the film: {aud}")
         else:
-            try: exists = (base / aud).exists()
+            try: exists = (base / aud).is_file()
             except OSError: exists = False
             if not exists: e.append(f"file not found: {aud}")
             else:
                 try: rp = (base / aud).resolve()
                 except OSError: rp = None
-                if rp is None or (rp != base_root and base_root not in rp.parents):
+                if rp is None or rp == base_root or base_root not in rp.parents:
                     e.append(f"path must be inside the film: {aud}")
     ef = t.get("end_fade")
     if ef is not None and ef != {}:

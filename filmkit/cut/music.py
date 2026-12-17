@@ -7,6 +7,7 @@ effects are loud, summed, peak-limited to <= -1 dBFS. --mux: out/film.mp4 + the 
 lowpass keeps AAC peaks under -1 dBFS; without it the encoder overshoots to 0 dB."""
 import json, pathlib, subprocess, sys, wave
 import numpy as np
+from .. import env
 
 SR, CEIL = 44100, 10 ** (-1 / 20)
 MAJ = [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 17]]        # I V vi IV, semitones above the root
@@ -90,7 +91,7 @@ def main(a):
         if "--mux" in a:
             cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                    "-af", "lowpass=f=14000,lowpass=f=14000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(d / "out/final.mp4")]
-            subprocess.run(cmd, check=True); print("out/final.mp4")
+            subprocess.run(cmd, check=True, env=env.clean_env()); print("out/final.mp4")
     except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.CalledProcessError) as e: sys.exit(f"music: {e}")
 
 if __name__ == "__main__":

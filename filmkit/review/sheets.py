@@ -1,13 +1,14 @@
 """Contact sheets for the Catchy Pass (`filmkit sheet`) and recut comparison (`filmkit ratchet`)."""
 import argparse, io, math, pathlib, subprocess, sys
 from PIL import Image, ImageDraw
+from .. import env
 
 DEFAULT_RATCHET = "0,0.5,1,1.5,2,2.5,3"
 
 def _probe_duration(video):
     r = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(video)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, env=env.clean_env(),
     )
     if r.returncode != 0 or not r.stdout.strip():
         return 0.0
@@ -35,7 +36,7 @@ def make_sheet(video, out_dir=None, width=390):
           "-frames:v", "1", str(all_png)], all_png),
     ]
     for cmd, target in cmds:
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env.clean_env())
         if r.returncode != 0 or not target.is_file():
             raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
     return first3, all_png
@@ -44,7 +45,7 @@ def _grab_frame(video, t, width):
     r = subprocess.run(
         ["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(video),
          "-frames:v", "1", "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "png", "-"],
-        capture_output=True,
+        capture_output=True, env=env.clean_env(),
     )
     if r.returncode != 0 or not r.stdout:
         raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {r.stderr.decode(errors='replace').strip()}")

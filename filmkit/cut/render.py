@@ -1,11 +1,11 @@
 """Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
 import sys, subprocess, pathlib, tempfile
-from .. import timeline
+from .. import env, timeline
 from ..safeio import atomic_replace
 from . import camera
 
 def ff(*a):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True, env=env.clean_env())
 
 def render(tl_path, out, workdir=None):
     tl_path = pathlib.Path(tl_path); base = tl_path.parent; t = timeline.load(tl_path)

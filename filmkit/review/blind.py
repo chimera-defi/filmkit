@@ -8,8 +8,9 @@ from fractions import Fraction
 import numpy as np
 from PIL import Image
 from filmkit.review.same import probe, frame
+from .. import env
 
-def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True)
+def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True, env=env.clean_env())
 
 def tile(video, t0, t1, cfg, out):
     n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
@@ -19,7 +20,8 @@ def tile(video, t0, t1, cfg, out):
 
 def pairs(video, times, w, out):
     fps = float(Fraction(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                              "stream=r_frame_rate", "-of", "csv=p=0", video]).decode().strip().rstrip(",")))
+                                              "stream=r_frame_rate", "-of", "csv=p=0", video],
+                                             env=env.clean_env()).decode().strip().rstrip(",")))
     p = 1 / fps
     # ffmpeg -ss gives the first frame at or after the time asked: t - 1.5 p is the last frame of the old shot,
     # t - p / 2

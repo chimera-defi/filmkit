@@ -10,6 +10,7 @@ import sys, json, argparse, subprocess, math
 import numpy as np
 from .pops import probe
 from . import same
+from .. import env
 
 # Abs shot-to-shot deltas; calibrated on a shipped 44 s hand-built film (0/11 same-lighting cuts flagged; a planned day->dusk
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
@@ -37,7 +38,7 @@ def sample(video, t, w=320):
     W, H, _ = probe(video); h = int(round(w * H / W / 2)) * 2
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
         f"scale={w}:{h}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, env=env.clean_env()).stdout
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
 
 def _grab_frames(video, times, w, h, fps=None):
@@ -50,7 +51,7 @@ def _grab_frames(video, times, w, h, fps=None):
     sel = "+".join(f"eq(n\\,{i})" for i in want)
     cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{sel}',scale={w}:{h}",
            "-vsync", "0", "-frames:v", str(len(want)), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
-    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    raw = subprocess.run(cmd, capture_output=True, check=True, env=env.clean_env()).stdout
     got = {i: np.frombuffer(raw[k * size:k * size + size], np.uint8).reshape(h, w, 3)
            for k, i in enumerate(want[:len(raw) // size])}
     return [got.get(i) if i is not None else None for i in idx]
