@@ -12,6 +12,9 @@ from .cut import loud
 from .safeio import atomic_replace, append_text
 
 RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
+MAX_DIM = 65535
+MAX_FRAMES = 10_000_000
+MAX_JOBS = 1024
 SANDBOX_TARBALL_LIMIT = 3_000_000
 SANDBOX_ART_LIMIT = 300_000
 _SANDBOX_EXCLUDE_EXT = (
@@ -113,8 +116,8 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
         raise RenderError(f"unsupported --engine {engine!r}: use auto, canvas or script")
     if jobs is None:
         jobs = 3
-    if isinstance(jobs, bool) or not isinstance(jobs, int) or jobs < 1:
-        raise RenderError(f"jobs must be a positive integer, got {jobs!r}")
+    if isinstance(jobs, bool) or not isinstance(jobs, int) or jobs < 1 or jobs > MAX_JOBS:
+        raise RenderError(f"jobs must be a positive integer up to {MAX_JOBS}, got {jobs!r}")
 
     film = pathlib.Path(film).resolve()
     if not film.is_dir():
@@ -169,6 +172,8 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
         raise RenderError(f"script engine needs {render_sh}")
 
     src_w, src_h = int(tl["w"]), int(tl["h"])
+    if src_w > MAX_DIM or src_h > MAX_DIM:
+        raise RenderError(f"invalid timeline: source dimensions {src_w}x{src_h} exceed {MAX_DIM}px")
     fps = float(tl["fps"])
     duration = float(duration)
     res_h = _res_height(res)
@@ -181,12 +186,24 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
     scale = target_h / float(src_h)
     if not math.isfinite(scale) or scale <= 0:
         raise RenderError(f"invalid scale {scale!r} from target height {target_h} and timeline height {src_h}")
-    width, height = _even(src_w, scale), _even(src_h, scale)
-    if width <= 0 or height <= 0 or width % 2 or height % 2:
+    try:
+        width, height = _even(src_w, scale), _even(src_h, scale)
+    except (OverflowError, ValueError) as e:
+        raise RenderError(f"invalid target dimensions from {src_w}x{src_h} at scale {scale:g}: {e}")
+    if (width <= 0 or height <= 0 or width % 2 or height % 2
+            or width > MAX_DIM or height > MAX_DIM):
         raise RenderError(f"invalid target dimensions {width}x{height}")
-    frames = max(1 if duration > 0 else 0, int(duration * fps + 0.5))
+    frame_count = duration * fps
+    if not math.isfinite(frame_count):
+        raise RenderError("invalid timeline: duration * fps is not finite")
+    if frame_count > MAX_FRAMES:
+        raise RenderError(f"invalid timeline: {frame_count:g} frames exceeds {MAX_FRAMES}")
+    frames = max(1 if duration > 0 else 0, int(frame_count + 0.5))
 
-    look = styles.look(plan.get("look")) or styles.look()
+    look_name = plan.get("look")
+    if look_name is not None and not isinstance(look_name, str):
+        raise RenderError("invalid plan.json: 'look' must be a string")
+    look = styles.look(look_name) or styles.look()
     grade = look.get("grade") if preset == "final" else None
     x264 = "-crf 16 -preset fast" if preset == "final" else "-crf 20 -preset fast"
 
@@ -801,7 +818,10 @@ def write_queue(spec, res, swarm=None, stamp=None):
     """Write the sandbox brief; returns (job_id, queue_path, cwd, rel)."""
     swarm = pathlib.Path(swarm) if swarm is not None else _swarm_dir()
     queue = swarm / "queue"
-    queue.mkdir(parents=True, exist_ok=True)
+    try:
+        queue.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise RenderError(f"cannot create sandbox queue {queue}: {e}")
     cwd, rel = _repo_context(spec.film)
     film_arg = "." if rel == "." else rel
     job_id = f"render-{_slug(spec.film.name)}-{stamp or _stamp()}"
@@ -824,8 +844,11 @@ def write_queue(spec, res, swarm=None, stamp=None):
         f"Render {spec.film.name} ({spec.preset}, {res or 'default res'}) with the sandbox command above. "
         "Do not edit the film or add a render script; the queue is driven by `filmkit render --where sandbox`.\n"
     )
-    with atomic_replace(path) as tmp:
-        tmp.write_text(text)
+    try:
+        with atomic_replace(path) as tmp:
+            tmp.write_text(text)
+    except OSError as e:
+        raise RenderError(f"cannot write sandbox job {path}: {e}")
     return job_id, path, cwd, rel
 
 
@@ -842,9 +865,20 @@ def poll_status(swarm, job_id, interval=None, timeout=None):
     """Wait for a terminal ok/fail STATUS.tsv row for job_id; returns (kind, raw_state, log_path)."""
     swarm = pathlib.Path(swarm)
     status = swarm / "STATUS.tsv"
-    interval = float(os.environ.get("FILMKIT_SWARM_POLL", "2") if interval is None else interval)
-    if timeout is None:
-        timeout = float(os.environ.get("FILMKIT_SWARM_TIMEOUT", "3600"))
+    raw_interval = os.environ.get("FILMKIT_SWARM_POLL", "2") if interval is None else interval
+    try:
+        interval = float(raw_interval)
+    except (TypeError, ValueError):
+        raise RenderError(f"invalid sandbox poll interval {raw_interval!r}: must be a number")
+    if not math.isfinite(interval) or interval < 0:
+        raise RenderError(f"invalid sandbox poll interval {raw_interval!r}: must be a non-negative finite number")
+    raw_timeout = os.environ.get("FILMKIT_SWARM_TIMEOUT", "3600") if timeout is None else timeout
+    try:
+        timeout = float(raw_timeout)
+    except (TypeError, ValueError):
+        raise RenderError(f"invalid sandbox timeout {raw_timeout!r}: must be a number")
+    if not math.isfinite(timeout):
+        raise RenderError(f"invalid sandbox timeout {raw_timeout!r}: must be a finite number")
     deadline = time.time() + timeout if timeout and timeout > 0 else None
     last = None
     while True:
@@ -893,9 +927,16 @@ def collect_results(swarm, job_id, film):
     out = film / "out"
     if out.is_symlink():
         raise RenderError(f"refusing to collect into symlinked output directory: {out}")
-    out.mkdir(parents=True, exist_ok=True)
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise RenderError(f"cannot create output directory {out}: {e}")
+    try:
+        entries = sorted(src.rglob("*"))
+    except OSError as e:
+        raise RenderError(f"cannot read collected files from {src}: {e}")
     copied = []
-    for p in sorted(src.rglob("*")):
+    for p in entries:
         if not p.is_file() or p.is_symlink():
             continue
         rel = p.relative_to(src).as_posix()
@@ -907,9 +948,12 @@ def collect_results(swarm, job_id, film):
             dest.parent.resolve().relative_to(out.resolve())
         except ValueError:
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with atomic_replace(dest) as tmp:
-            shutil.copy2(p, tmp)
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with atomic_replace(dest) as tmp:
+                shutil.copy2(p, tmp)
+        except OSError as e:
+            raise RenderError(f"cannot collect {rel} into {dest}: {e}")
         copied.append(dest)
     if not copied:
         raise RenderError(f"sandbox job {job_id} collected no usable files from {src}")

@@ -14,24 +14,42 @@ python -m filmkit glsl fetch|list|add FILM STUDY: shader studies from glsl-studi
 python -m filmkit shader fetch|search|bundle: shader-skills functions (docs/SHADER_SKILLS.md).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
-import argparse, json, math, pathlib, sys
+import argparse, json, math, pathlib, shutil, sys
 from .safeio import atomic_replace
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
+MAX_DIM = 65535
+MAX_FPS = 100_000
+MAX_FRAMES = 10_000_000
+
+def _finite(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return False
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
 
 def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, script=None):
+    if name is None or not str(name).strip():
+        sys.exit("film name must not be empty")
     d = pathlib.Path(name)
     if d.exists():
         if not d.is_dir(): sys.exit(f"{d} exists and is not a directory")
         if any(d.iterdir()): sys.exit(f"{d} exists and is not empty")
-    try: finite_seconds = isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and math.isfinite(seconds)
-    except OverflowError: finite_seconds = False
-    if not (finite_seconds and seconds > 0):
+    if not (_finite(seconds) and seconds > 0):
         sys.exit(f"{name}: seconds must be a finite number > 0")
-    if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
-    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
-        sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
+    if not (isinstance(fps, int) and not isinstance(fps, bool) and 0 < fps <= MAX_FPS and _finite(fps)):
+        sys.exit(f"{name}: fps must be a positive integer up to {MAX_FPS}")
+    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and 0 < x <= MAX_DIM and _finite(x) for x in size)):
+        sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers up to {MAX_DIM}")
+    try:
+        frame_count = seconds * fps
+        if not _finite(frame_count) or frame_count > MAX_FRAMES:
+            raise OverflowError
+    except OverflowError:
+        sys.exit(f"{name}: seconds and fps give too many frames (max {MAX_FRAMES})")
     script_text = None
     if style and script:
         try: script_text = pathlib.Path(script).read_text()
@@ -47,15 +65,22 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         except ValueError as e: sys.exit(str(e))
         errs = _make.check_plan(plan)
         if errs: sys.exit("brief: " + "; ".join(errs))
-    for src in sorted(TEMPLATE.rglob("*")):
-        if src.is_dir() or ((brief or style) and src.name == "open.js"):
-            continue
-        dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
-        with atomic_replace(dst) as tmp:
-            tmp.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
-        if dst.suffix == ".sh":
-            dst.chmod(0o755)
-    (d / "out").mkdir(exist_ok=True)
+    created = not d.exists()
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        for src in sorted(TEMPLATE.rglob("*")):
+            if src.is_dir() or ((brief or style) and src.name == "open.js"):
+                continue
+            dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
+            with atomic_replace(dst) as tmp:
+                tmp.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
+            if dst.suffix == ".sh":
+                dst.chmod(0o755)
+        (d / "out").mkdir(exist_ok=True)
+    except OSError as e:
+        if created and d.is_dir() and not d.is_symlink():
+            shutil.rmtree(d, ignore_errors=True)
+        sys.exit(f"{name}: cannot create film directory: {e}")
     if style:
         from .styles import vox_map
         vox_map.scaffold(d, script, size, fps, script_text=script_text)
