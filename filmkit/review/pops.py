@@ -8,6 +8,7 @@ a flag. Read the event list; a real pop can sit on a cue. Cuts: every hard cut m
 a dissolve or fade must not ("cuts" in the result). Takes that move on threes under a moving camera only double the
 difference: scan them with --k 1.7 --floor 3 and run an older cut as a control (docs: filmkit/review/README.md)."""
 import sys, json, subprocess, argparse
+from bisect import bisect_left, bisect_right
 import numpy as np
 from .. import env
 from ..safeio import atomic_replace
@@ -30,17 +31,23 @@ def read_gray(video, width=480, rgb=False):
     a = np.frombuffer(raw, np.uint8)
     return a.reshape(-1, h, w, 3) if rgb else a.reshape(-1, h, w)
 
-def diffs(g, box=None, tiles=0):
-    g = g.astype(np.float32)
+def diffs(g, box=None, tiles=0, chunk=64):
+    """d[i] = mean abs diff between frame i and i+1. Worked in chunks of frames: a whole film as float32 is
+    several GB of temporaries, and each frame's value does not depend on the chunk."""
     if box:
         sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
         x, y, w, h = box
         g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
-    d = np.abs(np.diff(g, axis=0))  # d[i] = diff between frame i and i+1
-    if tiles > 1:  # max over a tiles x tiles grid: one small tile changing for one frame is not averaged away
-        n, h, w = d.shape; th, tw = h // tiles, w // tiles
-        return d[:, :th * tiles, :tw * tiles].reshape(n, tiles, th, tiles, tw).mean(axis=(2, 4)).reshape(n, -1).max(1)
-    return d.mean(axis=(1, 2))
+    out = [np.zeros(0, np.float32)]
+    for i in range(0, len(g) - 1, chunk):
+        d = np.abs(np.diff(g[i:i + chunk + 1].astype(np.float32), axis=0))
+        if tiles > 1:  # max over a tiles x tiles grid: one small tile changing for one frame is not averaged away
+            n, h, w = d.shape; th, tw = h // tiles, w // tiles
+            d = d[:, :th * tiles, :tw * tiles].reshape(n, tiles, th, tiles, tw).mean(axis=(2, 4)).reshape(n, -1).max(1)
+        else:
+            d = d.mean(axis=(1, 2))
+        out.append(d)
+    return np.concatenate(out)
 
 def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0, tiles=0):
     _, _, fps = probe(video)
@@ -57,8 +64,8 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
         idx = [i for i in range(a, min(b, len(d) + 1) - 1) if i not in cutset and i >= a]
         if not idx: continue
         med[s["id"]] = float(np.median(d[idx]))
-        for i in idx:
-            nb = [j for j in idx if abs(j - i) <= 20 and abs(j - i) > 1]  # local baseline: +-20 frames, same shot
+        for i in idx:  # local baseline: +-20 frames, same shot (idx is sorted: slice the window, not the whole shot)
+            nb = [j for j in idx[bisect_left(idx, i - 20):bisect_right(idx, i + 20)] if abs(j - i) > 1]
             m = float(np.median(d[nb])) if nb else med[s["id"]]
             if d[i] > max(k * m, floor):
                 flags.append(dict(t=round((i + 1) / fps, 3), frame=i + 1, value=round(float(d[i]), 2), shot=s["id"],
@@ -77,9 +84,9 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
                            ratio=round(v / max(m, 1e-6), 1), ok=bool(v > max(k * m, floor)) == hard))
     around = {shots[j + 1]["id"]: [round(float(x), 2) for x in d[max(c - 4, 0):c + 3]] for j, c in enumerate(cuts)}
     step = max(int(round(fps * 0.2)), 1)
-    slow = np.abs(g[step:].astype(np.float32) - g[:-step]).mean(axis=(1, 2))
+    slow = np.abs(g[step::step].astype(np.float32) - g[:-step:step]).mean(axis=(1, 2))  # frame i vs i+step, every step-th i
     return dict(fps=fps, flags=flags, events=events, cuts=cutres, median=med, around_cuts=around,
-                slow5fps=[round(float(x), 2) for x in slow[::step]])
+                slow5fps=[round(float(x), 2) for x in slow])
 
 def main(argv=None):
     p = argparse.ArgumentParser(); p.add_argument("video"); p.add_argument("--timeline", required=True)
