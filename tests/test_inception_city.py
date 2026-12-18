@@ -1,4 +1,4 @@
-"""examples/inception_city: 6 s 1280x720 manifest + optional still through the inception helper."""
+"""examples/inception_city: 10 s 1280x720 manifest + optional still through the inception helper."""
 import json, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image, ImageStat
 
@@ -10,7 +10,7 @@ class InceptionCityExample(unittest.TestCase):
     def test_timeline_and_helper(self):
         d = ROOT / "examples" / "inception_city"
         tl = json.loads((d / "timeline.json").read_text())
-        self.assertEqual((tl["w"], tl["h"], tl["fps"], tl["duration"]), (1280, 720, 30, 6))
+        self.assertEqual((tl["w"], tl["h"], tl["fps"], tl["duration"]), (1280, 720, 30, 10))
         man = json.loads((d / "manifest.json").read_text())
         self.assertIn("inception", man["helpers"])
         self.assertFalse(man.get("images") or man.get("cycles") or man.get("clips"))
