@@ -288,7 +288,9 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         safeio.append_text(out / "media.cache", f"{key}\t{dest.name}\t{sha}\n")
         return _log(out, kind, model, tid, cost, n, sha, dest)
     finally:
-        _release(tid)
+        # Release under the dir lock: a parallel caller reads media.log and claims inside this lock, so it
+        # either sees our task still in flight or sees it settled, never a stale pending row after release.
+        with _dir_lock(out): _release(tid)
 
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
