@@ -16,6 +16,10 @@ def clean_env(extra=None):
     if extra: e.update(extra)
     return e
 
+def ff(*a):
+    """Run ffmpeg on args (str() each): errors only, overwrite, never reads stdin, key-free env; raises on failure."""
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True, env=clean_env())
+
 def _sh(*cmd):
     try: return subprocess.run(cmd, capture_output=True, text=True, timeout=60, env=clean_env()).stdout.strip()
     except (OSError, subprocess.SubprocessError): return ""

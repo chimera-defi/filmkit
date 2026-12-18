@@ -28,7 +28,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from .. import env
 from ..safeio import atomic_replace
 
-def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True, env=env.clean_env())
+ff = env.ff   # the one ffmpeg runner: filmkit/env.py
 
 def fps_of(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",

@@ -314,11 +314,10 @@ def _stage_render(film, plan, ref, reader):
     if ok and any(v is False for _, v, _ in checks()[0]): ok, verdict = False, "fail: checks"
     log_ledger(film, "render", _delta_spend(film, s0), passes, verdict); return ok
 
-def _ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True, env=env.clean_env())
 def _make_twin(ref, twin):
     w, h, _ = same.probe(str(ref))
     with atomic_replace(twin) as tmp:
-        _ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", tmp)
+        env.ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", tmp)
 
 def parse_gate_scores(text):
     sec, out = text.split("SCORES", 1)[1] if "SCORES" in text else "", {}

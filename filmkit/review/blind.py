@@ -11,7 +11,7 @@ from filmkit.review.same import probe, frame
 from .. import env
 from ..safeio import atomic_replace
 
-def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True, env=env.clean_env())
+ff = env.ff   # the one ffmpeg runner: filmkit/env.py
 
 def tile(video, t0, t1, cfg, out):
     n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
