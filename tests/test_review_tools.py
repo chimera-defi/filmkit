@@ -243,6 +243,9 @@ class CamcheckPopsCli(unittest.TestCase):
         g = pops.read_gray(str(v), width=160)
         self.assertEqual(len(pops.diffs(g, box=[0, 0, 1920, 1080])), 59)
         self.assertEqual(len(pops.diffs(g, tiles=4)), 59)
+        for kw in ({}, {"tiles": 4}, {"box": [200, 100, 900, 700]}):  # the chunked pass gives the one-pass values
+            self.assertEqual(pops.diffs(g, chunk=7, **kw).tolist(), pops.diffs(g, chunk=len(g), **kw).tolist())
+        self.assertEqual(len(pops.diffs(g[:1], tiles=4)), 0)
         short = self.d / "short.mp4"
         write_video(short, solid(3, (30, 30, 30)))
         st = self.d / "short.json"
