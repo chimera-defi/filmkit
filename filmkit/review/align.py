@@ -14,6 +14,7 @@ import sys, json, glob, subprocess, argparse, os
 import numpy as np
 from filmkit.review import pops
 from .. import env
+from ..safeio import atomic_replace
 
 def gray(f):
     return f.astype(np.float32) @ np.array([.299, .587, .114], np.float32)
@@ -75,7 +76,7 @@ def strip(fr, times, c, path):
         px, py = (i % cols) * tw, (i // cols) * th
         img.paste(Image.fromarray(f[y0:y0 + th, x0:x0 + tw]), (px, py))
         d.text((px + 3, py + 2), f"{times[i]:.3f}s", fill=(255, 255, 0))
-    img.save(path, quality=92)
+    with atomic_replace(path) as tmp: img.save(tmp, quality=92)
 
 def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
     res = []
@@ -113,7 +114,8 @@ def main(argv=None):
     for r in res:
         print(f"{r['name']:<16}{r['max']:>8.2f}{r['frame']:>7}{r['t']:>8.3f}{r['mean']:>8.2f}  {r['over'] or '-'}")
     if a.json:
-        try: json.dump(res, open(a.json, "w"), indent=1)
+        try:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
         except OSError as e: print(f"align: {e}", file=sys.stderr); return 2
     return 1 if a.strict and any(r["over"] for r in res) else 0
 

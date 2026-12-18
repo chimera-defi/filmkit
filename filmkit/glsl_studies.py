@@ -6,7 +6,7 @@ add    copy one study into FILM/glsl/ with a NOTICE.md (MIT licence, third-party
        STUDY is COLLECTION/NN or COLLECTION/NN_name, e.g. print/11. Draw it with the "glsl" helper (docs/GLSL_STUDIES.md).
 """
 import os, pathlib, re, subprocess, sys
-from . import env
+from . import env, safeio
 
 REPO = "https://github.com/gokayfem/glsl-studies"
 SHA = "bda440a49f1601735a5247e66304b60281463c2d"  # 2026-11-29; bump with care: re-read LICENSE and notices first
@@ -47,6 +47,25 @@ def tree(strict=False):  # strict (add): a checkout at another commit would copy
         if strict:
             sys.exit(msg + "; remove it and run `filmkit glsl fetch`")
         print("warning: " + msg, file=sys.stderr)
+    if strict:
+        def symlinked(rel):
+            p = d
+            for part in pathlib.Path(rel).parts:
+                p = p / part
+                if p.is_symlink(): return True
+            return False
+        bad = [rel for rel in ("LICENSE", "credit.md", "THIRD_PARTY_NOTICES.md", *(f"{c}/lib" for c in STANDALONE)) if symlinked(rel)]
+        bad += [str(f.relative_to(d)) for _, f in studies(d) if f.is_symlink()]
+        if bad:
+            sys.exit(f"{d} has symlinked inputs ({', '.join(bad)}); use a clean pinned checkout")
+        if h == SHA:
+            inputs = ["LICENSE", "credit.md", "THIRD_PARTY_NOTICES.md", *(f"{c}/lib" for c in STANDALONE)]
+            def git(*args):
+                r = subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True, env=env.clean_env())
+                return r.returncode, r.stdout
+            if any(rc or out for rc, out in (git("diff", "--no-ext-diff", "--no-textconv", SHA, "--", *inputs),
+                                             git("ls-files", "--others", "--", *inputs))):
+                sys.exit(f"{d} has modified inputs; use a clean pinned checkout")
     return d
 
 
@@ -92,7 +111,8 @@ def add(film, study):
     url, entry = credit(d, src)  # before writing anything
     out = pathlib.Path(film) / "glsl"; out.mkdir(parents=True, exist_ok=True)
     name = f"{coll}_{f.stem}"
-    (out / f"{name}.glsl").write_text(src)
+    with safeio.atomic_replace(out / f"{name}.glsl") as tmp:
+        tmp.write_text(src)
     rel = f"{coll}/lib/{f.name}"
     note = [f"# {name}.glsl", "",
             f"From [gokayfem/glsl-studies]({REPO}), file `{rel}` at commit `{SHA}`:", f"{REPO}/blob/{SHA}/{rel}", "",
@@ -102,9 +122,10 @@ def add(film, study):
             "## Third-party notices (the whole file; the notices that apply to this shader are among them)", "",
             absolute((d / "THIRD_PARTY_NOTICES.md").read_text().strip(), "THIRD_PARTY_NOTICES.md"), ""]
     notice = out / "NOTICE.md"
-    old = notice.read_text() + "\n\n---\n\n" if notice.exists() else ""
+    old = notice.read_text() + "\n\n---\n\n" if notice.exists() and not notice.is_symlink() else ""
     if f"# {name}.glsl\n" not in old:
-        notice.write_text(old + "\n".join(note))
+        with safeio.atomic_replace(notice) as tmp:
+            tmp.write_text(old + "\n".join(note))
     u = ", ".join(x for x in extras(src) if x != "uTime")
     print(f"{out / (name + '.glsl')} (+ NOTICE.md). Add \"glsl\" to manifest helpers, then in a shot:\n"
           f"  const S = FK.glsl('glsl/{name}.glsl');  ...  S.draw(g, t{', {u: {...}}' if u else ''})"

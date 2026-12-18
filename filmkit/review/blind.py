@@ -9,14 +9,16 @@ import numpy as np
 from PIL import Image
 from filmkit.review.same import probe, frame
 from .. import env
+from ..safeio import atomic_replace
 
 def ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *a], check=True, env=env.clean_env())
 
 def tile(video, t0, t1, cfg, out):
     n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
-    ff("-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", video, "-vf",
-       f"fps={cfg['fps']},scale={cfg['w']}:-2,tile={cfg['cols']}x{rows}",
-       "-frames:v", "1", "-map_metadata", "-1", out)
+    with atomic_replace(out) as tmp:
+        ff("-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", video, "-vf",
+           f"fps={cfg['fps']},scale={cfg['w']}:-2,tile={cfg['cols']}x{rows}",
+           "-frames:v", "1", "-map_metadata", "-1", str(tmp))
 
 def pairs(video, times, w, out):
     fps = float(Fraction(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -29,7 +31,7 @@ def pairs(video, times, w, out):
     rows = [np.hstack([frame(video, max(0, t - 1.5 * p), w), frame(video, max(0, t - p / 2), w)]) for t in times]
     with tempfile.TemporaryDirectory() as d:
         Image.fromarray(np.vstack(rows)).save(os.path.join(d, "x.png"))
-        ff("-i", os.path.join(d, "x.png"), "-map_metadata", "-1", out)
+        with atomic_replace(out) as tmp: ff("-i", os.path.join(d, "x.png"), "-map_metadata", "-1", str(tmp))
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="blind", description=__doc__.split("\n")[0])
@@ -66,10 +68,10 @@ def main(argv=None):
         if r: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"],
                                                       "w": tiles.get("_film", dflt)["w"]},
                    os.path.join(d, "ref.jpg")); files.append("ref.jpg: the reference film, whole duration")
-        with open(os.path.join(d, "README.txt"), "w") as fh:
-            fh.write(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n" + "\n".join(files) + "\n")
+        with atomic_replace(os.path.join(d, "README.txt")) as tmp:
+            tmp.write_text(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n" + "\n".join(files) + "\n")
         print(rv, "->", len(files), "files")
-    with open(os.path.join(o.out, "KEY.json"), "w") as fh: json.dump(key, fh, indent=1)
+    with atomic_replace(os.path.join(o.out, "KEY.json")) as tmp: tmp.write_text(json.dumps(key, indent=1))
     return 0
 
 if __name__ == "__main__": sys.exit(main())

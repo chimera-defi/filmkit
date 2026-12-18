@@ -10,7 +10,7 @@ import re
 import runpy
 import subprocess
 import sys
-from . import env
+from . import env, safeio
 
 REPO = "https://github.com/gokayfem/shader-skills"
 SHA = "2e3d0b30d9b588d727159cc7e21b4a0dce50bb3e"
@@ -115,13 +115,15 @@ def bundle(film, name, funcs, modules=()):
     licence = (d / "LICENSE").read_text(encoding="utf-8").strip()
     notice = out / "NOTICE.md"
     marker = f"# {name}.glsl\n"
-    old = notice.read_text(encoding="utf-8") if notice.exists() else ""
+    old = notice.read_text(encoding="utf-8") if notice.exists() and not notice.is_symlink() else ""
     note = (f"{marker}\nFrom [{REPO}]({REPO}) at commit `{SHA}` (MIT).\n\n"
             f"Sources and technique credits: [CREDITS.md]({REPO}/blob/{SHA}/CREDITS.md).\n\n"
             f"## MIT licence\n\n```text\n{licence}\n```\n")
-    (out / f"{name}.glsl").write_text(result, encoding="utf-8")
+    with safeio.atomic_replace(out / f"{name}.glsl") as tmp:
+        tmp.write_text(result, encoding="utf-8")
     if marker not in old:
-        notice.write_text(old + ("\n---\n\n" if old else "") + note, encoding="utf-8")
+        with safeio.atomic_replace(notice) as tmp:
+            tmp.write_text(old + ("\n---\n\n" if old else "") + note, encoding="utf-8")
     print(f"{out / (name + '.glsl')} (+ NOTICE.md); draw with FK.glsl and manifest helper 'glsl'")
     return out / f"{name}.glsl"
 

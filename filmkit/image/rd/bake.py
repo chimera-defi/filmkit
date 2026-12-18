@@ -1,5 +1,7 @@
 """Serve rd.html, run it in headless Chrome, collect the per-frame B-field PNGs. usage: bake.py OUTDIR 'query'"""
 import http.server, threading, subprocess, sys, pathlib, tempfile, os, shutil
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+from filmkit.safeio import atomic_replace
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); q = sys.argv[2]
 here = pathlib.Path(__file__).parent; done = threading.Event(); err = []
 class H(http.server.BaseHTTPRequestHandler):
@@ -8,7 +10,8 @@ class H(http.server.BaseHTTPRequestHandler):
         b = (here / "rd.html").read_bytes(); self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0)); d = self.rfile.read(n); self.send_response(200); self.end_headers()
-        if self.path.startswith("/frame/"): (out / f"b_{int(self.path.split('/')[-1]):03d}.png").write_bytes(d)
+        if self.path.startswith("/frame/"):
+            with atomic_replace(out / f"b_{int(self.path.split('/')[-1]):03d}.png") as tmp: tmp.write_bytes(d)
         elif self.path == "/done": done.set()
         else: err.append(d.decode()); done.set()
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=s.serve_forever, daemon=True).start()

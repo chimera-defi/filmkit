@@ -7,7 +7,7 @@ Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or l
 """
 import os, re, time, json, math, base64, pathlib, threading
 import requests
-from ..safeio import atomic_replace
+from ..safeio import atomic_replace, append_text
 from .collect import out_name
 
 class Provider:
@@ -51,6 +51,36 @@ def never_sent(e):
     """True only for errors that prove the POST never reached the provider (connect failed); a ReadTimeout or reset may have."""
     return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
         isinstance(e, requests.ConnectionError) and ("NewConnectionError" in str(e) or "Failed to establish" in str(e)))
+
+def check_download_url(url):
+    """Download URLs from provider responses must be plain http(s) with a public host and no embedded credentials."""
+    import ipaddress, socket
+    from urllib.parse import urlsplit
+    if not isinstance(url, str):
+        raise RuntimeError("download URL must be a string")
+    def shown():
+        return re.sub(r"(?<=://)[^/@\s]+@", "[REDACTED]@", url)[:120]
+    try:
+        u = urlsplit(url)
+    except ValueError as e:
+        raise RuntimeError(f"refusing invalid download URL: {shown()}") from e
+    if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+        raise RuntimeError(f"refusing download URL with unsupported scheme, missing host, or credentials: {shown()}")
+    host = u.hostname.rstrip(".").lower()
+    if (not host or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in host)
+            or host == "localhost" or host.endswith((".localhost", ".local", ".localdomain"))
+            or host in ("ip6-localhost", "ip6-loopback")):
+        raise RuntimeError(f"refusing download URL on a local or malformed host: {shown()}")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        try:  # decimal / octal / hex / short IPv4 forms that inet_aton resolves (e.g. 2130706433, 127.1)
+            ip = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(host)))
+        except (OSError, ValueError):
+            ip = None
+    if ip is not None and not ip.is_global:
+        raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
+    return url
 
 def media_task_of(line):
     """Task id from a media.log line (`task=...`), or None."""
@@ -189,7 +219,7 @@ class Gen:
         if key not in self._providers: self._providers[key] = select_provider(model)
         return self._providers[key]
     def _record(self, tag, model, cost, note=""):
-        with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
+        with self._lock: append_text(self.log, f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
         """`<dest>.inflight`, created O_EXCL before submit and holding `<task id>[ recorded]` once submit returns:
         a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted.
@@ -322,7 +352,9 @@ class Gen:
                 from urllib.parse import unquote, urlparse
                 data = pathlib.Path(unquote(urlparse(url).path)).read_bytes()
             else:
+                url = check_download_url(url)
                 r = requests.get(url, timeout=180); r.raise_for_status()
+                if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
                 if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
                 data = r.content
             with atomic_replace(dest) as tmp:

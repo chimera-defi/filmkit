@@ -4,6 +4,7 @@ Timestamped strips of one window: strip.sh; camera-move check: camcheck.py (see 
 import sys, subprocess, pathlib, tempfile
 from .same import probe
 from .. import env
+from ..safeio import atomic_replace
 
 def _frames(video, n, w, d):
     dur = probe(video)[2]
@@ -16,7 +17,8 @@ def _frames(video, n, w, d):
 def compare(ref, cut, out, n=12, w=240):
     with tempfile.TemporaryDirectory() as d:
         a, b = _frames(ref, n, w, d), _frames(cut, n, w, d)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", out], check=True, env=env.clean_env())
+        with atomic_replace(out) as tmp:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", str(tmp)], check=True, env=env.clean_env())
     return out
 
 if __name__ == "__main__":

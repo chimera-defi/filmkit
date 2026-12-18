@@ -73,6 +73,36 @@ class Cli(unittest.TestCase):
         self.env["FILMKIT_GLSL_STUDIES"] = str(self.d / "none")
         self.assertIn("filmkit glsl fetch", self.run_cli("list").stderr)
 
+    def test_add_does_not_follow_symlinks(self):
+        (self.film / "glsl").mkdir(parents=True)
+        victim = self.d / "victim.txt"; victim.write_text("KEEP")
+        os.symlink(victim, self.film / "glsl/print_07_fake_wash.glsl")
+        os.symlink(victim, self.film / "glsl/NOTICE.md")
+        r = self.run_cli("add", self.film, "print/7")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(victim.read_text(), "KEEP")
+        self.assertFalse((self.film / "glsl/print_07_fake_wash.glsl").is_symlink())
+        self.assertFalse((self.film / "glsl/NOTICE.md").is_symlink())
+        self.assertEqual((self.film / "glsl/print_07_fake_wash.glsl").read_text(), FRAG)
+
+    def test_add_refuses_modified_tracked_input_at_the_pin(self):
+        for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(self.src), *c], check=True)
+        pin = subprocess.check_output(["git", "-C", str(self.src), "rev-parse", "HEAD"], text=True).strip()
+        (self.src / "print/lib/07_fake_wash.glsl").write_text(FRAG + "// tampered\n")
+        orig, oldenv = G.SHA, os.environ.get("FILMKIT_GLSL_STUDIES")
+        try:
+            G.SHA = pin
+            os.environ["FILMKIT_GLSL_STUDIES"] = str(self.src)
+            with self.assertRaises(SystemExit) as cm:
+                G.add(self.film, "print/7")
+        finally:
+            G.SHA = orig
+            if oldenv is None: os.environ.pop("FILMKIT_GLSL_STUDIES", None)
+            else: os.environ["FILMKIT_GLSL_STUDIES"] = oldenv
+        self.assertIn("modified inputs", str(cm.exception.code))
+        self.assertFalse((self.film / "glsl").exists())
+
 
 class Helper(unittest.TestCase):  # FK.glsl draws a shader into the frame, passes uniforms, and fails loudly
     def setUp(self):

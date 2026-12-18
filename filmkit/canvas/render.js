@@ -176,14 +176,14 @@ async function encode(source, outFile) {
     if (A.still) {
       const k = frameAt(A.t || 0), T = k / fps;
       await page.evaluate(T => FK.load(T, T), T);
-      fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
+      replaceFile(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
     } else if (A.sheet) {
       const a = parseFloat(A.from || 0), b = parseFloat(A.to || duration), n = parseInt(A.n || 6);
       const requested = A.times ? A.times.split(',').map(Number)
         : (n <= 1 ? [a] : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1)));
       const times = requested.map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
-      fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
+      replaceFile(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
       const f0 = Math.max(0, +(A.from || 0)), f1 = Math.min(+(A.to ?? 1e9), total - 1), t0 = process.hrtime();
       await encode(frames(page, f0, f1), A.out);

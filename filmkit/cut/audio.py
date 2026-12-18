@@ -2,6 +2,7 @@
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
 import array, math, os, pathlib, random, struct, sys, wave
 from .. import timeline
+from ..safeio import atomic_replace
 SR = 44100
 
 def bed(kind, dur, seed=1):
@@ -76,9 +77,10 @@ def mix(tl, events, base="."):
 def write(buf, path):
     pk = max(map(abs, buf), default=0)
     if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
-    with wave.open(str(path), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(array.array("h", (32767 if v >= 1 or v != v else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
+    with atomic_replace(path) as tmp:
+        with wave.open(str(tmp), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes(array.array("h", (32767 if v >= 1 or v != v else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
 
 if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
     if len(sys.argv) != 4:

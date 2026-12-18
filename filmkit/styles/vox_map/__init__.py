@@ -1,6 +1,7 @@
 """vox-map style pack: `python -m filmkit new NAME --style vox-map [--script script.txt]`, then
 `python -m filmkit.styles.vox_map.build NAME [--voice voice.wav]`. Source brief summarised in docs/styles/vox-map/SOURCE.md."""
 import json, pathlib, re
+from ...safeio import atomic_replace
 
 SCRIPT = ["In 1519, five ships left Seville.", "They sailed west to find a route to the spice islands.",
           "The Atlantic took months to cross.", "Storms, hunger and mutiny cut the fleet down.",
@@ -53,14 +54,19 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
         try: t = pathlib.Path(script).read_text().strip()
         except (OSError, UnicodeError) as e: raise ValueError(f"cannot read script {script}: {e}")
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
-    (d / "story.json").write_text(json.dumps(story(sents, size, fps), indent=1) + "\n")
-    (d / "script.txt").write_text("\n".join(sents) + "\n")
-    (d / "manifest.json").write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
-                                                  "cycles": {}, "clips": {}}, indent=1) + "\n")
-    (d / "shots").mkdir(exist_ok=True); (d / "shots/vox.js").write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
-    (d / "art").mkdir(exist_ok=True); paper().save(d / "art/paper.png")
+    with atomic_replace(d / "story.json") as tmp: tmp.write_text(json.dumps(story(sents, size, fps), indent=1) + "\n")
+    with atomic_replace(d / "script.txt") as tmp: tmp.write_text("\n".join(sents) + "\n")
+    with atomic_replace(d / "manifest.json") as tmp:
+        tmp.write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
+                                   "cycles": {}, "clips": {}}, indent=1) + "\n")
+    for sub in ("shots", "art"):
+        if (d / sub).is_symlink(): raise ValueError(f"{d / sub}: refusing to write through a symlinked directory")
+        (d / sub).mkdir(exist_ok=True)
+    with atomic_replace(d / "shots/vox.js") as tmp:
+        tmp.write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
+    with atomic_replace(d / "art/paper.png") as tmp: paper().save(tmp, format="PNG")
     kit = pathlib.Path(__file__).resolve().parents[3]; d = d.resolve()
-    (d / "README.txt").write_text(f"""vox-map film. story.json holds a sample story: replace its title, map, labels, camera and elements with yours; script.txt is the narration.
+    with atomic_replace(d / "README.txt") as tmp: tmp.write_text(f"""vox-map film. story.json holds a sample story: replace its title, map, labels, camera and elements with yours; script.txt is the narration.
  1. PYTHONPATH={kit} python3 -m filmkit.styles.vox_map.build {d} [--voice voice.wav]   timing, story_resolved.json, timeline.json, audio + out/track.wav, review/sheet.jpg
  2. bash {d}/render.sh                                            out/film.mp4 (parallel chunks)
  3. bash {d}/review/strip.sh                                      timestamped strip
