@@ -114,7 +114,13 @@ def main(argv=None):
             if a.preview:
                 prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
                 base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
-                base.convert("RGB").save(a.preview, quality=85)
+                pdir = os.path.dirname(os.path.abspath(a.preview))
+                fd, tmp = tempfile.mkstemp(prefix=".preview.tmp.", suffix=os.path.splitext(a.preview)[1], dir=pdir); os.close(fd)
+                try:
+                    base.convert("RGB").save(tmp, quality=85); os.replace(tmp, a.preview)
+                finally:
+                    try: os.unlink(tmp)
+                    except FileNotFoundError: pass
     except (OSError, ValueError) as e: sys.exit(f"{a.name}: cannot process {dst}: {e}")
 
 if __name__ == "__main__": main()

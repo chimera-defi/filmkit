@@ -9,6 +9,7 @@ import sys, json, argparse, subprocess
 import math
 import numpy as np
 from .. import env
+from ..safeio import atomic_replace
 
 def onsets(media, hop=0.01, sr=16000):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", media, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
@@ -58,7 +59,8 @@ def main(argv=None):
         res = (f"onset {c['onset']:6.2f}s  off {c['frames']:+5.1f}f  str {c['strength']:.2f}  {c['status']}"
                if "onset" in c else f"{c['status']} (max {c['strength']:.2f})")
         print(f"{c['cue']:18s} {c['t']:6.2f}s  {res}")
-    if a.json: json.dump(r, open(a.json, "w"), indent=1)
+    if a.json:
+        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
     return int(a.require_all and any(c["status"] != "PASS" for c in r))
 
 if __name__ == "__main__": sys.exit(main())

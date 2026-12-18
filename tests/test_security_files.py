@@ -1,6 +1,6 @@
 import sys
 """File-handling security: importart must not read or write outside its art dirs through symlinks."""
-import json, pathlib, tempfile, types, unittest
+import json, pathlib, subprocess, tempfile, types, unittest
 from filmkit import importart
 
 class SymlinkEscapes(unittest.TestCase):
@@ -620,6 +620,18 @@ class PickSymlinks(unittest.TestCase):
             self.assertFalse((out / "k.pick.json").is_symlink())
             self.assertIn("winner", (out / "k.pick.json").read_text())
 
+class SourceNoticeSymlinks(unittest.TestCase):
+    def test_notice_replaces_a_symlink_not_its_target(self):
+        from filmkit.image._source import Source
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src"; src.mkdir(); (src / "LICENSE").write_text("MIT")
+            out = d / "out"; out.mkdir(); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (out / "NOTICE.md").symlink_to(victim)
+            Source("x", "https://github.com/a/b", "a" * 40, "FILMKIT_X").notice(src, out, "used")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((out / "NOTICE.md").is_symlink())
+            self.assertIn("https://github.com/a/b", (out / "NOTICE.md").read_text())
+
 class StaleWrites(unittest.TestCase):
     def test_key_sidecar_and_rejected_log_do_not_follow_symlinks(self):
         from filmkit import stale
@@ -679,6 +691,185 @@ class BrokenInboxSymlinks(unittest.TestCase):
                 finally:
                     for p in reversed(patches): p.stop()
                 self.assertIn(rc, (0, None))
+
+class AppendAndWriteSymlinks(unittest.TestCase):
+    def test_media_gen_tier_loop_appends_replace_symlinks(self):
+        from filmkit import loop, tier
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; out.mkdir(); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (out / "media.log").symlink_to(victim); (out / "cost.log").symlink_to(victim)
+            media._log(out, "still", "m", "t", 0.1, 1, "ab" * 32, out / "x.png")
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((out / "media.log").is_symlink()); self.assertFalse((out / "cost.log").is_symlink())
+            self.assertIn("DELIVERED", (out / "media.log").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; out.mkdir(); victim = d / "victim.txt"
+            (out / "BUDGET").write_text("dollars=1 calls=9"); (out / "media.cache").symlink_to(victim)
+            get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
+            resp.iter_content = lambda n: iter([b"png"]); resp.raise_for_status = lambda: None
+            with mock.patch.object(media, "_post", return_value="t1"), \
+                 mock.patch.object(media, "_wait", return_value=("http://x", 0.01)), \
+                 mock.patch.object(media.requests, "get", get):
+                media.make("still", "x", out, name="ok")
+            self.assertFalse(victim.exists()); self.assertFalse((out / "media.cache").is_symlink())
+            self.assertIn("\tok.png\t", (out / "media.cache").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP")
+            log = d / "cost.log"; log.symlink_to(victim)
+            genmod.Gen(provider=object(), out=d, log=log)._record("a", "m", 0.1, "note")
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(log.is_symlink())
+            self.assertIn("a\tm\t0.1\tnote", log.read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (d / "tier_curve.tsv").symlink_to(victim)
+            with mock.patch.object(tier, "cost_table", return_value={"rows": [("s1", "still", 0.0)]}):
+                tier.log_curve(d, {"shots": [{"id": "s1", "tier": "still"}]})
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse((d / "tier_curve.tsv").is_symlink())
+            self.assertIn("s1\tstill", (d / "tier_curve.tsv").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (d / "loop.log").symlink_to(victim); (d / "KIT_FAULTS.md").symlink_to(victim)
+            loop.log_ledger(d, "plan", 0.0, 1, "pass")
+            loop.append_faults(d, "keys", [("s1", ["bad"], "reason")])
+            self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((d / "loop.log").is_symlink()); self.assertFalse((d / "KIT_FAULTS.md").is_symlink())
+            self.assertIn("plan\t0.0000\t1\tpass", (d / "loop.log").read_text())
+            self.assertIn("s1: bad", (d / "KIT_FAULTS.md").read_text())
+
+    def test_port_key_image_and_env_cache_replace_symlinks(self):
+        import subprocess
+        from PIL import Image
+        from filmkit.cut import key as K
+        from filmkit import image_cli
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "a.js"; src.write_text("L.shot(1);"); into = d / "shots"; into.mkdir()
+            victim = d / "victim.txt"; victim.write_text("KEEP"); (into / "a.js").symlink_to(victim)
+            r = subprocess.run([sys.executable, "-m", "filmkit.port", str(src), "--into", str(into)],
+                               cwd=pathlib.Path(__file__).resolve().parents[1], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(victim.read_text(), "KEEP")
+            self.assertFalse((into / "a.js").is_symlink()); self.assertIn("FK.shot", (into / "a.js").read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "in.png"; im = Image.new("RGB", (32, 32), (255, 0, 255)); im.paste((0, 255, 0), (8, 8, 24, 24)); im.save(src)
+            victim = d / "victim.txt"; victim.write_text("KEEP"); dst = d / "out.png"; dst.symlink_to(victim)
+            K.key(src, dst, trim=False, require=0)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(dst.is_symlink()); self.assertEqual(dst.read_bytes()[:4], b"\x89PNG")
+            dst.unlink(); dst.symlink_to(victim)
+            image_cli._save(Image.new("RGB", (4, 4), (1, 2, 3)), dst)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(dst.is_symlink())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); cache = d / "pw"; victim = d / "victim.txt"; victim.write_text("KEEP"); cache.symlink_to(victim)
+            pw = d / "pwdir"; pw.mkdir(); (pw / "package.json").write_text("{}")
+            with mock.patch.object(env, "CACHE", cache), mock.patch.object(env, "_sh", return_value=str(pw / "index.js")), \
+                 mock.patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(env.playwright(), pw)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(cache.is_symlink()); self.assertEqual(cache.read_text(), str(pw))
+
+    def test_render_queue_and_collect_reject_symlink_writes(self):
+        from filmkit import render
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir(); outside = d / "outside.md"
+            q = d / "queue"; q.mkdir(); (q / "render-film-x.md").symlink_to(outside)
+            spec = types.SimpleNamespace(film=film, preset="draft", jobs=1, engine="canvas",
+                                         out=film / "out/film.mp4", report=film / "REPORT.md", final_720p=film / "out/final.mp4",
+                                         poster=film / "out/poster.jpg", checks=film / "review/checks.json")
+            job, path, cwd, rel = render.write_queue(spec, None, swarm=d, stamp="x")
+            self.assertFalse(outside.exists()); self.assertFalse(path.is_symlink()); self.assertIn("cwd:", path.read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir(); outside = d / "outside"; outside.mkdir()
+            (film / "out").symlink_to(outside)
+            src = d / "out/job.files"; src.mkdir(parents=True); (src / "final.mp4").write_bytes(b"MP4")
+            with self.assertRaises(render.RenderError): render.collect_results(d, "job", film)
+            self.assertFalse((outside / "final.mp4").exists())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "out").mkdir(parents=True)
+            src = d / "out/job.files"; src.mkdir(parents=True); (src / "final.mp4").write_bytes(b"MP4")
+            victim = d / "victim.txt"; victim.write_text("KEEP"); (film / "out/final.mp4").symlink_to(victim)
+            copied = render.collect_results(d, "job", film)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse((film / "out/final.mp4").is_symlink())
+            self.assertEqual((film / "out/final.mp4").read_bytes(), b"MP4")
+
+
+class DownloadUrlValidation(unittest.TestCase):
+    def test_media_and_gen_reject_non_http_or_credentialed_download_urls(self):
+        from filmkit.gen import gen as G
+        for bad in ("file:///etc/passwd", "ftp://example.com/a.png", "http://user:pw@example.com/a.png", "not-a-url",
+                    "http://localhost/a.png", "http://127.0.0.1/a.png", "http://169.254.169.254/latest/meta-data/",
+                    "http://[::1]/a.png", "http://10.0.0.1/a.png"):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+                with mock.patch.object(media, "_post", return_value="t1"), \
+                     mock.patch.object(media, "_wait", return_value=(bad, 0.01)), \
+                     mock.patch.object(media.requests, "get", side_effect=AssertionError("must not fetch")):
+                    with self.assertRaises(RuntimeError):
+                        media.make("still", "x", out, name="ok")
+                self.assertFalse((out / "ok.png").exists())
+                class P:
+                    sync = True
+                    def submit_image(self, *a): return "t1"
+                    def poll(self, tid): return "done", bad, 0.01
+                if not bad.startswith("file:"):
+                    with mock.patch.object(G.requests, "get", side_effect=AssertionError("must not fetch")):
+                        with self.assertRaises(RuntimeError):
+                            G.Gen(provider=P(), out=out).image("k", "prompt", model="m")
+
+
+class MoreWriteSymlinks(unittest.TestCase):
+    def test_translate_music_collect_preview_and_vox_scaffold_do_not_follow_symlinks(self):
+        from filmkit.styles.vox_map import translate
+        from filmkit.cut import music
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); tr = d / "tr.json"; tr.write_text(json.dumps({"script": ["a"], "text": {}, "cue": {}}))
+            story = d / "story.json"; story.write_text(json.dumps({"script": ["a"]}))
+            victim = d / "victim.txt"; victim.write_text("KEEP"); out = d / "out.json"; out.symlink_to(victim)
+            translate.main([str(story), str(tr), str(out)])
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(out.is_symlink())
+            self.assertIn('"script"', out.read_text())
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP"); wav = d / "x.wav"; wav.symlink_to(victim)
+            music.write(wav, __import__("numpy").zeros(10))
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(wav.is_symlink())
+            self.assertEqual(wav.read_bytes()[:4], b"RIFF")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); inbox = d / "in"; inbox.mkdir(); out = d / "out"; out.mkdir()
+            from PIL import Image
+            src = inbox / "a.png"; Image.new("RGBA", (16, 16), (200, 30, 30, 255)).save(src)
+            victim = d / "victim.txt"; victim.write_text("KEEP"); prev = d / "p.jpg"; prev.symlink_to(victim)
+            with mock.patch.object(collect, "INBOX", str(inbox)):
+                collect.main(["--name", "a.png", "--out", str(out), "--preview", str(prev)])
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(prev.is_symlink())
+            self.assertEqual(prev.read_bytes()[:2], b"\xff\xd8")
+        from filmkit.styles import vox_map
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP")
+            # scaffold: a planted symlink at each generated file must be replaced, not followed
+            target = d / "film"; (target / "shots").mkdir(parents=True); (target / "art").mkdir()
+            for rel in ("story.json", "script.txt", "manifest.json", "shots/vox.js", "art/paper.png", "README.txt"):
+                (target / rel).symlink_to(victim)
+            from PIL import Image
+            with mock.patch.dict(sys.modules, {"filmkit.styles.vox_map.paper": types.SimpleNamespace(paper=lambda: Image.new("RGB", (4, 4)))}):
+                vox_map.scaffold(target, script_text="One. Two.")
+            self.assertEqual(victim.read_text(), "KEEP")
+            for rel in ("story.json", "script.txt", "manifest.json", "shots/vox.js", "art/paper.png", "README.txt"):
+                self.assertFalse((target / rel).is_symlink(), rel)
+            self.assertIn("One.", (target / "script.txt").read_text())
+
+    def test_audio_and_rd_montage_outputs_replace_symlinks(self):
+        from filmkit.cut import audio
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); victim = d / "victim.txt"; victim.write_text("KEEP"); wav = d / "x.wav"; wav.symlink_to(victim)
+            audio.write([0.0] * 10, wav)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(wav.is_symlink())
+            self.assertEqual(wav.read_bytes()[:4], b"RIFF")
+            for i in range(2):
+                Image.new("RGB", (4, 4), (i * 100, 20, 30)).save(d / f"b_{i:03d}.png")
+            out = d / "out.png"; out.symlink_to(victim)
+            r = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/image/rd/montage.py"), str(d), "0,1", str(out)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(out.is_symlink())
+            with Image.open(out) as im: self.assertEqual(im.size, (360, 225))
+
 
 class MakeOutputSymlinks(unittest.TestCase):
     def test_w_and_brief_writes_replace_broken_symlinks_not_their_targets(self):

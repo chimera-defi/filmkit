@@ -10,8 +10,9 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url
 from .collect import out_name
+from .. import safeio
 
 BASE = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
 INBOX = os.environ.get("FLOW_INBOX", str(pathlib.Path.home() / "drop-inbox"))
@@ -103,9 +104,9 @@ def _save(src_bytes_iter, dest):
 def _log(out, kind, model, tid, cost, n, sha, dest):
     line = (f"DELIVERED {time.strftime('%F %T')} {kind} {model} task={tid} "
             f"cost={'?' if cost is None else cost} {n}B sha256={sha[:12]} {dest}")
-    with open(out / "media.log", "a") as f: f.write(line + "\n")
+    safeio.append_text(out / "media.log", line + "\n")
     if cost is not None:                                    # shared cost.log row (tag, model, cost, note); both `Gen` and `media` read BUDGET + cost.log
-        with open(out / "cost.log", "a") as f: f.write(f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
+        safeio.append_text(out / "cost.log", f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
     return line
 
 RATE = dict(still=0.0085, music=0.06, clip={"360p": 0.019, "720p": 0.056})   # measured 12-05 for the default models (recipes/media-route.md)
@@ -273,18 +274,17 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
                 body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
                 if p["bpm"]: body["bpm"] = p["bpm"]
                 tid = _post("/v1/music/generations", body)
-            with open(out / "media.log", "a") as f:
-                f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
+            safeio.append_text(out / "media.log", f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
         _claim(tid)                                  # inside the lock: a parallel caller for the same task is refused, not polled twice
     try:
         try: url, cost = _wait(tid, kind)
         except RuntimeError:                              # the task failed on the vendor side (billed nothing)
-            with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
+            safeio.append_text(out / "media.log", f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
             raise
-        with requests.get(url, stream=True, timeout=300) as r:
+        with requests.get(check_download_url(url), stream=True, timeout=300) as r:
             r.raise_for_status()
             n, sha = _save(r.iter_content(1 << 16), dest)
-        with open(out / "media.cache", "a") as f: f.write(f"{key}\t{dest.name}\t{sha}\n")
+        safeio.append_text(out / "media.cache", f"{key}\t{dest.name}\t{sha}\n")
         return _log(out, kind, model, tid, cost, n, sha, dest)
     finally:
         _release(tid)

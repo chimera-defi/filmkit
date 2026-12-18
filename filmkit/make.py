@@ -10,7 +10,7 @@ from .cut.key import feather, key, on_key
 from .gen import pick, route
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
-from .safeio import atomic_replace
+from .safeio import atomic_replace, append_text
 
 P = pathlib.Path
 STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
@@ -828,13 +828,13 @@ def s_render(f, p, o):
     mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
     if mp4.exists() and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
         return True, "out/film.mp4 is newer than its sources; skipped"
-    used = len(log.read_text().splitlines()) if log.exists() else 0
+    used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
     t0 = time.time(); r = run(["bash", f / "render.sh", mp4, 3], f)
     if r.returncode: return False, (r.stdout + r.stderr)[-500:]
     dt = time.time() - t0
-    with open(log, "a") as fh: fh.write(f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
+    append_text(log, f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
     return True, f"rendered in {dt:.0f} s"
 
 def s_audio(f, p, o):
@@ -905,9 +905,10 @@ def s_review(f, p, o):
     else: chk.append(
                ("loudness", abs(m[0] + 16) <= 2 and m[1] <= -1.0, f"{m[0]:.1f} LUFS, true peak {m[1]:.1f} dBFS"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
-        fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
-        r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", fr], f)
-        if r.returncode or not fr.exists(): raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
+        fr = f / "review/mid.png"; (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
+        with atomic_replace(fr) as tmp:
+            r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", tmp], f)
+            if r.returncode or not tmp.exists(): raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
         from .image_cli import crop_review; crop_review(fr, f / "review/crops.jpg")
         chk.append(("crop-review", True, "review/crops.jpg"))
     except Exception as e:                     # a review extra, never a failure: the reason lands in checks.json

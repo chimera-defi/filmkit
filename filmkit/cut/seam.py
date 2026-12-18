@@ -26,6 +26,7 @@ import argparse, pathlib, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from .. import env
+from ..safeio import atomic_replace
 
 def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True, env=env.clean_env())
 
@@ -105,7 +106,8 @@ def main(argv=None):
             d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None,
                      a.src, a.keep_warm)
             print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
-        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: 4:2:0 darkens
+        with atomic_replace(a.out) as tmp:
+            ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", str(tmp))  # 4:4:4: 4:2:0 darkens
     print(f"{a.out}: {len(frames)} frames at {fps:g} fps; in-betweens {a.between}")
 
 if __name__ == "__main__":

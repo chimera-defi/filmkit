@@ -15,6 +15,7 @@ python -m filmkit shader fetch|search|bundle: shader-skills functions (docs/SHAD
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
 import argparse, json, math, pathlib, sys
+from .safeio import atomic_replace
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
@@ -50,7 +51,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         if src.is_dir() or ((brief or style) and src.name == "open.js"):
             continue
         dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
+        with atomic_replace(dst) as tmp:
+            tmp.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
         if dst.suffix == ".sh":
             dst.chmod(0o755)
     (d / "out").mkdir(exist_ok=True)
@@ -70,7 +72,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
                      "in": {"type": "fade", "dur": 0.4}}],
           "end_fade": {"start": round(seconds - 0.4, 2), "dur": 0.4},
           "endcard": {"seconds": 3.5, "lines": []}}
-    (d / "timeline.json").write_text(json.dumps(tl, indent=1) + "\n")
+    with atomic_replace(d / "timeline.json") as tmp:
+        tmp.write_text(json.dumps(tl, indent=1) + "\n")
     k = f"FILMKIT_HOME={KIT} "                          # film scripts find the kit through it unless filmkit is pip-installed
     print(f"{d}/ ready. Render: {k}bash {d}/render.sh   Review: {k}bash {d}/review/strip.sh   Sound: bash {d}/audio/make.sh")
     return d

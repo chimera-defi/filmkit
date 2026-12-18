@@ -3,6 +3,7 @@ python -m filmkit.styles.vox_map.paper OUT.png [seed]. Multiplied over the board
 import sys
 import numpy as np
 from PIL import Image
+from ...safeio import atomic_replace
 
 def gaussian_filter(a, s):
     """FFT gaussian blur with wrap-around (fine for a texture); numpy only, no scipy"""
@@ -29,4 +30,5 @@ def paper(w=1920, h=1080, seed=7, mean=0.93):
     return Image.fromarray((v * 255 + .5).astype(np.uint8)).convert("RGB")
 
 if __name__ == "__main__":
-    paper(seed=int(sys.argv[2]) if len(sys.argv) > 2 else 7).save(sys.argv[1] if len(sys.argv) > 1 else "paper.png")
+    out = sys.argv[1] if len(sys.argv) > 1 else "paper.png"
+    with atomic_replace(out) as tmp: paper(seed=int(sys.argv[2]) if len(sys.argv) > 2 else 7).save(tmp, format="PNG")

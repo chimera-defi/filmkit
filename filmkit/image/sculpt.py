@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 
 from ._source import Source, output_path
+from ..safeio import atomic_replace
 
 REPO = 'https://github.com/gokayfem/image-to-sculpt'
 SHA = '454381c13f2506b12d392e9286a8d32fc9549566'
@@ -66,7 +67,7 @@ def stills(case_dir, out_dir, every=1):
         # Upstream defaults to rejecting triangles spanning 48 px; allow coarse baked
         # meshes too, so a valid large triangle does not disappear from the still.
         r = G.raster(V, F, cam, w, h, VN=normals, maxpix=max(w, h) * 4)
-        Image.fromarray(G.clay_shade(r['ncam'], r['mask'])).save(path)
+        with atomic_replace(path) as tmp: Image.fromarray(G.clay_shade(r['ncam'], r['mask'])).save(tmp, format="PNG")
 
     front = G.make_cam({}, center, K)
     for i in selected:

@@ -1,5 +1,6 @@
 """Where things are: the kit, Playwright, Chrome, the API key. `doctor()` lists them; `env()` is for subprocesses."""
 import importlib.util, os, pathlib, shutil, subprocess
+from .safeio import atomic_replace
 
 CACHE = pathlib.Path.home() / ".cache" / "filmkit" / "pw"
 
@@ -33,7 +34,8 @@ def playwright():
         hits = sorted(found.splitlines(), key=lambda p: "backups" in p)
     pw = next((h for h in hits if _ok(h)), None)
     if pw and pw != cached:
-        CACHE.parent.mkdir(parents=True, exist_ok=True); CACHE.write_text(pw)
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with atomic_replace(CACHE) as tmp: tmp.write_text(pw)
     return pathlib.Path(pw) if pw else None
 
 def doctor():

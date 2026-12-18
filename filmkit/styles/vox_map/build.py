@@ -6,7 +6,7 @@ Any story, model timing only (no voice): "match": the original film's timing.jso
 linearly onto the same beat there, so a translation starts every beat on the original's frame; with the same "tail" it
 also has the same length."""
 import json, math, pathlib, re, subprocess, sys
-from ... import env
+from ... import env, safeio
 from ...cut import audio
 from .earth import earth
 
@@ -204,7 +204,8 @@ def audio_events(r, voice=None, base="."):
     vp = 0
     if voice:
         cues["voice"] = V0 / fps; v44 = pathlib.Path(base) / "audio/voice44.wav"; v44.parent.mkdir(exist_ok=True)
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(voice), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(v44)], check=True, env=env.clean_env())
+        with safeio.atomic_replace(v44) as tmp:
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(voice), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)], check=True, env=env.clean_env())
         vp = max(map(abs, audio.read_wav(v44)), default=1)
     pk = max(map(abs, audio.mix(tl, evs, base)), default=1) or 1
     g = REL * vp / pk if voice else 10 ** (PEAK / 20) / pk
@@ -248,7 +249,8 @@ def main(a=None):
             if mp is None or root not in mp.parents: raise ValueError(f"match: path must be inside the film: {rel}")
             words = match_timing(words, json.loads(mp.read_text())["words"])
         r = resolve(story, words, src)
-        j = lambda p, o: (film / p).write_text(json.dumps(o, indent=1) + "\n")
+        def j(p, o):
+            with safeio.atomic_replace(film / p) as tmp: tmp.write_text(json.dumps(o, indent=1) + "\n")
         j("timing.json", {"source": src, "voice_start_frame": V0, "words": words}); j("story_resolved.json", r)
         (film / "audio").mkdir(exist_ok=True); (film / "out").mkdir(exist_ok=True)
         evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)

@@ -5,6 +5,7 @@
 import argparse, hashlib, pathlib, re, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
+from .safeio import atomic_replace
 
 ROUTES = {"gpt-image-2": "gpt-image-2", "flare": "gpt-image-2.6-flare"}   # names in gen/models.json
 
@@ -13,7 +14,10 @@ def _need(path):
     if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
 def _save(im, out):                                   # format follows the extension (a .jpg name never holds PNG bytes)
     out = pathlib.Path(out); jpg = out.suffix.lower() in (".jpg", ".jpeg")
-    try: out.parent.mkdir(parents=True, exist_ok=True); im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(out, **({"quality": 92} if jpg else {}))
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with atomic_replace(out) as tmp:
+            im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(tmp, **({"quality": 92} if jpg else {}))
     except (OSError, ValueError, KeyError) as e: _die(f"cannot write {out}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
     return out
 def _open(path):
@@ -97,7 +101,9 @@ def main(a=None):
             d = pathlib.Path(o.layers)
             try:
                 d.mkdir(parents=True, exist_ok=True)
-                for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
+                for n, l in r.layers.items():
+                    with atomic_replace(d / f"{n}.png") as tmp:
+                        Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(tmp, format="PNG")
             except (OSError, ValueError) as e: _die(f"cannot write layers to {d}: {e}")
     elif o.cmd == "repaint":
         from .paint.strokes import repaint

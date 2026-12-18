@@ -10,6 +10,7 @@ difference: scan them with --k 1.7 --floor 3 and run an older cut as a control (
 import sys, json, subprocess, argparse
 import numpy as np
 from .. import env
+from ..safeio import atomic_replace
 
 def probe(video):
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -107,7 +108,7 @@ def main(argv=None):
     else:
         print("5 fps pass: too short for a 0.2 s sample")
     if a.json:
-        with open(a.json, "w") as f: json.dump(r, f, indent=1)
+        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
     return 1 if a.strict and (r["flags"] or bad) else 0
 
 if __name__ == "__main__": sys.exit(main())

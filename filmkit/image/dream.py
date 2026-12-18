@@ -1,6 +1,11 @@
 # Real Deep Dream: GoogLeNet (torchvision weights), gradient ascent on an eye-heavy middle layer + 'red fox' logit (class 277).
 # usage: dream.py IN.png OUTDIR [stills=5]   Feedback chain: each still = dream of previous still's 2x centre crop (endless zoom).
-import sys, time, json, numpy as np, torch, torch.nn.functional as F, torchvision
+import sys, time, json, pathlib, numpy as np, torch, torch.nn.functional as F, torchvision
+try:
+    from ..safeio import atomic_replace
+except ImportError:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from filmkit.safeio import atomic_replace
 from PIL import Image
 torch.set_num_threads(12)
 import os
@@ -41,7 +46,8 @@ def dream(img, strength):  # strength 1..5: more steps, more fox weight, more oc
         x = (0.85 * x + 0.15 * orig).clamp(0, 1) if i < len(shapes) - 1 else x
     return x
 def load(p): return torch.from_numpy(np.asarray(Image.open(p).convert('RGB').resize((W, H), Image.LANCZOS))).permute(2, 0, 1)[None].float() / 255
-def save(x, p): Image.fromarray((x[0].permute(1, 2, 0).numpy() * 255).astype(np.uint8)).save(p)
+def save(x, p):
+    with atomic_replace(p) as tmp: Image.fromarray((x[0].permute(1, 2, 0).numpy() * 255).astype(np.uint8)).save(tmp)
 if __name__ == '__main__':
     src, out, n = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5
     torch.manual_seed(1); np.random.seed(1)
@@ -54,4 +60,4 @@ if __name__ == '__main__':
             cur = (0.3 * cur ** 1.3 + 0.7 * dark).clamp(0, 1)  # darken + re-seed from the storm so the zoom keeps structure
         t = time.time(); cur = dream(cur, k + 1); dt = time.time() - t
         save(cur, f'{out}/dream_{k}.png'); log.append({'still': k, 'strength': k + 1, 'seconds': round(dt, 1)}); print(log[-1], flush=True)
-    json.dump(log, open(f'{out}/times.json', 'w'))
+    with atomic_replace(f'{out}/times.json') as tmp: json.dump(log, open(tmp, 'w'))

@@ -9,7 +9,7 @@ import argparse, dataclasses, json, math, os, pathlib, re, shlex, shutil, subpro
 
 from . import check, env, styles, timeline
 from .cut import loud
-from .safeio import atomic_replace
+from .safeio import atomic_replace, append_text
 
 RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
 SANDBOX_TARBALL_LIMIT = 3_000_000
@@ -609,8 +609,7 @@ def write_report(spec, checks, timings):
     """Append a renders.log line and write REPORT.md (checks, files, open questions)."""
     spec.log.parent.mkdir(parents=True, exist_ok=True)
     render_s = timings.get("render", timings.get("total", 0.0)) if timings else 0.0
-    with open(spec.log, "a") as fh:
-        fh.write(f"{time.strftime('%F %T')}\t{render_s:.0f}s\t{spec.frames} frames\n")
+    append_text(spec.log, f"{time.strftime('%F %T')}\t{render_s:.0f}s\t{spec.frames} frames\n")
     used = len(spec.log.read_text().splitlines())
 
     L = [f"# {spec.title}", "",
@@ -825,7 +824,8 @@ def write_queue(spec, res, swarm=None, stamp=None):
         f"Render {spec.film.name} ({spec.preset}, {res or 'default res'}) with the sandbox command above. "
         "Do not edit the film or add a render script; the queue is driven by `filmkit render --where sandbox`.\n"
     )
-    path.write_text(text)
+    with atomic_replace(path) as tmp:
+        tmp.write_text(text)
     return job_id, path, cwd, rel
 
 
@@ -891,22 +891,25 @@ def collect_results(swarm, job_id, film):
         raise RenderError(f"sandbox job {job_id} produced no collected files: {src}")
     film = pathlib.Path(film).resolve()
     out = film / "out"
+    if out.is_symlink():
+        raise RenderError(f"refusing to collect into symlinked output directory: {out}")
     out.mkdir(parents=True, exist_ok=True)
     copied = []
     for p in sorted(src.rglob("*")):
-        if not p.is_file():
+        if not p.is_file() or p.is_symlink():
             continue
         rel = p.relative_to(src).as_posix()
         sub = _collect_dest(rel, film)
         if sub is None:
             continue
-        dest = (out / sub).resolve()
+        dest = out / sub
         try:
-            dest.relative_to(out.resolve())
+            dest.parent.resolve().relative_to(out.resolve())
         except ValueError:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, dest)
+        with atomic_replace(dest) as tmp:
+            shutil.copy2(p, tmp)
         copied.append(dest)
     if not copied:
         raise RenderError(f"sandbox job {job_id} collected no usable files from {src}")
