@@ -306,7 +306,7 @@ def parse_brief(text):
         secs = [d if d is not None else round(left / free, 2) for d in dur]; sec = round(sum(secs), 2) if not free else sec
         if free: j = max(i for i, d in enumerate(dur) if d is None); secs[j] = round(sec - sum(secs) + secs[j], 2)   # remainder on an untimed beat
     else:
-        each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
+        each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 2)]   # the last shot takes the exact remainder: 12.75 s must not become 12.8
     chars = {}   # id -> description; a single unnamed character keeps the legacy plan (no `characters`, every shot has it)
     for c in cl:
         m = re.match(r"([a-z][a-z0-9]*)\s*=\s*(.+)", c); head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", c.lower())[0]
