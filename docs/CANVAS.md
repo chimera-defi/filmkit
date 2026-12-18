@@ -146,7 +146,7 @@ Inception city (`filmkit/helpers/inception.js`, manifest `"helpers": ["inception
   folds compose far-first; crossing folds cut the corner). `p` and optional `basis` entries are `{x, y, z}`, mutated.
 - `FK.inception.city(g, t, {seed, folds, cam, look, creases, sky})`: draws a procedural Paris-like sheet city through
   the folds in 2D canvas; `folds` is a list or `t => list`, `cam` `{pos, target, fov, roll}`, `look` `'dusk'|'night'`.
-  Example `examples/inception_city` (6 s, 1280x720, 100 % code).
+  Example `examples/inception_city` (10 s, 1280x720, 100 % code).
 
 Flight, clipfx, water, rigid, wheel, puppet (`filmkit/helpers/*.js`, enabled by name; pure in t; `examples/port_helpers` uses each once).
 The header comment of each file is its full reference; the short form:

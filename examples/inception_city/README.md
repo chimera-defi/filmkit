@@ -1,16 +1,16 @@
 # Inception City demo
 
-A 6 s, 1280×720, 30 fps folding-city demo drawn in code by the opt-in `inception` render helper
+A 10 s, 1280×720, 30 fps folding-city demo drawn in code by the opt-in `inception` render helper
 (`filmkit/helpers/inception.js`). The helper ports the fold algebra of
 [msavastano/Inception-City](https://github.com/msavastano/Inception-City) (MIT, © 2026 msavastano) and draws
 a procedural Paris-like sheet city through nested hinges: a boulevard curls overhead while side districts
-fold up and down, with lit windows, a glowing underside and crease lines. A code-made wind bed, fold whooshes
+fold up and down and the whole street sheet swings past vertical, with lit windows, a glowing underside and crease lines. A code-made wind bed, fold whooshes
 and a kick thud (`audio/events.json`) sync to the timeline cues. No art, no generation spend.
 
 ```bash
 bash filmkit/canvas/render.sh examples/inception_city out.mp4 2
 # or the canonical host headless path:
-python3 -m filmkit render examples/inception_city --preset final --where host
+python3 -m filmkit render examples/inception_city --preset final --where host   # writes out/final.mp4
 ```
 
 Use it in a film with `"helpers": ["inception"]` in `manifest.json`:
