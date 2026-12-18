@@ -31,6 +31,12 @@ LICENSE or COPYING file). Nothing here is bundled or installed by the kit.
 |---|---|---|---|---|---|
 | [dolly](https://github.com/0xBreadguy/dolly) | MIT | flat @2x/@4x screenshots mounted on a virtual display and filmed with a simulated macro lens (shallow focus, RGB subpixels, camera keyframes); deterministic 4K 60 fps, ffmpeg export | a UI product-reveal shot, a code-rung shot in [cheap-first](../recipes/cheap-first.md) | anything that is not a flat screen | build from source (Zig 0.14.1 exactly, Mesa EGL/GLES3, libpng, zlib, SDL3, ffmpeg); output is a clip for the manifest. `dolly capture` loads live URLs and `dolly mcp` is unaudited, so do not run it. Verdict: document only. See `skills/dolly` |
 
+## Added 2026-12-18
+
+| tool | licence (SPDX) | what it gives | reach for it when | not when | fit with our stack |
+|---|---|---|---|---|---|
+| [Inception-City](https://github.com/msavastano/Inception-City) | MIT (LICENSE: Copyright 2026 msavastano) | a folding, dreaming Paris: street hinges bend the city like fabric (fold algebra in `src/core/fold.ts`), glowing fold undersides, nested and crossing folds | an Inception-style folding or morphing city shot, drawn in code at $0 | a full interactive 3D game or physics sim; this repo only ports the fold algebra and a 2D skyline renderer | opt-in canvas helper `inception` (`FK.inception.foldPoint`, `.city`), demo `examples/inception_city`; no Three.js or npm dependency needed |
+
 ## Real gaps these could fill
 
 - **Train must enter a tunnel.** Cheapest fix is not 3D: draw the tunnel mouth as a foreground layer over the train, or `g.clip`
@@ -62,6 +68,8 @@ LICENSE or COPYING file). Nothing here is bundled or installed by the kit.
 | Motion Canvas | skip | a competing engine, not a layer |
 | Remotion Skills | skip | no licence stated; ideas only |
 | ffmpeg.wasm | skip | native ffmpeg is faster and present |
+| Inception-City | helper added | MIT fold algebra ported to `inception` helper; 2D canvas demo, no Three.js runtime |
 
-No wrapper was added: no gap needs more than an existing ffmpeg call or a spline, and an optional wrapper would only wrap
-pybullet, which no film uses yet.
+No wrapper was added for those twelve: no gap needs more than an existing ffmpeg call or a spline, and an optional wrapper
+would only wrap pybullet, which no film uses yet. Inception-City (added 2026-12-18) is the one linked tool since then that
+became a real opt-in render helper.
