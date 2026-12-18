@@ -905,10 +905,11 @@ def s_review(f, p, o):
     else: chk.append(
                ("loudness", abs(m[0] + 16) <= 2 and m[1] <= -1.0, f"{m[0]:.1f} LUFS, true peak {m[1]:.1f} dBFS"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
-        fr = f / "review/mid.png"; (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
+        fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
         with atomic_replace(fr) as tmp:
             r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", tmp], f)
-            if r.returncode or not tmp.exists(): raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
+            if r.returncode or not tmp.exists() or tmp.stat().st_size == 0:
+                raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
         from .image_cli import crop_review; crop_review(fr, f / "review/crops.jpg")
         chk.append(("crop-review", True, "review/crops.jpg"))
     except Exception as e:                     # a review extra, never a failure: the reason lands in checks.json
@@ -918,7 +919,7 @@ def s_review(f, p, o):
 
 def s_report(f, p, o):
     chk = J(f / "review/checks.json") if (f / "review/checks.json").exists() else []; img, vid = spend(f)
-    log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() else 0
+    log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     L = [f"# {p['title']}", "", f"{p['seconds']} s, {nframes(p)} frames at {p['fps']} fps, {p['size']}", "",
          f"- renders: {used} of {p['caps']['renders']}",
          f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}", "", "## Checks"]

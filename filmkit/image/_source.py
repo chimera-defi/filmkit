@@ -64,7 +64,7 @@ class Source:
     def notice(self, source, out, used):
         p = out / 'NOTICE.md'
         heading = f'## {self.repo.removeprefix("https://github.com/")}\n'
-        previous = p.read_text() if p.exists() else '# Image source notices\n'
+        previous = p.read_text() if p.exists() and not p.is_symlink() else '# Image source notices\n'
         if heading in previous:
             return
         with safeio.atomic_replace(p) as tmp:

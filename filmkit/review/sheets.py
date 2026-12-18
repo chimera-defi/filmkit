@@ -39,7 +39,7 @@ def make_sheet(video, out_dir=None, width=390):
     for cmd, target in cmds:
         with atomic_replace(target) as tmp:
             r = subprocess.run([*cmd, str(tmp)], capture_output=True, text=True, env=env.clean_env())
-            if r.returncode != 0 or not tmp.is_file():
+            if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
                 raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
     return first3, all_png
 

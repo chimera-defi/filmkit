@@ -54,23 +54,32 @@ def never_sent(e):
 
 def check_download_url(url):
     """Download URLs from provider responses must be plain http(s) with a public host and no embedded credentials."""
-    import ipaddress
+    import ipaddress, socket
     from urllib.parse import urlsplit
     if not isinstance(url, str):
         raise RuntimeError("download URL must be a string")
-    u = urlsplit(url)
+    def shown():
+        return re.sub(r"(?<=://)[^/@\s]+@", "[REDACTED]@", url)[:120]
+    try:
+        u = urlsplit(url)
+    except ValueError as e:
+        raise RuntimeError(f"refusing invalid download URL: {shown()}") from e
     if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
-        raise RuntimeError(f"refusing download URL with unsupported scheme, missing host, or credentials: {url[:120]}")
+        raise RuntimeError(f"refusing download URL with unsupported scheme, missing host, or credentials: {shown()}")
     host = u.hostname.rstrip(".").lower()
-    if host == "localhost" or host.endswith(".localhost"):
-        raise RuntimeError(f"refusing download URL on a local host: {url[:120]}")
+    if (not host or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in host)
+            or host == "localhost" or host.endswith((".localhost", ".local", ".localdomain"))
+            or host in ("ip6-localhost", "ip6-loopback")):
+        raise RuntimeError(f"refusing download URL on a local or malformed host: {shown()}")
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        pass
-    else:
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
-            raise RuntimeError(f"refusing download URL on a non-public address: {url[:120]}")
+        try:  # decimal / octal / hex / short IPv4 forms that inet_aton resolves (e.g. 2130706433, 127.1)
+            ip = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(host)))
+        except (OSError, ValueError):
+            ip = None
+    if ip is not None and not ip.is_global:
+        raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
     return url
 
 def media_task_of(line):
@@ -345,6 +354,7 @@ class Gen:
             else:
                 url = check_download_url(url)
                 r = requests.get(url, timeout=180); r.raise_for_status()
+                if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
                 if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
                 data = r.content
             with atomic_replace(dest) as tmp:

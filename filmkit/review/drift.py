@@ -37,6 +37,7 @@ def main(argv=None):
     with atomic_replace(a.out) as tmp:
         r = subprocess.run(sheet_cmd(a.sheet, a.clip, str(tmp), times), capture_output=True, text=True, env=env.clean_env())
         if r.returncode: sys.exit(r.stderr.strip()[-300:])
+        if not tmp.is_file() or tmp.stat().st_size == 0: sys.exit(f"ffmpeg wrote no {a.out}")
     if not pathlib.Path(a.out).is_file(): sys.exit(f"ffmpeg wrote no {a.out}")
     print(f"{a.out}: sheet | {' | '.join(f'{t:g} s' for t in times)}")
     for i, f in enumerate(FEATURES, 1): print(f"{i}. {f}: _ _ _")

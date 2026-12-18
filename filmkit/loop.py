@@ -289,7 +289,7 @@ def _stage_clips(film, plan, reader):
         ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=set(rids)))
         for sid, b in keep.items():   # a refused redo (e.g. caps.video) must not delete the clip already paid for
             target = film / "art" / f"{sid}_clip.mp4"
-            if not target.exists():
+            if not target.exists() or target.is_symlink():
                 with atomic_replace(target) as tmp: tmp.write_bytes(b)
         return ok, msg
     ok, passes, verdict = _review_and_redo(film, plan, "clips", cids, imgs, redo, reader)

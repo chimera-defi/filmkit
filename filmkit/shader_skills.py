@@ -115,7 +115,7 @@ def bundle(film, name, funcs, modules=()):
     licence = (d / "LICENSE").read_text(encoding="utf-8").strip()
     notice = out / "NOTICE.md"
     marker = f"# {name}.glsl\n"
-    old = notice.read_text(encoding="utf-8") if notice.exists() else ""
+    old = notice.read_text(encoding="utf-8") if notice.exists() and not notice.is_symlink() else ""
     note = (f"{marker}\nFrom [{REPO}]({REPO}) at commit `{SHA}` (MIT).\n\n"
             f"Sources and technique credits: [CREDITS.md]({REPO}/blob/{SHA}/CREDITS.md).\n\n"
             f"## MIT licence\n\n```text\n{licence}\n```\n")

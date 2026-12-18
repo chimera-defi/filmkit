@@ -60,4 +60,4 @@ if __name__ == '__main__':
             cur = (0.3 * cur ** 1.3 + 0.7 * dark).clamp(0, 1)  # darken + re-seed from the storm so the zoom keeps structure
         t = time.time(); cur = dream(cur, k + 1); dt = time.time() - t
         save(cur, f'{out}/dream_{k}.png'); log.append({'still': k, 'strength': k + 1, 'seconds': round(dt, 1)}); print(log[-1], flush=True)
-    with atomic_replace(f'{out}/times.json') as tmp: json.dump(log, open(tmp, 'w'))
+    with atomic_replace(f'{out}/times.json') as tmp: tmp.write_text(json.dumps(log))

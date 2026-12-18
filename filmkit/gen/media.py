@@ -283,6 +283,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
             raise
         with requests.get(check_download_url(url), stream=True, timeout=300) as r:
             r.raise_for_status()
+            if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
             n, sha = _save(r.iter_content(1 << 16), dest)
         safeio.append_text(out / "media.cache", f"{key}\t{dest.name}\t{sha}\n")
         return _log(out, kind, model, tid, cost, n, sha, dest)

@@ -59,10 +59,11 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
     with atomic_replace(d / "manifest.json") as tmp:
         tmp.write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
                                    "cycles": {}, "clips": {}}, indent=1) + "\n")
-    (d / "shots").mkdir(exist_ok=True)
+    for sub in ("shots", "art"):
+        if (d / sub).is_symlink(): raise ValueError(f"{d / sub}: refusing to write through a symlinked directory")
+        (d / sub).mkdir(exist_ok=True)
     with atomic_replace(d / "shots/vox.js") as tmp:
         tmp.write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
-    (d / "art").mkdir(exist_ok=True)
     with atomic_replace(d / "art/paper.png") as tmp: paper().save(tmp, format="PNG")
     kit = pathlib.Path(__file__).resolve().parents[3]; d = d.resolve()
     with atomic_replace(d / "README.txt") as tmp: tmp.write_text(f"""vox-map film. story.json holds a sample story: replace its title, map, labels, camera and elements with yours; script.txt is the narration.
