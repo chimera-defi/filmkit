@@ -306,7 +306,10 @@ def parse_brief(text):
         secs = [d if d is not None else round(left / free, 2) for d in dur]; sec = round(sum(secs), 2) if not free else sec
         if free: j = max(i for i, d in enumerate(dur) if d is None); secs[j] = round(sec - sum(secs) + secs[j], 2)   # remainder on an untimed beat
     else:
-        each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
+        each = round(sec / n, 1)
+        if sec - each * (n - 1) < each / 2: each = math.floor(round(sec / n * 100, 6)) / 100   # 11 beats in 5 s round up to 0.5 each and leave the last shot 0 s: round down instead
+        if each <= 0: raise ValueError(f"brief: {n} beats do not fit in seconds: {sec:g} (each shot needs at least 0.01 s)")
+        secs = [each] * (n - 1) + [round(sec - each * (n - 1), 2)]   # the last shot takes the exact remainder: 12.75 s must not become 12.8
     chars = {}   # id -> description; a single unnamed character keeps the legacy plan (no `characters`, every shot has it)
     for c in cl:
         m = re.match(r"([a-z][a-z0-9]*)\s*=\s*(.+)", c); head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", c.lower())[0]
@@ -532,6 +535,7 @@ def check_plan(p):
             e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
         if str(s.get("id")).startswith("char"): e.append(f"{s.get('id')}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s.get('id')}: seconds must be a number")
+        elif s["seconds"] <= 0: e.append(f"{s.get('id')}: seconds must be > 0")   # load_plan refuses a 0 s shot, so the check must too
         clip0 = s.get("clip")
         if clip0 is not None and not isinstance(clip0, dict): e.append(f"{s.get('id')}: clip must be an object or null")
         elif isinstance(clip0, dict) and clip0.get("seconds") is not None and not num(clip0["seconds"]): e.append(f"{s.get('id')}: clip.seconds must be a number")
