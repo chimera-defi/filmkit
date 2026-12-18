@@ -6,6 +6,7 @@ import sys, io, json, argparse, subprocess
 import numpy as np
 from PIL import Image
 from .. import env
+from ..safeio import atomic_replace
 
 STILL = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
@@ -74,7 +75,7 @@ def main(argv=None):
     ok = all(r["pass"] for r in rows); print("OK" if ok else "FAIL", f"(tol {o.tol})")
     if o.out:
         try:
-            with open(o.out, "w") as f: json.dump({"tol": o.tol, "rows": rows, "pass": ok}, f, indent=1)
+            with atomic_replace(o.out) as tmp: tmp.write_text(json.dumps({"tol": o.tol, "rows": rows, "pass": ok}, indent=1))
         except OSError as e: print(f"same: {e}", file=sys.stderr); return 2
     return 0 if ok else 1
 

@@ -5,6 +5,7 @@ else. Prints, per file, the names the kit does not define (film-only helpers: mo
 manifest "libs").
 --lib ports library files the same way (no shot wrapper expected)."""
 import pathlib, re, sys
+from .safeio import atomic_replace
 
 RULES = [  # (regex, replacement), in order; the catch-all L. -> FK. is last
     (r"\bSHOTS\.register\(", "FK.shot("),
@@ -58,7 +59,8 @@ if __name__ == "__main__":
     except OSError as e: sys.exit(f"port: cannot create {into}: {e}")
     known = kit_names()
     for f, out in outs:
-        try: (into / f.name).write_text(out)
+        try:
+            with atomic_replace(into / f.name) as tmp: tmp.write_text(out)
         except OSError as e: sys.exit(f"port: cannot write {into / f.name}: {e}")
         missing = sorted(set(re.findall(r"FK[.](\w+)", out)) - known)
         print(f"{f.name}: not in kit: {', '.join(missing) or '-'}")

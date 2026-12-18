@@ -5,6 +5,7 @@ Needs ffmpeg and Pillow. Shots come from timeline["shots"] (id, start, end or du
 import sys, json, subprocess, tempfile, os
 from PIL import Image, ImageDraw
 from .. import env
+from ..safeio import atomic_replace
 
 W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
@@ -31,7 +32,7 @@ def camcheck(video, timeline, out):
     sheet = Image.new("RGB", (2 * (2 * W + PAD) + PAD, H * half))
     for i, r in enumerate(rows):
         sheet.paste(r, ((i // half) * (2 * W + 2 * PAD), (i % half) * H))
-    sheet.save(out, quality=86)
+    with atomic_replace(out) as tmp: sheet.save(tmp, quality=86)
 
 if __name__ == "__main__":
     if len(sys.argv) != 4: sys.exit(__doc__)

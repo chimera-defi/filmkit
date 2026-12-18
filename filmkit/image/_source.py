@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import os
 import pathlib
 import subprocess
-from .. import env
+from .. import env, safeio
 
 
 def output_path(path):
@@ -64,9 +64,10 @@ class Source:
     def notice(self, source, out, used):
         p = out / 'NOTICE.md'
         heading = f'## {self.repo.removeprefix("https://github.com/")}\n'
-        previous = p.read_text() if p.exists() else '# Image source notices\n'
+        previous = p.read_text() if p.exists() and not p.is_symlink() else '# Image source notices\n'
         if heading in previous:
             return
-        p.write_text(previous.rstrip() + '\n\n' + heading + '\n' +
-                     f'Repository: {self.repo}\n\nCommit: `{self.sha}`\n\n{used}\n\n' +
-                     '```text\n' + (source / 'LICENSE').read_text().strip() + '\n```\n')
+        with safeio.atomic_replace(p) as tmp:
+            tmp.write_text(previous.rstrip() + '\n\n' + heading + '\n' +
+                           f'Repository: {self.repo}\n\nCommit: `{self.sha}`\n\n{used}\n\n' +
+                           '```text\n' + (source / 'LICENSE').read_text().strip() + '\n```\n')

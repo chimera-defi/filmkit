@@ -4,6 +4,7 @@ CLI: python -m filmkit.looks_fx NAME in.png out.png [t]   |   python -m filmkit.
 import io, math, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from .safeio import atomic_replace
 
 F = np.float32
 def _c(*v): return np.array(v, F)
@@ -242,4 +243,5 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--list"] or len(a) < 3: print("\n".join(LOOKS)); sys.exit(0 if a[:1] == ["--list"] else 2)
     im = np.asarray(Image.open(a[1]).convert("RGBA"), F) / 255
-    Image.fromarray(_u8(apply(a[0], im[..., :3], im[..., 3], float(a[3]) if len(a) > 3 else 0.0))).save(a[2])
+    with atomic_replace(a[2]) as tmp:
+        Image.fromarray(_u8(apply(a[0], im[..., :3], im[..., 3], float(a[3]) if len(a) > 3 else 0.0))).save(tmp)

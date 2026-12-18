@@ -3,6 +3,7 @@ hero = real motion worth a paid clip or a best-of-k key; simple = code-animated 
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
 import inspect, json, os, pathlib, re, sys, tempfile
+from .safeio import append_text
 from .lint import ZOOM, TRAVEL, speed, width
 
 TIERS = ["still", "simple", "hero"]
@@ -83,7 +84,7 @@ def log_curve(f, p, verdict="-", append=True):
     """One tier_curve.tsv row per shot: shot, tier, est spend, review verdict. Data for a future learned router."""
     path, rows = f / "tier_curve.tsv", cost_table(p)["rows"]
     if not append and path.exists(): return
-    with open(path, "a") as fh: fh.writelines(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows)
+    append_text(path, "".join(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows))
 
 def persist(f, p, fields=FIELDS):
     """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""

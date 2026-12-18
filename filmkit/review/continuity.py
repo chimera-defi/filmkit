@@ -11,6 +11,7 @@ import numpy as np
 from .pops import probe
 from . import same
 from .. import env
+from ..safeio import atomic_replace
 
 # Abs shot-to-shot deltas; calibrated on a shipped 44 s hand-built film (0/11 same-lighting cuts flagged; a planned day->dusk
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
@@ -135,7 +136,7 @@ def sheet(video, crops, out, hgt=240, de=15.0):
               + ("  FLAG" if max(d) > de else ""))
     img = Image.new("RGB", (max(r.width for r in rows), hgt * len(rows)))
     for j, r in enumerate(rows): img.paste(r, (0, j * hgt))
-    img.save(out, quality=90)
+    with atomic_replace(out) as tmp: img.save(tmp, quality=90)
     return res
 
 def main(argv=None):
@@ -170,7 +171,7 @@ def main(argv=None):
         print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
               f"{s['black']:.2f} {s['white']:.2f}  | {line}")
     if a.json:
-        with open(a.json, "w") as fh: json.dump(res, fh, indent=1)
+        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
     if a.crops and a.sheet:
         with open(a.crops) as fh: crops = json.load(fh)
         sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)

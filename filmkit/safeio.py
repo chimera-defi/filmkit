@@ -21,3 +21,14 @@ def atomic_replace(dest):
             tmp.unlink()
         except FileNotFoundError:
             pass
+
+
+def append_text(dest, text, encoding="utf-8"):
+    """Append to a text file by atomically replacing it, never following a symlink or modifying a hardlink target.
+
+    Existing bytes are copied verbatim so line endings and non-UTF-8 history are not rewritten by a text round-trip.
+    """
+    dest = pathlib.Path(dest)
+    old = dest.read_bytes() if dest.exists() and not dest.is_symlink() else b""
+    with atomic_replace(dest) as tmp:
+        tmp.write_bytes(old + text.encode(encoding))

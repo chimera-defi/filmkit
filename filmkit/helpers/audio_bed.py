@@ -6,6 +6,7 @@ API: from filmkit.helpers.audio_bed import render_bed, loudnorm_wav
 import argparse, json, os, re, subprocess, sys, tempfile, wave
 import numpy as np
 from .. import env
+from ..safeio import atomic_replace
 
 SR = 48000
 PENT = [0, 3, 5, 7, 10, 12]
@@ -64,7 +65,8 @@ def loudnorm_wav(in_wav, out_wav, lufs=-16.0, tp=-1.5, lra=7.0):
         d = json.loads(m.group(0))
         af = (f"loudnorm={ln}:measured_I={d['input_i']}:measured_TP={d['input_tp']}:measured_LRA={d['input_lra']}:"
               f"measured_thresh={d['input_thresh']}:offset={d['target_offset']}:linear=true,aresample={SR}")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", comp, "-af", af, "-c:a", "pcm_s16le", "-ar", str(SR), "-ac", "2", out_wav], check=True, env=env.clean_env())
+        with atomic_replace(out_wav) as tmp:
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", comp, "-af", af, "-c:a", "pcm_s16le", "-ar", str(SR), "-ac", "2", str(tmp)], check=True, env=env.clean_env())
     finally:
         if os.path.exists(comp):
             os.remove(comp)
@@ -124,16 +126,21 @@ def render_bed(sch, out_wav, seed=42, booms=None, snaps=None, lufs=-16.0, normal
     pk = max(abs(L).max(), abs(R).max(), 1e-9); L, R = L / pk, R / pk
     sl = lambda x: np.where(abs(x) < 0.7, x, np.sign(x) * (0.7 + 0.3 * np.tanh((abs(x) - 0.7) / 0.3)))
     L, R = sl(L), sl(R); sc = _db(-1.5) / max(abs(L).max(), abs(R).max(), 1e-9)
-    raw = out_wav if not normalize else tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
-    try:
-        with wave.open(raw, "wb") as w:
+    def write_wav(path):
+        with wave.open(path, "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
             w.writeframes((np.stack([L * sc, R * sc], 1) * 32767).astype("<i2").tobytes())
-        if normalize:
+    if normalize:
+        raw = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
+        try:
+            write_wav(raw)
             loudnorm_wav(raw, out_wav, lufs=lufs)
-    finally:
-        if normalize and os.path.exists(raw):
-            os.remove(raw)
+        finally:
+            if os.path.exists(raw):
+                os.remove(raw)
+    else:
+        with atomic_replace(out_wav) as tmp:
+            write_wav(str(tmp))
     return out_wav
 
 def main(argv=None):

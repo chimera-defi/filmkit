@@ -6,6 +6,7 @@ skin: a pixel whose key channels beat its other channel by more than N. Off by d
 import sys
 import numpy as np
 from PIL import Image, ImageFilter
+from ..safeio import atomic_replace
 
 def flat(src, key="ff00ff"):
     """Opaque RGB on the key colour. An image model given a keyed reference may answer with a transparent background;
@@ -49,7 +50,8 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02)
     im = Image.fromarray(rgb.astype(np.uint8), "RGB"); im.putalpha(a)
     box = (a.point(lambda v: 255 if v > 8 else 0).getbbox() if trim else None) or (0, 0, w, h)
     im = im.crop((max(0, box[0] - pad), max(0, box[1] - pad), min(w, box[2] + pad), min(h, box[3] + pad)))
-    im.save(dst); return im.size
+    with atomic_replace(dst) as tmp: im.save(tmp, format="PNG")
+    return im.size
 
 def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
     """Fade a sprite's alpha to 0 at each border where its content was cut (mean alpha over `cut`), except the borders
@@ -66,7 +68,9 @@ def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
         upd = d < n
         al = al.copy(); al[upd] = (al[upd] * d[upd] / n).astype(np.int32)
         a = Image.fromarray(al.astype(np.uint8), "L")
-    im.putalpha(a); im.save(dst); return cuts
+    im.putalpha(a)
+    with atomic_replace(dst) as tmp: im.save(tmp, format="PNG")
+    return cuts
 
 if __name__ == "__main__":
     a = sys.argv[1:]
@@ -88,4 +92,5 @@ def fade_alpha(src, dst, y0, y1, keep_x=None):
     v = np.clip((np.arange(h) / h - y0) / (y1 - y0), 0, 1)
     k = np.zeros(w) if not keep_x else 1 - np.clip((np.arange(w) / w - keep_x[0]) / (keep_x[1] - keep_x[0]), 0, 1)
     aa = (255 * np.maximum(v[:, None], k[None, :])).astype(np.int32).astype(np.uint8)
-    im.putalpha(Image.fromarray(aa, "L")); im.save(dst)
+    im.putalpha(Image.fromarray(aa, "L"))
+    with atomic_replace(dst) as tmp: im.save(tmp, format="PNG")

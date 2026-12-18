@@ -2,6 +2,7 @@
 Usage: python3 -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]."""
 import argparse, contextlib, copy, json, os, pathlib, re, shlex, subprocess, sys
 from . import env, estimate, make, stale, tier, timeline
+from .safeio import atomic_replace, append_text
 from .gen import pick, route
 from .lint import lint
 from .review import blind, same
@@ -146,11 +147,12 @@ def append_faults(film, stage, rows):
     rows = list(rows)
     if not rows: return
     path = film / "KIT_FAULTS.md"
-    if not path.exists(): path.write_text("# Kit faults\n\nIssues the kit could not fix automatically (never hand-patched).\n\n")
-    with open(path, "a") as fh:
-        for sid, issues, reason in rows: fh.write(f"- [{stage}] {sid}: {'; '.join(issues) if issues else 'failed'} ({reason})\n")
+    fresh = not (path.exists() and not path.is_symlink())
+    text = ("# Kit faults\n\nIssues the kit could not fix automatically (never hand-patched).\n\n" if fresh else "")
+    text += "".join(f"- [{stage}] {sid}: {'; '.join(issues) if issues else 'failed'} ({reason})\n" for sid, issues, reason in rows)
+    append_text(path, text)
 def log_ledger(film, stage, spend_usd, passes, verdict):
-    with open(film / "loop.log", "a") as fh: fh.write(f"{stage}\t{spend_usd:.4f}\t{passes}\t{verdict}\n")
+    append_text(film / "loop.log", f"{stage}\t{spend_usd:.4f}\t{passes}\t{verdict}\n")
 def _delta_spend(film, s0): return max(0.0, round(sum(make.spend(film)) - s0, 4))
 
 def _clear_tag_art(film, tag):
@@ -183,7 +185,8 @@ def _clips_sheet(film, clip_shots, out_jpg):
     out_jpg.parent.mkdir(parents=True, exist_ok=True); sheet = Image.new("RGB", (4 * cw, len(rows) * ch), (110, 110, 110))
     for r, tiles in enumerate(rows):
         for c, tile in enumerate(tiles): sheet.paste(tile, (c * cw, r * ch))
-    sheet.save(out_jpg, quality=88); return out_jpg
+    with atomic_replace(out_jpg) as tmp: sheet.save(tmp, format="JPEG", quality=88)
+    return out_jpg
 
 def _model_of(film, tag):
     """The image model that made art/<tag>.png: the sidecar's, else the last cost.log row for the tag, else the route default."""
@@ -214,7 +217,7 @@ def _redo_tags(film, plan, sid, issues):
     for tag, iss in ti.items():
         if not keyed[tag]:
             old = _model_of(film, tag); new = route.next_image(old)
-            with open(film / "loop.log", "a") as fh: fh.write(f"model\t{tag}\t{old} -> {new}\n")
+            append_text(film / "loop.log", f"model\t{tag}\t{old} -> {new}\n")
         for pl in (disk, plan):
             sh = next(s for s in pl["shots"] if str(s["id"]) == str(sid)); part = tag[len(sid) + 1:]
             if not keyed[tag]: pl.setdefault("keys", {}).setdefault("models", {})[tag] = new; layer = sh
@@ -253,7 +256,9 @@ def _flat(film, p):
     if im.mode in ("P", "LA"): im = im.convert("RGBA")
     if im.mode != "RGBA": return p
     out = film / "review" / "reader" / p.name; out.parent.mkdir(parents=True, exist_ok=True)
-    bg = Image.new("RGBA", im.size, (128, 128, 128, 255)); bg.alpha_composite(im); bg.convert("RGB").save(out); return out
+    bg = Image.new("RGBA", im.size, (128, 128, 128, 255)); bg.alpha_composite(im)
+    with atomic_replace(out) as tmp: bg.convert("RGB").save(tmp, format="PNG")
+    return out
 
 def _stage_keys(film, plan, reader):
     s0, ids = sum(make.spend(film)), [s["id"] for s in plan["shots"]]
@@ -283,7 +288,9 @@ def _stage_clips(film, plan, reader):
         for sid in rids: _clear_shot_art(film, plan, sid, "clips")
         ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=set(rids)))
         for sid, b in keep.items():   # a refused redo (e.g. caps.video) must not delete the clip already paid for
-            if not (film / "art" / f"{sid}_clip.mp4").exists(): (film / "art" / f"{sid}_clip.mp4").write_bytes(b)
+            target = film / "art" / f"{sid}_clip.mp4"
+            if not target.exists() or target.is_symlink():
+                with atomic_replace(target) as tmp: tmp.write_bytes(b)
         return ok, msg
     ok, passes, verdict = _review_and_redo(film, plan, "clips", cids, imgs, redo, reader)
     log_ledger(film, "clips", _delta_spend(film, s0), passes, verdict); return ok
@@ -308,7 +315,10 @@ def _stage_render(film, plan, ref, reader):
     log_ledger(film, "render", _delta_spend(film, s0), passes, verdict); return ok
 
 def _ff(*a): subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True, env=env.clean_env())
-def _make_twin(ref, twin): w, h, _ = same.probe(str(ref)); _ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", twin)
+def _make_twin(ref, twin):
+    w, h, _ = same.probe(str(ref))
+    with atomic_replace(twin) as tmp:
+        _ff("-i", ref, "-vf", TWIN_VF.format(w=w, h=h), "-c:v", "libx264", "-crf", 19, "-pix_fmt", "yuv420p", "-an", tmp)
 
 def parse_gate_scores(text):
     sec, out = text.split("SCORES", 1)[1] if "SCORES" in text else "", {}
@@ -335,7 +345,8 @@ def score_gate(gate_dir, key_path):
         passed += int(ok)
     total = len(key)
     res = {"PANEL": "PASS" if total and passed == total else "FAIL", "passed": passed, "total": total, "judges": judges}
-    (pathlib.Path(gate_dir) / "result.json").write_text(json.dumps(res, indent=1) + "\n"); return res
+    with atomic_replace(pathlib.Path(gate_dir) / "result.json") as tmp: tmp.write_text(json.dumps(res, indent=1) + "\n")
+    return res
 
 def _gate_judge_spec(rv):
     """Resolve a FILMKIT_GATE_REVIEWERS entry to (cli, model, effort).
@@ -392,11 +403,12 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     cand = film / "out/final.mp4" if (film / "out/final.mp4").exists() else film / "out/film.mp4"
     if not ref or not pathlib.Path(ref).exists() or not cand.exists():
         log_ledger(film, "gate", 0.0, 0, f"fail: {'missing --ref' if not ref or not pathlib.Path(ref).exists() else 'missing rendered video'}"); return False
-    gdir = film / "review/gate"; gdir.mkdir(parents=True, exist_ok=True); (gdir / "rule.txt").write_text(GATE_RULE)
+    gdir = film / "review/gate"; gdir.mkdir(parents=True, exist_ok=True)
+    with atomic_replace(gdir / "rule.txt") as tmp: tmp.write_text(GATE_RULE)
     twin = gdir / "ref_twin.mp4"
-    if not twin.exists(): _make_twin(ref, twin)
+    if not twin.exists() or twin.is_symlink(): _make_twin(ref, twin)
     cmap = {"candidate": cand, "ref": pathlib.Path(ref), "twin": twin}; durs = {k: same.probe(str(v))[2] for k, v in cmap.items()}
-    (gdir / "spec.json").write_text(json.dumps(_gate_spec(film, cmap, durs), indent=1) + "\n")
+    with atomic_replace(gdir / "spec.json") as tmp: tmp.write_text(json.dumps(_gate_spec(film, cmap, durs), indent=1) + "\n")
     revs = [x.strip() for x in os.environ.get("FILMKIT_GATE_REVIEWERS", "opus,sonnet,haiku").split(",") if x.strip()]
     blind.main([str(gdir / "spec.json"), "--out", str(gdir), "--reviewers", ",".join(revs), "--seed", "11"])
     key, jfn = json.loads((gdir / "KEY.json").read_text()), gate_judge or _default_gate_judge
@@ -404,7 +416,7 @@ def _stage_gate(film, plan, ref, gate_judge=None):
         rvd = gdir / rv; ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
         prompt = ("Independent film reviewer (Read-only; images only, motion sheets are 30 fps image tiles). Score A, B, C (1-10) on continuity, motion, fidelity, polish.\n"
                   f"Files:\n{ev}\n\nReply:\nSCORES (criterion: A B C):\ncontinuity: n n n\nmotion: n n n\nfidelity: n n n\npolish: n n n\nREASONS: up to 6 short lines.\nVERDICT: <A|B|C>")
-        (rvd / "ans.txt").write_text(str(jfn(rv, rvd, prompt)))
+        with atomic_replace(rvd / "ans.txt") as tmp: tmp.write_text(str(jfn(rv, rvd, prompt)))
     res = score_gate(gdir, gdir / "KEY.json"); summary = f"{res['PANEL']} ({res['passed']}/{res['total']})"
     print(f"[gate] {summary}", flush=True); log_ledger(film, "gate", 0.0, 1, summary); return res["PANEL"] == "PASS"
 

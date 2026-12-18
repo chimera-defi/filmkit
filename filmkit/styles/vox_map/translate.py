@@ -2,6 +2,7 @@
 CLI: python -m filmkit.styles.vox_map.translate story.json tr.json OUT.json, tr.json = {"script": [...], "text": {shown: shown}, "cue": {word: word}, "lang": "es"}
 `text` maps every string the film shows (title, date, line, word, credit, label, tag, text, each of `lines`) and `cue` every cued word (also in the story's `cue_fields`); a miss raises KeyError."""
 import json, re, sys
+from ...safeio import atomic_replace
 
 def translate(story, script, text, cue):
     def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
@@ -24,7 +25,7 @@ def main(a=None):
     try:
         tr = json.load(open(a[1])); out = translate(json.load(open(a[0])), tr["script"], tr["text"], tr["cue"])
         if tr.get("lang"): out["lang"] = tr["lang"]
-        open(a[2], "w").write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+        with atomic_replace(a[2]) as tmp: tmp.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"translate: {e}")
 
 if __name__ == "__main__":
