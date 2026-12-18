@@ -432,3 +432,119 @@ class ConcurrentEdges(unittest.TestCase):
                 for t in ts: t.start()
                 for t in ts: t.join()
             self.assertEqual(len(posts), 1); self.assertTrue(any(isinstance(x, M.Refused) for x in res))
+
+
+class RenderInputEdges(unittest.TestCase):
+    def _film(self, d, tl=None, plan=None):
+        film = pathlib.Path(d) / "film"; film.mkdir(parents=True)
+        (film / "shots").mkdir(); (film / "shots/a.js").write_text("//\n")
+        tl = tl or {"fps": 30, "w": 64, "h": 36, "duration": 1,
+                    "shots": [{"id": "a", "start": 0, "end": 1, "draw": "shots/a.js"}]}
+        (film / "timeline.json").write_text(json.dumps(tl))
+        if plan is not None:
+            (film / "plan.json").write_text(plan if isinstance(plan, str) else json.dumps(plan))
+        return film
+
+    def test_render_rejects_malformed_plan_look_without_traceback(self):
+        import subprocess, sys
+        from filmkit import render
+        with tempfile.TemporaryDirectory() as d:
+            for i, bad in enumerate(([], 3, {}, True, float("nan"))):
+                plan = '{"look": NaN}' if isinstance(bad, float) else {"look": bad}
+                film = self._film(pathlib.Path(d) / str(i), plan=plan)
+                with self.assertRaises(render.RenderError):
+                    render.resolve_spec(film, preset="draft")
+                r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(film), "--preset", "draft"],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (bad, r.stderr))
+                self.assertNotIn("Traceback", r.stderr)
+
+    def test_render_rejects_huge_finite_dimensions_and_durations(self):
+        import subprocess, sys
+        from filmkit import render
+        huge = 10**308
+        shot = {"id": "a", "start": 0, "end": 1, "draw": "shots/a.js"}
+        cases = [
+            {"fps": 30, "w": huge, "h": 36, "duration": 1, "shots": [shot]},
+            {"fps": 30, "w": 64, "h": huge, "duration": 1, "shots": [shot]},
+            {"fps": 1e308, "w": 64, "h": 36, "duration": 30, "shots": [{**shot, "end": 30}]},
+            {"fps": 30, "w": 64, "h": 36, "duration": 1e308, "shots": [{**shot, "end": 1e308}]},
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            for i, tl in enumerate(cases):
+                film = self._film(pathlib.Path(d) / str(i), tl=tl)
+                with self.assertRaises(render.RenderError):
+                    render.resolve_spec(film, preset="draft")
+                r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(film), "--preset", "draft"],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (tl, r.stderr))
+                self.assertNotIn("Traceback", r.stderr)
+            film = self._film(pathlib.Path(d) / "jobs")
+            with self.assertRaises(render.RenderError):
+                render.resolve_spec(film, preset="draft", jobs=10**308)
+
+
+class RenderSandboxEdges(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.addCleanup(self.t.cleanup)
+        self.d = pathlib.Path(self.t.name)
+        self.film = self.d / "film"; (self.film / "shots").mkdir(parents=True)
+        (self.film / "shots/a.js").write_text("//\n")
+        (self.film / "timeline.json").write_text(json.dumps(
+            {"fps": 30, "w": 64, "h": 36, "duration": 1,
+             "shots": [{"id": "a", "start": 0, "end": 1, "draw": "shots/a.js"}]}))
+
+    def test_bad_swarm_dir_and_collect_destination_are_clean_errors(self):
+        import subprocess, sys
+        from filmkit import render
+        bad_swarm = self.d / "swarm-file"; bad_swarm.write_text("x")
+        spec = render.resolve_spec(self.film, preset="draft")
+        with self.assertRaises(render.RenderError):
+            render.write_queue(spec, None, swarm=bad_swarm)
+        env = dict(os.environ, FILMKIT_SWARM_DIR=str(bad_swarm))
+        r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(self.film), "--where", "sandbox", "--preset", "draft"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        swarm = self.d / "swarm"; src = swarm / "out/job.files"; src.mkdir(parents=True)
+        (src / "final.mp4").write_bytes(b"MP4")
+        (self.film / "out").write_text("not a dir")
+        with self.assertRaises(render.RenderError):
+            render.collect_results(swarm, "job", self.film)
+
+    def test_bad_poll_env_and_timeout_are_clean_errors(self):
+        import subprocess, sys
+        from filmkit import render
+        swarm = self.d / "swarm"; (swarm / "queue").mkdir(parents=True); (swarm / "out").mkdir()
+        for key, val in (("FILMKIT_SWARM_POLL", "abc"), ("FILMKIT_SWARM_TIMEOUT", "nan"), ("FILMKIT_SWARM_POLL", "-1")):
+            env = dict(os.environ, FILMKIT_SWARM_DIR=str(swarm), **{key: val, "FILMKIT_SWARM_TIMEOUT": "0.1" if key == "FILMKIT_SWARM_POLL" else val})
+            r = subprocess.run([sys.executable, "-m", "filmkit", "render", str(self.film), "--where", "sandbox", "--preset", "draft"],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 1, (key, val, r.stderr))
+            self.assertNotIn("Traceback", r.stderr)
+        with self.assertRaises(render.RenderError):
+            render.poll_status(swarm, "job", interval="bad", timeout=1)
+
+
+class NewPathAndHugeEdges(unittest.TestCase):
+    def test_new_parent_file_empty_name_and_huge_values_fail_cleanly(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); parent_file = d / "file"; parent_file.write_text("x")
+            r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(parent_file / "film")],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("cannot create film directory", r.stderr)
+            empty = d / "empty"; empty.mkdir()
+            r = subprocess.run([sys.executable, "-m", "filmkit", "new", ""], cwd=empty, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(list(empty.iterdir()), [])
+            huge = 10**308
+            for label, extra in (("size", ["--size", f"{huge}x36"]), ("fps", ["--fps", str(huge)]),
+                                 ("seconds", ["--seconds", "1e308"])):
+                target = d / label
+                r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(target), *extra],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, (label, r.stderr))
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertFalse(target.exists(), label)
