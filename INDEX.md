@@ -75,6 +75,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | flat-lit sprites: form shadow, haze, light shafts, dapple | helper `look`; `FK.sprite(..., {form: FK.LIGHT.day})` shades any sprite, also inside `FK.bird` / `FK.cycle` |
 | petals, motes (`{soft: true}`: glowing dots), splash | helper `particles` (pure in t); water shimmer `FK.water` (core) |
 | water plane: rings, splash crown, wake, a floating bird, glints | helper `water` (`FK.surf.*`) |
+| a folding Inception-style city sheet, hinges and glowing undersides | helper `inception` (`FK.inception.city`; fold algebra from Inception-City, MIT); `examples/inception_city` |
 | rack focus | manifest `"blur"` (pre-blurred plate copies) + `FK.plate({blur})`, `FK.blurred` |
 | faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`, code does the rest; [method](recipes/method.md) step 5 |
 | a clip upscaled or sharpened at extraction; a bad stretch held or skipped | manifest clip `"vf"`; `FK.clip(..., {map})`, `P.n`, `FK.clipN` |
@@ -84,7 +85,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | motion on an interactive web page, not a film | `skills/code-animation/live-web-page.md` |
 
 Helpers are opt-in, by name in the film's `manifest.json`: `"helpers": ["look", "rail", "fold", "face", "particles",
-"flight", "clipfx", "water", "rigid", "wheel", "puppet", "glsl"]`. Film-only code goes in `"libs": ["lib/x.js"]`.
+"flight", "clipfx", "water", "rigid", "wheel", "puppet", "glsl", "inception"]`. Film-only code goes in `"libs": ["lib/x.js"]`.
 A small complete film that is 100 % code and switches its layers on one by one: `examples/code_only`.
 
 ## Render, sound, finish

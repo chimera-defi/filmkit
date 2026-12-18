@@ -6,7 +6,7 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (non-blank lines, <= 120 chars in new code; core JS 681, helpers 1284 across 17 opt-in files)
+## Line budget (non-blank lines, <= 120 chars in new code; core JS 681, helpers 1586 across 18 opt-in files)
 Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
 and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
 | core file | job | lines |
@@ -37,6 +37,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 | `filmkit/helpers/auto.js` | `FK.auto(spec)`: registers one shot from a plan.json shot (camera, subject, props, mid, fg, fx, light, clip); needs particles + look | 145 |
 | `filmkit/helpers/endcard.js` | `FK.endcard(g, T, o)`: the standard end card (credited models, repo, org, site) over the last seconds | 23 |
 | `filmkit/helpers/glsl.js` | `FK.glsl(url)`: runs a standalone WebGL2 fragment shader offscreen and draws it into the 2D frame | 64 |
+| `filmkit/helpers/inception.js` | `FK.inception`: Inception-City fold algebra (`foldPoint`, `sortFolds`) and `city(g, t, o)` folding skyline renderer | 302 |
 | `filmkit/helpers/steel_kit.js` | `FK.steel`/`KIT`: shared brushed-steel cards for tools_v2; load as `helpers/steel_kit` | 124 |
 
 ## Project layout (what a film provides)
@@ -138,6 +139,14 @@ Look, rail, fold, face (`filmkit/helpers/{look,rail,fold,face}.js`, each enabled
   travelled, `stride` = manifest cycle `stride` (sprite px per full cycle, from `filmkit.cut.cells`), so planted feet do not slide;
   `FK.rig.strips(g, id, x, y, {s, frame, x1, dy(u), n})` draws a sprite in vertical strips so the part left of fraction `x1`
   (a tail) shifts in y by `dy(u)`, u = 0 at the root .. 1 at the tip. A cycle is a manifest `cycles` entry: `{frames, fx, fy, stride}`.
+
+Inception city (`filmkit/helpers/inception.js`, manifest `"helpers": ["inception"]`; port of Inception-City, MIT, see `NOTICE.md`):
+- `FK.inception.foldPoint(folds, fx, fz, p, basis)` and `FK.inception.sortFolds(folds)`: pure fold algebra; a fold is
+  `{hx, hz, nx, nz, angle, radius}`, a hinge in fabric space that rigidly bends the far side around a cylinder (nested
+  folds compose far-first; crossing folds cut the corner). `p` and optional `basis` entries are `{x, y, z}`, mutated.
+- `FK.inception.city(g, t, {seed, folds, cam, look, creases, sky})`: draws a procedural Paris-like sheet city through
+  the folds in 2D canvas; `folds` is a list or `t => list`, `cam` `{pos, target, fov, roll}`, `look` `'dusk'|'night'`.
+  Example `examples/inception_city` (6 s, 1280x720, 100 % code).
 
 Flight, clipfx, water, rigid, wheel, puppet (`filmkit/helpers/*.js`, enabled by name; pure in t; `examples/port_helpers` uses each once).
 The header comment of each file is its full reference; the short form:
