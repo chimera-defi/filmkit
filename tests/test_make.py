@@ -86,6 +86,14 @@ class Plan(unittest.TestCase):
         self.assertEqual([s["seconds"] for s in p["shots"]], [5.0, 7.5, 7.5]); self.assertEqual(make.check_plan(p), [])
         for q in ("seconds: 12.75\n- a\n- b", "seconds: 8.25\n- a"):   # quarter seconds: the last shot keeps the remainder, so the plan still adds up
             p = make.parse_brief(q); self.assertEqual(make.check_plan(p), []); self.assertAlmostEqual(sum(s["seconds"] for s in p["shots"]), p["seconds"], places=6)
+        for sec, n in ((5, 11), (5.05, 11), (1, 9), (3, 7), (20, 3)):   # many beats in a short film: no 0 s (or sliver) last shot, and the plan still adds up
+            p = make.parse_brief(f"seconds: {sec}\n" + "\n".join(f"- beat {i}" for i in range(n))); secs = [s["seconds"] for s in p["shots"]]
+            self.assertEqual(len(secs), n); self.assertGreaterEqual(min(secs), max(secs) / 2, secs); self.assertEqual(make.check_plan(p), [])
+            self.assertAlmostEqual(sum(secs), sec, places=6)
+        self.assertEqual([s["seconds"] for s in make.parse_brief("seconds: 20\n- a\n- b\n- c")["shots"]], [6.7, 6.7, 6.6])   # an ordinary split is unchanged
+        with self.assertRaises(ValueError): make.parse_brief("seconds: 0.05\n" + "\n".join(f"- b{i}" for i in range(11)))   # under 0.01 s a shot: refused, not a 0 s plan
+        p = make.parse_brief("seconds: 2\n- a\n- b"); p["shots"][1]["seconds"] = 0.0; p["shots"][0]["seconds"] = 2.0
+        self.assertIn("s2: seconds must be > 0", make.check_plan(p))
         self.assertIsNotNone(make.parse_brief("- a fox (clip: the fox walks 0:01-0:02)")["shots"][0]["clip"])   # a range in a clip is the clip's
         self.assertEqual(make.parse_brief("seconds: 6\n- the score reads 1:30 - 2:45\n- b")["seconds"], 6.0)  # prose clock times are not ranges
         p = make.parse_brief("seconds: 10\n- a\n- b\n- c\n- (0:00-0:03) d"); self.assertEqual(p["shots"][3]["seconds"], 3.0)
