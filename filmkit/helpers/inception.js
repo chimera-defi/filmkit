@@ -67,7 +67,7 @@
   function layout(seed) {
     if (LAYOUTS.has(seed)) return LAYOUTS.get(seed);
     const R = FK.rand(seed), buildings = [], tiles = [];
-    const baseWall = LOOKS.dusk.wall, baseRoof = LOOKS.dusk.roof;
+    const nWall = LOOKS.dusk.wall.length, nRoof = LOOKS.dusk.roof.length;
     let bid = 0;
     for (let kx = -3; kx <= 3; kx++) for (let kz = 0; kz <= 4; kz++) {
       const cx = 42 + 84 * kx, cz = 42 + 84 * kz;
@@ -77,10 +77,9 @@
         const w = 15 + r[1] * 7, d = 15 + r[2] * 7;
         const tall = Math.abs(kx) <= 1 ? 10 : 0;
         const h = 12 + Math.pow(r[3], 1.55) * 50 + tall * r[4];
-        const wall = baseWall[Math.floor(r[5] * baseWall.length)];
-        const roof = baseRoof[Math.floor(r[6] * baseRoof.length)];
+        const wallIdx = Math.floor(r[5] * nWall), roofIdx = Math.floor(r[6] * nRoof);
         buildings.push({ id: bid++, x0: cx + ox - w / 2, x1: cx + ox + w / 2,
-          z0: cz + oz - d / 2, z1: cz + oz + d / 2, h, wall, roof, r, seed: bid * 131 + seed });
+          z0: cz + oz - d / 2, z1: cz + oz + d / 2, h, wallIdx, roofIdx, r, seed: bid * 131 + seed });
       }
     }
     const tile = 21, x0 = -315, x1 = 315, z0 = -126, z1 = 462;
@@ -90,7 +89,7 @@
       const hit = buildings.some(b => cx > b.x0 - 1 && cx < b.x1 + 1 && cz > b.z0 - 1 && cz < b.z1 + 1);
       if (hit) continue;
       const hsh = FK.hash(tiles.length, seed + 7);
-      const dash = road && Math.abs(cx) < 6 && Math.abs(cz) > 12 && mod(cz / tile, 3) < 1;
+      const dash = road && Math.abs(x) < 1e-6 && Math.abs(cz) > 12 && mod(cz / tile, 3) < 1;
       tiles.push({ x, z, s: tile, road, dash, hsh });
     }
     const out = { buildings, tiles, seed };
@@ -145,6 +144,7 @@
 
   const WALLS = [[0, 1], [1, 2], [2, 3], [3, 0]];
   function city(g, t, o = {}) {
+    g.save();
     const look = LOOKS[o.look] || LOOKS.dusk;
     const L = layout(o.seed ?? 527);
     const raw = typeof o.folds === 'function' ? o.folds(t) : (o.folds || []);
@@ -177,13 +177,16 @@
       const v = (tile.hsh - 0.5) * 18 * (tile.road ? 0.5 : 1);
       col = [col[0] + v, col[1] + v, col[2] + v];
       if (under > 0.02) col = blend(col, look.under, Math.min(1, under * 0.94));
-      const center = { x: cx, y: 0, z: cz };
-      const dist = Math.hypot(center.x - cam.eye.x, center.y - cam.eye.y, center.z - cam.eye.z);
+      const fcx = (fp[0].x + fp[1].x + fp[2].x + fp[3].x) / 4;
+      const fcy = (fp[0].y + fp[1].y + fp[2].y + fp[3].y) / 4;
+      const fcz = (fp[0].z + fp[1].z + fp[2].z + fp[3].z) / 4;
+      const dist = Math.hypot(fcx - cam.eye.x, fcy - cam.eye.y, fcz - cam.eye.z);
       const fog = FK.clamp((dist - 180) / 520);
       col = blend(col, look.fog, fog * (under > 0.02 ? 0.38 : 0.72));
       const face = { pts: fp, fill: rgb(col), depth: 0, deco: [], seam: true };
       if (tile.dash) {
-        const dqs = [[cx - 0.45, cz - 4.5], [cx + 0.45, cz - 4.5], [cx + 0.45, cz + 4.5], [cx - 0.45, cz + 4.5]]
+        const dx = x; // the boulevard centreline lies on this tile's inner edge
+        const dqs = [[dx - 0.45, cz - 4.5], [dx + 0.45, cz - 4.5], [dx + 0.45, cz + 4.5], [dx - 0.45, cz + 4.5]]
           .map(([px, pz]) => foldPt(px, pz, px, 0.12, pz));
         const dc = blend(blend(look.lit, look.under, under), look.fog, fog * 0.7);
         face.deco.push({ pts: dqs, fill: rgb(dc, 0.72) });
@@ -250,7 +253,7 @@
           const a = lit ? (flick ? 0.62 + 0.28 * Math.sin(t * 3.1 + b.id * 2.7 + fl + cl) : 0.92) : 0.86;
           deco.push({ pts: [wp(u0, v0), wp(u1, v0), wp(u1, v1), wp(u0, v1)], col, a });
         }
-        const base = b.wall.map((c, i) => c * (0.9 + 0.2 * b.r[i]));
+        const base = look.wall[b.wallIdx % look.wall.length].map((c, i) => c * (0.9 + 0.2 * b.r[i]));
         addFace(pts, base, n, deco, true);
       }
       const roofN = norm(cross(sub(T[1], T[0]), sub(T[3], T[0])));
@@ -259,7 +262,7 @@
       const rfc = { x: (T[0].x + T[1].x + T[2].x + T[3].x) / 4, y: (T[0].y + T[1].y + T[2].y + T[3].y) / 4,
         z: (T[0].z + T[1].z + T[2].z + T[3].z) / 4 };
       if (dot(rn, sub(rfc, boxC)) < 0) rn = { x: -rn.x, y: -rn.y, z: -rn.z };
-      addFace(roofPts, b.roof, rn, [], true);
+      addFace(roofPts, look.roof[b.roofIdx % look.roof.length], rn, [], true);
     }
 
     faces.sort((a, b) => b.depth - a.depth);
@@ -308,6 +311,7 @@
       }
       g.restore();
     }
+    g.restore();
   }
 
   FK.inception = { CROSSING_DOT, foldPoint, anchorDistance, sortFolds, LOOKS, city };

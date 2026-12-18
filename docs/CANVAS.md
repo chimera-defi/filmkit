@@ -6,7 +6,7 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (non-blank lines, <= 120 chars in new code; core JS 681, helpers 1586 across 18 opt-in files)
+## Line budget (non-blank lines, <= 120 chars in new code; core JS 681, helpers 1590 across 18 opt-in files)
 Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
 and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
 | core file | job | lines |
@@ -37,7 +37,7 @@ and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in o
 | `filmkit/helpers/auto.js` | `FK.auto(spec)`: registers one shot from a plan.json shot (camera, subject, props, mid, fg, fx, light, clip); needs particles + look | 145 |
 | `filmkit/helpers/endcard.js` | `FK.endcard(g, T, o)`: the standard end card (credited models, repo, org, site) over the last seconds | 23 |
 | `filmkit/helpers/glsl.js` | `FK.glsl(url)`: runs a standalone WebGL2 fragment shader offscreen and draws it into the 2D frame | 64 |
-| `filmkit/helpers/inception.js` | `FK.inception`: Inception-City fold algebra (`foldPoint`, `sortFolds`) and `city(g, t, o)` folding skyline renderer | 302 |
+| `filmkit/helpers/inception.js` | `FK.inception`: Inception-City fold algebra (`foldPoint`, `sortFolds`) and `city(g, t, o)` folding skyline renderer | 306 |
 | `filmkit/helpers/steel_kit.js` | `FK.steel`/`KIT`: shared brushed-steel cards for tools_v2; load as `helpers/steel_kit` | 124 |
 
 ## Project layout (what a film provides)
