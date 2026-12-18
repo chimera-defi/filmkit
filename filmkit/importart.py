@@ -53,47 +53,51 @@ def _film_lock(film):
 def _safe_dst(v):
     return isinstance(v, str) and v and not v.startswith(".") and not any(c in v for c in "/\\\0*?[]")
 
+def _err(msg):
+    print(f"ERROR {msg}", file=sys.stderr)
+    return 1
+
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
     try: st = film.stat()
     except FileNotFoundError:
         try: broken = film.is_symlink()
         except OSError: broken = False
-        if broken: print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
+        if broken: return _err(f"{film}: film dir is not a directory")
         st = None
     except (OSError, ValueError) as e:
-        print(f"ERROR {film}: cannot access film dir: {e}", file=sys.stderr); return 1
+        return _err(f"{film}: cannot access film dir: {e}")
     if st is not None and not stat.S_ISDIR(st.st_mode):
-        print(f"ERROR {film}: film dir is not a directory", file=sys.stderr); return 1
+        return _err(f"{film}: film dir is not a directory")
     try: sm = json.loads(src.read_text())
     except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
-        print(f"ERROR {src}: cannot read source manifest: {e}", file=sys.stderr); return 1
+        return _err(f"{src}: cannot read source manifest: {e}")
     if not isinstance(sm, dict):
-        print(f"ERROR {src}: source manifest must be a JSON object", file=sys.stderr); return 1
+        return _err(f"{src}: source manifest must be a JSON object")
     for k in ("images", "cycles", "clips", "groups"):
         if not isinstance(sm.get(k, {}), dict):
-            print(f"ERROR {src}: source manifest section {k} must be an object", file=sys.stderr); return 1
+            return _err(f"{src}: source manifest section {k} must be an object")
     ren = {}
     for i in ids:
         if "=" not in i: continue
         s, d = i.split("=", 1)
         if not _safe_dst(d):
-            print(f"ERROR {d!r}: destination id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'", file=sys.stderr); return 1
+            return _err(f"{d!r}: destination id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
         ren[s] = d
     mp = film / "manifest.json"
     with _film_lock(film):
         if mp.is_symlink() and mp.exists():
-            print(f"ERROR {mp}: film manifest is a symlink", file=sys.stderr); return 1
+            return _err(f"{mp}: film manifest is a symlink")
         if mp.exists():
             try: dm = json.loads(mp.read_text())
             except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
-                print(f"ERROR {mp}: cannot read film manifest: {e}", file=sys.stderr); return 1
+                return _err(f"{mp}: cannot read film manifest: {e}")
             if not isinstance(dm, dict):
-                print(f"ERROR {mp}: film manifest must be a JSON object", file=sys.stderr); return 1
+                return _err(f"{mp}: film manifest must be a JSON object")
         else: dm = {}
         for k in ("images", "cycles", "clips", "groups"):
             if k in dm and not isinstance(dm[k], dict):
-                print(f"ERROR {mp}: film manifest section {k} must be an object", file=sys.stderr); return 1
+                return _err(f"{mp}: film manifest section {k} must be an object")
         groups = sm.get("groups", {})
         if not isinstance(groups, dict): groups = {}
         want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
@@ -102,7 +106,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             if i in groups:
                 gr = groups[i]
                 if not isinstance(gr, dict) or not isinstance(gr.get("members"), list) or not all(isinstance(m, str) for m in gr["members"]):
-                    print(f"ERROR {i}: malformed group in source manifest", file=sys.stderr); return 1
+                    return _err(f"{i}: malformed group in source manifest")
                 want += gr["members"]
             else:
                 want.append(i)
@@ -184,7 +188,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             if not mp.exists() or mp.read_text() != new:
                 with atomic_replace(mp) as tmp: tmp.write_text(new)
         except OSError as x:
-            print(f"ERROR {mp}: cannot write film manifest: {x}", file=sys.stderr); return 1
+            return _err(f"{mp}: cannot write film manifest: {x}")
         for m in missing:
             print("ERROR", m, file=sys.stderr)
         print(f"imported {len(want) - len(missing)} entries, {done} files copied")
