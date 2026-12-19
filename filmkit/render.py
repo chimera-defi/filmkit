@@ -69,6 +69,11 @@ class RenderSpec:
 _is_num = timeline.is_num
 
 
+def _positive_int(v):
+    """A positive whole number: ints and integral floats, as timeline.validate accepts (JSON 1920.0)."""
+    return _is_num(v) and v > 0 and float(v).is_integer()
+
+
 def _even(n, scale):
     return max(2, 2 * int(n * scale / 2 + 0.5))
 
@@ -130,10 +135,9 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
     for k in ("w", "h", "fps", "shots"):
         if k not in tl:
             raise RenderError("invalid timeline: " + "; ".join(tl_errors or [f"missing '{k}'"]))
-    if not (isinstance(tl["w"], int) and not isinstance(tl["w"], bool) and tl["w"] > 0 and _is_num(tl["w"])):
-        raise RenderError("invalid timeline: 'w' must be a positive integer")
-    if not (isinstance(tl["h"], int) and not isinstance(tl["h"], bool) and tl["h"] > 0 and _is_num(tl["h"])):
-        raise RenderError("invalid timeline: 'h' must be a positive integer")
+    for k in ("w", "h"):
+        if not _positive_int(tl[k]):
+            raise RenderError(f"invalid timeline: '{k}' must be a positive integer")
     if not (_is_num(tl["fps"]) and tl["fps"] > 0):
         raise RenderError("invalid timeline: 'fps' must be a positive number")
     shots = tl["shots"]
