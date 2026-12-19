@@ -1,5 +1,5 @@
 """Offline tests for filmkit.gen.media: the pieces that do not call the API (live proof is in recipes/media-route.md)."""
-import contextlib, gc, io, os, pathlib, tempfile, time, unittest, warnings
+import contextlib, gc, io, os, pathlib, tempfile, threading, time, unittest, warnings
 from unittest import mock
 from filmkit.gen import media as M
 
@@ -320,6 +320,49 @@ class MediaBudgetReconcile(unittest.TestCase):
             (out / "media.log").write_text("SUBMITTED t still gpt-image-2 key=k f.png\nDELIVERED t still gpt-image-2 f.png\n")
             with self.assertRaises(M.Refused):          # a task-less SUBMITTED cannot be counted: refuse, never spend
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+class MediaOverlapPoll(unittest.TestCase):
+    def test_overlapping_caller_for_same_task_does_not_submit_or_poll_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            poll_started, release_poll = threading.Event(), threading.Event()
+            results = {}
+            def fake_wait(tid, kind):
+                poll_started.set()
+                if not release_poll.wait(5):
+                    raise AssertionError("first caller's poll was never released")
+                return ("http://example.test/out.png", 0.0085)
+            def run(key):
+                try: results[key] = ("ok", M.make("still", "a boat", out, name="a"))
+                except Exception as e: results[key] = ("err", e)
+            resp = mock.MagicMock(); resp.iter_content.return_value = iter([b"png"]); resp.raise_for_status.return_value = None
+            get = mock.MagicMock(); get.return_value.__enter__.return_value = resp
+            with mock.patch.object(M, "_post", return_value="t_overlap") as post, \
+                 mock.patch.object(M, "_wait", side_effect=fake_wait) as wait, \
+                 mock.patch.object(M.requests, "get", get):
+                first = threading.Thread(target=run, args=("first",))
+                second = threading.Thread(target=run, args=("second",))
+                try:
+                    first.start()
+                    self.assertTrue(poll_started.wait(5), "first caller did not reach poll")
+                    second.start(); second.join(5)
+                    self.assertFalse(second.is_alive(), "second caller did not return while first was polling")
+                    self.assertEqual(results["second"][0], "err")
+                    self.assertIsInstance(results["second"][1], M.Refused)
+                    self.assertEqual(post.call_count, 1)
+                    self.assertEqual(wait.call_count, 1)
+                    self.assertEqual(get.call_count, 0)
+                finally:
+                    release_poll.set()
+                    first.join(5); second.join(5)
+                self.assertFalse(first.is_alive(), "first caller did not finish after release")
+                self.assertFalse(second.is_alive(), "second caller did not finish")
+            self.assertEqual(results["first"][0], "ok")
+            self.assertTrue(results["first"][1].startswith("DELIVERED "))
+            self.assertEqual(post.call_count, 1)
+            self.assertEqual(wait.call_count, 1)
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual((out / "a.png").read_bytes(), b"png")
 
 class MediaPendingEstimateEdges(unittest.TestCase):
     def test_malformed_pending_estimate_is_refused_not_crashed_or_bypassed(self):
