@@ -4,7 +4,7 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from filmkit import env, render, styles
+from filmkit import env, render, styles, timeline
 
 DRAW = """FK.shot({
   id: 'a', assets: [],
@@ -99,6 +99,15 @@ class SpecResolution(unittest.TestCase):
         self.assertEqual((s.width, s.height, s.scale), (432, 540, 0.4))
         s = render.resolve_spec(portrait, preset="final", res="1080p")
         self.assertEqual((s.width, s.height, s.scale), (864, 1080, 0.8))
+
+    def test_integral_float_dimensions_match_timeline_validation(self):
+        film = make_film(self.d, w=1920.0, h=1080.0)
+        tl = json.loads((film / "timeline.json").read_text())
+        self.assertEqual(timeline.validate(tl, film), [])
+        s = render.resolve_spec(film)
+        self.assertEqual((s.width, s.height), (1920, 1080))
+        with self.assertRaises(render.RenderError):
+            render.resolve_spec(make_film(self.d / "half", w=1920.5, h=1080))
 
     def test_engine_auto_script_and_custom_error(self):
         script = make_film(self.d / "script", draw=False, render_sh=True)
