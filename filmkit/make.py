@@ -676,7 +676,9 @@ def s_plan(f, p, o):
                 if entry.get("from") == 0: entry.pop("from", None)
             else:
                 entry.update(cut)
-    W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
+    W(f / "manifest.json", m)
+    if (f / "shots").is_symlink(): return False, f"refusing a symlinked shots dir: {f / 'shots'}"
+    (f / "shots").mkdir(exist_ok=True)
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
         body = MARK + f"FK.auto({json.dumps({**s, 'id': str(s['id'])}, indent=1)});\n"   # a file that still starts with MARK follows plan.json
@@ -713,7 +715,9 @@ def s_keys(f, p, o):
     Kf = lambda sid: pick.shot_k(p, sid, ov)               # per-shot k: --pick, else the shot's k, else plan keys.k; 1 without FILMKIT_JUDGE
     t = estimate.table(f, p, shots, getattr(o, "redo", False), k=Kf); print(estimate.render(t), flush=True)
     if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
-    art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
+    art = f / "art"
+    if art.is_symlink(): return False, f"refusing a symlinked art dir: {art}"
+    art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     redo = getattr(o, "redo", False)
     STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"

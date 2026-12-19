@@ -43,7 +43,9 @@ def _default_model():
 
 def archive(dest, reason, extra=()):
     """Move dest, its sidecar and any extra files to rejected/<stem>_<n><suffix> (n = next free integer); log one line."""
-    rej = dest.parent / "rejected"; rej.mkdir(exist_ok=True)
+    rej = dest.parent / "rejected"
+    if rej.is_symlink(): raise OSError(f"refusing a symlinked rejected dir: {rej}")
+    rej.mkdir(exist_ok=True)
     def free(p):
         n = 1
         while (rej / f"{p.stem}_{n}{p.suffix}").exists(): n += 1
