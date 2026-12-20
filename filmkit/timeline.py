@@ -74,11 +74,14 @@ def validate(t, base=".", allow_missing_audio=False):
         if not q or q.is_absolute() or ".." in q.parts or "\\" in aud:
             e.append(f"path must be inside the film: {aud}")
         else:
-            try: exists = (base / aud).is_file()
-            except OSError: exists = False
+            try:
+                exists = (base / aud).is_file()
+                present = (base / aud).exists()
+            except OSError:
+                exists = present = False
             try: rp = (base / aud).resolve()
-            except OSError: rp = None
-            if not exists and not allow_missing_audio:
+            except (OSError, RuntimeError): rp = None
+            if not exists and not (allow_missing_audio and not present):
                 e.append(f"file not found: {aud}")
             if rp is None or rp == base_root or base_root not in rp.parents:
                 e.append(f"path must be inside the film: {aud}")
