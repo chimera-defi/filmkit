@@ -15,11 +15,12 @@ are synthesised. Generation spend: $0.
 
 ## Rebuild
 ```bash
-bash examples/astra62/render.sh        # picture, out/film.mp4 (needs node, Playwright, ffmpeg)
-bash examples/astra62/audio/make.sh    # score and effects, out/track.wav
-bash examples/astra62/finish.sh        # finish and mux, out/astra62.mp4
+bash examples/astra62/audio/make.sh            # score and effects, out/track.wav
+filmkit render examples/astra62               # picture, finish, 720p, poster and checks
 ```
-`env.sh` finds the kit two folders up. To use a different checkout, set `FILMKIT_HOME`.
+`filmkit render` reads `timeline.json`, `manifest.json` and the shot scripts; there is no film-local
+render script. It needs node, Playwright and ffmpeg. `env.sh` finds the kit two folders up; to use a
+different checkout, set `FILMKIT_HOME`.
 
 ## Compared with an earlier cut
 See [COMPARE.md](COMPARE.md): side-by-side frames, what each does better, and the verdict.

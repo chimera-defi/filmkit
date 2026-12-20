@@ -18,7 +18,7 @@ def is_num(x):
     try: return math.isfinite(x)
     except OverflowError: return False
 
-def validate(t, base=".", allow_missing_audio=False):
+def validate(t, base="."):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
     e = []; base = pathlib.Path(base); base_root = base.resolve()
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
@@ -76,12 +76,12 @@ def validate(t, base=".", allow_missing_audio=False):
         else:
             try: exists = (base / aud).is_file()
             except OSError: exists = False
-            try: rp = (base / aud).resolve()
-            except OSError: rp = None
-            if not exists and not allow_missing_audio:
-                e.append(f"file not found: {aud}")
-            if rp is None or rp == base_root or base_root not in rp.parents:
-                e.append(f"path must be inside the film: {aud}")
+            if not exists: e.append(f"file not found: {aud}")
+            else:
+                try: rp = (base / aud).resolve()
+                except OSError: rp = None
+                if rp is None or rp == base_root or base_root not in rp.parents:
+                    e.append(f"path must be inside the film: {aud}")
     ef = t.get("end_fade")
     if ef is not None and ef != {}:
         if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):

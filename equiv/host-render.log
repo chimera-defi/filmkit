@@ -1,0 +1,11 @@
+# host render: /tmp/one_second_ev (1 s, 30 frames, draft 960x540, jobs 2)
+# date: 2026-12-20T05:22:00Z
+# load before: 0.68 0.56 0.24 1/217 4369
+render: draft canvas 960x540 @ 30 fps, 30 frames -> out/draft/draft.mp4
+[PASS] duration: 1.000s of 1s
+[PASS] video: h264 yuv420p 30.00fps 960x540 (expected h264 yuv420p 30fps 960x540)
+[PASS] frames: 30 frames (expected 30 at 30fps)
+report: out/draft/REPORT.md
+# rc: 0
+# wall: 1377 ms
+# load after: 0.68 0.56 0.24 1/217 4507
