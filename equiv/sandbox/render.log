@@ -1,0 +1,13 @@
+sandbox job: render-astra62-20261220-014528
+queue: /root/.filmkit/swarm/queue/render-astra62-20261220-014528.md
+sandbox ok; log: /root/.filmkit/swarm/out/render-astra62-20261220-014528.devin.log
+collected: out/REPORT.md
+collected: out/film.mp4
+collected: out/final.mp4
+collected: out/final_720p.mp4
+collected: out/poster.jpg
+collected: out/review/checks.json
+
+real	7m52.256s
+user	0m0.089s
+sys	0m0.074s

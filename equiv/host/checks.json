@@ -1,0 +1,57 @@
+[
+ [
+  "duration",
+  true,
+  "45.000s of 45s"
+ ],
+ [
+  "video",
+  true,
+  "h264 yuv420p 30.00fps 1920x1080 (expected h264 yuv420p 30fps 1920x1080)"
+ ],
+ [
+  "frames",
+  true,
+  "1350 frames (expected 1350 at 30fps)"
+ ],
+ [
+  "audio",
+  true,
+  "aac 48000Hz 2ch (expected aac 48000Hz 2ch)"
+ ],
+ [
+  "frame0",
+  true,
+  "mean=155.4 std=36.5"
+ ],
+ [
+  "loudness",
+  true,
+  "-16.0 LUFS (target -16.0 \u00b12.0)"
+ ],
+ [
+  "black frames",
+  true,
+  "0 outside the planned fades"
+ ],
+ [
+  "pops",
+  false,
+  "24 flagged at [13.633, 13.667, 13.7, 13.733, 13.767, 18.233, 18.267, 18.3]"
+ ],
+ [
+  "continuity",
+  false,
+  "4 hard cuts with a palette jump: ['tunnel', 'boy', 'lake', 'duskboy']"
+ ],
+ [
+  "scan",
+  null,
+  "45.0s, first/rest motion 0.5, 0 flash candidates, still from []"
+ ],
+ [
+  "strip",
+  true,
+  "review/strip.jpg"
+ ]
+]
