@@ -102,6 +102,11 @@ def _read_json(path, what, errors="raise"):
         return None
 
 
+def _audio_generator(film):
+    """A film can generate out/track.wav from audio/events.json or its audio/make.sh script."""
+    return (film / "audio" / "events.json").is_file() or (film / "audio" / "make.sh").is_file()
+
+
 def _res_height(res):
     if res is None:
         return None
@@ -131,7 +136,7 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
     if not isinstance(tl, dict):
         raise RenderError("timeline.json must be a JSON object")
 
-    tl_errors = timeline.validate(tl, film)
+    tl_errors = timeline.validate(tl, film, allow_missing_audio=_audio_generator(film))
     for k in ("w", "h", "fps", "shots"):
         if k not in tl:
             raise RenderError("invalid timeline: " + "; ".join(tl_errors or [f"missing '{k}'"]))
@@ -248,7 +253,7 @@ def _output_dirs(spec):
 def preflight(spec):
     """Required tools, timeline validity and writable output dirs; returns a list of clear error strings."""
     errs = []
-    for e in timeline.validate(spec.timeline, spec.film):
+    for e in timeline.validate(spec.timeline, spec.film, allow_missing_audio=_audio_generator(spec.film)):
         errs.append(f"timeline: {e}")
     if not spec.film.is_dir():
         errs.append(f"film directory not found: {spec.film}")
@@ -432,8 +437,24 @@ def synthesize_audio(spec):
             with atomic_replace(spec.track) as tmp:
                 shutil.copy2(canonical, tmp)
             source = spec.track
+        elif (spec.film / "audio" / "make.sh").is_file():
+            r = subprocess.run(["bash", "audio/make.sh"], cwd=spec.film, env=env.env(),
+                               capture_output=True, text=True)
+            if r.returncode:
+                raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+            if canonical.is_file():
+                with atomic_replace(spec.track) as tmp:
+                    shutil.copy2(canonical, tmp)
+                source = spec.track
     elif spec.track.is_file():
         source = spec.track
+    elif (spec.film / "audio" / "make.sh").is_file():
+        r = subprocess.run(["bash", "audio/make.sh"], cwd=spec.film, env=env.env(),
+                           capture_output=True, text=True)
+        if r.returncode:
+            raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+        if spec.track.is_file():
+            source = spec.track
     if source is None or not pathlib.Path(source).is_file():
         return None
     if spec.preset == "final":
@@ -783,7 +804,7 @@ def _sandbox_pathspecs(film, cwd, rel):
 
 def _sandbox_collect(spec, cwd):
     cwd = pathlib.Path(cwd).resolve()
-    wanted = [spec.out, spec.report]
+    wanted = [spec.out, spec.raw, spec.report]
     if spec.final_720p is not None:
         wanted.append(spec.final_720p)
     if spec.poster is not None:
