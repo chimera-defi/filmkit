@@ -97,6 +97,8 @@ DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 J = lambda p: json.loads(P(p).read_text())
 def _write_text(path, text):
     with atomic_replace(P(path)) as tmp: tmp.write_text(text)
+def _symlink_dir(f, *names):
+    return next((f / n for n in names if (f / n).is_symlink()), None)
 def W(p, o):  # only touch the file when the content changes: a re-run must not make the film look out of date
     t = json.dumps(o, indent=1) + "\n"
     p = P(p)
@@ -716,7 +718,8 @@ def s_keys(f, p, o):
     t = estimate.table(f, p, shots, getattr(o, "redo", False), k=Kf); print(estimate.render(t), flush=True)
     if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
     art = f / "art"
-    if art.is_symlink(): return False, f"refusing a symlinked art dir: {art}"
+    bad = _symlink_dir(f, "art", "review")
+    if bad: return False, f"refusing a symlinked {bad.name} dir: {bad}"
     art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     redo = getattr(o, "redo", False)
@@ -795,6 +798,8 @@ def sheet_keys(f):
     with atomic_replace(target) as tmp: out.save(tmp, format="JPEG", quality=88)
 
 def s_clips(f, p, o):
+    bad = _symlink_dir(f, "art")
+    if bad: return False, f"refusing a symlinked art dir: {bad}"
     t = estimate.table(f, p, getattr(o, "shots", None), clips_only=True)
     if t["clips"] and t["over"]: return False, "clip spend refused: " + estimate.render(t) + "; raise caps in plan.json"
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
@@ -820,6 +825,8 @@ def s_clips(f, p, o):
     W(f / "manifest.json", m); return True, f"{n} new clips"
 
 def s_sheet(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     sh = timeline.load(f / "timeline.json")["shots"]
     ts = [round(x, 2) for s in sh for x in (s["start"] + .15, (s["start"] + s["end"]) / 2, s["end"] - .15)]
     r = run(["node", env.kit() / "filmkit/canvas/render.js", "--project", f, "--sheet", f / "review/sheet.jpg",
@@ -833,6 +840,8 @@ def newest(f, names):
 
 def nframes(p): return round(p["seconds"] * p["fps"])
 def s_render(f, p, o):
+    bad = _symlink_dir(f, "out")
+    if bad: return False, f"refusing a symlinked out dir: {bad}"
     mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
     if mp4.exists() and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
         return True, "out/film.mp4 is newer than its sources; skipped"
@@ -846,6 +855,8 @@ def s_render(f, p, o):
     return True, f"rendered in {dt:.0f} s"
 
 def s_audio(f, p, o):
+    bad = _symlink_dir(f, "audio", "out")
+    if bad: return False, f"refusing a symlinked {bad.name} dir: {bad}"
     fin = f / "out/final.mp4"
     if fin.exists() and fin.stat().st_mtime >= newest(f, ["out/film.mp4", "plan.json"]):
         return True, "out/final.mp4 is up to date; skipped"
@@ -870,6 +881,8 @@ def spend(f):
     return round((total_cost(log) if log.exists() else 0.0) - vid, 4), round(vid, 4)
 
 def s_review(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     film, fin = f / "out/film.mp4", f / "out/final.mp4"; v = fin if fin.exists() else film
     fps, sec = p["fps"], p["seconds"]
     r = run(["bash", f / "review/strip.sh", v] + ([P(o.ref).resolve()] if o.ref else []), f)
@@ -926,6 +939,8 @@ def s_review(f, p, o):
     return True, "; ".join(f"{n} {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
 
 def s_report(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     chk = J(f / "review/checks.json") if (f / "review/checks.json").exists() else []; img, vid = spend(f)
     log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     L = [f"# {p['title']}", "", f"{p['seconds']} s, {nframes(p)} frames at {p['fps']} fps, {p['size']}", "",

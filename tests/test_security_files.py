@@ -883,6 +883,51 @@ class MoreWriteSymlinks(unittest.TestCase):
             with Image.open(out) as im: self.assertEqual(im.size, (360, 225))
 
 
+class SymlinkedFilmDirs(unittest.TestCase):
+    def test_make_keys_sheet_and_loop_refuse_symlinked_review_dir(self):
+        from PIL import Image
+        from filmkit import make, loop
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); f = base / "film"; (f / "art").mkdir(parents=True)
+            (f / "manifest.json").write_text(json.dumps({"images": {}, "cycles": {}, "clips": {}, "helpers": []}))
+            outside = base / "outside"; outside.mkdir()
+            (f / "review").symlink_to(outside)
+            plan = {"seconds": 2, "size": "64x36", "fps": 30, "style": "s", "caps": {"total": 10, "video": 10},
+                    "sound": {"bed": "none", "cues": []}, "shots": [{"id": "s1", "seconds": 2, "beat": "a hill",
+                        "plate": "hill", "subject": {"prompt": "a cat on magenta", "h": .5, "y": .9, "x": .5, "motion": "breathe"},
+                        "props": [], "fg": None, "mid": None}]}
+            class FakeGen:
+                def __init__(self, out, cap=None, cap_video=None): self.out = pathlib.Path(out)
+                def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                    p = self.out / f"{tag}.png"; Image.new("RGB", (32, 32), (255, 0, 255)).save(p); return p
+            with mock.patch.object(make, "Gen", FakeGen):
+                ok, msg = make.s_keys(f, plan, types.SimpleNamespace(shots=None, pick=None, redo=False))
+            self.assertFalse(ok); self.assertIn("symlinked review", msg)
+            self.assertEqual(list(outside.iterdir()), [])
+            (f / "plan.json").write_text(json.dumps(plan))
+            with self.assertRaises(SystemExit) as cm: loop.run_loop(f, stage="keys")
+            self.assertIn("symlinked film dir", str(cm.exception))
+
+    def test_vox_build_and_music_refuse_symlinked_out_dir(self):
+        from filmkit.styles.vox_map import build as B
+        from filmkit.cut import music
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (film / "story.json").write_text(json.dumps({"script": ["Hi."], "fps": 30, "size": "64x36",
+                "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+            outside = base / "outside"; outside.mkdir(); (film / "out").symlink_to(outside)
+            with self.assertRaises(SystemExit) as cm: B.main([str(film)])
+            self.assertIn("symlinked out dir", str(cm.exception))
+            self.assertEqual(list(outside.iterdir()), [])
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (film / "story_resolved.json").write_text(json.dumps({"fps": 30, "frames": 30, "beats": [0]}))
+            outside = base / "outside"; outside.mkdir(); (film / "out").symlink_to(outside)
+            with self.assertRaises(SystemExit) as cm: music.main([str(film)])
+            self.assertIn("symlinked out dir", str(cm.exception))
+            self.assertEqual(list(outside.iterdir()), [])
+
+
 class MakeOutputSymlinks(unittest.TestCase):
     def test_w_and_brief_writes_replace_broken_symlinks_not_their_targets(self):
         from filmkit import make
