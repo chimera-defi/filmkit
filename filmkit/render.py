@@ -854,6 +854,8 @@ def _sandbox_run_cmd(spec, film_arg, res):
     res_opt = f" --res {shlex.quote(str(res))}" if res else ""
     return (
         "set -o pipefail; "
+        "command -v ffprobe >/dev/null || { S=$([ \"$(id -u)\" = 0 ] || echo 'sudo -n'); "
+        "$S apt-get update && $S apt-get install -y ffmpeg; } >/dev/null 2>&1; "
         "mkdir -p /tmp/pw && (cd /tmp/pw && npm i playwright >/dev/null 2>&1); "
         "export PW=/tmp/pw/node_modules/playwright; "
         "export CHROME=\"$(command -v google-chrome || true)\"; "
