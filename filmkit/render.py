@@ -250,6 +250,20 @@ def _output_dirs(spec):
     return sorted(dirs)
 
 
+def _symlink_component(path, root):
+    """First symlinked component of `path` below `root`, else None."""
+    try:
+        rel = pathlib.Path(path).relative_to(root)
+    except ValueError:
+        return None
+    p = pathlib.Path(root)
+    for part in rel.parts:
+        p = p / part
+        if p.is_symlink():
+            return p
+    return None
+
+
 def preflight(spec):
     """Required tools, timeline validity and writable output dirs; returns a list of clear error strings."""
     errs = []
@@ -257,7 +271,15 @@ def preflight(spec):
         errs.append(f"timeline: {e}")
     if not spec.film.is_dir():
         errs.append(f"film directory not found: {spec.film}")
+    bad_dirs = set()
+    for d in sorted(set(_output_dirs(spec)) | {spec.film / ".fk_cache"}):
+        link = _symlink_component(d, spec.film)
+        if link is not None:
+            errs.append(f"refusing symlinked output path: {link}")
+            bad_dirs.add(d)
     for d in _output_dirs(spec):
+        if d in bad_dirs:
+            continue
         try:
             d.mkdir(parents=True, exist_ok=True)
         except OSError as e:

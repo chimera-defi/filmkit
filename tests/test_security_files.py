@@ -770,7 +770,7 @@ class AppendAndWriteSymlinks(unittest.TestCase):
             d = pathlib.Path(d); film = d / "film"; film.mkdir(); outside = d / "outside.md"
             q = d / "queue"; q.mkdir(); (q / "render-film-x.md").symlink_to(outside)
             spec = types.SimpleNamespace(film=film, preset="draft", jobs=1, engine="canvas",
-                                         out=film / "out/film.mp4", report=film / "REPORT.md", final_720p=film / "out/final.mp4",
+                                         out=film / "out/film.mp4", raw=film / "out/raw.mp4", report=film / "REPORT.md", final_720p=film / "out/final.mp4",
                                          poster=film / "out/poster.jpg", checks=film / "review/checks.json")
             job, path, cwd, rel = render.write_queue(spec, None, swarm=d, stamp="x")
             self.assertFalse(outside.exists()); self.assertFalse(path.is_symlink()); self.assertIn("cwd:", path.read_text())
@@ -787,6 +787,18 @@ class AppendAndWriteSymlinks(unittest.TestCase):
             copied = render.collect_results(d, "job", film)
             self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse((film / "out/final.mp4").is_symlink())
             self.assertEqual((film / "out/final.mp4").read_bytes(), b"MP4")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir()
+            (film / "render.sh").write_text("#!/bin/bash\ntrue\n")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png"}]}))
+            (film / "a.png").write_bytes(b"PNG")
+            outside = d / "outside"; outside.mkdir()
+            (film / "out").symlink_to(outside)
+            spec = render.resolve_spec(film, preset="final", where="host", engine="script")
+            errs = render.preflight(spec)
+            self.assertTrue(any("symlinked output path" in e for e in errs), errs)
+            self.assertEqual(list(outside.iterdir()), [])
 
 
 class DownloadUrlValidation(unittest.TestCase):
