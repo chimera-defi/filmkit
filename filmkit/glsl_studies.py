@@ -109,7 +109,9 @@ def absolute(md, page):  # the copied markdown keeps working links: relative pat
 def add(film, study):
     d = tree(strict=True); coll, f = find(d, study); src = f.read_text()
     url, entry = credit(d, src)  # before writing anything
-    out = pathlib.Path(film) / "glsl"; out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(film) / "glsl"
+    if out.is_symlink(): raise ValueError(f"refusing a symlinked glsl dir: {out}")
+    out.mkdir(parents=True, exist_ok=True)
     name = f"{coll}_{f.stem}"
     with safeio.atomic_replace(out / f"{name}.glsl") as tmp:
         tmp.write_text(src)

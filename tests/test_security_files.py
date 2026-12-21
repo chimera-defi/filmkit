@@ -770,7 +770,7 @@ class AppendAndWriteSymlinks(unittest.TestCase):
             d = pathlib.Path(d); film = d / "film"; film.mkdir(); outside = d / "outside.md"
             q = d / "queue"; q.mkdir(); (q / "render-film-x.md").symlink_to(outside)
             spec = types.SimpleNamespace(film=film, preset="draft", jobs=1, engine="canvas",
-                                         out=film / "out/film.mp4", report=film / "REPORT.md", final_720p=film / "out/final.mp4",
+                                         out=film / "out/film.mp4", raw=film / "out/raw.mp4", report=film / "REPORT.md", final_720p=film / "out/final.mp4",
                                          poster=film / "out/poster.jpg", checks=film / "review/checks.json")
             job, path, cwd, rel = render.write_queue(spec, None, swarm=d, stamp="x")
             self.assertFalse(outside.exists()); self.assertFalse(path.is_symlink()); self.assertIn("cwd:", path.read_text())
@@ -787,6 +787,18 @@ class AppendAndWriteSymlinks(unittest.TestCase):
             copied = render.collect_results(d, "job", film)
             self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse((film / "out/final.mp4").is_symlink())
             self.assertEqual((film / "out/final.mp4").read_bytes(), b"MP4")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir()
+            (film / "render.sh").write_text("#!/bin/bash\ntrue\n")
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png"}]}))
+            (film / "a.png").write_bytes(b"PNG")
+            outside = d / "outside"; outside.mkdir()
+            (film / "out").symlink_to(outside)
+            spec = render.resolve_spec(film, preset="final", where="host", engine="script")
+            errs = render.preflight(spec)
+            self.assertTrue(any("symlinked output path" in e for e in errs), errs)
+            self.assertEqual(list(outside.iterdir()), [])
 
 
 class DownloadUrlValidation(unittest.TestCase):
@@ -811,6 +823,35 @@ class DownloadUrlValidation(unittest.TestCase):
                     with mock.patch.object(G.requests, "get", side_effect=AssertionError("must not fetch")):
                         with self.assertRaises(RuntimeError):
                             G.Gen(provider=P(), out=out).image("k", "prompt", model="m")
+
+
+    def test_redirect_to_non_public_host_is_refused_before_following(self):
+        from filmkit.gen import gen as G
+        from requests.structures import CaseInsensitiveDict
+        class R:
+            status_code = 302; headers = CaseInsensitiveDict({"Location": "http://127.0.0.1/secret"}); url = "https://example.com/a.png"
+            def close(self): pass
+            def raise_for_status(self): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+        for target in ("gen", "media"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+                if target == "gen":
+                    class P:
+                        sync = True
+                        def submit_image(self, *a): return "t1"
+                        def poll(self, tid): return "done", "https://example.com/a.png", 0.01
+                    get = mock.patch.object(G.requests, "get", return_value=R())
+                    call = lambda: G.Gen(provider=P(), out=out).image("k", "prompt", model="m")
+                else:
+                    get = mock.patch.object(media.requests, "get", return_value=R())
+                    call = lambda: media.make("still", "x", out, name="ok")
+                with get as g, mock.patch.object(media, "_post", return_value="t1") if target == "media" else mock.MagicMock(), \
+                     mock.patch.object(media, "_wait", return_value=("https://example.com/a.png", 0.01)) if target == "media" else mock.MagicMock():
+                    with self.assertRaises(RuntimeError): call()
+                    self.assertEqual(g.call_count, 1)
+                self.assertEqual(list(out.glob("*.png")), [])
 
 
 class MoreWriteSymlinks(unittest.TestCase):
@@ -869,6 +910,51 @@ class MoreWriteSymlinks(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse(out.is_symlink())
             with Image.open(out) as im: self.assertEqual(im.size, (360, 225))
+
+
+class SymlinkedFilmDirs(unittest.TestCase):
+    def test_make_keys_sheet_and_loop_refuse_symlinked_review_dir(self):
+        from PIL import Image
+        from filmkit import make, loop
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); f = base / "film"; (f / "art").mkdir(parents=True)
+            (f / "manifest.json").write_text(json.dumps({"images": {}, "cycles": {}, "clips": {}, "helpers": []}))
+            outside = base / "outside"; outside.mkdir()
+            (f / "review").symlink_to(outside)
+            plan = {"seconds": 2, "size": "64x36", "fps": 30, "style": "s", "caps": {"total": 10, "video": 10},
+                    "sound": {"bed": "none", "cues": []}, "shots": [{"id": "s1", "seconds": 2, "beat": "a hill",
+                        "plate": "hill", "subject": {"prompt": "a cat on magenta", "h": .5, "y": .9, "x": .5, "motion": "breathe"},
+                        "props": [], "fg": None, "mid": None}]}
+            class FakeGen:
+                def __init__(self, out, cap=None, cap_video=None): self.out = pathlib.Path(out)
+                def image(self, tag, prompt, refs=(), size="16:9", **kw):
+                    p = self.out / f"{tag}.png"; Image.new("RGB", (32, 32), (255, 0, 255)).save(p); return p
+            with mock.patch.object(make, "Gen", FakeGen):
+                ok, msg = make.s_keys(f, plan, types.SimpleNamespace(shots=None, pick=None, redo=False))
+            self.assertFalse(ok); self.assertIn("symlinked review", msg)
+            self.assertEqual(list(outside.iterdir()), [])
+            (f / "plan.json").write_text(json.dumps(plan))
+            with self.assertRaises(SystemExit) as cm: loop.run_loop(f, stage="keys")
+            self.assertIn("symlinked film dir", str(cm.exception))
+
+    def test_vox_build_and_music_refuse_symlinked_out_dir(self):
+        from filmkit.styles.vox_map import build as B
+        from filmkit.cut import music
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (film / "story.json").write_text(json.dumps({"script": ["Hi."], "fps": 30, "size": "64x36",
+                "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+            outside = base / "outside"; outside.mkdir(); (film / "out").symlink_to(outside)
+            with self.assertRaises(SystemExit) as cm: B.main([str(film)])
+            self.assertIn("symlinked out dir", str(cm.exception))
+            self.assertEqual(list(outside.iterdir()), [])
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            (film / "story_resolved.json").write_text(json.dumps({"fps": 30, "frames": 30, "beats": [0]}))
+            outside = base / "outside"; outside.mkdir(); (film / "out").symlink_to(outside)
+            with self.assertRaises(SystemExit) as cm: music.main([str(film)])
+            self.assertIn("symlinked out dir", str(cm.exception))
+            self.assertEqual(list(outside.iterdir()), [])
 
 
 class MakeOutputSymlinks(unittest.TestCase):

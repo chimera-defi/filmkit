@@ -85,6 +85,13 @@ class Cli(unittest.TestCase):
         self.assertFalse((self.film / "glsl/NOTICE.md").is_symlink())
         self.assertEqual((self.film / "glsl/print_07_fake_wash.glsl").read_text(), FRAG)
 
+    def test_add_refuses_symlinked_glsl_dir(self):
+        outside = self.d / "outside"; outside.mkdir()
+        self.film.mkdir(); (self.film / "glsl").symlink_to(outside)
+        r = self.run_cli("add", self.film, "print/7")
+        self.assertNotEqual(r.returncode, 0); self.assertIn("symlinked glsl dir", r.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
     def test_add_refuses_modified_tracked_input_at_the_pin(self):
         for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
             subprocess.run(["git", "-C", str(self.src), *c], check=True)

@@ -422,6 +422,8 @@ def _stage_gate(film, plan, ref, gate_judge=None):
 def run_loop(film, stage=None, ref=None, dry=False, reader=None, gate_judge=None):
     film = pathlib.Path(film).resolve()
     if not (film / "plan.json").exists(): sys.exit(f"{film}/plan.json missing")
+    for name in ("art", "shots", "review", "audio", "out"):
+        if (film / name).is_symlink(): sys.exit(f"loop: refusing a symlinked film dir: {film / name}")
     plan, stages = _default_k(make.load_plan(film)), ([stage] if stage else list(STAGES))
     if dry:
         pc = copy.deepcopy(plan); tier.assign(pc); le, warns = lint(pc); errs = make.check_plan(pc) + le; over = False
