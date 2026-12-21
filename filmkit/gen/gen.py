@@ -117,13 +117,13 @@ def _public_addrs(host):
         if a.is_global: ips.add(_addr_key(info[4][0]))
     return ips
 
-def _requests_get_pinned(cur, timeout, headers):
+def _requests_get_pinned(cur, timeout, headers, stream=False):
     """GET cur with the host's public addresses pinned, so a rebinding DNS cannot swap in a private address mid-request."""
     import socket
     from urllib.parse import urlsplit
     host = (urlsplit(cur).hostname or "").lower().rstrip(".")
     pinned = _public_addrs(host) if host else set()
-    if not pinned: return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+    if not pinned: return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False, stream=stream)
     real_gai = socket.getaddrinfo
     def gai(h, *a, **k):
         infos = real_gai(h, *a, **k)
@@ -132,16 +132,16 @@ def _requests_get_pinned(cur, timeout, headers):
         return infos
     socket.getaddrinfo = gai
     try:
-        return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+        return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False, stream=stream)
     finally:
         socket.getaddrinfo = real_gai
 
-def open_download(url, timeout, headers=None):
+def open_download(url, timeout, headers=None, stream=False):
     """GET a checked public URL with requests, loading a redirect only after its Location is also checked."""
     from urllib.parse import urljoin
     cur = check_download_url(url)
     for _ in range(6):
-        r = _requests_get_pinned(cur, timeout, headers)
+        r = _requests_get_pinned(cur, timeout, headers, stream=stream)
         if getattr(r, "status_code", None) not in REDIRECTS:
             return r
         hdrs = getattr(r, "headers", None)
