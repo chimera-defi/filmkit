@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -293,11 +293,11 @@ def parse_brief(text):
     sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw_size) if isinstance(raw_size, str) else None
     try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
     except ValueError: ok_sz = False
-    if not ok_sz: raise ValueError(f"brief: size `{raw_size}` must look like WIDTHxHEIGHT with positive integers")
+    if not ok_sz: raise ValueError(f"brief: plan size `{raw_size}` must look like WIDTHxHEIGHT with positive integers")
     raw_fps = kv.get("fps", 30)
     try: fps = int(raw_fps)
-    except (ValueError, OverflowError): raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
-    if fps <= 0: raise ValueError(f"brief: fps `{raw_fps}` must be a positive integer")
+    except (ValueError, OverflowError): raise ValueError(f"brief: plan fps `{raw_fps}` must be a positive integer")
+    if fps <= 0: raise ValueError(f"brief: plan fps `{raw_fps}` must be a positive integer")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -432,13 +432,16 @@ def load_plan(film):
     except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
     except (ValueError, RecursionError) as e: sys.exit(f"{path} invalid JSON: {e}")
+    return validate_plan(raw, path)
+
+def validate_plan(raw, path):
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
     if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
         sys.exit(f"{path}: plan shots must be a list of objects with an id")
     for x in raw["shots"]:
         if x["id"] is None or isinstance(x["id"], (bool, dict, list, tuple, set)):
             sys.exit(f"{path}: plan shot id must be a string or number")
-    for k in ("caps", "sound"):
+    for k in ("caps", "sound", "clips"):
         if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
     def bad(msg): sys.exit(f"{path}: {msg}")
     if "title" in raw and not isinstance(raw["title"], str): bad("plan title must be a string")
@@ -462,6 +465,14 @@ def load_plan(film):
     for k in ("style", "look", "character"):
         if raw.get(k) is not None and not isinstance(raw[k], str): bad(f"plan {k} must be a string")
     if raw.get("keys") is not None and not isinstance(raw["keys"], dict): bad("plan keys must be an object")
+    video_models = {m["model"] for m in route._DB["video"]}
+    def clip_fields(c, where):
+        if c.get("model") is not None:
+            if not isinstance(c["model"], str): bad(f"{where}: clip.model must be a string")
+            if c["model"] and c["model"].partition("@")[0] not in video_models: bad(f"{where}: unknown video model: {c['model']}")
+        if c.get("min_motion") is not None and not num(c["min_motion"]): bad(f"{where}: clip.min_motion must be a finite number")
+        if c.get("cast") is not None and not isinstance(c["cast"], bool): bad(f"{where}: clip.cast must be true or false")
+    if "clips" in raw: clip_fields(raw["clips"], "plan clips")
     for idx, x in enumerate(raw["shots"]):
         sid = x.get("id")
         if "seconds" in x and not (num(x["seconds"]) and x["seconds"] > 0): bad(f"plan shot {sid}: seconds must be a finite number > 0")
@@ -489,6 +500,7 @@ def load_plan(film):
             if not isinstance(clip, dict): bad(f"plan shot {sid}: clip must be an object or null")
             if clip.get("seconds") is not None and not num(clip["seconds"]): bad(f"plan shot {sid}: clip.seconds must be a finite number")
             if clip.get("prompt") is not None and not isinstance(clip["prompt"], str): bad(f"plan shot {sid}: clip.prompt must be a string")
+            clip_fields(clip, f"plan shot {sid}")
     shots = [{**x, "id": str(x["id"])} for x in raw["shots"]]
     return {**{k: v for k, v in raw.items() if k != "_doc"}, "shots": shots}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
@@ -598,7 +610,7 @@ def check_plan(p):
             clip = s.get("clip")
             if isinstance(clip, dict):
                 try: cost += _clip_plan(s, p)[2]
-                except (LookupError, TypeError, ValueError) as x: e.append(f"{s.get('id')}: clip routing: {x}")
+                except (LookupError, TypeError, ValueError, KeyError, AttributeError) as x: e.append(f"{s.get('id')}: clip routing: {x}")
         if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
@@ -655,7 +667,9 @@ def s_plan(f, p, o):
     if not chk and (changed or clip_ch): tier.persist(f, p, tier.FIELDS + (("clip",) if clip_ch else ()))
     if chk: print("[plan] plan.json has errors: tiers not written")
     if not chk:
-        ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
+        try: ct = tier.cost_table(p)
+        except (LookupError, ValueError, TypeError, KeyError, AttributeError): ct = None
+        if ct: print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
         if s.get("lint_ok"): print(f"[plan] lint override {s['id']}: {s['lint_ok']}")
@@ -815,7 +829,9 @@ def s_clips(f, p, o):
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
-            if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
+            try: paid = mk.exists() and bool(mk.read_text().split())
+            except (OSError, UnicodeDecodeError): paid = False
+            if not paid and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, model=model["model"], seconds=secs, est=usd); n += 1
         entry = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}

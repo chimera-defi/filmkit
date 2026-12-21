@@ -145,7 +145,10 @@ def main(argv=None):
         with atomic_replace(pathlib.Path(a.out, "chatgpt_worker.log")) as tmp:
             tmp.write_text(log)
     except OSError as e: sys.exit(f"chatgpt: cannot write worker log: {e}")
-    sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
+    sent = []
+    for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M):
+        try: sent.append((m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))))
+        except (ValueError, OverflowError): pass
     for m in re.finditer(r"^(STOP .*|FAIL .*|CHAT .*)$", log, re.M): print(m[1])
     files = inbox_files(INBOX, (".png", ".jpg", ".jpeg", ".webp"), t0 - 5)
     got = assign(sent, files)
