@@ -97,7 +97,7 @@ def main(a):
                 cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                        "-af", "lowpass=f=14000,lowpass=f=14000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(tmp)]
                 subprocess.run(cmd, check=True, env=env.clean_env()); print("out/final.mp4")
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, subprocess.CalledProcessError) as e: sys.exit(f"music: {e}")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, ZeroDivisionError, OverflowError, wave.Error, EOFError, subprocess.CalledProcessError) as e: sys.exit(f"music: {e}")
 
 if __name__ == "__main__":
     main(sys.argv[1:])

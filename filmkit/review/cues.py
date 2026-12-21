@@ -21,6 +21,12 @@ def onsets(media, hop=0.01, sr=16000):
     return np.maximum(np.diff(e, prepend=e[0]), 0), hop  # positive log-energy difference per hop
 
 def check(media, cues, window=0.3, fps=30.0, tol=3, floor=0.5, swell=(), require_all=False):
+    for name, value in (("window", window), ("fps", fps), ("tol", tol), ("floor", floor)):
+        try: ok = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        except OverflowError: ok = False
+        if not ok: raise ValueError(f"{name} must be a finite number")
+        if name == "fps" and value <= 0: raise ValueError("fps must be > 0")
+        if name in ("window", "tol") and value < 0: raise ValueError(f"{name} must be >= 0")
     o, hop = onsets(media)
     if require_all:
         window = max(window, tol / fps)
@@ -51,16 +57,21 @@ def main(argv=None):
         default=0.5); p.add_argument("--json"); p.add_argument("--swell", default="")
     p.add_argument("--require-all", action="store_true", help="score every cue and exit 1 on any miss")
     a = p.parse_args(argv)
-    with open(a.timeline) as stream:
-        timeline = json.load(stream)
-    r = check(a.media, timeline["cues"], a.window, a.fps, a.tol, a.floor,
-              tuple(x for x in a.swell.split(",") if x), a.require_all)
-    for c in r:
-        res = (f"onset {c['onset']:6.2f}s  off {c['frames']:+5.1f}f  str {c['strength']:.2f}  {c['status']}"
-               if "onset" in c else f"{c['status']} (max {c['strength']:.2f})")
-        print(f"{c['cue']:18s} {c['t']:6.2f}s  {res}")
-    if a.json:
-        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
+    try:
+        with open(a.timeline, encoding="utf-8") as stream:
+            timeline = json.load(stream)
+        if not isinstance(timeline, dict) or not isinstance(timeline.get("cues"), dict):
+            raise ValueError("timeline must be a JSON object with a cues object")
+        r = check(a.media, timeline["cues"], a.window, a.fps, a.tol, a.floor,
+                  tuple(x for x in a.swell.split(",") if x), a.require_all)
+        for c in r:
+            res = (f"onset {c['onset']:6.2f}s  off {c['frames']:+5.1f}f  str {c['strength']:.2f}  {c['status']}"
+                   if "onset" in c else f"{c['status']} (max {c['strength']:.2f})")
+            print(f"{c['cue']:18s} {c['t']:6.2f}s  {res}")
+        if a.json:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, subprocess.CalledProcessError) as e:
+        print(f"cues: {e}", file=sys.stderr); return 2
     return int(a.require_all and any(c["status"] != "PASS" for c in r))
 
 if __name__ == "__main__": sys.exit(main())

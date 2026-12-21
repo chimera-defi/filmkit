@@ -35,6 +35,8 @@ def diffs(g, box=None, tiles=0, chunk=64):
     """d[i] = mean abs diff between frame i and i+1. Worked in chunks of frames: a whole film as float32 is
     several GB of temporaries, and each frame's value does not depend on the chunk."""
     if box:
+        if not isinstance(box, (list, tuple)) or len(box) != 4 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in box):
+            raise ValueError("--box needs four numbers: x,y,w,h")
         sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
         x, y, w, h = box
         g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
@@ -43,6 +45,7 @@ def diffs(g, box=None, tiles=0, chunk=64):
         d = np.abs(np.diff(g[i:i + chunk + 1].astype(np.float32), axis=0))
         if tiles > 1:  # max over a tiles x tiles grid: one small tile changing for one frame is not averaged away
             n, h, w = d.shape; th, tw = h // tiles, w // tiles
+            if th < 1 or tw < 1: raise ValueError(f"tiles {tiles} is too large for a {w}x{h} frame")
             d = d[:, :th * tiles, :tw * tiles].reshape(n, tiles, th, tiles, tw).mean(axis=(2, 4)).reshape(n, -1).max(1)
         else:
             d = d.mean(axis=(1, 2))
@@ -95,27 +98,33 @@ def main(argv=None):
     p.add_argument("--only"); p.add_argument("--json"); p.add_argument("--strict", action="store_true")
     p.add_argument("--near", type=float, default=0.0); p.add_argument("--tiles", type=int, default=0)
     a = p.parse_args(argv)
-    box = [float(v) for v in a.box.split(",")] if a.box else None
-    r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None,
-                near=a.near, tiles=a.tiles)
-    print(f"fps {r['fps']:.2f}  flags {len(r['flags'])}  (k={a.k}, floor={a.floor}, box={box})")
-    print("   t(s)  frame  value  ratio  shot")
-    for f in r["flags"]: print(f"{f['t']:7.2f} {f['frame']:6d} {f['value']:6.2f} {f['ratio']:6.1f}  {f['shot']}")
-    if r["events"]:
-        print("events (near a cue, not counted): " + " ".join(f"{f['t']:.2f}:{f['cue']}" for f in r["events"]))
-    bad = [c for c in r["cuts"] if not c["ok"]]
-    print(f"cuts: {len(r['cuts']) - len(bad)} of {len(r['cuts'])} as planned"
-          + "".join(f"\n  FAIL {c['shot']} {c['t']:.2f}s {c['type']} {c['value']} x{c['ratio']}" for c in bad))
-    print("diffs around cuts (3 before .. 3 after):")
-    for s, v in r["around_cuts"].items():
-        print(f"  {s:10s}", v)
-    sl = r["slow5fps"]
-    if sl:
-        print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
-    else:
-        print("5 fps pass: too short for a 0.2 s sample")
-    if a.json:
-        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
+    try:
+        box = [float(v) for v in a.box.split(",")] if a.box else None
+        if box is not None and (len(box) != 4 or not all(np.isfinite(box))):
+            raise ValueError("--box needs four finite numbers: x,y,w,h")
+        if a.tiles < 0: raise ValueError("--tiles must be zero or positive")
+        r = analyse(a.video, a.timeline, box, a.k, a.floor, only=a.only.split(",") if a.only else None,
+                    near=a.near, tiles=a.tiles)
+        print(f"fps {r['fps']:.2f}  flags {len(r['flags'])}  (k={a.k}, floor={a.floor}, box={box})")
+        print("   t(s)  frame  value  ratio  shot")
+        for f in r["flags"]: print(f"{f['t']:7.2f} {f['frame']:6d} {f['value']:6.2f} {f['ratio']:6.1f}  {f['shot']}")
+        if r["events"]:
+            print("events (near a cue, not counted): " + " ".join(f"{f['t']:.2f}:{f['cue']}" for f in r["events"]))
+        bad = [c for c in r["cuts"] if not c["ok"]]
+        print(f"cuts: {len(r['cuts']) - len(bad)} of {len(r['cuts'])} as planned"
+              + "".join(f"\n  FAIL {c['shot']} {c['t']:.2f}s {c['type']} {c['value']} x{c['ratio']}" for c in bad))
+        print("diffs around cuts (3 before .. 3 after):")
+        for s, v in r["around_cuts"].items():
+            print(f"  {s:10s}", v)
+        sl = r["slow5fps"]
+        if sl:
+            print(f"5 fps pass: max {max(sl):.1f} at t={sl.index(max(sl)) * 0.2:.1f}s, median {float(np.median(sl)):.1f}")
+        else:
+            print("5 fps pass: too short for a 0.2 s sample")
+        if a.json:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(r, indent=1))
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, subprocess.CalledProcessError) as e:
+        print(f"pops: {e}", file=sys.stderr); return 2
     return 1 if a.strict and (r["flags"] or bad) else 0
 
 if __name__ == "__main__": sys.exit(main())
