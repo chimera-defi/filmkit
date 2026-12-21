@@ -188,6 +188,7 @@ class SpecResolution(unittest.TestCase):
         run = headers["run"]
         self.assertTrue(run.startswith("set -o pipefail"))
         self.assertIn("/tmp/pw", run)
+        self.assertIn("apt-get install -y ffmpeg", run)
         self.assertIn("PW=/tmp/pw/node_modules/playwright", run)
         self.assertIn("command -v google-chrome", run)
         self.assertIn("CHROME", run)
