@@ -237,3 +237,39 @@ class MediaPendingEstimateEdges(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GenMarkerAndCostLogEdges(unittest.TestCase):
+    def test_undecodable_marker_is_live_while_fresh_and_reclaimed_when_stale(self):
+        import os, time
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            mark = root / "k.png.inflight"; mark.write_bytes(b"\xff\xfe")
+            with self.assertRaises(RuntimeError): gen.Gen(provider=object(), out=root)._claim(root / "k.png", 900)
+            old = time.time() - 1000; os.utime(mark, (old, old))
+            self.assertEqual(gen.Gen(provider=object(), out=root)._claim(root / "k.png", 900)[1], None)
+
+    def test_malformed_or_negative_cost_row_blocks_capped_call(self):
+        class P:
+            sync = True
+            def submit_image(self, *a): raise AssertionError("must not submit")
+        for raw in ("none", "nan", "-1", "junk"):
+            with self.subTest(raw=raw), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "cost.log").write_text(f"a\tgpt-image-2\t{raw}\tdone t0\n")
+                with self.assertRaises(gen.CapRefused):
+                    gen.Gen(provider=P(), out=out, cap=5).image("b", "p", model="gpt-image-2", est=0.01)
+
+
+class UnreadablePathEdges(unittest.TestCase):
+    def test_timeline_and_import_report_overlong_paths_without_crashing(self):
+        from filmkit import importart
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir()
+            long = "a" * 300 + ".png"
+            t = {"fps": 1, "w": 8, "h": 8, "duration": 1,
+                 "shots": [{"id": "a", "start": 0, "end": 1, "src": long, "in": {"type": "cut"}}]}
+            errs = timeline.validate(t, film)
+            self.assertTrue(any("file not found" in e for e in errs), errs)
+            (base / "src.json").write_text(json.dumps({"images": {"x": {"file": long}}}))
+            r = importart.import_art(base / "src.json", film, ["x"])
+            self.assertEqual(r, 1)

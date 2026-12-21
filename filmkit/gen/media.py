@@ -10,7 +10,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download, never_sent
 from .collect import out_name
 from .. import safeio
 
@@ -254,34 +254,46 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     with _dir_lock(out):
         if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
         tid = None if fresh else _pending_task(out, key)
-        if tid is None:
+        mark = dest.with_name(dest.name + ".inflight")
+        if tid is not None:
+            mark.unlink(missing_ok=True)                 # SUBMITTED already records this task: resume it
+        else:
             _budget(out, kind, model, p)
-            if kind == "still":
-                tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
-            elif kind == "clip":
-                body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
-                if kw.get("image"):
-                    try:
-                        with open(kw["image"], "rb") as fh:
-                            up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
-                                               files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
-                            up.raise_for_status()
-                            body["image_urls"] = [up.json()["url"]]
-                    except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
-                        raise Refused(_red(f"image upload failed: {e}"))
-                tid = _post("/v1/videos/generations", body)
-            else:
-                body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
-                if p["bpm"]: body["bpm"] = p["bpm"]
-                tid = _post("/v1/music/generations", body)
-            safeio.append_text(out / "media.log", f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
+            try:
+                with os.fdopen(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY), "w") as fh: fh.write(key)
+            except FileExistsError:
+                raise Refused(f"{dest.name}: a previous submit may have been accepted; check the provider, then delete {mark.name} to retry")
+            try:
+                if kind == "still":
+                    tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
+                elif kind == "clip":
+                    body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
+                    if kw.get("image"):
+                        try:
+                            with open(kw["image"], "rb") as fh:
+                                up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
+                                                   files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
+                                up.raise_for_status()
+                                body["image_urls"] = [up.json()["url"]]
+                        except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
+                            raise Refused(_red(f"image upload failed: {e}"))
+                    tid = _post("/v1/videos/generations", body)
+                else:
+                    body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
+                    if p["bpm"]: body["bpm"] = p["bpm"]
+                    tid = _post("/v1/music/generations", body)
+                safeio.append_text(out / "media.log", f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
+                mark.unlink(missing_ok=True)
+            except BaseException as e:
+                if never_sent(e): mark.unlink(missing_ok=True)   # provably not accepted: free the retry
+                raise
         _claim(tid)                                  # inside the lock: a parallel caller for the same task is refused, not polled twice
     try:
         try: url, cost = _wait(tid, kind)
         except RuntimeError:                              # the task failed on the vendor side (billed nothing)
             safeio.append_text(out / "media.log", f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
             raise
-        with requests.get(check_download_url(url), stream=True, timeout=300) as r:
+        with open_download(check_download_url(url), 300) as r:
             r.raise_for_status()
             if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
             n, sha = _save(r.iter_content(1 << 16), dest)
@@ -291,6 +303,10 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         # Release under the dir lock: a parallel caller reads media.log and claims inside this lock, so it
         # either sees our task still in flight or sees it settled, never a stale pending row after release.
         with _dir_lock(out): _release(tid)
+
+def _inbox_name_ok(name):
+    try: out_name(name); return True
+    except ValueError: return False
 
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.

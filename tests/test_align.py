@@ -48,6 +48,13 @@ class Align(unittest.TestCase):
         render(self.d, lambda i: (0, 0), lambda i: (.5 * i / (N - 1), 0))
         self.assertAlmostEqual(self.run_c()["max"], .5, delta=.2)
 
+    def test_strip_name_cannot_escape_the_strip_dir(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        for bad in ("../escaped", "a/b", "..", ".hidden", "a\\b", "a\nb"):
+            with self.subTest(name=bad), self.assertRaises(ValueError):
+                align.analyse(str(self.d), [dict(name=bad, t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])], strips=str(self.d / "s"))
+        self.assertFalse((self.d / "escaped.jpg").exists())
+
     def test_roll_normal(self):
         render(self.d, lambda i: (0, 0), lambda i: (30 * i / (N - 1), 2 * i / (N - 1)))
         r = self.run_c(normal=90)

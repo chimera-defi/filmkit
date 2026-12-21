@@ -21,8 +21,15 @@ def compare(ref, cut, out, n=12, w=240):
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", a, "-i", b, "-filter_complex", "vstack", "-frames:v", "1", str(tmp)], check=True, env=env.clean_env())
     return out
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
+def main(argv=None):
+    a = sys.argv[1:] if argv is None else list(argv)
     if len(a) < 3 or a[0] in ("-h", "--help"): sys.exit(__doc__)
-    n = int(a[a.index("--n") + 1]) if "--n" in a else 12; w = int(a[a.index("--w") + 1]) if "--w" in a else 240
-    print(compare(a[0], a[1], a[2], n, w))
+    try:
+        n = int(a[a.index("--n") + 1]) if "--n" in a else 12; w = int(a[a.index("--w") + 1]) if "--w" in a else 240
+        print(compare(a[0], a[1], a[2], n, w))
+    except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e:
+        print(f"strip: {e}", file=sys.stderr); return 2
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -57,7 +57,7 @@ def validate(t, base=".", allow_missing_audio=False):
                 if not exists: e.append(f"{p}: file not found: {f}")
                 else:
                     try: rp = (base / f).resolve()
-                    except OSError: rp = None
+                    except (OSError, RuntimeError): rp = None
                     if rp is None or (rp != base_root and base_root not in rp.parents): e.append(f"{p}: path must be inside the film: {f}")
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
@@ -74,11 +74,17 @@ def validate(t, base=".", allow_missing_audio=False):
         if not q or q.is_absolute() or ".." in q.parts or "\\" in aud:
             e.append(f"path must be inside the film: {aud}")
         else:
-            try: exists = (base / aud).is_file()
-            except OSError: exists = False
-            try: rp = (base / aud).resolve()
-            except OSError: rp = None
-            if not exists and not allow_missing_audio:
+            try:
+                exists = (base / aud).is_file()
+                present = (base / aud).exists()
+            except OSError:
+                exists = present = False
+            try: rp = (base / aud).resolve(strict=True)
+            except FileNotFoundError:
+                try: rp = (base / aud).resolve()
+                except (OSError, RuntimeError): rp = None
+            except (OSError, RuntimeError): rp = None
+            if not exists and not (allow_missing_audio and not present):
                 e.append(f"file not found: {aud}")
             if rp is None or rp == base_root or base_root not in rp.parents:
                 e.append(f"path must be inside the film: {aud}")

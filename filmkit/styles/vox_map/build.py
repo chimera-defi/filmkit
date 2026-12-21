@@ -239,6 +239,8 @@ def main(a=None):
     film = pathlib.Path(a[0]); voice = a[a.index("--voice") + 1] if "--voice" in a else None
     if voice and not pathlib.Path(voice).is_absolute(): voice = film / voice if (film / voice).exists() else voice
     try:
+        for sub in ("audio", "out", "review"):
+            if (film / sub).is_symlink(): raise ValueError(f"refusing a symlinked {sub} dir: {film / sub}")
         story = json.loads((film / "story.json").read_text())
         words, src = timing(story["script"], voice, story)
         if "match" in story and src != "model": raise ValueError(f"match: needs model timing, not {src} (a voice is not retimed)")
@@ -256,7 +258,7 @@ def main(a=None):
         evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)
         audio.write(master(audio.mix(tl, evs, film)), film / "out/track.wav")
         print(f"timing: {src}; {r['frames']} frames ({tl['duration']:.1f}s); {len(evs)} sound events; {sheet(film, tl['duration'])}")
-    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"build: {e}")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e: sys.exit(f"build: {e}")
 
 if __name__ == "__main__":
     main()

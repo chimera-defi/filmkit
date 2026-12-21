@@ -34,6 +34,12 @@ def camcheck(video, timeline, out):
         sheet.paste(r, ((i // half) * (2 * W + 2 * PAD), (i % half) * H))
     with atomic_replace(out) as tmp: sheet.save(tmp, quality=86)
 
+def main(argv=None):
+    a = sys.argv[1:] if argv is None else list(argv)
+    if len(a) != 3: sys.exit(__doc__)
+    try: camcheck(*a); return 0
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError, subprocess.CalledProcessError) as e:
+        print(f"camcheck: {e}", file=sys.stderr); return 2
+
 if __name__ == "__main__":
-    if len(sys.argv) != 4: sys.exit(__doc__)
-    camcheck(*sys.argv[1:])
+    sys.exit(main())

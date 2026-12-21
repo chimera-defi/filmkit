@@ -86,6 +86,20 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_symlink_loop_paths_are_reported_not_raised(self):
+        import pathlib, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            loop = pathlib.Path(d, "loop")
+            loop.symlink_to(loop)
+            for field in ("audio", "draw"):
+                t = {"fps": 24, "w": 8, "h": 8, "duration": 2,
+                     "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+                if field == "audio": t["audio"] = "loop"
+                else: t["shots"][0]["draw"] = "loop"
+                e = timeline.validate(t, d, allow_missing_audio=True)
+                self.assertTrue(e, msg=field)
+                self.assertTrue(all(isinstance(x, str) for x in e))
+
     def test_huge_integers_are_reported_not_raised(self):
         t = {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 10**400, "draw": "."}]}
         self.assertTrue(timeline.validate(t, "/tmp"))
@@ -130,6 +144,16 @@ class NewFailureEdges(unittest.TestCase):
             with self.assertRaises(SystemExit) as c: cli.new(str(target), seconds=10**400)
             self.assertIn("finite", str(c.exception)); self.assertFalse(target.exists())
 
+    def test_bad_brief_plan_fields_leave_no_partial_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for label, body in (("size", "seconds: 2\nsize: 0x0\n- A fox waves.\n"),
+                                ("fps", "seconds: 2\nfps: 0\n- A fox waves.\n")):
+                target = d / ("film_" + label); brief = d / (label + ".md"); brief.write_text(body)
+                with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
+                self.assertIn("plan " + ("size" if label == "size" else "fps"), str(c.exception))
+                self.assertFalse(target.exists())
+
     def test_non_utf8_brief_is_a_clean_error(self):
         from filmkit import make
         with tempfile.TemporaryDirectory() as d:
@@ -139,6 +163,21 @@ class NewFailureEdges(unittest.TestCase):
             target = d / "newfilm"
             with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
             self.assertIn("brief", str(c.exception)); self.assertFalse(target.exists())
+
+class PartialPlanCaps(unittest.TestCase):
+    def test_missing_caps_fields_are_reported_without_traceback(self):
+        import subprocess, sys
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "film"; f.mkdir()
+            p = make.parse_brief("seconds: 4\n- a hill\n")
+            for bad in ({"video": 1, "renders": 1}, {"total": 1, "renders": 1}, {"total": 1, "video": 1}):
+                p["caps"] = bad; (f / "plan.json").write_text(json.dumps(p))
+                for cmd in (["make", str(f), "--dry"], ["make", str(f), "--only", "plan"]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (bad, cmd, r.stdout))
+                    self.assertNotIn("Traceback", r.stderr, (bad, cmd, r.stderr))
+
 
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
@@ -548,3 +587,78 @@ class NewPathAndHugeEdges(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0, (label, r.stderr))
                 self.assertNotIn("Traceback", r.stderr)
                 self.assertFalse(target.exists(), label)
+
+
+class PlanClipEdges(unittest.TestCase):
+    def test_bad_clip_config_is_reported_not_a_traceback(self):
+        import subprocess, sys
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d, "film"); f.mkdir()
+            base = {"title": "T", "seconds": 2, "size": "64x36", "fps": 30, "style": "x",
+                    "caps": {"total": 1, "video": 1, "renders": 1}, "sound": {"bed": "wind", "cues": []},
+                    "shots": [{"id": "s1", "seconds": 2, "in": "cut", "plate": "x", "camera": {"move": "push"}}]}
+            bads = [
+                ({"clip": {"prompt": "x", "model": "nope"}}, "unknown video model"),
+                ({"clip": {"prompt": "x", "model": 123}}, "clip.model"),
+                ({"clip": {"prompt": "x", "min_motion": "high"}}, "min_motion"),
+            ]
+            for extra, want in bads:
+                p = json.loads(json.dumps(base)); p["shots"][0].update(extra)
+                (f / "plan.json").write_text(json.dumps(p))
+                with self.assertRaises(SystemExit) as c: make.load_plan(f)
+                self.assertIn(want, str(c.exception))
+            p = json.loads(json.dumps(base)); p["clips"] = []
+            (f / "plan.json").write_text(json.dumps(p))
+            with self.assertRaises(SystemExit) as c: make.load_plan(f)
+            self.assertIn("clips", str(c.exception))
+            for extra in ({"clips": {"model": "nope"}}, {"shots": [dict(base["shots"][0], clip={"prompt": "x", "model": "nope"})]}):
+                p = {**base, **extra}; (f / "plan.json").write_text(json.dumps(p))
+                for cmd in (["make", str(f), "--dry"], ["make", str(f), "--until", "plan"], ["blocking", str(f)]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (cmd, r.stdout, r.stderr))
+                    self.assertNotIn("Traceback", r.stderr, (cmd, r.stderr))
+
+
+class StandaloneCliErrorEdges(unittest.TestCase):
+    """Malformed/missing/huge input to the standalone review, cut, gen and image entry points exits cleanly."""
+
+    def test_bad_inputs_report_clean_errors_without_tracebacks(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); bad = d / "bad.json"; bad.write_text("{oops")
+            arr = d / "arr.json"; arr.write_text("[]")
+            (d / "req.txt").write_text("header\nname: a prompt\n")
+            (d / "outfile").write_text("x")
+            (d / "m").mkdir(); (d / "m/story_resolved.json").write_text(json.dumps({"fps": 0, "frames": 10, "beats": []}))
+            (d / "vx").mkdir(); (d / "vx/story.json").write_text(json.dumps({
+                "script": ["Hello world."], "fps": 10, "size": "64x36",
+                "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+            (d / "huge_tl.json").write_text(json.dumps({"duration": 10**400, "cues": {}, "shots": []}))
+            (d / "events.json").write_text("[]")
+            cases = [
+                (["filmkit.review.cues", "/no/a.wav", "--timeline", str(bad)], {}),
+                (["filmkit.review.pops", "/no/a.mp4", "--timeline", str(bad)], {}),
+                (["filmkit.review.drift", "/no/a.png", "/no/a.mp4", str(d / "o.jpg"), "--times", "nan,nan,nan"], {}),
+                (["filmkit.review.continuity", "/no/a.mp4", "--every", "nan"], {}),
+                (["filmkit.review.blind", str(arr), "--out", str(d / "b"), "--reviewers", "r"], {}),
+                (["filmkit.review.surfaces", "float-path", str(bad)], {}),
+                (["filmkit.review.strip", "/no/a.mp4", "/no/b.mp4", str(d / "o.jpg")], {}),
+                (["filmkit.review.camcheck", "/no/a.mp4", str(bad), str(d / "o.jpg")], {}),
+                (["filmkit.cut.seam", "/no/a.mp4", str(d / "o.mp4")], {}),
+                (["filmkit.cut.cells", "/no/a.png", str(d / "c"), "n", "--cols", "0"], {}),
+                (["filmkit.cut.music", str(d / "m")], {}),
+                (["filmkit.cut.render", str(bad), str(d / "o.mp4")], {}),
+                (["filmkit.cut.audio", str(d / "huge_tl.json"), str(d / "events.json"), str(d / "o.wav")], {}),
+                (["filmkit.gen.chatgpt", "/no/req.txt", "--out", str(d / "out")], {}),
+                (["filmkit.gen.chatgpt", str(d / "req.txt"), "--out", str(d / "outfile")], {"CHATGPT_INBOX": str(d)}),
+                (["filmkit.styles.vox_map.build", str(d / "vx"), "--voice", "/no/voice.wav"], {}),
+                (["filmkit", "image", "gen", "x", str(d / "outfile/o.png"), "--route", "gpt-image-2"], {}),
+            ]
+            for args, extra in cases:
+                with self.subTest(args=args):
+                    r = subprocess.run([sys.executable, "-m", *args], capture_output=True, text=True,
+                                       env=dict(os.environ, **extra))
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertNotIn("Traceback", r.stderr)
+                    self.assertTrue(r.stderr.strip())

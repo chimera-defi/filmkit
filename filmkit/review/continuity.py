@@ -146,35 +146,40 @@ def main(argv=None):
         default=""); p.add_argument("--crops"); p.add_argument("--sheet"); p.add_argument("--json")
     p.add_argument("--de", type=float, default=15.0)
     a = p.parse_args(argv); allow = set(a.allow.split(","))
-    tl = None
-    if a.timeline:
-        with open(a.timeline) as fh: tl = json.load(fh)
-        segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
-    elif a.every:
-        dur = same.probe(a.video)[2]
-        segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
-    else: p.error("need --timeline or --every")
-    if tl is None:
-        st = [(i, seg_stats(a.video, s, e)) for _, i, s, e in segs]
-    else:
-        specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
-        st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
-    print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
-    res = []
-    for j, (i, s) in enumerate(st):
-        line, fl = "", []
-        if j:
-            d = {k: s[k] - st[j - 1][1][k] for k in s}
-            fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
-            line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
-        res.append(dict(shot=i, **s, flags=fl))
-        print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
-              f"{s['black']:.2f} {s['white']:.2f}  | {line}")
-    if a.json:
-        with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
-    if a.crops and a.sheet:
-        with open(a.crops) as fh: crops = json.load(fh)
-        sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)
+    try:
+        tl = None
+        if a.timeline:
+            with open(a.timeline, encoding="utf-8") as fh: tl = json.load(fh)
+            if not isinstance(tl, dict) or not isinstance(tl.get("shots"), list): raise ValueError("timeline needs a shots list")
+            segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
+        elif a.every is not None:
+            if not (math.isfinite(a.every) and a.every > 0): raise ValueError("--every must be a positive finite number")
+            dur = same.probe(a.video)[2]
+            segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
+        else: p.error("need --timeline or --every")
+        if tl is None:
+            st = [(i, seg_stats(a.video, s, e)) for _, i, s, e in segs]
+        else:
+            specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
+            st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
+        print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
+        res = []
+        for j, (i, s) in enumerate(st):
+            line, fl = "", []
+            if j:
+                d = {k: s[k] - st[j - 1][1][k] for k in s}
+                fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
+                line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
+            res.append(dict(shot=i, **s, flags=fl))
+            print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
+                  f"{s['black']:.2f} {s['white']:.2f}  | {line}")
+        if a.json:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
+        if a.crops and a.sheet:
+            with open(a.crops, encoding="utf-8") as fh: crops = json.load(fh)
+            sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, subprocess.CalledProcessError) as e:
+        print(f"continuity: {e}", file=sys.stderr); return 2
     return 0
 
 if __name__ == "__main__": sys.exit(main())
