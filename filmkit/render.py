@@ -442,9 +442,19 @@ def _pad_track(path, seconds):
             raise RenderError(f"audio pad failed: {r.stderr.strip()[-300:]}")
 
 
+def _run_audio_script(spec):
+    """Run the film's audio/make.sh in the film directory (strips API keys via env.env())."""
+    r = subprocess.run(["bash", "audio/make.sh"], cwd=spec.film, env=env.env(),
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+
+
 def synthesize_audio(spec):
-    """Cue audio from audio/events.json or reuse an existing track.wav; normalise for the preset. Silent -> None."""
+    """Cue audio from audio/events.json, run audio/make.sh, or reuse an existing track.wav;
+    normalise for the preset. Silent -> None."""
     spec.track.parent.mkdir(parents=True, exist_ok=True)
+    canonical = spec.film / "out" / "track.wav"
     source = None
     if spec.events.is_file():
         with atomic_replace(spec.track) as tmp:
@@ -453,30 +463,24 @@ def synthesize_audio(spec):
             if r.returncode:
                 raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
         source = spec.track
-    elif spec.preset == "draft":
-        canonical = spec.film / "out" / "track.wav"
-        if canonical.is_file():
-            with atomic_replace(spec.track) as tmp:
-                shutil.copy2(canonical, tmp)
-            source = spec.track
-        elif (spec.film / "audio" / "make.sh").is_file():
-            r = subprocess.run(["bash", "audio/make.sh"], cwd=spec.film, env=env.env(),
-                               capture_output=True, text=True)
-            if r.returncode:
-                raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
+    elif (spec.film / "audio" / "make.sh").is_file():
+        _run_audio_script(spec)
+        if spec.preset == "draft":
             if canonical.is_file():
                 with atomic_replace(spec.track) as tmp:
                     shutil.copy2(canonical, tmp)
                 source = spec.track
+        elif spec.track.is_file():
+            source = spec.track
+        if source is None and spec.timeline.get("audio") is not None:
+            raise RenderError("audio synthesis failed: audio/make.sh did not write out/track.wav")
+    elif spec.preset == "draft":
+        if canonical.is_file():
+            with atomic_replace(spec.track) as tmp:
+                shutil.copy2(canonical, tmp)
+            source = spec.track
     elif spec.track.is_file():
         source = spec.track
-    elif (spec.film / "audio" / "make.sh").is_file():
-        r = subprocess.run(["bash", "audio/make.sh"], cwd=spec.film, env=env.env(),
-                           capture_output=True, text=True)
-        if r.returncode:
-            raise RenderError(f"audio synthesis failed: {(r.stderr or r.stdout).strip()[-400:]}")
-        if spec.track.is_file():
-            source = spec.track
     if source is None or not pathlib.Path(source).is_file():
         return None
     if spec.preset == "final":
