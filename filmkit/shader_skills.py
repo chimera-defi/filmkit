@@ -95,6 +95,7 @@ def bundle(film, name, funcs, modules=()):
     api = tools(d)
     lib = api["Library"]()
     out = pathlib.Path(film) / "glsl"
+    if out.is_symlink(): raise ValueError(f"refusing a symlinked glsl dir: {out}")
     scene = out / f"{name}.scene.glsl"
     source = scene.read_text(encoding="utf-8")
     defined = {it.name for it in api["parse"](source) if it.kind in ("fn", "struct", "const", "define")}
