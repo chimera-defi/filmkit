@@ -1,0 +1,24 @@
+worker: snapshot 28 pathspecs from /tmp/job-render-equiv-astra62-1220-18f2d1ea08ec2408
+worker: copied 181 files into /tmp/swarm-sbx-render-astra62-20261220-014528
+render: final canvas 1920x1080 @ 30 fps, 1350 frames -> out/final.mp4
+[PASS] duration: 45.000s of 45s
+[PASS] video: h264 yuv420p 30.00fps 1920x1080 (expected h264 yuv420p 30fps 1920x1080)
+[PASS] frames: 1350 frames (expected 1350 at 30fps)
+[PASS] audio: aac 48000Hz 2ch (expected aac 48000Hz 2ch)
+[PASS] frame0: mean=155.4 std=36.5
+[PASS] loudness: -16.0 LUFS (target -16.0 ±2.0)
+[PASS] black frames: 0 outside the planned fades
+[FAIL] pops: 24 flagged at [13.633, 13.667, 13.7, 13.733, 13.767, 18.233, 18.267, 18.3]
+[FAIL] continuity: 4 hard cuts with a palette jump: ['tunnel', 'boy', 'lake', 'duskboy']
+[INFO] scan: 45.0s, first/rest motion 0.5, 0 flash candidates, still from []
+[PASS] strip: review/strip.jpg
+report: REPORT.md
+
+worker: run rc=1
+worker: collected examples/astra62/out/final.mp4
+worker: collected examples/astra62/out/film.mp4
+worker: collected examples/astra62/REPORT.md
+worker: collected examples/astra62/out/final_720p.mp4
+worker: collected examples/astra62/out/poster.jpg
+worker: collected examples/astra62/review/checks.json
+worker: collected 6/6 files, elapsed 471.1s

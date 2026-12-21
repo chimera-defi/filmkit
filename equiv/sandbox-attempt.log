@@ -1,0 +1,10 @@
+# sandbox attempt: filmkit render /tmp/one_second --preset draft --where sandbox --jobs 2
+# FILMKIT_SWARM_TIMEOUT=8 FILMKIT_SWARM_POLL=1; date 2026-12-20T05:22:13Z
+sandbox job: render-one_second-20261220-052213
+queue: /root/.filmkit/swarm/queue/render-one_second-20261220-052213.md
+filmkit render: sandbox job render-one_second-20261220-052213 timed out after 8s; log: /root/.filmkit/swarm/out/render-one_second-20261220-052213.devin.log
+# rc: 1
+# swarm files after the attempt:
+/root/.filmkit/swarm/queue/render-one_second-20261220-052213.md
+# STATUS.tsv present: no
+# sandbox runner present: no runner process/command is installed in this worktree
