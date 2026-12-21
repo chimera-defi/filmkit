@@ -78,9 +78,16 @@ def strip(fr, times, c, path):
         d.text((px + 3, py + 2), f"{times[i]:.3f}s", fill=(255, 255, 0))
     with atomic_replace(path) as tmp: img.save(tmp, quality=92)
 
+def _safe_name(name):
+    if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
+            or any(ch in name for ch in "/\\\0") or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
+        raise ValueError(f"bad contact name {name!r}: use a plain name, not a path")
+    return name
+
 def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
     res = []
     for c in contacts:
+        _safe_name(c["name"])
         fr, times = load(src, c, fps, off)
         g = [gray(f) for f in fr]
         sp = track(g, c["prop"], c.get("follow", True))
