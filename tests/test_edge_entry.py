@@ -86,6 +86,20 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_symlink_loop_paths_are_reported_not_raised(self):
+        import pathlib, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            loop = pathlib.Path(d, "loop")
+            loop.symlink_to(loop)
+            for field in ("audio", "draw"):
+                t = {"fps": 24, "w": 8, "h": 8, "duration": 2,
+                     "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+                if field == "audio": t["audio"] = "loop"
+                else: t["shots"][0]["draw"] = "loop"
+                e = timeline.validate(t, d, allow_missing_audio=True)
+                self.assertTrue(e, msg=field)
+                self.assertTrue(all(isinstance(x, str) for x in e))
+
     def test_huge_integers_are_reported_not_raised(self):
         t = {"fps": 24, "w": 8, "h": 8, "shots": [{"id": "a", "start": 0, "end": 10**400, "draw": "."}]}
         self.assertTrue(timeline.validate(t, "/tmp"))
