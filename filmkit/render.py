@@ -826,14 +826,15 @@ def _sandbox_pathspecs(film, cwd, rel):
 
 def _sandbox_collect(spec, cwd):
     cwd = pathlib.Path(cwd).resolve()
-    wanted = [spec.out, spec.raw, spec.report]
-    if spec.final_720p is not None:
+    wanted = [spec.out, getattr(spec, "raw", None), spec.report]
+    if getattr(spec, "final_720p", None) is not None:
         wanted.append(spec.final_720p)
-    if spec.poster is not None:
+    if getattr(spec, "poster", None) is not None:
         wanted.append(spec.poster)
     wanted.append(spec.checks)
     paths = []
     for p in wanted:
+        if p is None: continue
         p = pathlib.Path(p)
         try:
             rel = p.resolve().relative_to(cwd).as_posix()
