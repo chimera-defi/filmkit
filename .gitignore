@@ -11,3 +11,4 @@ examples/more_helpers/assets/
 examples/paint-platform/assets/
 
 *.egg-info/
+equiv/
