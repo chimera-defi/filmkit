@@ -47,9 +47,11 @@ def lint(p):
         if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
         if s.get("clip") and isinstance(sec, (int, float)) and not isinstance(sec, bool) and sec > 0:
-            cm_, csecs, _ = route.clip_plan(s)
-            if sec > csecs + 1e-6:
-                warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
+            try: cm_, csecs, _ = route.clip_plan(s)
+            except (LookupError, ValueError, TypeError, KeyError, AttributeError): pass   # a bad clip pin is reported by check_plan
+            else:
+                if sec > csecs + 1e-6:
+                    warn.append(f"{i}: shot is {sec:g} s but {cm_['model']} clip is {csecs} s (last {sec - csecs:g} s will hold)")
         if not isinstance(c, dict) or "move" not in c or not w or not isinstance(sec, (int, float)) or sec <= 0: continue   # check_plan reports it
         a = c.get("amount"); a = 1.0 if a is None else a; v = speed(c, w, sec)
         if v > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate

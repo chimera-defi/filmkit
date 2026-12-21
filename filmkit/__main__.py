@@ -63,6 +63,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         from . import make as _make
         try: plan = _make.parse_brief(brief_text)
         except ValueError as e: sys.exit(str(e))
+        _make.validate_plan(plan, f"{name}/plan.json")
         errs = _make.check_plan(plan)
         if errs: sys.exit("brief: " + "; ".join(errs))
     created = not d.exists()
