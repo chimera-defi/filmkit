@@ -1,5 +1,5 @@
 """Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
-import sys, pathlib, tempfile
+import subprocess, sys, pathlib, tempfile
 from .. import env, timeline
 from ..safeio import atomic_replace
 from . import camera
@@ -35,4 +35,7 @@ def render(tl_path, out, workdir=None):
     return out
 
 if __name__ == "__main__":
-    print(render(sys.argv[1], sys.argv[2]))
+    if len(sys.argv) != 3: sys.exit("usage: python -m filmkit.cut.render timeline.json out.mp4")
+    try: print(render(sys.argv[1], sys.argv[2]))
+    except SystemExit: raise
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e: sys.exit(f"render: {e}")

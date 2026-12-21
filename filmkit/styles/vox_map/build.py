@@ -258,7 +258,7 @@ def main(a=None):
         evs, cues = audio_events(r, voice, film); tl = timeline(r, cues); j("audio/events.json", evs); j("timeline.json", tl)
         audio.write(master(audio.mix(tl, evs, film)), film / "out/track.wav")
         print(f"timing: {src}; {r['frames']} frames ({tl['duration']:.1f}s); {len(evs)} sound events; {sheet(film, tl['duration'])}")
-    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"build: {e}")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e: sys.exit(f"build: {e}")
 
 if __name__ == "__main__":
     main()

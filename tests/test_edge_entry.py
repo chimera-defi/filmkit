@@ -562,3 +562,47 @@ class NewPathAndHugeEdges(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0, (label, r.stderr))
                 self.assertNotIn("Traceback", r.stderr)
                 self.assertFalse(target.exists(), label)
+
+
+class StandaloneCliErrorEdges(unittest.TestCase):
+    """Malformed/missing/huge input to the standalone review, cut, gen and image entry points exits cleanly."""
+
+    def test_bad_inputs_report_clean_errors_without_tracebacks(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); bad = d / "bad.json"; bad.write_text("{oops")
+            arr = d / "arr.json"; arr.write_text("[]")
+            (d / "req.txt").write_text("header\nname: a prompt\n")
+            (d / "outfile").write_text("x")
+            (d / "m").mkdir(); (d / "m/story_resolved.json").write_text(json.dumps({"fps": 0, "frames": 10, "beats": []}))
+            (d / "vx").mkdir(); (d / "vx/story.json").write_text(json.dumps({
+                "script": ["Hello world."], "fps": 10, "size": "64x36",
+                "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+            (d / "huge_tl.json").write_text(json.dumps({"duration": 10**400, "cues": {}, "shots": []}))
+            (d / "events.json").write_text("[]")
+            cases = [
+                (["filmkit.review.cues", "/no/a.wav", "--timeline", str(bad)], {}),
+                (["filmkit.review.pops", "/no/a.mp4", "--timeline", str(bad)], {}),
+                (["filmkit.review.drift", "/no/a.png", "/no/a.mp4", str(d / "o.jpg"), "--times", "nan,nan,nan"], {}),
+                (["filmkit.review.continuity", "/no/a.mp4", "--every", "nan"], {}),
+                (["filmkit.review.blind", str(arr), "--out", str(d / "b"), "--reviewers", "r"], {}),
+                (["filmkit.review.surfaces", "float-path", str(bad)], {}),
+                (["filmkit.review.strip", "/no/a.mp4", "/no/b.mp4", str(d / "o.jpg")], {}),
+                (["filmkit.review.camcheck", "/no/a.mp4", str(bad), str(d / "o.jpg")], {}),
+                (["filmkit.cut.seam", "/no/a.mp4", str(d / "o.mp4")], {}),
+                (["filmkit.cut.cells", "/no/a.png", str(d / "c"), "n", "--cols", "0"], {}),
+                (["filmkit.cut.music", str(d / "m")], {}),
+                (["filmkit.cut.render", str(bad), str(d / "o.mp4")], {}),
+                (["filmkit.cut.audio", str(d / "huge_tl.json"), str(d / "events.json"), str(d / "o.wav")], {}),
+                (["filmkit.gen.chatgpt", "/no/req.txt", "--out", str(d / "out")], {}),
+                (["filmkit.gen.chatgpt", str(d / "req.txt"), "--out", str(d / "outfile")], {"CHATGPT_INBOX": str(d)}),
+                (["filmkit.styles.vox_map.build", str(d / "vx"), "--voice", "/no/voice.wav"], {}),
+                (["filmkit", "image", "gen", "x", str(d / "outfile/o.png"), "--route", "gpt-image-2"], {}),
+            ]
+            for args, extra in cases:
+                with self.subTest(args=args):
+                    r = subprocess.run([sys.executable, "-m", *args], capture_output=True, text=True,
+                                       env=dict(os.environ, **extra))
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertNotIn("Traceback", r.stderr)
+                    self.assertTrue(r.stderr.strip())

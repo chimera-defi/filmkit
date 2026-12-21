@@ -126,7 +126,8 @@ def main(argv=None):
     a = argparse.ArgumentParser(); a.add_argument("requests"); a.add_argument("--out", required=True)
     a.add_argument("--chat"); a.add_argument("--opaque", action="store_true", help="opaque plates/keyframes: suppress meaningless alpha HAZE label")
     a.add_argument("--dry", action="store_true"); a = a.parse_args(argv)
-    head, reqs = parse(pathlib.Path(a.requests).read_text())
+    try: head, reqs = parse(pathlib.Path(a.requests).read_text())
+    except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"chatgpt: {e}")
     if not a.dry and not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land); see recipes/chatgpt-images.md")
     try: stage(reqs, write=not a.dry)
     except (OSError, ValueError) as e: sys.exit(f"outbox export failed: {e}")
@@ -134,11 +135,16 @@ def main(argv=None):
     if a.dry: print(b); return
     t0 = time.time(); dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["attach"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low", *[x for d in dirs for x in ("--add-dir", d)],
-           "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]; os.makedirs(a.out, exist_ok=True)
+           "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
+    try: os.makedirs(a.out, exist_ok=True)
+    except OSError as e: sys.exit(f"chatgpt: cannot create {a.out}: {e}")
     try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs), env=env.clean_env()); log = r.stdout
     except subprocess.TimeoutExpired as e: log = (e.stdout or b"").decode(); print("worker timed out")   # TimeoutExpired keeps bytes
-    with atomic_replace(pathlib.Path(a.out, "chatgpt_worker.log")) as tmp:
-        tmp.write_text(log)
+    except OSError as e: sys.exit(f"chatgpt: worker failed: {e}")
+    try:
+        with atomic_replace(pathlib.Path(a.out, "chatgpt_worker.log")) as tmp:
+            tmp.write_text(log)
+    except OSError as e: sys.exit(f"chatgpt: cannot write worker log: {e}")
     sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))) for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
     for m in re.finditer(r"^(STOP .*|FAIL .*|CHAT .*)$", log, re.M): print(m[1])
     files = inbox_files(INBOX, (".png", ".jpg", ".jpeg", ".webp"), t0 - 5)

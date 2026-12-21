@@ -85,6 +85,7 @@ def _off_key(a, tol, key=(255, 0, 255)):           # distance from the key colou
     return np.sqrt(((a - np.array(key, np.int32)) ** 2).sum(2)) > tol
 
 def _mismatch(fm, cols, rows):
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
     fm = np.array(fm, dtype=bool, copy=True); H, W = fm.shape; cw, ch = W // cols, H // rows
     for r in range(rows):
         for c in range(cols): sub = fm[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; sub[ground_rows(sub)] = False   # ground lines are not figures
@@ -107,6 +108,7 @@ def grid_mismatch(sheet, cols=4, rows=2, tol=70):
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
     empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
     im = np.asarray(K.flat(sheet), np.int32); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
     fig = _off_key(im, tol)
     if (g := _mismatch(fig, cols, rows)): out.append(g)
@@ -124,6 +126,7 @@ def grid_ok(sheet, cols=4, rows=2, tol=70):
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
           spill=0, check=True):
     from ..gen.collect import out_name
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
     name = out_name(name)
     if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
