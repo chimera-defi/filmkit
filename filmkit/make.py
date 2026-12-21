@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -829,7 +829,9 @@ def s_clips(f, p, o):
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
-            if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
+            try: paid = mk.exists() and bool(mk.read_text().split())
+            except (OSError, UnicodeDecodeError): paid = False
+            if not paid and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, model=model["model"], seconds=secs, est=usd); n += 1
         entry = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
