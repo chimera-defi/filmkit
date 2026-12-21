@@ -825,6 +825,34 @@ class DownloadUrlValidation(unittest.TestCase):
                             G.Gen(provider=P(), out=out).image("k", "prompt", model="m")
 
 
+    def test_redirect_to_non_public_host_is_refused_before_following(self):
+        from filmkit.gen import gen as G
+        class R:
+            status_code = 302; headers = {"Location": "http://127.0.0.1/secret"}; url = "https://example.com/a.png"
+            def close(self): pass
+            def raise_for_status(self): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+        for target in ("gen", "media"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as d:
+                out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+                if target == "gen":
+                    class P:
+                        sync = True
+                        def submit_image(self, *a): return "t1"
+                        def poll(self, tid): return "done", "https://example.com/a.png", 0.01
+                    get = mock.patch.object(G.requests, "get", return_value=R())
+                    call = lambda: G.Gen(provider=P(), out=out).image("k", "prompt", model="m")
+                else:
+                    get = mock.patch.object(media.requests, "get", return_value=R())
+                    call = lambda: media.make("still", "x", out, name="ok")
+                with get as g, mock.patch.object(media, "_post", return_value="t1") if target == "media" else mock.MagicMock(), \
+                     mock.patch.object(media, "_wait", return_value=("https://example.com/a.png", 0.01)) if target == "media" else mock.MagicMock():
+                    with self.assertRaises(RuntimeError): call()
+                    self.assertEqual(g.call_count, 1)
+                self.assertEqual(list(out.glob("*.png")), [])
+
+
 class MoreWriteSymlinks(unittest.TestCase):
     def test_translate_music_collect_preview_and_vox_scaffold_do_not_follow_symlinks(self):
         from filmkit.styles.vox_map import translate

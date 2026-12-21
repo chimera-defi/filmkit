@@ -10,7 +10,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download
 from .collect import out_name
 from .. import safeio
 
@@ -281,7 +281,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         except RuntimeError:                              # the task failed on the vendor side (billed nothing)
             safeio.append_text(out / "media.log", f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
             raise
-        with requests.get(check_download_url(url), stream=True, timeout=300) as r:
+        with open_download(check_download_url(url), 300) as r:
             r.raise_for_status()
             if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
             n, sha = _save(r.iter_content(1 << 16), dest)

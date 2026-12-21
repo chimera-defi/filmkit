@@ -82,6 +82,25 @@ def check_download_url(url):
         raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
     return url
 
+REDIRECTS = (301, 302, 303, 307, 308)
+
+def open_download(url, timeout, headers=None):
+    """GET a checked public URL with requests, loading a redirect only after its Location is also checked."""
+    from urllib.parse import urljoin
+    cur = check_download_url(url)
+    for _ in range(6):
+        r = requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+        if getattr(r, "status_code", None) not in REDIRECTS:
+            return r
+        hdrs = getattr(r, "headers", None)
+        loc = hdrs.get("Location") if isinstance(hdrs, dict) else None
+        close = getattr(r, "close", None)
+        if callable(close): close()
+        if not isinstance(loc, str) or not loc:
+            raise RuntimeError(f"refusing download redirect without Location: {cur[:120]}")
+        cur = check_download_url(urljoin(cur, loc))
+    raise RuntimeError(f"refusing download with too many redirects: {url[:120]}")
+
 def media_task_of(line):
     """Task id from a media.log line (`task=...`), or None."""
     m = re.search(r"task=(\S+)", line); return m.group(1) if m else None
@@ -353,7 +372,7 @@ class Gen:
                 data = pathlib.Path(unquote(urlparse(url).path)).read_bytes()
             else:
                 url = check_download_url(url)
-                r = requests.get(url, timeout=180); r.raise_for_status()
+                r = open_download(url, 180); r.raise_for_status()
                 if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
                 if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
                 data = r.content
