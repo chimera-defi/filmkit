@@ -76,7 +76,10 @@ def validate(t, base=".", allow_missing_audio=False):
         else:
             try: exists = (base / aud).is_file()
             except OSError: exists = False
-            try: rp = (base / aud).resolve()
+            try: rp = (base / aud).resolve(strict=True)
+            except FileNotFoundError:
+                try: rp = (base / aud).resolve()
+                except (OSError, RuntimeError): rp = None
             except (OSError, RuntimeError): rp = None
             if not exists and not allow_missing_audio:
                 e.append(f"file not found: {aud}")

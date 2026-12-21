@@ -164,6 +164,21 @@ class NewFailureEdges(unittest.TestCase):
             with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
             self.assertIn("brief", str(c.exception)); self.assertFalse(target.exists())
 
+class PartialPlanCaps(unittest.TestCase):
+    def test_missing_caps_fields_are_reported_without_traceback(self):
+        import subprocess, sys
+        from filmkit import make
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "film"; f.mkdir()
+            p = make.parse_brief("seconds: 4\n- a hill\n")
+            for bad in ({"video": 1, "renders": 1}, {"total": 1, "renders": 1}, {"total": 1, "video": 1}):
+                p["caps"] = bad; (f / "plan.json").write_text(json.dumps(p))
+                for cmd in (["make", str(f), "--dry"], ["make", str(f), "--only", "plan"]):
+                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
+                    self.assertNotEqual(r.returncode, 0, (bad, cmd, r.stdout))
+                    self.assertNotIn("Traceback", r.stderr, (bad, cmd, r.stderr))
+
+
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
         import subprocess, sys
