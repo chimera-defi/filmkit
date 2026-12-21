@@ -864,7 +864,8 @@ def s_render(f, p, o):
     used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
-    t0 = time.time(); r = run(["bash", f / "render.sh", mp4, 3], f)
+    rs = [f / "render.sh"] if (f / "render.sh").is_file() else [env.kit() / "filmkit/canvas/render.sh", f]
+    t0 = time.time(); r = run(["bash", *rs, mp4, 3], f)
     if r.returncode: return False, (r.stdout + r.stderr)[-500:]
     dt = time.time() - t0
     append_text(log, f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
