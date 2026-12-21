@@ -827,8 +827,9 @@ class DownloadUrlValidation(unittest.TestCase):
 
     def test_redirect_to_non_public_host_is_refused_before_following(self):
         from filmkit.gen import gen as G
+        from requests.structures import CaseInsensitiveDict
         class R:
-            status_code = 302; headers = {"Location": "http://127.0.0.1/secret"}; url = "https://example.com/a.png"
+            status_code = 302; headers = CaseInsensitiveDict({"Location": "http://127.0.0.1/secret"}); url = "https://example.com/a.png"
             def close(self): pass
             def raise_for_status(self): pass
             def __enter__(self): return self

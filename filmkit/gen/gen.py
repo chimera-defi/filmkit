@@ -93,7 +93,8 @@ def open_download(url, timeout, headers=None):
         if getattr(r, "status_code", None) not in REDIRECTS:
             return r
         hdrs = getattr(r, "headers", None)
-        loc = hdrs.get("Location") if isinstance(hdrs, dict) else None
+        getter = getattr(hdrs, "get", None)
+        loc = getter("Location") if callable(getter) else None
         close = getattr(r, "close", None)
         if callable(close): close()
         if not isinstance(loc, str) or not loc:
