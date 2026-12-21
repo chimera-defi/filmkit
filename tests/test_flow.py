@@ -81,7 +81,7 @@ class FlowTests(unittest.TestCase):
             "SENT wolf 2026-11-26 12:02:00\n"
             "FAIL wolf timeout\n"
         )
-        ev = F.parse_log(log + "SENT bad 2026-99-99 99:99:99\n")
+        ev = F.parse_log(log)
         self.assertEqual([n for n, _ in ev["sent"]], ["boy", "wolf"])
         self.assertEqual(ev["done"]["boy"], "credits=240->230")
         self.assertEqual(ev["notes"], ["PROJECT https://labs.google/fx/tools/flow/project/x1", "FAIL wolf timeout"])

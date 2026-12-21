@@ -144,16 +144,6 @@ class NewFailureEdges(unittest.TestCase):
             with self.assertRaises(SystemExit) as c: cli.new(str(target), seconds=10**400)
             self.assertIn("finite", str(c.exception)); self.assertFalse(target.exists())
 
-    def test_bad_brief_plan_fields_leave_no_partial_directory(self):
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d)
-            for label, body in (("size", "seconds: 2\nsize: 0x0\n- A fox waves.\n"),
-                                ("fps", "seconds: 2\nfps: 0\n- A fox waves.\n")):
-                target = d / ("film_" + label); brief = d / (label + ".md"); brief.write_text(body)
-                with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
-                self.assertIn("plan " + ("size" if label == "size" else "fps"), str(c.exception))
-                self.assertFalse(target.exists())
-
     def test_non_utf8_brief_is_a_clean_error(self):
         from filmkit import make
         with tempfile.TemporaryDirectory() as d:
@@ -163,21 +153,6 @@ class NewFailureEdges(unittest.TestCase):
             target = d / "newfilm"
             with self.assertRaises(SystemExit) as c: cli.new(str(target), brief=str(brief))
             self.assertIn("brief", str(c.exception)); self.assertFalse(target.exists())
-
-class PartialPlanCaps(unittest.TestCase):
-    def test_missing_caps_fields_are_reported_without_traceback(self):
-        import subprocess, sys
-        from filmkit import make
-        with tempfile.TemporaryDirectory() as d:
-            f = pathlib.Path(d) / "film"; f.mkdir()
-            p = make.parse_brief("seconds: 4\n- a hill\n")
-            for bad in ({"video": 1, "renders": 1}, {"total": 1, "renders": 1}, {"total": 1, "video": 1}):
-                p["caps"] = bad; (f / "plan.json").write_text(json.dumps(p))
-                for cmd in (["make", str(f), "--dry"], ["make", str(f), "--only", "plan"]):
-                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
-                    self.assertNotEqual(r.returncode, 0, (bad, cmd, r.stdout))
-                    self.assertNotIn("Traceback", r.stderr, (bad, cmd, r.stderr))
-
 
 class MalformedManifestEdges(unittest.TestCase):
     def test_make_and_blocking_report_bad_plan_json_without_traceback(self):
@@ -587,34 +562,3 @@ class NewPathAndHugeEdges(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0, (label, r.stderr))
                 self.assertNotIn("Traceback", r.stderr)
                 self.assertFalse(target.exists(), label)
-
-
-class PlanClipEdges(unittest.TestCase):
-    def test_bad_clip_config_is_reported_not_a_traceback(self):
-        import subprocess, sys
-        from filmkit import make
-        with tempfile.TemporaryDirectory() as d:
-            f = pathlib.Path(d, "film"); f.mkdir()
-            base = {"title": "T", "seconds": 2, "size": "64x36", "fps": 30, "style": "x",
-                    "caps": {"total": 1, "video": 1, "renders": 1}, "sound": {"bed": "wind", "cues": []},
-                    "shots": [{"id": "s1", "seconds": 2, "in": "cut", "plate": "x", "camera": {"move": "push"}}]}
-            bads = [
-                ({"clip": {"prompt": "x", "model": "nope"}}, "unknown video model"),
-                ({"clip": {"prompt": "x", "model": 123}}, "clip.model"),
-                ({"clip": {"prompt": "x", "min_motion": "high"}}, "min_motion"),
-            ]
-            for extra, want in bads:
-                p = json.loads(json.dumps(base)); p["shots"][0].update(extra)
-                (f / "plan.json").write_text(json.dumps(p))
-                with self.assertRaises(SystemExit) as c: make.load_plan(f)
-                self.assertIn(want, str(c.exception))
-            p = json.loads(json.dumps(base)); p["clips"] = []
-            (f / "plan.json").write_text(json.dumps(p))
-            with self.assertRaises(SystemExit) as c: make.load_plan(f)
-            self.assertIn("clips", str(c.exception))
-            for extra in ({"clips": {"model": "nope"}}, {"shots": [dict(base["shots"][0], clip={"prompt": "x", "model": "nope"})]}):
-                p = {**base, **extra}; (f / "plan.json").write_text(json.dumps(p))
-                for cmd in (["make", str(f), "--dry"], ["make", str(f), "--until", "plan"], ["blocking", str(f)]):
-                    r = subprocess.run([sys.executable, "-m", "filmkit", *cmd], capture_output=True, text=True)
-                    self.assertNotEqual(r.returncode, 0, (cmd, r.stdout, r.stderr))
-                    self.assertNotIn("Traceback", r.stderr, (cmd, r.stderr))

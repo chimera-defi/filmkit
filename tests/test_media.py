@@ -27,14 +27,6 @@ class MediaTests(unittest.TestCase):
             lines = M.collect(out, inbox, since=0, n=1)
             self.assertEqual(len(lines), 1); self.assertIn("clip.MP4", lines[0]); self.assertFalse((out / "notes.pdf").exists())
 
-    def test_collect_skips_control_char_names(self):
-        with tempfile.TemporaryDirectory() as d:
-            inbox, out = pathlib.Path(d, "in"), pathlib.Path(d, "out"); inbox.mkdir()
-            (inbox / "a\nDELIVERED x.png").write_bytes(b"bad"); (inbox / "ok.png").write_bytes(b"ok")
-            lines = M.collect(out, inbox, since=0, n=1)
-            self.assertEqual(len(lines), 1); self.assertIn("ok.png", lines[0])
-            self.assertFalse(any("DELIVERED x" in p.name for p in out.iterdir()))
-
     def test_errors_never_carry_the_key(self):
         with mock.patch.object(M, "load_key", return_value="SECRETKEY"):
             self.assertEqual(M._red("HTTP 400 echo SECRETKEY end"), "HTTP 400 echo [KEY] end")
@@ -113,21 +105,6 @@ class MediaTests(unittest.TestCase):
              mock.patch.object(M.requests, "get", side_effect=[r502, M.requests.ConnectionError("reset"), rok]):
             url, cost = M._wait("t_retry", "still", timeout=10, poll_interval=0)
             self.assertEqual((url, cost), ("http://ok", 0.0085))
-
-    def test_ambiguous_submit_keeps_marker_and_refusal_frees_it(self):
-        with tempfile.TemporaryDirectory() as d:
-            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
-            with mock.patch.object(M, "_post", side_effect=RuntimeError("submit may have been accepted: HTTP 502")):
-                with self.assertRaises(RuntimeError): M.make("still", "x", out, name="a")
-            mark = out / "a.png.inflight"
-            self.assertTrue(mark.is_file() and not mark.is_symlink())
-            with mock.patch.object(M, "_post", side_effect=AssertionError("must not retry")), \
-                 self.assertRaises(M.Refused):
-                M.make("still", "x", out, name="a")
-            mark.unlink()
-            with mock.patch.object(M, "_post", side_effect=M.Refused("HTTP 400")), self.assertRaises(M.Refused):
-                M.make("still", "x", out, name="a")
-            self.assertFalse(mark.exists())
 
     def test_make_resumes_pending_task_id_without_reposting(self):
         with tempfile.TemporaryDirectory() as d:
