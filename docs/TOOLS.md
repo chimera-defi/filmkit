@@ -1,6 +1,6 @@
 # Outside tools: when to reach for them
 
-**Twelve tools from one 3D-animation pipeline post (sketch, shape, physics, polish, render), judged against our stack.
+**Fourteen outside tools: twelve from one 3D-animation pipeline post (sketch, shape, physics, polish, render), plus dolly and Inception-City, judged against our stack.
 Short answer: use ffmpeg now, document the rest, skip most.** Our stack is a 2D canvas engine (`filmkit/canvas`), Playwright frame
 capture, ffmpeg, and the Python `filmkit` CLI. See [CANVAS.md](CANVAS.md), [PRIOR_ART.md](PRIOR_ART.md),
 [IMAGE_TOOLS.md](IMAGE_TOOLS.md) and `skills/code-animation/SKILL.md`. Rule from PRIOR_ART: add no dependency we do not need.

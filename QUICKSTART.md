@@ -9,11 +9,12 @@ and what to do when a shot is wrong. For a tool by problem, see [INDEX.md](INDEX
 ## 1. Set up
 
 ```bash
-pip install -e path/to/film-kit      # once: installs Pillow, numpy, scipy, requests (or: uv pip install -e path/to/film-kit)
-FK=path/to/film-kit/bin/filmkit      # runs from any folder
-KIT=path/to/film-kit                 # use an absolute path for both KIT and FK
+git clone https://github.com/chimera-defi/filmkit.git film-kit   # once; skip if you already have a checkout
+pip install -e film-kit      # once: installs Pillow, numpy, scipy, requests (or: uv pip install -e film-kit)
+FK=$PWD/film-kit/bin/filmkit # runs from any folder
+KIT=$PWD/film-kit            # use an absolute path for both KIT and FK
 export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"  # for module commands below
-$FK doctor                           # Python modules, node, ffmpeg, Playwright, Chrome, key present or missing
+$FK doctor                   # Python modules, node, ffmpeg, Playwright, Chrome, key present or missing
 ```
 
 - **Key:** `GEN_API_KEY`, else `~/secrets/apimart_api_key` (mode 600). It is never printed or logged.
@@ -22,7 +23,7 @@ $FK doctor                           # Python modules, node, ffmpeg, Playwright,
 
 ## 2. Write a brief
 
-A brief is `key: value` lines, then one `-` line per beat (shot). Example: [examples/brief.md](examples/brief.md).
+A brief is `key: value` lines, then one `-` line per beat (shot). Example: [examples/brief.md](examples/brief.md). Save your own as `brief.md` in the folder where you run `$FK new` (any path works with `--brief`).
 
 ```text
 title: The fox at the river
