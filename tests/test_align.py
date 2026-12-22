@@ -1,5 +1,6 @@
 """Synthetic tests for review/align: sub-pixel pans, slides and rolling on textured frames (numpy + PIL, temp dir)."""
-import tempfile, unittest, pathlib
+import contextlib, io, json, pathlib, subprocess, tempfile, unittest
+from unittest import mock
 import numpy as np
 from PIL import Image
 from filmkit.review import align
@@ -60,6 +61,86 @@ class Align(unittest.TestCase):
         r = self.run_c(normal=90)
         self.assertAlmostEqual(r["max"], 2.0, delta=.3)
         self.assertTrue(r["over"])
+
+    def test_empty_or_reversed_frame_slice_is_a_clean_error(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        bad = dict(name="c", t0=10, t1=11, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        for c in (bad, dict(bad, t0=-1, t1=0), dict(bad, t0=0.2, t1=0.1)):
+            with self.subTest(c=c), self.assertRaisesRegex(ValueError, "no frames"):
+                align.analyse(str(self.d), [c])
+        j = self.d / "c.json"; j.write_text(json.dumps([bad]))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(align.main([str(self.d), str(j)]), 2)
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertIn("align:", err.getvalue())
+
+    def test_single_frame_contact_is_not_a_pass(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        c = dict(name="c", t0=0, t1=0, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        with self.assertRaisesRegex(ValueError, "two frames"):
+            align.analyse(str(self.d), [c])
+
+    def test_unequal_frame_sizes_are_reported(self):
+        Image.new("RGB", (100, 80), (0, 0, 0)).save(self.d / "frame_00000.png")
+        Image.new("RGB", (90, 80), (0, 0, 0)).save(self.d / "frame_00001.png")
+        c = dict(name="c", t0=0, t1=1 / 30, prop=[10, 10, 20, 20], surface=[50, 30, 30, 30])
+        with self.assertRaisesRegex(ValueError, "unequal sizes"):
+            align.analyse(str(self.d), [c])
+
+    def test_contacts_must_be_a_nonempty_list(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        for contacts in ({}, [], None, "x", [1]):
+            with self.subTest(contacts=contacts), self.assertRaises(ValueError):
+                align.analyse(str(self.d), contacts)
+        j = self.d / "c.json"
+        err = io.StringIO()
+        for text in ("{}", "[]"):
+            j.write_text(text)
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(align.main([str(self.d), str(j)]), 2)
+        self.assertNotIn("Traceback", err.getvalue())
+
+    def test_bad_boxes_are_rejected(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        good = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        for key, box in (("prop", [46, 66, 0, 28]), ("prop", [46, 66, 28, 0]), ("prop", [-5, 66, 28, 28]),
+                         ("surface", [270, 20, 100, 100]), ("prop", [46, 66, 300, 28]),
+                         ("prop", [46, 66, 28, 200]), ("prop", [500, 500, 20, 20])):
+            with self.subTest(box=box), self.assertRaisesRegex(ValueError, "box"):
+                align.analyse(str(self.d), [dict(good, **{key: box})])
+
+    def test_non_finite_parameters_are_rejected(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        good = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        for kw in ({"tol": float("nan")}, {"fps": 0}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                align.analyse(str(self.d), [good], **kw)
+        for normal in (float("nan"), float("inf")):
+            with self.subTest(normal=normal), self.assertRaises(ValueError):
+                align.analyse(str(self.d), [dict(good, normal=normal)])
+
+    def test_video_load_rejects_empty_and_reversed_ranges(self):
+        c = dict(name="c", t0=0, t1=1, prop=[10, 10, 20, 20], surface=[50, 30, 30, 30])
+        with mock.patch.object(align.pops, "probe", return_value=(100, 80, 30.0)), \
+             mock.patch.object(align.subprocess, "run", return_value=mock.Mock(stdout=b"")) as run:
+            with self.assertRaisesRegex(ValueError, "no frames"):
+                align.load("v.mp4", c, 30, 0)
+            run.reset_mock()
+            with self.assertRaisesRegex(ValueError, "before t0"):
+                align.load("v.mp4", dict(c, t0=1, t1=0), 30, 0)
+            run.assert_not_called()
+
+    def test_cli_reports_probe_failure_cleanly(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        j = self.d / "c.json"; j.write_text(json.dumps([c]))
+        err = io.StringIO()
+        with mock.patch.object(align.pops, "probe", side_effect=subprocess.CalledProcessError(1, ["ffprobe"])), \
+             contextlib.redirect_stderr(err):
+            self.assertEqual(align.main(["v.mp4", str(j)]), 2)
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1)
+        self.assertNotIn("Traceback", err.getvalue())
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,20 +19,53 @@ from ..safeio import atomic_replace
 def gray(f):
     return f.astype(np.float32) @ np.array([.299, .587, .114], np.float32)
 
+def _finite(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not np.isfinite(v):
+        raise ValueError(f"{what} must be a finite number, got {v!r}")
+    return float(v)
+
+def _box(box, H, W):
+    if (not isinstance(box, (list, tuple)) or len(box) != 4
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in box)):
+        raise ValueError(f"box needs four finite numbers x,y,w,h, got {box!r}")
+    x, y, w, h = [int(v) for v in box]
+    if w <= 0 or h <= 0:
+        raise ValueError(f"box {list(box)} needs positive width and height")
+    if x < 0 or y < 0 or x + w > W or y + h > H:
+        raise ValueError(f"box {list(box)} is outside the {W}x{H} frame")
+    return x, y, w, h
+
 def load(src, c, fps, off):
     """RGB frames (n,h,w,3) and times for one contact."""
+    if not isinstance(c, dict):
+        raise ValueError(f"contact must be an object, got {c!r}")
+    name = c.get("name")
+    t0, t1 = _finite(c.get("t0"), f"contact {name!r} t0"), _finite(c.get("t1"), f"contact {name!r} t1")
     if os.path.isdir(src):
         fl = sorted(glob.glob(os.path.join(src, "*.png")))
+        a, b = int(round((t0 - off) * fps)), int(round((t1 - off) * fps))
+        if not fl or a < 0 or b < a or a >= len(fl):
+            raise ValueError(f"contact {name!r}: no frames in {src} for t0={t0}..t1={t1}")
         from PIL import Image
-        a, b = int(round((c["t0"] - off) * fps)), int(round((c["t1"] - off) * fps))
-        fr = [np.asarray(Image.open(p).convert("RGB")) for p in fl[a:b + 1]]
+        fr = []
+        for p in fl[a:min(b + 1, len(fl))]:
+            with Image.open(p) as im:
+                fr.append(np.asarray(im.convert("RGB")))
+        if len({f.shape for f in fr}) != 1:
+            raise ValueError(f"contact {name!r}: frames in {src} have unequal sizes")
         return np.stack(fr), [off + (a + i) / fps for i in range(len(fr))]
     W, H, vf = pops.probe(src)
-    n = int(round((c["t1"] - c["t0"]) * vf)) + 1
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(c["t0"]), "-i", src, "-frames:v", str(n), "-f",
+    if not (np.isfinite(vf) and vf > 0):
+        raise ValueError(f"no readable frame rate for {src}")
+    n = int(round((t1 - t0) * vf)) + 1
+    if n < 1:
+        raise ValueError(f"contact {name!r}: t1 must not be before t0")
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t0), "-i", src, "-frames:v", str(n), "-f",
         "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, env=env.clean_env()).stdout
+    if not raw:
+        raise ValueError(f"contact {name!r}: no frames in {src} at t0={t0}")
     fr = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
-    return fr, [c["t0"] + i / vf for i in range(len(fr))]
+    return fr, [t0 + i / vf for i in range(len(fr))]
 
 def shift(ref, cur, win):
     """Sub-pixel (dx, dy) of cur relative to ref: phase correlation, parabolic peak."""
@@ -43,16 +76,18 @@ def shift(ref, cur, win):
     out = []
     for ax, i in ((1, ix), (0, iy)):
         n = r.shape[ax]
-        s = (lambda k: r[iy, k % n]) if ax == 1 else (lambda k: r[k % n, ix])
-        l, m, p = s(i - 1), s(i), s(i + 1)
+        line = r[iy] if ax == 1 else r[:, ix]
+        l, m, p = line[(i - 1) % n], line[i], line[(i + 1) % n]
         d = l - 2 * m + p
         out.append((i if i <= n // 2 else i - n) + (0.5 * (l - p) / d if d else 0.0))
     return np.array(out)
 
 def track(g, box, follow):
     """Shift (n,2) of the box content vs frame 0, in pixels (x, y)."""
-    x, y, w, h = [int(v) for v in box]
+    if not len(g):
+        raise ValueError("no frames to track")
     H, W = g[0].shape
+    x, y, w, h = _box(box, H, W)
     win = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32)
     ref = g[0][y:y + h, x:x + w]
     s, out = np.zeros(2), [np.zeros(2)]
@@ -79,16 +114,29 @@ def strip(fr, times, c, path):
     with atomic_replace(path) as tmp: img.save(tmp, quality=92)
 
 def _safe_name(name):
-    if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
+    if (not isinstance(name, str) or not name or name.startswith(".")
             or any(ch in name for ch in "/\\\0") or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
         raise ValueError(f"bad contact name {name!r}: use a plain name, not a path")
     return name
 
 def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
+    if not isinstance(contacts, list) or not contacts:
+        raise ValueError("contacts must be a non-empty list of objects")
+    fps, off, tol = _finite(fps, "fps"), _finite(off, "t0"), _finite(tol, "tol")
+    if fps <= 0:
+        raise ValueError(f"fps must be positive, got {fps}")
     res = []
     for c in contacts:
-        _safe_name(c["name"])
+        if not isinstance(c, dict):
+            raise ValueError(f"contact must be an object, got {c!r}")
+        name = _safe_name(c.get("name"))
+        if c.get("normal") is not None:
+            _finite(c["normal"], f"contact {name!r} normal")
+        if "prop" not in c or "surface" not in c:
+            raise ValueError(f"contact {name!r} needs prop and surface boxes")
         fr, times = load(src, c, fps, off)
+        if len(fr) < 2:
+            raise ValueError(f"contact {name!r}: need at least two frames")
         g = [gray(f) for f in fr]
         sp = track(g, c["prop"], c.get("follow", True))
         ss = track(g, c["surface"], True)
@@ -98,12 +146,12 @@ def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
         else:
             slip = np.hypot(slip[:, 0], slip[:, 1])
         m = np.abs(slip); k = int(np.argmax(m))
-        res.append(dict(name=c["name"], max=round(float(m[k]), 3), frame=k, t=round(times[k], 3),
+        res.append(dict(name=name, max=round(float(m[k]), 3), frame=k, t=round(times[k], 3),
                         mean=round(float(m.mean()), 3), over=[i for i in range(len(m)) if m[i] > tol],
                         slip=[round(float(v), 3) for v in slip]))
         if strips:
             os.makedirs(strips, exist_ok=True)
-            strip(fr, times, c, os.path.join(strips, c["name"] + ".jpg"))
+            strip(fr, times, c, os.path.join(strips, name + ".jpg"))
     return res
 
 def main(argv=None):
@@ -114,8 +162,11 @@ def main(argv=None):
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args(argv)
     try:
-        res = analyse(a.src, json.load(open(a.contacts)), a.fps, a.t0, a.tol, a.strips)
-    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        with open(a.contacts, encoding="utf-8") as fh:
+            contacts = json.load(fh)
+        res = analyse(a.src, contacts, a.fps, a.t0, a.tol, a.strips)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError,
+            subprocess.CalledProcessError) as e:
         print(f"align: {e}", file=sys.stderr); return 2
     print(f"{'contact':<16}{'max px':>8}{'frame':>7}{'t':>8}{'mean':>8}  over {a.tol}")
     for r in res:

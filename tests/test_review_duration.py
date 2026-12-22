@@ -26,6 +26,19 @@ class SameCliErrors(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
         self.assertIn("same:", err.getvalue())
 
+    def test_non_finite_tol_or_times_rejected_on_stills(self):
+        import pathlib
+        from PIL import Image
+        from filmkit.review import same
+        with tempfile.TemporaryDirectory() as d:
+            a = pathlib.Path(d) / "a.png"; Image.new("RGB", (8, 8), (0, 0, 0)).save(a)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(same.main([str(a), str(a), "--times", "0", "--tol", "nan"]), 2)
+                self.assertEqual(same.main([str(a), str(a), "--times", "nan"]), 2)
+            self.assertNotIn("Traceback", err.getvalue())
+            self.assertIn("same:", err.getvalue())
+
 
 class SameProbe(unittest.TestCase):
     def test_probe_falls_back_to_stream_duration_and_reports_bad_data(self):
@@ -38,4 +51,12 @@ class SameProbe(unittest.TestCase):
             with self.assertRaises(ValueError): same.probe("v.mp4")
         for bad in ([], {"streams": ["bad"]}):
             with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(bad).encode()):
+                with self.assertRaises(ValueError): same.probe("v.mp4")
+        for bad in (
+            {"streams": [{"width": 64, "height": 36, "duration": "nan"}], "format": {}},
+            {"streams": [{"width": 64, "height": 36, "duration": "inf"}], "format": {}},
+            {"streams": [{"width": 0, "height": 36, "duration": "4.0"}], "format": {}},
+        ):
+            with self.subTest(bad=bad), \
+                 mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(bad).encode()):
                 with self.assertRaises(ValueError): same.probe("v.mp4")
