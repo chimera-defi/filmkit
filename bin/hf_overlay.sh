@@ -6,7 +6,8 @@ base=$1 ov=$2 out=$3 t=${4:-0}
 dec=()
 # webm alpha only survives the libvpx-vp9 decoder; ffmpeg's native vp9 drops it
 [[ $ov == *.webm ]] && dec=(-c:v libvpx-vp9)
-TMP=$(mktemp "${out}.tmp.XXXXXX")
+b=${out##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
+TMP=$(mktemp "${out}.tmp.XXXXXX$ext")
 trap 'rm -f "$TMP"' EXIT
 chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$TMP"
 ffmpeg -v error -y -i "$base" "${dec[@]}" -itsoffset "$t" -i "$ov" \

@@ -5,7 +5,8 @@ IN=$1; WAV=${2:-}; OUT=${3:?out.mp4}
 GRADE=${4:-colorbalance=rm=0.012:gm=0.004:bm=-0.012,format=yuv444p,eq=saturation=0.8:gamma=0.93:contrast=1.03}
 H=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$IN"); H=${H%%,*}; SIG=$(awk -v h="$H" 'BEGIN{printf "%.1f", h*0.012}')
 FC="[0:v]format=gbrp,split[a][b];[b]curves=all='0/0 0.62/0 1/0.75',gblur=sigma=${SIG}[bl];[a][bl]blend=all_mode=screen:all_opacity=0.16[m];[m]$GRADE,format=gbrp,vignette=angle=PI/16:mode=forward,noise=alls=3:allf=t,scale=in_color_matrix=bt709:out_color_matrix=bt709:out_range=tv,format=yuv420p[v]"
-TMP=$(mktemp "${OUT}.tmp.XXXXXX")
+b=${OUT##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
+TMP=$(mktemp "${OUT}.tmp.XXXXXX$ext")
 trap 'rm -f "$TMP"' EXIT
 chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$TMP"
 if [[ -f "$WAV" ]]; then

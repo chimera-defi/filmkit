@@ -419,8 +419,12 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     key, jfn = json.loads((gdir / "KEY.json").read_text()), gate_judge or _default_gate_judge
     for rv in key:
         rvd = gdir / rv
+        if not isinstance(rv, str) or not rv or rv in (".", "..") or rv.startswith(".") or any(c in rv for c in "/\\\0"):
+            raise ValueError(f"refusing unsafe reviewer dir name: {rv!r}")
         if rvd.is_symlink(): raise ValueError(f"refusing symlinked review dir: {rvd}")
         ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
+        for p in rvd.iterdir():
+            if p.is_symlink(): raise ValueError(f"refusing symlinked review file: {p}")
         prompt = ("Independent film reviewer (Read-only; images only, motion sheets are 30 fps image tiles). Score A, B, C (1-10) on continuity, motion, fidelity, polish.\n"
                   f"Files:\n{ev}\n\nReply:\nSCORES (criterion: A B C):\ncontinuity: n n n\nmotion: n n n\nfidelity: n n n\npolish: n n n\nREASONS: up to 6 short lines.\nVERDICT: <A|B|C>")
         with atomic_replace(rvd / "ans.txt") as tmp: tmp.write_text(str(jfn(rv, rvd, prompt)))

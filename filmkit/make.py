@@ -858,9 +858,11 @@ def s_render(f, p, o):
     bad = _symlink_dir(f, "out")
     if bad: return False, f"refusing a symlinked out dir: {bad}"
     mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
-    if mp4.exists() and not mp4.is_symlink() and mp4.stat().st_nlink == 1 and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
+    if mp4.is_symlink(): return False, "refusing a symlinked out/film.mp4"
+    if log.is_symlink(): return False, "refusing a symlinked out/renders.log"
+    if mp4.exists() and mp4.stat().st_nlink == 1 and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
         return True, "out/film.mp4 is newer than its sources; skipped"
-    used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
+    used = len(log.read_text().splitlines()) if log.exists() else 0
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
     rs = [f / "render.sh"] if (f / "render.sh").is_file() else [env.kit() / "filmkit/canvas/render.sh", f]

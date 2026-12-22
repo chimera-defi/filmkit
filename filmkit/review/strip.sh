@@ -7,7 +7,8 @@ IN=$1; T0=$2; T1=$3; FPS=$4; OUT=$5; COLS=${6:-6}; W=${7:-480}
 N=$(awk -v a="$T0" -v b="$T1" -v f="$FPS" 'BEGIN{n=int((b-a)*f+0.5); if(n<1)n=1; print n}')
 ROWS=$(( (N + COLS - 1) / COLS ))
 DUR=$(awk -v a="$T0" -v b="$T1" 'BEGIN{print b-a}')
-TMP=$(mktemp "${OUT}.tmp.XXXXXX")
+b=${OUT##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
+TMP=$(mktemp "${OUT}.tmp.XXXXXX$ext")
 trap 'rm -f "$TMP"' EXIT
 chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$TMP"
 ffmpeg -nostdin -y -loglevel error -ss "$T0" -t "$DUR" -i "$IN" \

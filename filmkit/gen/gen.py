@@ -95,12 +95,53 @@ def check_download_url(url):
 
 REDIRECTS = (301, 302, 303, 307, 308)
 
+def _addr_key(addr):
+    import ipaddress
+    s = str(addr).split("%")[0]
+    try:
+        a = ipaddress.ip_address(s)
+        if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped: a = a.ipv4_mapped
+        return str(a)
+    except ValueError:
+        return s.lower()
+
+def _public_addrs(host):
+    import ipaddress, socket
+    ips = set()
+    try: infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError): return ips
+    for info in infos:
+        try: a = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+        except (IndexError, TypeError, ValueError): continue
+        if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped: a = a.ipv4_mapped
+        if a.is_global: ips.add(_addr_key(info[4][0]))
+    return ips
+
+def _requests_get_pinned(cur, timeout, headers):
+    """GET cur with the host's public addresses pinned, so a rebinding DNS cannot swap in a private address mid-request."""
+    import socket
+    from urllib.parse import urlsplit
+    host = (urlsplit(cur).hostname or "").lower().rstrip(".")
+    pinned = _public_addrs(host) if host else set()
+    if not pinned: return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+    real_gai = socket.getaddrinfo
+    def gai(h, *a, **k):
+        infos = real_gai(h, *a, **k)
+        if isinstance(h, str) and h.lower().rstrip(".") == host:
+            infos = [i for i in infos if _addr_key(i[4][0]) in pinned]
+        return infos
+    socket.getaddrinfo = gai
+    try:
+        return requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+    finally:
+        socket.getaddrinfo = real_gai
+
 def open_download(url, timeout, headers=None):
     """GET a checked public URL with requests, loading a redirect only after its Location is also checked."""
     from urllib.parse import urljoin
     cur = check_download_url(url)
     for _ in range(6):
-        r = requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+        r = _requests_get_pinned(cur, timeout, headers)
         if getattr(r, "status_code", None) not in REDIRECTS:
             return r
         hdrs = getattr(r, "headers", None)
