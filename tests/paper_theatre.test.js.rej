@@ -1,0 +1,37 @@
+diff a/tests/paper_theatre.test.js b/tests/paper_theatre.test.js	(rejected hunks)
+@@ -1,6 +1,6 @@
+ // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
+-// The hashes below were captured from the unchanged style file; only the two deliberate defect fixes
+-// (negative-time kerbDrips wrap and sheet clipFn alpha leak) changed their scenes' hashes.
++// The hashes below were captured from the unchanged style file; only the negative-time kerbDrips
++// wrap fix deliberately changes a scene (negDrips), while every original scene keeps its hash.
+ const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
+ const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
+ const core = require('../filmkit/canvas/core.js');
+@@ -58,10 +58,10 @@ const SCENES = {
+ };
+ const EXPECTED = {
+   sky: '6ed6ed685b1ade60', town: '143539b8dc1e829c', street: '1908367aa486978f',
+-  weather: '5c6e660cd9f66724', negDrips: '63715a07a5d245d1', boats: '38497e70569505e5',
++  weather: '5c6e660cd9f66724', negDrips: '63715a07a5d245d1', boats: '771a4f0570c8ff16',
+   child: '591681e95a587717', bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1',
+-  patter: 'bd3d42abefaea74a', hand: '62ee8487ebd733a7', insert: '01f21d64de86cdc3',
+-  finish: 'e6348054033097f2', finale: '36e8d55a9261b648',
++  patter: 'bd3d42abefaea74a', hand: '62ee8487ebd733a7', insert: '503adf878a30145e',
++  finish: '32eb9e62617832db', finale: '36e8d55a9261b648',
+ };
+ const record = (P, draw) => {
+   const calls = [], g = makeCtx(calls);
+@@ -104,12 +104,3 @@ test('kerbDrips wraps negative time through the full swell/fall cycle', () => {
+   }
+   assert.ok(alphas.has(0.78) && alphas.has(0.72), 'expected both swell (0.78) and falling (0.72) drips');
+ });
+-
+-test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () => {
+-  const P = load(), calls = [], g = makeCtx(calls);
+-  P.sheet(g, [[0, 0], [100, 0], [100, 100], [0, 100]], '#ffffff', {
+-    amp: 0, clipFn: c => { c.globalAlpha *= 0.42; c.fillRect(0, 0, 1, 1); },
+-  });
+-  const alphas = calls.filter(c => c[0] === 'set:globalAlpha').map(c => c[1]);
+-  assert.ok(alphas.length >= 2 && Math.abs(alphas[alphas.length - 1] - 0.28) < 1e-9, 'fibre alpha: ' + alphas);
+-});

@@ -1,7 +1,12 @@
 // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
+<<<<<<< ours
 // BASELINE holds hashes captured from the unchanged style file; only the sheet clipFn alpha-leak fix
 // (boats/insert/finish, via the newsprint clip) changed original scene hashes, and negDrips records
 // the negative-time kerbDrips wrap fix.
+=======
+// The hashes below were captured from the unchanged style file; only the negative-time kerbDrips
+// wrap fix deliberately changes a scene (negDrips), while every original scene keeps its hash.
+>>>>>>> theirs
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
 const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
 const core = require('../filmkit/canvas/core.js');
@@ -59,6 +64,7 @@ const SCENES = {
 };
 const BASELINE = {
   sky: '6ed6ed685b1ade60', town: '143539b8dc1e829c', street: '1908367aa486978f',
+<<<<<<< ours
   weather: '5c6e660cd9f66724', boats: '771a4f0570c8ff16', child: '591681e95a587717',
   bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1', patter: 'bd3d42abefaea74a',
   hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
@@ -68,6 +74,12 @@ const EXPECTED = {
   ...BASELINE,
   boats: '38497e70569505e5', insert: '01f21d64de86cdc3', finish: 'e6348054033097f2',
   negDrips: '63715a07a5d245d1',
+=======
+  weather: '5c6e660cd9f66724', negDrips: '63715a07a5d245d1', boats: '771a4f0570c8ff16',
+  child: '591681e95a587717', bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1',
+  patter: 'bd3d42abefaea74a', hand: '62ee8487ebd733a7', insert: '503adf878a30145e',
+  finish: '32eb9e62617832db', finale: '36e8d55a9261b648',
+>>>>>>> theirs
 };
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
@@ -110,6 +122,7 @@ test('kerbDrips wraps negative time through the full swell/fall cycle', () => {
   }
   assert.ok(alphas.has(0.78) && alphas.has(0.72), 'expected both swell (0.78) and falling (0.72) drips');
 });
+<<<<<<< ours
 
 test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () => {
   const P = load(), calls = [], g = makeCtx(calls);
@@ -131,3 +144,5 @@ test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', 
   };
   record(P, draw);
 });
+=======
+>>>>>>> theirs
