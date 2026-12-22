@@ -1,0 +1,111 @@
+// node --test: steel_kit, look, ascii and glsl keep their canvas state, stay pure across frame order,
+// and release the WebGL objects they compile (no browser needed).
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
+
+const STATES = ['globalAlpha', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'filter',
+  'font', 'textAlign', 'textBaseline', 'globalCompositeOperation'];
+
+// minimal 2D context: properties, save/restore and the affine transform the helpers read back
+function ctx() {
+  const c = { calls: [], texts: [], fills: [], save() { this.stack.push({ s: { ...this.s }, m: [...this.m] }); },
+    restore() { const v = this.stack.pop(); this.s = v.s; this.m = v.m; },
+    translate(x, y) { this.m[4] += this.m[0] * x + this.m[2] * y; this.m[5] += this.m[1] * x + this.m[3] * y; },
+    scale(x, y) { this.m[0] *= x; this.m[1] *= x; this.m[2] *= y; this.m[3] *= y; },
+    rotate(a) { const co = Math.cos(a), si = Math.sin(a), [m] = [this.m];
+      [m[0], m[1]] = [m[0] * co + m[2] * si, m[1] * co + m[3] * si];
+      [m[2], m[3]] = [m[2] * co - m[0] * si, m[3] * co - m[1] * si]; },
+    getTransform() { const [a, b, c_, d, e, f] = this.m; return { a, b, c: c_, d, e, f }; },
+    setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, clip() {}, arc() {}, fill() {},
+    stroke() {}, fillRect() {}, clearRect() {}, roundRect() {}, drawImage() {}, setTransform() {},
+    measureText() { return { width: 10 }; },
+    createRadialGradient() { return { addColorStop() {} }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+  };
+  c.s = { globalAlpha: 1, fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+    filter: 'none', font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', globalCompositeOperation: 'source-over' };
+  c.m = [1, 0, 0, 1, 0, 0]; c.stack = [];
+  c.fillText = s => c.texts.push({ s, fill: c.s.fillStyle });
+  for (const p of STATES) Object.defineProperty(c, p, { get() { return c.s[p]; }, set(v) { c.s[p] = v; } });
+  return c;
+}
+function canvas(c) {
+  const cv = { width: 1, height: 1 };
+  cv.getContext = () => c || (cv._c = cv._c || ctx());
+  return cv;
+}
+function load(file, FK) { global.window = { FK }; new Function(fs.readFileSync(file, 'utf8'))(); return FK; }
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+test('steel_kit: a light card under a transform does not darken text drawn elsewhere', () => {
+  const log = [];
+  const FK = { W: 1080, H: 1350, hash: (i, s = 0) => ((i * 37 + s * 71) % 97) / 97,
+    mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx(), before = { s: { ...g.s }, m: [...g.m] };
+  g.save(); g.translate(700, 500); g.scale(1, 1);
+  K.note(g, 0, 0, 380, 640, K.C.white, { border: 8 });
+  K.txt(g, 'in the card', 0, 150, 52, K.C.ink);
+  g.restore();
+  K.txt(g, 'does this', 70, 230, 52, K.C.ink);   // world (70, 230), far from the card at (700, 500)
+  assert.strictEqual(g.texts.at(-1).fill, K.C.ink);     // stays cream on the steel background
+  assert.strictEqual(g.texts.at(-2).fill, K.C.dark);    // inside the card it flips to ink
+  assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
+});
+
+test('look: dapple reuses one layer canvas and draws the same calls every time', () => {
+  let made = 0;
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3],
+    mk: (w, h) => { made++; const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const run = (t, rect, o) => { const g = ctx(); FK.dapple(g, t, rect, o); return g.calls.concat(g.texts); };
+  const a = run(1, [0, 0, 200, 100], { seed: 1 });
+  assert.deepStrictEqual(run(1, [0, 0, 200, 100], { seed: 1 }), a);
+  for (let i = 0; i < 40; i++) FK.dapple(ctx(), i / 10, [0, 0, 100 + i, 80 + i], { seed: 7 });
+  assert.ok(made <= 3, `one blot plus one layer canvas, made ${made}`);
+  assert.deepStrictEqual(run(1, [0, 0, 200, 100], { seed: 1 }), a);   // other sizes did not poison it
+});
+
+test('glsl: compiles once, deletes its shader objects, and deletes the program on a link error', () => {
+  const gl = { VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ACTIVE_UNIFORMS: 5,
+    FLOAT: 10, FLOAT_VEC2: 11, FLOAT_VEC3: 12, FLOAT_VEC4: 13, INT: 14, BOOL: 15, INT_VEC2: 16, INT_VEC3: 17,
+    TRIANGLES: 18, made: { shader: 0, program: 0, vao: 0 }, gone: { shader: [], program: 0 }, link: true };
+  let frag = true;
+  Object.assign(gl, {
+    createShader: t => ({ t }), shaderSource() {}, compileShader() {}, getShaderInfoLog: () => 'bad',
+    getShaderParameter: s => s.t !== gl.FRAGMENT_SHADER || frag,
+    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramInfoLog: () => 'bad link',
+    getProgramParameter: (p, k) => (k === gl.ACTIVE_UNIFORMS ? 0 : gl.link),
+    getActiveUniform() {}, getUniformLocation() {}, useProgram() {}, createVertexArray: () => (gl.made.vao++, {}),
+    bindVertexArray() {}, viewport() {},
+    drawArrays() {}, deleteShader: s => gl.gone.shader.push(s.t), deleteProgram: () => gl.gone.program++,
+  });
+  const old = { shader: gl.createShader, program: gl.createProgram };
+  gl.createShader = t => { gl.made.shader++; return old.shader(t); };
+  gl.createProgram = () => { gl.made.program++; return old.program(); };
+  const FK = { W: 100, H: 50, mk: () => { const c = canvas(); c.getContext = () => gl; return c; } };
+  global.XMLHttpRequest = class { open(m, u, a) { this.url = u; } send() { this.status = 200; this.responseText = 'shader'; } };
+  load('filmkit/helpers/glsl.js', FK);
+  const g = ctx();
+  const S = FK.glsl('a.glsl');
+  for (let i = 0; i < 5; i++) S.draw(g, i);
+  assert.deepStrictEqual(gl.made, { shader: 2, program: 1, vao: 1 });
+  assert.deepStrictEqual(gl.gone.shader, [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER]);
+  gl.link = false;
+  const S2 = FK.glsl('b.glsl');
+  assert.throws(() => S2.draw(g, 0), /does not link/);
+  assert.strictEqual(gl.gone.program, 1);
+  frag = false; gl.link = true;
+  assert.throws(() => FK.glsl('c.glsl').draw(g, 0), /does not compile/);
+  assert.strictEqual(gl.gone.shader.at(-1), gl.VERTEX_SHADER);   // the vertex shader that did compile is released
+});
+
+test('ascii: state restored and the same frame twice is byte-identical', () => {
+  global.XMLHttpRequest = class { open() {} send() { this.status = 200; this.responseText = '###\n#.#\n...\n'; } };
+  const FK = { W: 200, H: 100 };
+  load('filmkit/helpers/ascii.js', FK);
+  const L = FK.ascii('map'), run = t => { const g = ctx(); L.draw(g, t, { loop: 4 }); return g.calls.concat(g.texts); };
+  const g = ctx(), before = { s: { ...g.s }, m: [...g.m] };
+  L.draw(g, 1); assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
+  assert.deepStrictEqual(run(4.5), run(0.5));
+  assert.deepStrictEqual(run(-3.5), run(0.5));
+});
