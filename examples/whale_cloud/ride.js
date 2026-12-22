@@ -31,14 +31,14 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
   const input = { left: false, right: false, up: false, down: false };
   let active = false, mode = 'cruise', whaleT = 0, rideClock = 0, yaw = .68, speed = CRUISE_SPEED, bank = 0;
   let rideU = .55, ridePhi = Math.PI / 2, rideFrame = null, landAge = 0, landPulse = 0, landed = false;
-  let clearance = 0, minClearance = Infinity, maxClearance = 0, hot = false, cueOn = false, lastNear = null, captureLock = 0;
+  let clearance = 0, minClearance = Infinity, maxClearance = 0, hot = false, cueOn = false, lastNear = null;
 
   const surfPoint = (time, u, phi) => new V().fromArray(pointAt(time, whale.surfacePoint(u, phi)));
   const camOff = new V(), lookOff = new V(), camUp = new V(0, 1, 0), tmp = new V(), UP = new V(0, 1, 0);
   const fromPos = new V(), fromQ = new THREE.Quaternion(), prevPos = new V(), prevQ = new THREE.Quaternion();
-  let blend = 0, ridden = false, camFresh = true, baseFov = camera.fov;
-  const US = []; for (let u = .34; u <= .781; u += .022) US.push(u);
-  const PHIS = [0, -.32, .32, -.58, .58];
+  let blend = 0, ridden = false, leftWhale = false, camFresh = true, baseFov = camera.fov;
+  const US = []; for (let u = BACK_END; u <= .761; u += .022) US.push(u);
+  const PHIS = [0, -.24, .24, -.48, .48];
   function nearestBack(p, time) {
     let u = .55, d = Infinity;
     for (const uu of US) {
@@ -84,7 +84,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     mode = 'cruise'; whaleT = 0; rideClock = 0; yaw = .68; speed = CRUISE_SPEED; bank = 0;
     pos.set(-5.8, 0, 4.7); pos.y = hoverHeight(); vel.set(0, 0, 0);
     rideU = .55; ridePhi = Math.PI / 2; rideFrame = null; landAge = 0; landPulse = 0; landed = false;
-    clearance = 0; minClearance = Infinity; maxClearance = 0; hot = false; cueOn = false; lastNear = null; captureLock = 0;
+    clearance = 0; minClearance = Infinity; maxClearance = 0; hot = false; cueOn = false; lastNear = null; leftWhale = false;
     wseed = 41; for (const p of parts) { p.age = 9; p.y = -999; }
     for (let i = 0; i < WN; i++) wpos[i * 3 + 1] = -999; wakeGeo.attributes.position.needsUpdate = true;
   }
@@ -110,7 +110,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     vel.copy(sv).addScaledVector(rideFrame.normal, manual ? 1.8 : .9).addScaledVector(rideFrame.front, .35);
     speed = clamp(Math.hypot(vel.x, vel.z), MIN_SPEED, MAX_SPEED);
     yaw = Math.atan2(-vel.z, vel.x);
-    mode = 'air'; rideFrame = null; hot = false; captureLock = manual ? .9 : .25;
+    mode = 'air'; rideFrame = null; hot = false; leftWhale = true;
   }
   function jump() {
     if (!active) return;
@@ -148,16 +148,15 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     vel.x += (fwd.x * speed - vel.x) * turn; vel.z += (fwd.z * speed - vel.z) * turn;
     vel.y -= GRAVITY * dt;
     pos.addScaledVector(vel, dt);
-    captureLock = Math.max(0, captureLock - dt);
     const near = nearestBack(pos, whaleT); lastNear = near;
-    if (captureLock <= 0 && vel.y < 2.2 && near.distance < 1.0) {
+    if (!leftWhale && vel.y < 2.2 && near.distance < 1.0) {
       const target = near.point.clone().addScaledVector(near.normal, .14);
       pos.lerp(target, clamp((1.0 - near.distance) / .55, 0, 1) * Math.min(1, dt * 12));
     }
-    if (captureLock <= 0 && (near.distance < .42 || (vel.y < 1.2 && near.distance < .56))) return land(near);
+    if (!leftWhale && (near.distance < .42 || (vel.y < 1.2 && near.distance < .56))) return land(near);
     const hy = hoverHeight();
     if (vel.y < 0 && pos.y <= hy) {
-      pos.y = hy; vel.set(0, 0, 0); mode = 'cruise'; landPulse = Math.max(landPulse, .28);
+      pos.y = hy; vel.set(0, 0, 0); mode = 'cruise'; leftWhale = false; landPulse = Math.max(landPulse, .28);
     }
     const pitch = clamp(vel.y * .075, -.3, .38);
     forwardAt(yaw, pitch, fwd);
@@ -235,7 +234,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     camera.position.copy(eye); camera.up.copy(camUp); camera.lookAt(look);
     const feel = clamp((speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED));
     const fov = riding ? 68 + landPulse * 4 : 42 + feel * 10 + landPulse * 4;
-    if (Math.abs(camera.fov - fov) > .02) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (Math.abs(camera.fov - fov) > .02) { camera.fov += (fov - camera.fov) * k; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(true);
   }
   // Ease the board across the jump onto or off the whale instead of snapping to the new frame.
@@ -269,7 +268,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     const near = lastNear;
     return {
       active, mode, whaleT, pos: pos.toArray(), yaw, speed, hot, cueOn, landed, occludesClouds: board.parent === wScene,
-      clearance, minClearance, maxClearance, view: camera.getWorldDirection(new V()).toArray(), viewRight: new V(1, 0, 0).applyQuaternion(camera.quaternion).toArray(),
+      clearance, minClearance, maxClearance, view: camera.getWorldDirection(new V()).toArray(), fov: camera.fov, viewRight: new V(1, 0, 0).applyQuaternion(camera.quaternion).toArray(),
       target: near ? near.point.toArray() : null,
       distance: near ? near.distance : null,
       horizontal: near ? near.horizontal : null,

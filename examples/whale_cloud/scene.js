@@ -281,7 +281,7 @@ function startLive() {
   const pts = new Map(); let pinch0 = 0;
   const lim = () => { view.r = clamp(view.r, 4, 40); view.pitch = clamp(view.pitch, Math.asin(clamp((2.5 - P0.y) / view.r, -1, 1)), 1.35); camMoved = true; poke(); };
   const takeOver = () => { if (P.cam === 'fly') P.cam = 'orbit'; };
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); dragging = true; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  canvas.addEventListener('pointerdown', e => { if (P.cam === 'ride') return; canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); dragging = true; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
   canvas.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (e.defaultPrevented) return;
@@ -293,10 +293,12 @@ function startLive() {
   });
   const up = e => { pts.delete(e.pointerId); pinch0 = 0; if (!pts.size) dragging = false; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', e => { e.preventDefault(); takeOver(); view.r *= Math.exp(e.deltaY * (e.deltaMode === 1 ? 33 : 1) * .001); lim(); }, { passive: false });   // line-mode wheels (Firefox) report lines, not pixels
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (P.cam === 'ride') return; takeOver(); view.r *= Math.exp(e.deltaY * (e.deltaMode === 1 ? 33 : 1) * .001); lim(); }, { passive: false });   // line-mode wheels (Firefox) report lines, not pixels
   const rideKeys = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
   addEventListener('keydown', e => {
     if (P.cam !== 'ride' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+    if (e.key === 'Escape' && document.getElementById('panel')?.hidden === false) return;   // the panel closes first
+    if (e.key === ' ' && e.target?.tagName === 'BUTTON') return;                             // a focused button keeps Space
     const k = rideKeys[e.key];
     if (k) { ride.setInput(k, true); e.preventDefault(); }
     if (e.key === ' ') { if (!e.repeat) ride.jump(); e.preventDefault(); }
@@ -337,7 +339,7 @@ function startLive() {
     if (riding) camMoved = true;
     if (settle || riding || !(still && clouds.samples >= 48)) {
       let sceneNow = t;
-      if (riding) sceneNow = ride.tick(play ? dt : 0);
+      if (riding) t = sceneNow = ride.tick(play ? dt : 0);   // the slider follows the ride's clock
       else if (P.cam === 'fly') placeFlight(); else place(view);
       frame(sceneNow, { reset: camMoved || settle, live: true, moving: riding || !still }); drawnT = t;
     }

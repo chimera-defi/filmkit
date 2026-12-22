@@ -90,7 +90,7 @@ async function functional(browser, url) {
     }
     function run(doJump, maxFrames, stay = 240) {
       if (live.params.cam !== 'ride') live.update({ cam: 'ride' }); else ride.enter();
-      let landedAt = 0, ridingFrames = 0, minC = 1e9, maxC = 0, minD = 1e9, maxTurn = 0, view = null;
+      let landedAt = 0, ridingFrames = 0, minC = 1e9, maxC = 0, minD = 1e9, maxTurn = 0, maxFov = 0, view = null, fov = null;
       for (let i = 0; i < maxFrames; i++) {
         steer();
         const before = ride.state();
@@ -99,6 +99,8 @@ async function functional(browser, url) {
         const st = ride.state();
         if (view) maxTurn = Math.max(maxTurn, Math.acos(Math.min(1, view.reduce((s, v, k) => s + v * st.view[k], 0))));
         view = st.view;
+        if (fov !== null) maxFov = Math.max(maxFov, Math.abs(st.fov - fov));
+        fov = st.fov;
         minD = Math.min(minD, st.distance ?? 1e9);
         if (st.mode === 'ride') {
           if (!landedAt) landedAt = i;
@@ -137,6 +139,16 @@ async function functional(browser, url) {
     return { jumped, noJump, leftWhale, leftMode, retry, steerRight, whaleRight };
   });
   await p.close();
+  // Dragging during a ride leaves the orbit view alone; Escape closes the panel before leaving the ride.
+  const q = await openPage(browser, url, 480, 270);
+  await q.evaluate(() => { document.getElementById('ride').click(); });
+  const home = await q.evaluate(() => JSON.stringify(live.view));
+  await q.mouse.move(240, 100); await q.mouse.down(); await q.mouse.move(300, 70, { steps: 4 }); await q.mouse.up(); await q.mouse.wheel(0, 300);
+  assert(await q.evaluate(() => JSON.stringify(live.view)) === home, 'drag during ride moved the orbit view');
+  await q.click('#more'); await q.keyboard.press('Escape');
+  assert(await q.evaluate(() => live.ride.active && document.getElementById('panel').hidden), 'Escape did not just close the panel');
+  assert(await q.evaluate(() => document.getElementById('time').disabled), 'time slider is live during a ride');
+  await q.close();
   assert(result.steerRight > .05, `right input does not steer right: ${result.steerRight}`);
   assert(result.whaleRight > .05, `right input slides left on the whale: ${result.whaleRight}`);
   const j = result.jumped, n = result.noJump;

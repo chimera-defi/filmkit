@@ -21,6 +21,7 @@ export const mountUI = live => {
     for (const id of modes) $(id).setAttribute('aria-pressed', mode === id);
     $('hint').textContent = p.cam === 'ride' ? 'Steer ← → · W speeds up · Space jumps' : sun ? 'Drag to move the sun · pinch or scroll to zoom' : 'Drag to orbit · pinch or scroll to zoom · G flies';
     $('touch').hidden = p.cam !== 'ride';
+    $('time').disabled = p.cam === 'ride';
     for (const id of ['cover', 'wind', 'cut']) $(id).value = p[id] ?? 0;
     $('section').value = Math.round((p.cut ?? 0) * 100) + '%';
     syncLight();
@@ -121,6 +122,7 @@ export const mountUI = live => {
   };
   hold('tleft', 'left'); hold('tright', 'right');
   $('tjump').addEventListener('pointerdown', e => { e.preventDefault(); live.ride.jump(); });
+  $('tjump').addEventListener('click', e => { if (!e.detail) live.ride.jump(); });   // keyboard activation
 
   let lastStats = 0, shown = '', light = '';
   live.onFrame = (t, s) => {
