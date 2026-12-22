@@ -1,5 +1,6 @@
 // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
-// The hashes below were captured from the unchanged style file; a deliberate pixel change updates one hash.
+// The hashes below were captured from the unchanged style file; only the two deliberate defect fixes
+// (negative-time kerbDrips wrap and sheet clipFn alpha leak) changed their scenes' hashes.
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
 const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
 const core = require('../filmkit/canvas/core.js');
@@ -38,6 +39,7 @@ const SCENES = {
   town: (g, P) => { P.rooftops(g, -200, 1500, 700); P.houses(g, -240, 1500, 760); },
   street: (g, P, T) => { for (const t of T) P.kerbAndGutter(g, -200, 1600, 740, 260, t); },
   weather: (g, P, T) => { for (const t of T) { P.rain(g, t); P.rainRings(g, 0, 1600, 800, 260, t); P.kerbDrips(g, -100, 1700, 100, t); } },
+  negDrips: (g, P) => { for (const t of [-2.2, -0.7, -0.05]) P.kerbDrips(g, -100, 1700, 100, t); },
   boats: (g, P, T) => { for (const kind of ['news', 'blue', 'yellow']) for (const t of T) P.boat(g, 500, 800, { kind, t, sink: t / 8, wet: t / 4 }); },
   child: (g, P, T) => {
     for (const mode of ['stand', 'walk', 'stop', 'stamp', 'hop']) for (const t of T) P.boots(g, 500, 900, t, { mode, phase: t * 2, actionT: t % 1, showHood: t > 1 });
@@ -56,10 +58,10 @@ const SCENES = {
 };
 const EXPECTED = {
   sky: '6ed6ed685b1ade60', town: '143539b8dc1e829c', street: '1908367aa486978f',
-  weather: '5c6e660cd9f66724', boats: '771a4f0570c8ff16', child: '591681e95a587717',
-  bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1', patter: 'bd3d42abefaea74a',
-  hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
-  finale: '36e8d55a9261b648',
+  weather: '5c6e660cd9f66724', negDrips: '63715a07a5d245d1', boats: '38497e70569505e5',
+  child: '591681e95a587717', bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1',
+  patter: 'bd3d42abefaea74a', hand: '62ee8487ebd733a7', insert: '01f21d64de86cdc3',
+  finish: 'e6348054033097f2', finale: '36e8d55a9261b648',
 };
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
@@ -90,4 +92,24 @@ test('scene order and a fresh module never change the calls (no state carried ac
 
 test('the style uses no random, clock or timer source', () => {
   assert.doesNotMatch(SRC, /Math\.random\s*\(|Date\.now\s*\(|new\s+Date|performance\.now\s*\(|set(?:Timeout|Interval)\s*\(/);
+});
+
+test('kerbDrips wraps negative time through the full swell/fall cycle', () => {
+  const P = load(), FK = global.window.FK, period = 1.4 + FK.hash(0, 681) * 1.1;
+  const alphas = new Set();
+  for (let k = 0; k < 20; k++) {
+    const calls = [], g = makeCtx(calls);
+    P.kerbDrips(g, 100, 500, 100, -4 * period + k * period / 20, { n: 1 });
+    for (const c of calls) if (c[0] === 'set:globalAlpha') alphas.add(c[1]);
+  }
+  assert.ok(alphas.has(0.78) && alphas.has(0.72), 'expected both swell (0.78) and falling (0.72) drips');
+});
+
+test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () => {
+  const P = load(), calls = [], g = makeCtx(calls);
+  P.sheet(g, [[0, 0], [100, 0], [100, 100], [0, 100]], '#ffffff', {
+    amp: 0, clipFn: c => { c.globalAlpha *= 0.42; c.fillRect(0, 0, 1, 1); },
+  });
+  const alphas = calls.filter(c => c[0] === 'set:globalAlpha').map(c => c[1]);
+  assert.ok(alphas.length >= 2 && Math.abs(alphas[alphas.length - 1] - 0.28) < 1e-9, 'fibre alpha: ' + alphas);
 });
