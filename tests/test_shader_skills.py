@@ -123,6 +123,19 @@ def test_uniforms_preserved_and_invalid_host_rejected():
             S.wrap(bad)
 
 
+def test_uniforms_ignore_comments():
+    src = ("// uniform float commented;\n/* uniform vec3 blocked; */\n"
+           "uniform vec2 uResolution;\nuniform mediump float uTime, uGreen;\n")
+    assert S.uniforms(src) == [("uResolution", "vec2"), ("uTime", "float"), ("uGreen", "float")]
+
+
+def test_parser_errors_carry_the_shader_prefix(capsys):
+    with pytest.raises(SystemExit) as cm:
+        S.main(["nope"])
+    assert cm.value.code == 2
+    assert capsys.readouterr().err.startswith("shader: ")
+
+
 def test_search_dispatch(project):
     _, api = project
     assert S.main(["search", "warm", "light"]) == 0

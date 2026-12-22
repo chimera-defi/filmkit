@@ -7,6 +7,7 @@ add    copy one study into FILM/glsl/ with a NOTICE.md (MIT licence, third-party
 """
 import os, pathlib, re, subprocess, sys
 from . import env, safeio
+from .shader_skills import glsl_dir, uniforms
 
 REPO = "https://github.com/gokayfem/glsl-studies"
 SHA = "bda440a49f1601735a5247e66304b60281463c2d"  # 2026-11-29; bump with care: re-read LICENSE and notices first
@@ -25,7 +26,11 @@ def head(d):
 
 def fetch():
     d = root()
+    if d.exists() and not d.is_dir():
+        sys.exit(f"{d} is not a directory; set FILMKIT_GLSL_STUDIES to an empty directory")
     if not (d / ".git").exists():
+        if d.exists() and any(d.iterdir()):
+            sys.exit(f"{d} is not a cache checkout; set FILMKIT_GLSL_STUDIES to an empty directory")
         d.mkdir(parents=True, exist_ok=True)
         for c in (["init", "-q"], ["remote", "add", "origin", REPO], ["fetch", "-q", "--depth", "1", "origin", SHA],
                   ["checkout", "-q", "FETCH_HEAD"]):
@@ -70,14 +75,14 @@ def tree(strict=False):  # strict (add): a checkout at another commit would copy
 
 
 def extras(src):  # uniforms beyond uResolution, as the study declares them
-    return [n for line in re.findall(r"^\s*uniform\s+\w+\s+([^;]+);", src, re.M)
-            for n in (x.strip() for x in line.split(",")) if n and n != "uResolution"]
+    return [n for n, _ in uniforms(src) if n and n != "uResolution"]
 
 
 def studies(d, coll=None):
     for c in [coll] if coll else STANDALONE:
         for f in sorted((d / c / "lib").glob("[0-9]*.glsl")):
-            yield c, f
+            if f.is_file():
+                yield c, f
 
 
 def find(d, study):
@@ -109,8 +114,7 @@ def absolute(md, page):  # the copied markdown keeps working links: relative pat
 def add(film, study):
     d = tree(strict=True); coll, f = find(d, study); src = f.read_text()
     url, entry = credit(d, src)  # before writing anything
-    out = pathlib.Path(film) / "glsl"
-    if out.is_symlink(): raise ValueError(f"refusing a symlinked glsl dir: {out}")
+    out = glsl_dir(film)
     out.mkdir(parents=True, exist_ok=True)
     name = f"{coll}_{f.stem}"
     with safeio.atomic_replace(out / f"{name}.glsl") as tmp:
@@ -147,6 +151,6 @@ def main(a):
             return 0
         if a[:1] == ["add"] and len(a) == 3:
             add(a[1], a[2]); return 0
-    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as e:
+    except (ValueError, OSError, subprocess.CalledProcessError, UnicodeDecodeError) as e:
         sys.exit(f"glsl: {e}")
-    sys.exit(__doc__)
+    sys.exit("usage: filmkit glsl fetch | list [COLLECTION] | add FILM STUDY")
