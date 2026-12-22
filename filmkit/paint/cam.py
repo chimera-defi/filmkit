@@ -6,8 +6,12 @@ from PIL import Image
 class Camera:
     def __init__(s, eye, target, fov_deg, w, h, up=(0, 0, 1)):
         s.eye = np.array(eye, float); s.w, s.h = w, h
-        f = np.array(target, float) - s.eye; f /= np.linalg.norm(f)
-        r = np.cross(f, up); r /= np.linalg.norm(r)
+        f = np.array(target, float) - s.eye; fn = np.linalg.norm(f)
+        f = f / fn if fn > 1e-12 else np.array([0, 1, 0.])
+        r = np.cross(f, up); rn = np.linalg.norm(r)
+        if rn <= 1e-12:
+            r = np.cross(f, np.array([0, 1, 0.]) if abs(f[0]) > .9 else np.array([1, 0, 0.])); rn = np.linalg.norm(r)
+        r /= rn
         s.R = np.stack([r, np.cross(r, f), f]); s.fl = (w / 2) / np.tan(np.radians(fov_deg) / 2); s.c = (w / 2, h / 2)
         s.K = np.array([[s.fl, 0, s.c[0]], [0, -s.fl, s.c[1]], [0, 0, 1.0]])
     def cam(s, P): return (np.asarray(P, float) - s.eye) @ s.R.T        # x right, y up, z depth
@@ -36,11 +40,14 @@ def warp(panel, H, w, h, fl=None, levels=5):
     """Straight-alpha RGBA float panel -> (RGBA float32 h x w x 4, ray distance h x w; pass the camera's `fl` for true ray
     distance, else depth z_cam). Premultiplied 8-bit Pillow bicubic transform of a mip chain, blended by local
     minification so far floors do not shimmer, only over the plane's screen box; alpha is 0 where z_cam <= .05."""
+    panel = np.asarray(panel)
+    if w <= 0 or h <= 0: return np.zeros((max(h, 0), max(w, 0), 4), np.float32), np.zeros((max(h, 0), max(w, 0)), np.float32)
+    if panel.shape[0] == 0 or panel.shape[1] == 0: return np.zeros((h, w, 4), np.float32), np.zeros((h, w), np.float32)
     Hi = np.linalg.inv(H); st = 8; xs = np.arange(0, w + 2 * st, st, float) + .5; ys = np.arange(0, h + 2 * st, st, float) + .5
     cq = np.einsum("ij,jhw->ihw", Hi, np.stack(np.broadcast_arrays(xs[None], ys[:, None], np.ones((1, 1)))))
     q = Hi[2, 0] * (np.arange(w) + .5)[None] + Hi[2, 1] * (np.arange(h) + .5)[:, None] + Hi[2, 2]       # 1 / z_cam, full res
     ok = (q > 0) & (1 / np.where(q > 0, q, 1) > .05); out = np.zeros((h, w, 4), np.float32); dist = np.zeros((h, w), np.float32)
-    cu, cv = cq[0] / cq[2], cq[1] / cq[2]; cok = cq[2] > 0; ph, pw = panel.shape[:2]
+    cz = np.where(cq[2] == 0, 1, cq[2]); cu, cv = cq[0] / cz, cq[1] / cz; cok = cq[2] > 0; ph, pw = panel.shape[:2]
     hit = cok & (cu > -st * 4) & (cu < pw + st * 4) & (cv > -st * 4) & (cv < ph + st * 4)       # panel inside the screen
     if not hit.any(): return out, dist
     gy, gx = np.nonzero(hit); x0, x1 = max(0, int(xs[gx.min()]) - 2 * st), min(w, int(xs[gx.max()]) + 2 * st)
@@ -50,7 +57,7 @@ def warp(panel, H, w, h, fl=None, levels=5):
     m = np.sqrt(ax * ay) * (np.maximum(ax, ay) / np.maximum(np.minimum(ax, ay), 1e-6)) ** .25
     lod = np.where(cok, np.clip(np.log2(np.maximum(m, 1)), 0, levels - 1), 0).astype(np.float32)
     lod = np.asarray(Image.fromarray(lod, "F").resize((lod.shape[1] * st, lod.shape[0] * st), Image.BILINEAR))[y0:y1, x0:x1]
-    pa = np.asarray(panel); pa = pa if pa.dtype == np.uint8 else (np.clip(pa, 0, 1) * 255 + .5).astype(np.uint8)
+    pa = panel if panel.dtype == np.uint8 else (np.clip(panel, 0, 1) * 255 + .5).astype(np.uint8)
     base = Image.fromarray(pa, "RGBA").convert("RGBa"); T = np.array([[1, 0, x0], [0, 1, y0], [0, 0, 1.0]]); acc = None
     for k in range(int(np.ceil(lod.max())) + 1):
         Hk = np.linalg.inv(H @ np.diag([2.0 ** k, 2.0 ** k, 1])) @ T; Hk = Hk / Hk[2, 2]
