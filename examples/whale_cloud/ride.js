@@ -47,14 +47,16 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
       if (dd < d) { d = dd; u = uu; }
     }
     let phi = Math.PI / 2; d = Infinity;
-    let best = null;
     for (const off of PHIS) {
       const pp = clamp(Math.PI / 2 + off, .2, Math.PI - .2), sp = surfPoint(time, u, pp), dd = sp.distanceToSquared(p);
-      if (dd < d) { d = dd; phi = pp; best = sp; }
+      if (dd < d) { d = dd; phi = pp; }
     }
+    return backSpot(p, time, u, phi);
+  }
+  function backSpot(p, time, u, phi) {
     const frame = surfaceFrame(THREE, whale, pointAt, time, u, phi);
     const dx = frame.surface.x - p.x, dz = frame.surface.z - p.z;
-    return { u, phi, point: frame.surface, front: frame.front, normal: frame.normal, distance: Math.sqrt(d), horizontal: Math.hypot(dx, dz), vertical: frame.surface.y - p.y };
+    return { u, phi, point: frame.surface, front: frame.front, normal: frame.normal, distance: frame.surface.distanceTo(p), horizontal: Math.hypot(dx, dz), vertical: frame.surface.y - p.y };
   }
   function surfaceVelocity(time, u, phi) {
     const e = .025, a = surfPoint(time + e, u, phi), b = surfPoint(time - e, u, phi);
@@ -153,10 +155,10 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
   function stepLeap(dt) {
     leap.age += dt;
     const a = clamp(leap.age / leap.length), w = a * a * (3 - 2 * a);
-    const target = surfaceFrame(THREE, whale, pointAt, whaleT, leap.u, leap.phi);
-    tmp.copy(leap.from).lerp(target.surface, w).addScaledVector(UP, Math.sin(Math.PI * a) * .7);
+    const target = lastNear = backSpot(pos, whaleT, leap.u, leap.phi);   // the ring rides the landing spot as the whale climbs
+    tmp.copy(leap.from).lerp(target.point, w).addScaledVector(UP, Math.sin(Math.PI * a) * .7);
     vel.copy(tmp).sub(pos).divideScalar(Math.max(dt, 1e-4)); pos.copy(tmp);
-    yaw += angleDelta(desiredYawTo(target.surface.x, target.surface.z), yaw) * Math.min(1, dt * 2) * (1 - w);
+    yaw += angleDelta(desiredYawTo(target.point.x, target.point.z), yaw) * Math.min(1, dt * 2) * (1 - w);
     if (a >= 1) { const u = leap.u, phi = leap.phi; leap = null; return land({ u, phi }); }
     forwardAt(yaw, clamp(vel.y * .075, -.3, .38), fwd);
     board.position.copy(pos);
