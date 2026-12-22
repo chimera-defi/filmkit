@@ -33,8 +33,8 @@ def frame_stats(video):
     p.stdout.close()
     if p.wait() != 0:
         raise RuntimeError(f"ffmpeg failed decoding {video}")
-    if len(blocks) < 5:
-        raise RuntimeError("video has fewer than 5 frames")
+    if not blocks:
+        raise RuntimeError("video has no frames")
     return np.array(diffs), np.array(blocks), fps
 
 def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
@@ -45,11 +45,12 @@ def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
     d, blk, fps = frame_stats(video)
     try: still_frames = max(1, int(still_s * fps))
     except OverflowError: raise ValueError("still seconds must be a positive finite number")
-    k = max(1, int(round(fps))); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
+    k = max(1, int(round(fps))); first = float(d[:k].mean()) if len(d) else 0.0
+    rest = float(np.median(d[k:])) if len(d) > k else 0.0
     flashes = []   # a block (or the whole frame) jumps and is back within 6 frames (0.2 s); a hard cut does not come back
-    for i in range(1, len(blk) - 6):
+    for i in range(1, len(blk) - 1):
         jump = blk[i] - blk[i - 1]
-        back = np.min([np.abs(blk[i + j] - blk[i - 1]) for j in range(1, 7)], axis=0)
+        back = np.abs(blk[i + 1:i + 7] - blk[i - 1]).min(axis=0)
         if np.any((np.abs(jump) > flash_lv) & (back < np.abs(jump) * 0.25)):
             flashes.append(round(i / fps, 2))
     still, run, total = [], 0, len(blk) / fps
