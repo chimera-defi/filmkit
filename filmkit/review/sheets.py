@@ -11,10 +11,13 @@ def _probe_duration(video):
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(video)],
         capture_output=True, text=True, env=env.clean_env(),
     )
-    if r.returncode != 0 or not r.stdout.strip():
-        return 0.0
-    try: return float(r.stdout.strip())
-    except ValueError: return 0.0
+    try:
+        if r.returncode != 0: raise ValueError
+        dur = float((r.stdout or "").strip())
+        if not math.isfinite(dur) or dur <= 0: raise ValueError
+        return dur
+    except ValueError:
+        raise RuntimeError(f"ffprobe failed reading duration of {video}: {(r.stderr or '').strip()}") from None
 
 def make_sheet(video, out_dir=None, width=390):
     """Cut phone-width Catchy Pass sheets (`first3.png` and `all.png`) from `video`."""
@@ -26,7 +29,7 @@ def make_sheet(video, out_dir=None, width=390):
     first3, all_png = out / "first3.png", out / "all.png"
     dur = _probe_duration(vp)
     step = 2.999 if dur > 80.0 else 1.999
-    rows = max(5, math.ceil((dur / step + 1) / 8)) if dur > 0 else 5
+    rows = max(5, math.ceil((dur / step + 1) / 8))
     tile = f"8x{rows}"
     cmds = [
         (["ffmpeg", "-y", "-v", "error", "-i", str(vp), "-t", "3.05",
@@ -53,10 +56,13 @@ def _grab_frame(video, t, width):
         raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {r.stderr.decode(errors='replace').strip()}")
     return Image.open(io.BytesIO(r.stdout)).convert("RGB")
 
+def _times(spec):
+    if spec is None: spec = DEFAULT_RATCHET
+    return [float(x) for x in spec.split(",")] if spec else []
+
 def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
     """Side-by-side OLD vs NEW frame sheet for recut review."""
-    to = [float(x) for x in (old_times or DEFAULT_RATCHET).split(",")]
-    tn = [float(x) for x in (new_times or DEFAULT_RATCHET).split(",")]
+    to, tn = _times(old_times), _times(new_times)
     if len(to) != len(tn) or not to:
         raise ValueError("same non-zero number of --old and --new times required")
     rows = [(_grab_frame(old_f, x, width), _grab_frame(new_f, y, width), x, y) for x, y in zip(to, tn)]

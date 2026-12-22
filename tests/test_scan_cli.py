@@ -1,5 +1,5 @@
 """`filmkit scan`: flags a local flash and a still stretch, passes moving clips and hard cuts, skips the end card, exit codes."""
-import pathlib, subprocess, tempfile, unittest
+import math, pathlib, subprocess, tempfile, unittest
 from filmkit import __main__ as cli
 from filmkit.review import scan
 
@@ -36,6 +36,23 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(r["fps"], 0.25)
             self.assertGreaterEqual(r["first_s_motion"], 0.0)   # a sub-1 fps clip must not report nan
             self.assertTrue(r["still_from_s"])                  # one frame lasts seconds, so the freeze still counts
+
+    def test_flash_near_end_is_flagged(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            clip(t / "tailflash.mp4", "color=c=gray:s=160x240:r={fps}:d={d}",
+                 "drawbox=x=0:y=0:w=60:h=80:color=white:t=fill:enable='between(t,0.85,0.93)'", d=1)
+            flash = scan.scan(t / "tailflash.mp4")["flash_candidates_s"]
+            self.assertTrue(any(abs(x - 0.87) <= 0.04 for x in flash), flash)
+
+    def test_short_clip_is_scanned(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            clip(t / "short.mp4", "color=c=gray:s=160x240:r={fps}:d={d}", d=0.1)
+            r = scan.scan(t / "short.mp4")
+            self.assertEqual(r["fps"], 30.0)
+            self.assertGreater(r["seconds"], 0)
+            self.assertFalse(math.isnan(r["first_s_motion"]))
 
     def test_bad_still_seconds_are_a_clean_error(self):
         import contextlib, io
