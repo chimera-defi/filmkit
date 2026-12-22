@@ -1,8 +1,9 @@
 """End-to-end tests for `filmkit frames` and `filmkit facts` CLI commands."""
-import pathlib, subprocess, tempfile, unittest
+import pathlib, shutil, subprocess, tempfile, unittest
 from PIL import Image
 from filmkit import __main__ as cli
 
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg/ffprobe missing")
 class FramesFactsCliTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
