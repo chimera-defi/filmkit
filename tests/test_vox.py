@@ -117,10 +117,15 @@ class Resolve(unittest.TestCase):
         w = B.model_timing(SCRIPT)
         cases = [({"elements": [{"type": "x"}]}, r"element 0 \(x\): missing field 'at'"),
                  ({"elements": [{"type": "x", "at": ""}]}, r"element 0 \(x\) field 'at': cue"),
+                 ({"elements": [{"type": "x", "at": None}]}, r"element 0 \(x\) field 'at': .*has no attribute 'strip'"),
+                 ({"elements": [{"type": "x", "at": []}]}, r"element 0 \(x\) field 'at': .*has no attribute 'strip'"),
+                 ({"elements": [{"type": "x", "at": float("inf")}]}, r"element 0 \(x\) field 'at': .*infinity"),
                  ({"elements": [{"type": "x", "at": "beat:0", "end": "Zanzibar"}]}, r"element 0 \(x\) field 'end': cue"),
                  ({"elements": [3]}, r"element 0: not an object"),
                  ({"camera": [{"lon": 0}]}, r"camera 0: missing field 'at'"),
-                 ({"cue_fields": ["sink"], "elements": [{"type": "x", "at": "beat:0", "sink": [[]]}]}, r"element 0 \(x\) field 'sink'")]
+                 ({"cue_fields": ["sink"], "elements": [{"type": "x", "at": "beat:0", "sink": [[]]}]}, r"element 0 \(x\) field 'sink'"),
+                 ({"cue_fields": ["sink"], "elements": [{"type": "x", "at": "beat:0", "sink": [None]}]}, r"element 0 \(x\) field 'sink': .*has no attribute 'strip'"),
+                 ({"cue_fields": ["sink"], "elements": [{"type": "x", "at": "beat:0", "sink": float("inf")}]}, r"element 0 \(x\) field 'sink': .*infinity")]
         for over, msg in cases:
             with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, msg): B.resolve({**example(SCRIPT), **over}, w)
 

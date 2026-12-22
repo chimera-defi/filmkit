@@ -150,7 +150,7 @@ def resolve(story, words, src="model"):
     def cue(e, f, where):
         if f not in e: raise ValueError(f"{where}: missing field {f!r}")
         try: return c(e[f])
-        except (KeyError, TypeError, ValueError) as err: raise ValueError(f"{where} field {f!r}: {err}") from None
+        except (AttributeError, KeyError, OverflowError, TypeError, ValueError) as err: raise ValueError(f"{where} field {f!r}: {err}") from None
     if not isinstance(r.get("map"), dict): raise ValueError('story: field "map" must be an object')
     if not isinstance(r.get("elements"), list): raise ValueError('story: field "elements" must be a list')
     if not isinstance(r.get("camera", []), list): raise ValueError('story: field "camera" must be a list')
@@ -175,7 +175,7 @@ def resolve(story, words, src="model"):
                 if isinstance(v, list) and v and isinstance(v[0], list): e[key_] = [[c(x[0]), *x[1:]] for x in v]
                 elif isinstance(v, list) and v: e[key_] = [c(v[0]), *v[1:]]
                 elif isinstance(v, (str, int, float)): e[key_] = c(v)
-            except (IndexError, KeyError, TypeError, ValueError) as err:
+            except (AttributeError, IndexError, KeyError, OverflowError, TypeError, ValueError) as err:
                 raise ValueError(f"{label(e, i)} field {key_!r}: {err}") from None
     r["beats"] = c.beats
     return r
