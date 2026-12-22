@@ -145,7 +145,7 @@ From the third Claude v Neon map film (157 s in English and Spanish; 12 boats, 1
 - **Stamps fade.** Leaving BANNED stamps up until the end turned the flotilla into clutter. About 3 s each is enough.
 - **Check at the real cue times.** A builder checked stills at times from before a script edit and saw only aftermath.
   Read the cue frames from `story_resolved.json` each time.
-- **Audio and credits:** see [BOOT.md](../BOOT.md) "Taste" and "Working with the operator". Measure the boom against the
+- **Audio and credits:** see [BOOT.md](../BOOT.md) "Taste" (sound and credits). Measure the boom against the
   music in the mix; don't guess.
 
 ## Re-cuts of a rendered film (2026-12-03)
