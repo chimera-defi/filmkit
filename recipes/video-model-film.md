@@ -40,6 +40,20 @@ Video bench: 15 image-to-video models compared, in the README's pages table.
 - Say "no dialogue, no speech" in every prompt when the film has no voice; the clip audio is dropped in the cut anyway.
 - One output per prompt and no retries by default: a redo is a new data point, not a replacement.
 
+## Shots with several references
+From the [Mirage breakdown](../docs/breakdowns/mirage.md); taken from the authors' log, not yet tested on our routes.
+
+- These are for Seedance takes that accept many references. The Flow Ingredients route keeps its single character sheet.
+- Attach a sheet for each character and key prop in the shot, plus one location reference. Attach nobody else: an unused
+  face sheet can leak onto another character.
+- A changed prompt gets one take. Run more once that take shows the change worked.
+- Draft small and print only the picked take.
+- Write screen direction into every cut ("she always faces left toward him").
+- Describe the look you want. Naming an unwanted visual ("no scar") can bring it in. This is about things in the picture: the
+  "no dialogue", "never cross" and "no coloured irises" lines above held in our own tests and stay.
+- After a scripted run, compare the prompt stored with the job against your file.
+- Tell every session which odd details are deliberate.
+
 ## What this route is not for
 Rigid things (rails, wheels, walls) and exact choreography: code them over a plate (`recipes/rigid-vehicle.md`,
 `recipes/walk-cycle.md`). A video model morphs what should stay rigid.

@@ -44,7 +44,7 @@ def image_price(model=None, min_quality=4.5):
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
     ok = [m for m in _DB[kind] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)
-          and _priced(m, seconds if kind == "video" else 1)]
+          and _priced(m, fit_seconds(m, seconds) if kind == "video" else 1)]
     if not ok:
         raise LookupError(f"no {kind} model with quality >= {min_quality}")
     if kind == "video":
@@ -58,7 +58,7 @@ def pick(kind, min_quality=4.0, seconds=8, allow=None):
             else:
                 best = max(fit_seconds(m, seconds) for m in ok)
                 ok = [m for m in ok if fit_seconds(m, seconds) == best]
-    return min(ok, key=lambda m: (_price(m, seconds) if kind == "video" else _cost(m, seconds), m["secs"]))
+    return min(ok, key=lambda m: (_price(m, fit_seconds(m, seconds)) if kind == "video" else _cost(m, seconds), m["secs"]))
 
 def fit_seconds(m, want):
     """The clip length to request from model m for a shot of `want` s: the shortest allowed length that covers it, else the longest.

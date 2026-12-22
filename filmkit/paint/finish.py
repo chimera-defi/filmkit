@@ -1,5 +1,5 @@
 """35mm optics plus a faint tape-transfer patina for ANY image. finish(img, seed, strength, halation=1, ca=1, tone=1, grain=1,
-yiq=1, tape=1): each step takes a 0..1+ multiplier on top of `strength` (0 = off). PIL images and float arrays (0..1) in, same type out."""
+yiq=1, tape=1): each step takes a 0..1 multiplier on top of `strength` (0 = off); the product is capped at 1. PIL images and float arrays (0..1) in, same type out."""
 import numpy as np
 from PIL import Image
 from .texture import gblur
@@ -38,7 +38,7 @@ def finish(img, seed=0, strength=1.0, **opt):
 def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1 -> same, clipped
     if a.shape[0] == 0 or a.shape[1] == 0: return np.clip(a, 0, 1).copy()
     alpha = a[..., 3:] if a.shape[-1] == 4 else None; x = a[..., :3].copy(); h, w, _ = x.shape; k = w / 2048
-    o = {n: opt.get(n, 1) * strength for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
+    o = {n: min(opt.get(n, 1) * strength, 1) for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
     if o["halation"] > 0:                                                                # 1 halation: warm bloom off highlights
         m = np.clip((x @ LUM - .72) / .28, 0, 1)[..., None]; hi = x * m; g = sum(wt * gblur(hi, s * k) for s, wt in ((6.5, .5), (24, .35), (72, .3)))
         x = 1 - (1 - x) * (1 - np.clip(g * np.array([1, .86, .62], np.float32) * .55 * o["halation"], 0, 1))

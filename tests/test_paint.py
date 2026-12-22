@@ -13,6 +13,16 @@ class Paint(unittest.TestCase):
         im = Image.fromarray((np.random.default_rng(0).random((48, 64, 3)) * 255).astype(np.uint8))
         self.assertEqual(finish.finish(im, 2).tobytes(), finish.finish(im, 2).tobytes())
         self.assertEqual(scene.paint_scene("platform", 256, 144, 1).image.tobytes(), scene.paint_scene("platform", 256, 144, 1).image.tobytes())
+    def test_scene_contract(self):
+        r = scene.paint_scene("platform", 64, 36, 1)
+        self.assertEqual((r.image.mode, r.image.size), ("RGB", (64, 36)))
+        self.assertEqual((r.array.shape, r.array.dtype), ((36, 64, 3), np.float32))
+        self.assertTrue((r.array >= 0).all() and (r.array <= 1).all())
+        self.assertEqual(sorted(r.layers), ["far", "fg", "mid"])
+        for n, l in r.layers.items():
+            self.assertEqual((l.shape, l.dtype), ((36, 64, 4), np.float32))
+            self.assertTrue((l[..., 3] >= 0).all() and (l[..., 3] <= 1).all())
+        self.assertTrue((r.layers["far"][..., 3] == 1).all())
     def test_homography_and_behind(self):
         c = cam.Camera((1, -6, 1.6), (0, 4, 1), 55, 640, 360); H = c.plane_h((0, 5, 0), (4, 0, 0), (0, -10, 0), 400, 100)
         for uv, P in (((0, 0), (0, 5, 0)), ((400, 0), (4, 5, 0)), ((400, 100), (4, -5, 0)), ((0, 100), (0, -5, 0))):
@@ -146,6 +156,25 @@ class Repaint(unittest.TestCase):
             with self.assertRaises(SystemExit): image_cli.main(["repaint", str(src) + "x", str(out)])
 
 class PaintDefects(unittest.TestCase):
+    def test_finish_strength_above_one_does_not_invert_highlights(self):
+        from filmkit.paint import finish
+        ramp = np.tile(np.linspace(0, 1, 256, dtype=np.float32), (8, 1))[..., None].repeat(3, -1)
+        off = dict(halation=0, ca=0, grain=0, yiq=0, tape=0)
+        for out in (finish.finish(ramp, 7, 2.0, **off), finish.finish(ramp, 7, tone=2.0, **off)):
+            lum = out.mean(-1)[0]
+            self.assertFalse((np.diff(lum) < -1e-6).any(), "a brighter input must not come out darker")
+        for tone in (51.0, 60.0, 100.0):
+            lum = finish.finish(ramp, 7, tone=tone, **off).mean(-1)[0]
+            self.assertFalse((np.diff(lum) < -1e-6).any(), "lift must saturate with the rest of tone")
+        np.testing.assert_array_equal(finish.finish(ramp, 7, 2.0), finish.finish(ramp, 7, 1.0))
+        names = ("halation", "ca", "tone", "grain", "yiq", "tape")
+        for name in names:
+            kw = {n: 0.0 for n in names}; kw[name] = 2.0
+            one = dict(kw); one[name] = 1.0
+            np.testing.assert_array_equal(finish.finish(ramp, 7, **kw), finish.finish(ramp, 7, **one))
+        white = np.ones((16, 16, 3), np.float32)
+        self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
+
     def test_over_uint8_preserves_dtype_and_does_not_wrap(self):
         from filmkit.paint import comp
         dst = np.full((4, 6, 4), 255, np.uint8); src = np.full((4, 6, 4), 128, np.uint8)
