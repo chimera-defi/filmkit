@@ -4,6 +4,7 @@ from PIL import Image, ImageDraw
 
 def catmull_rom(pts, n=10):
     p = np.asarray(pts, float)
+    if len(p) == 0: return np.empty((0, 2), float)
     if len(p) < 3: return np.linspace(p[0], p[-1], n)
     q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); t = np.linspace(0, 1, n, endpoint=False)[:, None]; out = []
     for i in range(1, len(q) - 2):
@@ -14,15 +15,21 @@ def catmull_rom(pts, n=10):
 class Ink:
     """Opaque shapes on a 2x RGBA canvas (no blending, so colours stay clean); result() = float32 straight RGBA."""
     def __init__(s, w, h, ss=2):
-        s.w, s.h, s.ss = w, h, ss; s.im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
+        s.w, s.h, s.ss = w, h, ss
+        if w > 0 and h > 0: s.im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
+        else: s.im = s.d = None
     def poly(s, pts, color):
-        s.d.polygon([tuple(p) for p in (np.asarray(pts, float) * s.ss)], fill=tuple(int(c * 255) for c in color) + (255,))
+        if s.im is None or len(pts) == 0: return
+        s.d.polygon([tuple(p) for p in (np.asarray(pts, float) * s.ss)], fill=tuple(int(min(max(c, 0), 1) * 255) for c in color) + (255,))
     def result(s):
+        if s.im is None: return np.zeros((max(s.h, 0), max(s.w, 0), 4), np.float32)
         return np.asarray(s.im.resize((s.w, s.h), Image.LANCZOS), np.float32) / 255
 
 def stroke(ink, pts, w0, w1, color, seed=0, tremor=.5, taper=.2):
     """Catmull-Rom stroke, width w0 -> w1 (or a per-point list as w0), tapered at both ends, with hand tremor."""
-    c = catmull_rom(pts); m = len(c); t = np.linspace(0, 1, m); rng = np.random.default_rng(seed)
+    c = catmull_rom(pts)
+    if len(c) == 0 or (np.ndim(w0) and len(w0) == 0): return
+    m = len(c); t = np.linspace(0, 1, m); rng = np.random.default_rng(seed)
     wd = np.interp(t, np.linspace(0, 1, len(w0)), w0) if np.ndim(w0) else w0 + (w1 - w0) * t
     if taper: wd = wd * np.clip(np.minimum(t, 1 - t) / taper, .12, 1)
     d = np.gradient(c, axis=0); nr = np.stack([-d[:, 1], d[:, 0]], 1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-9
@@ -38,6 +45,8 @@ def _shift(a, dx):
 
 def bokeh(rgba, r, fringe=1.0):
     """Straight RGBA -> out-of-focus straight RGBA: premultiplied FFT convolution with a disc, then R/B pushed ~1 px apart."""
+    rgba = np.asarray(rgba)
+    if rgba.shape[0] == 0 or rgba.shape[1] == 0: return np.zeros(rgba.shape, np.float32)
     k = disc_kernel(r); rad = k.shape[0] // 2; a = np.asarray(rgba, np.float32).copy(); a[..., :3] *= a[..., 3:]
     p = np.pad(a, ((rad, rad), (rad, rad), (0, 0))); K = np.zeros(p.shape[:2], np.float32); K[:k.shape[0], :k.shape[1]] = k
     K = np.roll(K, (-rad, -rad), (0, 1)); F = np.fft.rfft2(K)

@@ -80,6 +80,64 @@ class PortCli(unittest.TestCase):
     def test_usage_without_into(self):
         r = self.run_cli(self.d / "x.js")
         self.assertNotEqual(r.returncode, 0)
+        r = self.run_cli(self.d / "x.js", "--into")
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_refuses_overwrite_collision_and_into_source(self):
+        src = self.d / "shot.js"
+        src.write_text("L.cue('x');\n")
+        out = self.d / "shots"
+        out.mkdir()
+        dest = out / "shot.js"
+        dest.write_text("USER\n")
+        r = self.run_cli(src, "--into", out)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("refusing", r.stderr)
+        self.assertEqual(dest.read_text(), "USER\n")
+        dest.unlink()
+
+        (self.d / "a").mkdir(); (self.d / "b").mkdir()
+        (self.d / "a" / "same.js").write_text("L.cue('a');\n")
+        (self.d / "b" / "same.js").write_text("L.cue('b');\n")
+        out2 = self.d / "out2"
+        r = self.run_cli(self.d / "a" / "same.js", self.d / "b" / "same.js", "--into", out2)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(out2.exists())
+
+        orig = self.d / "orig.js"
+        orig.write_text("L.cue('orig');\n")
+        r = self.run_cli(orig, "--into", self.d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(orig.read_text(), "L.cue('orig');\n")
+
+    def test_replaces_symlink_destination(self):
+        src = self.d / "shot.js"
+        src.write_text("L.cue('x');\n")
+        out = self.d / "shots"
+        out.mkdir()
+        target = self.d / "target.js"
+        target.write_text("TARGET\n")
+        link = out / "shot.js"
+        link.symlink_to(target)
+        r = self.run_cli(src, "--into", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(link.is_symlink())
+        self.assertIn("FK.at", link.read_text())
+        self.assertEqual(target.read_text(), "TARGET\n")
+        dangling = out / "d.js"
+        dangling.symlink_to(self.d / "missing.js")
+        (self.d / "d.js").write_text("L.cue('d');\n")
+        r = self.run_cli(self.d / "d.js", "--into", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(dangling.is_symlink())
+        self.assertIn("FK.at", dangling.read_text())
+        self.assertFalse((self.d / "missing.js").exists())
+
+    def test_requires_a_file(self):
+        out = self.d / "out"
+        r = self.run_cli("--into", out, "--lib")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

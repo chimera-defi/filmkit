@@ -14,9 +14,10 @@ def _blur(g, sigma, labels):                           # label-aware blur: colou
     return out
 
 def _field(blur, r, angle):                            # stroke direction (unit x, y): perpendicular to the smoothed gradient
-    if angle is not None: a = np.asarray(angle, np.float32)
+    if angle is not None: a = np.broadcast_to(np.asarray(angle, np.float32), blur.shape[:2])
     else:
-        L = blur @ np.array([.3, .59, .11], np.float32); gy, gx = np.gradient(L)
+        L = blur @ np.array([.3, .59, .11], np.float32)
+        gy, gx = np.gradient(L) if min(L.shape) >= 2 else (np.gradient(L, axis=0) if L.shape[0] > 1 else np.zeros_like(L), np.gradient(L, axis=1) if L.shape[1] > 1 else np.zeros_like(L))
         jxx, jxy, jyy = (gblur(v, max(r, 2.)) for v in (gx * gx, gx * gy, gy * gy)); a = .5 * np.arctan2(2 * jxy, jxx - jyy) + np.pi / 2
     return np.cos(a), np.sin(a)
 
@@ -31,8 +32,11 @@ def _trace(p, fx, fy, r, lab, labels, mask, sgn):
     return pts
 
 def _stroke(canvas, pts, r, col, rng, lab, labels, mask):
+    if r <= 0 or len(pts) == 0: return
     h, w = canvas.shape[:2]; P = np.array(pts, np.float32); m = r + 2
-    x0, x1, y0, y1 = max(int(P[:, 0].min() - m), 0), min(int(P[:, 0].max() + m) + 1, w), max(int(P[:, 1].min() - m), 0), min(int(P[:, 1].max() + m) + 1, h)
+    x0, x1 = min(max(int(P[:, 0].min() - m), 0), w), min(max(int(P[:, 0].max() + m) + 1, 0), w)
+    y0, y1 = min(max(int(P[:, 1].min() - m), 0), h), min(max(int(P[:, 1].max() + m) + 1, 0), h)
+    if x0 >= x1 or y0 >= y1: return
     Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32); best = np.full(X.shape, 1e9, np.float32); s = np.zeros_like(X); sg = np.zeros_like(X)
     seg = np.hypot(*np.diff(P, axis=0).T); cum = np.concatenate([[0], np.cumsum(seg)]); total = max(cum[-1], 1e-3)
     for i in range(len(P) - 1):
@@ -51,8 +55,13 @@ def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None)
     """Repaint guide (HxWx3 float 0..1 or PIL image) as strokes, largest radius first; returns float32 HxWx3 in 0..1."""
     g = (np.asarray(guide.convert("RGB"), np.float32) / 255 if isinstance(guide, Image.Image) else np.asarray(guide, np.float32))[..., :3]
     h, w = g.shape[:2]; rng = np.random.default_rng(seed); labels = None if labels is None else np.asarray(labels)
-    mask = None if mask is None else np.asarray(mask, np.float32); canvas = _blur(g, radii[0] * .5, labels).copy()
-    for pass_i, r in enumerate(sorted(radii, reverse=True)):
+    mask = None if mask is None else np.asarray(mask, np.float32)
+    radii = sorted((r for r in radii if r > 0), reverse=True)
+    if h == 0 or w == 0 or not radii:
+        out = np.clip(g, 0, 1).astype(np.float32)
+        return out if mask is None else np.where(mask[..., None] > .5, out, g).astype(np.float32)
+    canvas = _blur(g, radii[0] * .5, labels).copy()
+    for pass_i, r in enumerate(radii):
         blur = _blur(g, r * .5, labels); fx, fy = _field(blur, r, angle)
         sp = r if r >= 8 else 1.5 * r; D = gblur(np.abs(canvas - blur).sum(-1), r * .5)
         gx, gy = np.meshgrid(np.arange(sp / 2, w, sp), np.arange(sp / 2, h, sp)); jit = rng.uniform(-.5, .5, (2, *gx.shape)) * sp

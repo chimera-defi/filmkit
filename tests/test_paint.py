@@ -144,3 +144,85 @@ class Repaint(unittest.TestCase):
             l = np.zeros((72, 128, 3), np.uint8); l[:, 64:] = (255, 0, 0); Image.fromarray(l).save(lab)
             self.assertEqual(image_cli.main(["repaint", str(src), str(out), "--labels", str(lab), "--seed", "1"]), 0); self.assertEqual(Image.open(out).size, (128, 72))
             with self.assertRaises(SystemExit): image_cli.main(["repaint", str(src) + "x", str(out)])
+
+class PaintDefects(unittest.TestCase):
+    def test_over_uint8_preserves_dtype_and_does_not_wrap(self):
+        from filmkit.paint import comp
+        dst = np.full((4, 6, 4), 255, np.uint8); src = np.full((4, 6, 4), 128, np.uint8)
+        o = comp.over(dst, src)
+        self.assertEqual((o.shape, o.dtype), (dst.shape, np.uint8))
+        self.assertTrue((o[..., :3] == 191).all() and (o[..., 3] == 255).all())
+        self.assertGreaterEqual(int(o.min()), 0); self.assertLessEqual(int(o.max()), 255)
+
+    def test_voronoi_id_int32_and_zero_mortar(self):
+        from filmkit.paint import texture
+        import warnings
+        ids, edge = texture.voronoi_flagstones(40, 40, 10, 0, 0)
+        self.assertEqual((ids.dtype, edge.dtype), (np.int32, np.float32))
+        self.assertTrue((edge == 0).all())
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            ids, edge = texture.voronoi_flagstones(40, 40, 10, 0, 2)
+        self.assertEqual(ids.dtype, np.int32)
+
+    def test_zero_size_arrays_keep_shape(self):
+        from filmkit.paint import cam, finish, ink, strokes, texture
+        from filmkit.paint.ink import bokeh
+        c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36)
+        H = c.plane_h((0, 5, 0), (4, 0, 0), (0, -10, 0), 4, 2)
+        for shp in ((0, 0, 4), (0, 4, 4), (4, 0, 4)):
+            o, d = cam.warp(np.zeros(shp, np.float32), H, 64, 36, c.fl)
+            self.assertEqual((o.shape, d.shape, o.dtype, d.dtype), ((36, 64, 4), (36, 64), np.float32, np.float32))
+        o, d = cam.warp(np.ones((2, 4, 4), np.float32), H, 0, 0)
+        self.assertEqual((o.shape, d.shape), ((0, 0, 4), (0, 0)))
+        self.assertEqual(texture.gblur(np.zeros((0, 5, 2), np.float32), 1.0).shape, (0, 5, 2))
+        self.assertEqual(texture.gouache(np.zeros((0, 5, 3), np.float32), np.zeros((0, 5), np.float32), 1).shape, (0, 5, 3))
+        self.assertEqual(texture.fbm(0, 5, ((2, 1),), 1).shape, (0, 5))
+        self.assertEqual(ink.bokeh(np.zeros((0, 5, 4), np.float32), 1).shape, (0, 5, 4))
+        self.assertEqual(strokes.repaint(np.zeros((0, 5, 3), np.float32)).shape, (0, 5, 3))
+        self.assertEqual(finish.finish(np.zeros((0, 5, 3), np.uint8), 1).shape, (0, 5, 3))
+        self.assertEqual(finish.finish(np.zeros((5, 0, 1), np.float32), 1).shape, (5, 0, 1))
+        self.assertEqual(ink.Ink(0, 5).result().shape, (5, 0, 4))
+        self.assertEqual(ink.Ink(5, 0).result().shape, (0, 5, 4))
+        ink.stroke(ink.Ink(8, 8), [], 1, 1, (1, 0, 0))
+        self.assertEqual(ink.catmull_rom([]).shape, (0, 2))
+
+    def test_tiny_repaint_radii_and_offcanvas_stroke(self):
+        from filmkit.paint import strokes
+        for shp in ((1, 1, 3), (1, 5, 3), (5, 1, 3)):
+            g = np.random.default_rng(0).random(shp).astype(np.float32)
+            o = strokes.repaint(g, radii=(2, 4), seed=1)
+            self.assertEqual((o.shape, o.dtype), (shp, np.float32))
+            self.assertTrue(np.isfinite(o).all() and 0 <= o.min() and o.max() <= 1)
+        g = np.random.default_rng(1).random((32, 32, 3)).astype(np.float32) * .3 + .35
+        self.assertTrue((strokes.repaint(g, radii=(4, 16), seed=1) == strokes.repaint(g, radii=(16, 4), seed=1)).all())
+        self.assertTrue((strokes.repaint(g, radii=(0,), seed=1) == g).all())
+        canv = np.zeros((10, 10, 3), np.float32)
+        strokes._stroke(canv, [(15, 15), (16, 16)], 2, (1, 0, 0), np.random.default_rng(0), None, None, None)
+        strokes._stroke(canv, [(-5, -5), (-4, -4)], 2, (1, 0, 0), np.random.default_rng(0), None, None, None)
+        self.assertTrue((canv == 0).all())
+
+    def test_finish_tiny_grain_and_degenerate_light_camera(self):
+        from filmkit.paint import cam, finish, light
+        o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
+        self.assertLess(abs(int(o[0, 0, 0]) - 128), 30)
+        self.assertEqual(finish.finish(np.zeros((4, 4, 3), np.float64), 1).dtype, np.float64)
+        c = cam.Camera((0, 0, 0), (0, 0, 0), 55, 16, 9)
+        self.assertTrue(np.isfinite(c.R).all())
+        c = cam.Camera((0, 0, 0), (0, 0, 1), 55, 16, 9)
+        self.assertTrue(np.isfinite(c.project(np.array([0., 0., 5.]))[0]))
+        c0 = cam.Camera((1, 0, 1), (0, 1, 1), 55, 0, 0)
+        s = light.shadow_on_floor(c0, lambda x, y: np.ones_like(x, bool), light.sun(0, 0), 1, 0, 2)
+        self.assertEqual(s.shape, (0, 0))
+        c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36)
+        s = light.shadow_on_floor(c, lambda x, y: np.ones_like(x, bool), light.sun(0, 0), 1, 0, 2)
+        self.assertTrue(np.isfinite(s).all() and (s == 0).all())
+
+    def test_zero_scene_and_scalar_lerp(self):
+        from filmkit.paint import comp, scene
+        r = scene.paint_scene("platform", 0, 0, 1)
+        self.assertEqual(r.image.size, (0, 0))
+        self.assertEqual(r.array.shape, (0, 0, 3))
+        self.assertEqual({k: v.shape for k, v in r.layers.items()}, {"far": (0, 0, 4), "mid": (0, 0, 4), "fg": (0, 0, 4)})
+        l = comp.lerp((.2, .3, .4), (.8, .7, .6), .5)
+        self.assertEqual(l.shape, (3,)); self.assertTrue(np.allclose(l, [.5, .5, .5]))
