@@ -11,6 +11,7 @@
   const ring = (g, x, y, t0, t, o = {}) => {
     const { r0 = 6, r1 = 70, life = 1.6, n = 3, gap = 0.22, lw = 2.2, a = 1.25, sq = SQ, c = '#e4eeff',
       d = '#222c66' } = o;
+    if (!(life > 0)) return;
     for (let i = 0; i < n; i++) {
       const q = (t - t0 - i * gap) / life; if (q <= 0 || q >= 1) continue;
       const r = r0 + (r1 - r0) * (1 - Math.pow(1 - q, 2.2)) * (1 - 0.12 * i), f = Math.pow(1 - q,
@@ -47,6 +48,7 @@
   };
   const wake = (g, path, t, o = {}) => { // V of fading arms behind a mover; path(tau) -> [x, y] water point under it
     const { t0 = -1e9, t1 = 1e9, step = 0.05, life = 1.1, w0 = 6, w1 = 46, sq = SQ, spread = 1.1, a = 1.5 } = o;
+    if (!(life > 0) || !(step > 0)) return;
     const k0 = Math.ceil((t - life) / step), k1 = Math.floor(t / step),
       grow = q => w0 + (w1 - w0) * (1 - Math.pow(1 - q, 1.7));
     const arm = (tau, sg) => {
@@ -100,7 +102,7 @@
       const cyc = t * rate * (0.6 + h(i, seed + 3)) + h(i, seed + 4) * 10, k = Math.floor(cyc),
         tw = Math.sin(Math.PI * (cyc - k));
       const x = r.x + h(i * 31 + k, seed) * r.w, y = r.y + Math.pow(h(i * 17 + k, seed + 1), 0.8) * r.h;
-      const [X, Y] = P.pt(x, y), z = size * (0.4 + 0.6 * (y - r.y) / r.h) * tw;
+      const [X, Y] = P.pt(x, y), z = size * (0.4 + (r.h ? 0.6 * (y - r.y) / r.h : 0)) * tw;
       g.globalAlpha = a * tw; g.beginPath(); g.moveTo(X - z * 2, Y); g.lineTo(X + z * 2, Y);
       g.moveTo(X, Y - z * 0.8); g.lineTo(X, Y + z * 0.8); g.stroke();
     }

@@ -1,7 +1,8 @@
 // filmkit helper (opt-in: manifest "helpers": ["particles"]): petals, motes, splash. Pure in t.
 // (dust, scraps: helper "flight")
 (() => {
-  const FK = window.FK, TAU = Math.PI * 2, wrap = (v, lo, n) => lo + (((v - lo) % n) + n) % n;
+  const FK = window.FK, TAU = Math.PI * 2,
+    wrap = (v, lo, n) => lo + (n ? (((v - lo) % n) + n) % n : 0);
   const spot = (i, seed, t, [x, y, w, h], vx, vy) => { // particle i drifting inside rect: [x, y, speed, phase, size01]
     const hs = k => FK.hash(i, seed * 10 + k), sp = 0.5 + hs(1);
     return [wrap(x + hs(4) * w + vx * sp * t, x, w), wrap(y + hs(5) * h + vy * sp * t, y, h), sp, hs(2) * TAU, hs(3)];
@@ -41,8 +42,8 @@
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < n; i++) {
       const sp = 0.5 + H(i, seed + 2), z = size[0] + (size[1] - size[0]) * H(i, seed + 5);
-      const x = ((H(i, seed) * rw + vx * sp * t + N(t * 0.5 + i * 9, i, seed) * 30) % rw + rw) % rw + rx;
-      const y = ((H(i, seed + 1) * rh + vy * sp * t + N(t * 0.4 + i * 5, i + 3, seed) * 24) % rh + rh) % rh + ry;
+      const x = wrap(H(i, seed) * rw + vx * sp * t + N(t * 0.5 + i * 9, i, seed) * 30, 0, rw) + rx;
+      const y = wrap(H(i, seed + 1) * rh + vy * sp * t + N(t * 0.4 + i * 5, i + 3, seed) * 24, 0, rh) + ry;
       g.globalAlpha = a * (0.5 + 0.5 * Math.sin(t * 2 + i * 1.9)); g.drawImage(dot(c), x - z, y - z, 2 * z, 2 * z);
     }
     g.restore();
@@ -50,7 +51,7 @@
   FK.splash = (g, x, y, t0, t, o = {}) => { // ring(s) + droplet crown; nothing outside [t0, t0+life]
     const { r = 60, squash = 0.28, rings = 2, drops = 10, life = 1.1, c = '#eaf6ff', seed = 1 } = o;
     const q = (t - t0) / life, tau = t - t0, h = (i, k) => FK.hash(i, seed + k);
-    if (q <= 0 || q >= 1) return;
+    if (!(life > 0) || q <= 0 || q >= 1) return;
     g.save(); g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 3.5 * (1 - q) + 0.8;
     for (let i = 0; i < rings; i++) {
       const k = FK.clamp(q * 1.3 - i * 0.18), e = r * (1 - Math.pow(1 - k, 2.2));
