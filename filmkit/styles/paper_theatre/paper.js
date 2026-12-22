@@ -59,6 +59,8 @@
     // Warm gold (S9)
     goldSky: ['#d9964a', '#e8b468', '#f4cf88', '#fae4b0'],
     goldWater: ['#c98c42', '#dda355', '#edc074', '#f8db9a'],
+    // Card
+    cardBg: '#1b2430',
   };
 
   // Cached deterministic 256x256 handmade paper fibre texture
