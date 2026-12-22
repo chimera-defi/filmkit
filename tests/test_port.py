@@ -110,7 +110,7 @@ class PortCli(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(orig.read_text(), "L.cue('orig');\n")
 
-    def test_preserves_symlink_destination(self):
+    def test_replaces_symlink_destination(self):
         src = self.d / "shot.js"
         src.write_text("L.cue('x');\n")
         out = self.d / "shots"
@@ -120,15 +120,18 @@ class PortCli(unittest.TestCase):
         link = out / "shot.js"
         link.symlink_to(target)
         r = self.run_cli(src, "--into", out)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertTrue(link.is_symlink())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(link.is_symlink())
+        self.assertIn("FK.at", link.read_text())
         self.assertEqual(target.read_text(), "TARGET\n")
         dangling = out / "d.js"
         dangling.symlink_to(self.d / "missing.js")
         (self.d / "d.js").write_text("L.cue('d');\n")
         r = self.run_cli(self.d / "d.js", "--into", out)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertTrue(dangling.is_symlink())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(dangling.is_symlink())
+        self.assertIn("FK.at", dangling.read_text())
+        self.assertFalse((self.d / "missing.js").exists())
 
     def test_requires_a_file(self):
         out = self.d / "out"

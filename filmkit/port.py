@@ -63,7 +63,7 @@ if __name__ == "__main__":
         if dest in seen:
             sys.exit(f"port: {seen[dest]} and {f} would both write {dest}")
         seen[dest] = f
-        if dest.exists() or dest.is_symlink():
+        if dest.exists() and not dest.is_symlink():
             sys.exit(f"port: refusing to overwrite {dest}")
     try: into.mkdir(parents=True, exist_ok=True)
     except OSError as e: sys.exit(f"port: cannot create {into}: {e}")
