@@ -120,9 +120,9 @@
     };
     const when = (n, seed) => { const a = [0]; for (let j = 1; j < n; j++) a.push(a[j - 1] + T.ransom.every[0] + (hash(seed, j) > 0.5 ? 1 : 0)); return a; };
     const ransom = (g, text, x, y, k, seed, f, S = 96) => { // one letter every 3-4 frames
-      const w = S * 0.9 + 9, at = when(text.length, seed);
-      [...text].forEach((ch, j) => { if (k >= at[j] && ch !== ' ') tile(g, ch, j, x + (j - (text.length - 1) / 2) * w, y + (hash(seed, j + 9) - 0.5) * 12, (hash(seed, j + 3) - 0.5) * 0.17, S, seed, k - at[j], f); });
-      return { x0: x - (text.length * w) / 2, x1: x + (text.length * w) / 2, y };
+      const chars = [...text], n = chars.length, w = S * 0.9 + 9, at = when(n, seed);
+      chars.forEach((ch, j) => { if (k >= at[j] && ch !== ' ') tile(g, ch, j, x + (j - (n - 1) / 2) * w, y + (hash(seed, j + 9) - 0.5) * 12, (hash(seed, j + 3) - 0.5) * 0.17, S, seed, k - at[j], f); });
+      return { x0: x - (n * w) / 2, x1: x + (n * w) / 2, y };
     };
     const tag = (g, text, x, y, k, seed, f, size = 24) => { // yellow paper strip, Special Elite, letter-spaced
       g.save(); g.font = `${size}px "${F.type}"`; g.letterSpacing = '3px'; const w = g.measureText(text).width + 30, h = size + 18;
@@ -144,7 +144,7 @@
       tag, ransom, tile,
       title(g, el, k, f) { // 560 px beige card, top left, -1.2 deg; Caslon 68 px typed 1 letter per frame
         const tt = T.title, ls = el.lines, n = Math.floor(k * tt.letters_per_frame) + 1, h = 74 + ls.length * 82 + (el.date ? 58 : 0);
-        g.save(); g.translate(64, 56); g.rotate((tt.rot_deg * PI) / 180); const sc = slap(k); g.translate(0, 0); g.scale(sc, sc);
+        g.save(); g.translate(64, 56); g.rotate((tt.rot_deg * PI) / 180); const sc = slap(k); g.scale(sc, sc);
         shadow(g); g.fillStyle = C.sheet; g.fillRect(0, 0, tt.w, h); g.shadowColor = 'transparent';
         g.strokeStyle = C.ink; g.lineWidth = 1.5; g.strokeRect(10, 10, tt.w - 20, h - 20); g.fillStyle = C.ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
         let left = n;

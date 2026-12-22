@@ -31,13 +31,15 @@
     const camAt = f => { // smoothstep between keys over `dur` frames from `at`; zoom in log space
       let a = K[0];
       for (let i = 1; i < K.length; i++) {
-        const b = K[i], u = sm(clamp((f - b.at) / b.dur)); if (f <= b.at) break;
-        if (f < b.at + b.dur) return { lon: FK.lerp(a.lon, b.lon, u), lat: FK.lerp(a.lat, b.lat, u), z: FK.lerpLog(a.zoom, b.zoom, u) };
+        const b = K[i]; if (f <= b.at) break;
+        if (f < b.at + b.dur) { const u = sm(clamp((f - b.at) / b.dur)); return { lon: FK.lerp(a.lon, b.lon, u), lat: FK.lerp(a.lat, b.lat, u), z: FK.lerpLog(a.zoom, b.zoom, u) }; }
         a = b;
       }
       return { lon: a.lon, lat: a.lat, z: a.zoom };
     };
     const along = (sp, u) => { // point and tangent angle at fraction u of a dense polyline's length
+      if (!sp.length) return [0, 0, 0, 0];
+      if (sp.length === 1) return [sp[0][0], sp[0][1], 0, 0];
       const c = [0]; sp.forEach((p, i) => i && c.push(c[i - 1] + Math.hypot(p[0] - sp[i - 1][0], p[1] - sp[i - 1][1])));
       const d = c[c.length - 1] * clamp(u); let j = 1; while (j < sp.length - 1 && c[j] < d) j++;
       const a = sp[j - 1], b = sp[j], t = (d - c[j - 1]) / (c[j] - c[j - 1] || 1);
@@ -55,10 +57,13 @@
       }
       for (const e of E) if (e.type === 'reveal' && f >= e.at) M.sweep(g, c, e.region, clamp((f - e.at) / A.sweep)); // yellow stays once painted
       const px = (lon, lat, dx = 0, dy = 0) => { const [x, y] = c.s(lon, lat); return [x + dx, y + dy]; };
-      const spl = e => I.spline(e.pts.map(([lo, la]) => c.s(lo, la)));
+      const spl = e => I.spline((e.pts || []).map(([lo, la]) => c.s(lo, la)));
       for (const e of E) { // ink under the paper
-        if (!live(e, f) || f < e.at) continue;
-        if (e.type === 'arrow' || e.type === 'trail') { const sp = spl(e), len = along(sp, 1)[3]; const u = clamp((f - e.at) / clamp(len / 70, ...T.ink.reveal)); if (X && e.dashed === 'nohead') I.line(g, sp, u, sd, {}); else I.arrow(g, sp, u, sd, e.dashed || e.type === 'trail'); }
+        if (!live(e, f)) continue;
+        if (e.type === 'arrow' || e.type === 'trail') {
+          const sp = spl(e);
+          if (sp.length > 1) { const len = along(sp, 1)[3], u = clamp((f - e.at) / clamp(len / 70, ...T.ink.reveal)); if (X && e.dashed === 'nohead') I.line(g, sp, u, sd, {}); else I.arrow(g, sp, u, sd, e.dashed || e.type === 'trail'); }
+        }
         if (e.type === 'circle') I.circle(g, ...c.s(e.lon, e.lat), e.r || 60, clamp((f - e.at) / 12), sd);
         if (e.type === 'x') {
           const cs = X ? num(S.cross_scale, XT.cross) : 1; // the ink X, scaled about its centre
@@ -67,7 +72,7 @@
       }
       let word = null;
       for (const e of SH) { // paper, marker notes (sheets first, so a highlight finds its word)
-        if (!live(e, f) || f < e.at) continue;
+        if (!live(e, f)) continue;
         if (X && V.elements[e.type]) { V.elements[e.type](g, e, f, c); continue; }
         const k = f - e.at, [x, y] = e.lon == null ? [0, 0] : px(e.lon, e.lat, e.dx, e.dy), on = e.lon == null || x > -500 && x < W + 500 && y > -500 && y < H + 500;
         if (e.type === 'title') L.title(g, e, k, f);
@@ -82,8 +87,8 @@
           const sad = e.swap_sad != null && f >= e.swap_sad;
           put(g, e, e.kind, sad || e.sad, x, y, sad ? f - e.swap_sad : k, f, e.scale || 1);
         } else if ((e.type === 'arrow' || e.type === 'trail') && e.mover) { // the prop rides the arrow's spline, then lands
-          const sp = spl(e), a = along(sp, sm(clamp((k - 4) / (e.type === 'trail' ? 50 : 40)))), kk = k < 6 ? k : k < 46 ? 11 : k - 40;
-          put(g, e, e.mover, false, a[0], a[1], kk, f, e.scale || 0.8);
+          const sp = spl(e);
+          if (sp.length) { const a = along(sp, sm(clamp((k - 4) / (e.type === 'trail' ? 50 : 40)))), kk = k < 6 ? k : k < 46 ? 11 : k - 40; put(g, e, e.mover, false, a[0], a[1], kk, f, e.scale || 0.8); }
         }
       }
       if (man.images && man.images.paper && FK.A.paper) { // finish: paper texture multiplied over every frame
@@ -116,7 +121,7 @@
       lines.forEach((l, i) => { const z0 = q.sizes[i ? 1 : 0] * kk, fn = z => `${i ? '' : 'bold '}${z}px "${fonts.serif}"`; g.font = fn(z0); const m = g.measureText(l).width; if (m > w - m2) g.font = fn(Math.floor((z0 * (w - m2)) / m)); g.fillText(l, 0, -h / 2 + 118 * kk + i * st); });
       g.restore();
     };
-    const words = tm ? tm.words.map(w => ({ ...w, f: (tm.voice_start_frame || 0) + Math.round(w.t0 * fps) })) : [], beats = S.beats;
+    const words = tm ? tm.words.map(w => ({ ...w, f: (tm.voice_start_frame || 0) + Math.round(w.t0 * fps) })) : [], beats = S.beats || [];
     const extra = (g, t) => {
       const f = A.twos * Math.floor((t * fps) / A.twos + 1e-6);
       if (S.captions) {
@@ -139,8 +144,10 @@
       }
       const lab = S.label ? strip(g, S.label, S.label, 0, XT.label.y * kk, num(S.label_size, XT.label.size) * kk, C.sheet, 5, -XT.label.margin * kk) : null;
       if (S.endcard && f >= S.frames - S.endcard.frames) card(g, S.endcard.lines, f - (S.frames - S.endcard.frames));
-      const q = XT.credit, c0 = beats[beats.length - 1] + q.wait; // after the pull-out settles
-      if (S.credit && f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, S.credit.slice(0, Math.floor((f - c0) * q.rate) + 1), at[0] * sw, at[1] * kk, q.size * kk, C[bg] || bg, 7, q.left * kk, lab); }
+      if (S.credit) { // after the pull-out settles
+        const q = XT.credit, c0 = beats.length ? beats[beats.length - 1] + q.wait : Infinity;
+        if (f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, S.credit.slice(0, Math.floor((f - c0) * q.rate) + 1), at[0] * sw, at[1] * kk, q.size * kk, C[bg] || bg, 7, q.left * kk, lab); }
+      }
     };
     const full = X ? (g, t) => { draw(g, t); extra(g, t); } : draw;
     FK.shot({ id: 'vox', assets: man.images && man.images.paper ? ['paper'] : [], draw: (g, t) => full(g, t) });
