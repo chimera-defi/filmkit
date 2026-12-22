@@ -57,6 +57,37 @@ def _lock_file(dest):
     return root / f"{os.name}-{st.st_dev}-{st.st_ino}.lock"
 
 
+def render_lock_path():
+    """One host-wide lock file per user: renders serialise through it in every worktree."""
+    return pathlib.Path(tempfile.gettempdir()) / f"filmkit-render-{os.getuid()}.lock"
+
+
+@contextlib.contextmanager
+def render_lock():
+    """Hold the host-wide render lock: one render at a time across agents and worktrees.
+
+    Exclusive flock on `render_lock_path()`, the same file `flock(1)` uses in canvas/render.sh, so a Python
+    render and a shell render queue behind one lock. FK_RENDER_LOCK=off skips it (tests, one-off previews);
+    FK_RENDER_LOCK_HELD=1 skips it too (child of the holder: the parent already serialises this render).
+    """
+    if os.environ.get("FK_RENDER_LOCK") == "off" or os.environ.get("FK_RENDER_LOCK_HELD") == "1":
+        yield
+        return
+    fd = os.open(render_lock_path(), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"waiting for render lock (pid {os.getpid()})", flush=True)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
 def append_text(dest, text, encoding="utf-8"):
     """Append to a text file by atomically replacing it, never following a symlink or modifying a hardlink target.
 

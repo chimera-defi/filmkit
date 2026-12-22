@@ -342,5 +342,23 @@ class FrameCount(unittest.TestCase):
         self.assertIn("60 frames", log)
 
 
+class JobsDefault(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_default_jobs_capped_at_the_cpu_count(self):
+        film = make_film(pathlib.Path(self.tmp.name))
+        s = render.resolve_spec(film)
+        cap = min(3, max(1, os.cpu_count() or 1))
+        self.assertEqual(s.jobs, cap)
+        self.assertEqual(s.jobs, render._default_jobs())
+
+    def test_explicit_jobs_still_overrides(self):
+        film = make_film(pathlib.Path(self.tmp.name))
+        self.assertEqual(render.resolve_spec(film, jobs=7).jobs, 7)
+        self.assertEqual(render.resolve_spec(film, jobs=1).jobs, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

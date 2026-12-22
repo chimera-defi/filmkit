@@ -16,8 +16,17 @@ filmkit render FILM [--preset draft|final] [--where host|sandbox]
   legacy `render.sh` adapter), and writes outputs under `FILM/out/`.
 - Exit codes: `0` all checks passed, `1` render/check/sandbox failure, `2` bad arguments,
   timeline or preflight.
-- `--jobs N` sets the canvas capture pool size (default 3). `--engine` overrides auto
-  detection and is only needed for diagnostics or legacy `render.sh` films.
+- `--jobs N` sets the canvas capture pool size (default: capped at the CPU count, at most 3).
+  `--engine` overrides auto detection and is only needed for diagnostics or legacy `render.sh` films.
+- One render at a time host-wide: the driver holds an exclusive render lock (the flock helper in
+  `filmkit/safeio.py`, lock file `/tmp/filmkit-render-<uid>.lock`) across prep -> render -> finish ->
+  checks, and `filmkit/canvas/render.sh` takes the same lock around prep+render, so parallel agents
+  queue instead of multiplying Chromium contexts. A waiter prints `waiting for render lock (pid N)`;
+  `FK_RENDER_LOCK_HELD=1` (set by the driver for its children) skips it, `FK_RENDER_LOCK=off` disables it.
+  Renderers run at nice 10.
+- `filmkit clean FILM [--apply]` lists regenerable caches (`.fk_cache/`, `art/rejected/`), raw outputs
+  (`out/draft/`, raw `out/film.mp4` + `out/track.wav` when `out/final.mp4` is present and newer) and gate
+  artifacts (`review/gate/`, `review/reader/`) with sizes; dry run by default, `--apply` deletes only those.
 
 ## Presets
 

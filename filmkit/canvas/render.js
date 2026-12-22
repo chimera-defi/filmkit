@@ -4,6 +4,7 @@
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
+try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
   const nx = process.argv[i + 1], k = process.argv[i].slice(2);

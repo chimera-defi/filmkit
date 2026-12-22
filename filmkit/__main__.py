@@ -166,6 +166,9 @@ def main(a=None):
     if a[:1] == ["pw"]:
         from . import env
         p = env.playwright(); print(p or ""); return 0 if p else 1
+    if a[:1] == ["clean"]:
+        from . import clean
+        return clean.main(a[1:])
     ap = argparse.ArgumentParser(prog="filmkit", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("cmd", choices=["new", "repoint"]); ap.add_argument("name")
     ap.add_argument("--seconds", type=float, default=2.0); ap.add_argument("--size", default=None)
