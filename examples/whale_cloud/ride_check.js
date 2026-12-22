@@ -161,6 +161,52 @@ async function functional(browser, url) {
   return result;
 }
 
+// Play it as a person does: real key events through the page's own frame loop, reacting half a second late.
+async function people(browser, url) {
+  const run = async (w, h) => {
+    const p = await openPage(browser, url, w, h);
+    const out = await p.evaluate(() => {
+      const ride = live.ride, hint = document.getElementById('ridehint'), out = { hints: [] };
+      const key = (type, k, el = document.body) => el.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+      live.setLevel(0);
+      const fov0 = ride.state().fov;
+      live.setT(2);   // scrubbed, so paused
+      document.getElementById('ride').click();
+      const from = ride.state().pos.join();
+      __step(10);
+      out.moves = live.playing && ride.state().pos.join() !== from;
+      key('keydown', ' ', document.getElementById('more'));
+      __step(2);
+      out.buttonSpaceIgnored = ride.state().mode === 'cruise';
+      const seen = [];
+      for (let i = 0; i < 2400; i++) {
+        __step(1);
+        const st = ride.state(); seen.push(st);
+        if (!out.hints.includes(hint.textContent)) out.hints.push(hint.textContent);
+        if (st.mode === 'ride') { out.landedAt = i; break; }
+        const old = seen[seen.length - 31];
+        if (old && old.hot && old.mode === 'cruise' && st.mode === 'cruise') { key('keydown', ' '); key('keyup', ' '); }
+      }
+      __step(60);
+      out.riding = ride.state().mode === 'ride'; out.fov = ride.state().fov; out.ridingHint = hint.textContent;
+      for (const id of ['orbit', 'ride', 'sun', 'fly', 'ride', 'ride', 'orbit']) { document.getElementById(id).click(); __step(2); }
+      out.restored = !ride.active && hint.hidden && Math.abs(ride.state().fov - fov0) < .01;
+      return out;
+    });
+    await p.close();
+    assert(out.moves, 'ride entered from a paused page is frozen');
+    assert(out.buttonSpaceIgnored, 'Space on a focused button also jumped');
+    assert(out.landedAt > 0 && out.riding, `a slow player with only Space did not land: ${JSON.stringify(out)}`);
+    assert(out.hints.includes('Jump now!') && out.ridingHint.startsWith('Riding!'), `hints wrong: ${JSON.stringify(out.hints)}`);
+    assert(out.restored, 'leaving the ride did not restore the view');
+    return out;
+  };
+  // Tiny pages keep this fast under software rendering; they get the touch wording.
+  const wide = await run(192, 108), tall = await run(108, 234);
+  assert(tall.fov > 76 && wide.fov < 76, `riding fov: tall ${tall.fov}, wide ${wide.fov}`);
+  return { landedAt: [wide.landedAt, tall.landedAt] };
+}
+
 async function touchAndWide(browser, url) {
   const mobile = await openPage(browser, url, 390, 844, true);
   await mobile.evaluate(() => { live.setLevel(0); document.getElementById('ride').click(); });
@@ -249,7 +295,8 @@ async function sheet(browser, url) {
     const logic = await functional(browser, url);
     const pixels = await regression(browser, url);
     await touchAndWide(browser, url);
+    const played = await people(browser, url);
     const run = await sheet(browser, url);
-    console.log(JSON.stringify({ verdict: 'PASS', landedAt: logic.jumped.landedAt, ridingFrames: logic.jumped.ridingFrames, clearance: [logic.jumped.minC, logic.jumped.maxC], maxCameraTurnPerFrame: logic.jumped.maxTurn, steerRight: logic.steerRight, whaleRight: logic.whaleRight, noJumpLanded: logic.noJump.landed, retry: logic.retry, regression: pixels, sheet: 'proofs/ride_sheet.png', screenshots: ['proofs/ride_390.png', 'proofs/ride_1280.png'], sheetLabels: run.labels }, null, 2));
+    console.log(JSON.stringify({ verdict: 'PASS', landedAt: logic.jumped.landedAt, ridingFrames: logic.jumped.ridingFrames, clearance: [logic.jumped.minC, logic.jumped.maxC], maxCameraTurnPerFrame: logic.jumped.maxTurn, steerRight: logic.steerRight, whaleRight: logic.whaleRight, noJumpLanded: logic.noJump.landed, slowPlayerLandedAt: played.landedAt, retry: logic.retry, regression: pixels, sheet: 'proofs/ride_sheet.png', screenshots: ['proofs/ride_390.png', 'proofs/ride_1280.png'], sheetLabels: run.labels }, null, 2));
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });

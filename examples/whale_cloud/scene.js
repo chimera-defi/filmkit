@@ -354,7 +354,7 @@ function startLive() {
     update: v => {
       if (v.cam && v.cam !== P.cam) {
         camMoved = true; fly = 0; steer.set(0, 0);
-        if (v.cam === 'ride') ride.enter();
+        if (v.cam === 'ride') { ride.enter(); play = true; }   // a paused or scrubbed page must not give a frozen ride
         else if (P.cam === 'ride') { ride.exit(); setAspect(innerWidth, innerHeight); }
       }
       Object.assign(P, v);
