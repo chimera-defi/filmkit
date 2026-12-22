@@ -294,7 +294,8 @@
 
   // Mid house fronts with pitched roofs, shutters, doors, drainpipes, warm-lit windows (depth ~0.50)
   function houses(g, x0, x1, baseY, seed = 400, o = {}) {
-    const { warmWindows = true, scaleH = 1.0, litChance = 0.28 } = o;
+    const { warmWindows = true, scaleH: rawScaleH = 1.0, litChance = 0.28 } = o;
+    const scaleH = Math.max(0.01, rawScaleH || 0);
     let x = x0, idx = 0;
     while (x < x1 + 180) {
       const h1 = FK.hash(idx, seed + 1), h2 = FK.hash(idx, seed + 2), h3 = FK.hash(idx, seed + 3);
@@ -810,11 +811,13 @@
       for (let i = 0; i < 18; i++) {
         g.save();
         g.rotate((i / 18) * TAU);
-        g.fillRect(-2.2, 16, 4.4, r - 48);
+        g.fillRect(-2.2, 16, 4.4, Math.max(0, r - 48));
         g.restore();
       }
       g.restore();
       const ring = (r0, r1, col) => {
+        r0 = Math.max(0, r0); r1 = Math.max(0, r1);
+        if (!(r0 > r1)) return;
         g.beginPath();
         g.arc(0, 0, r0, 0, TAU, false);
         g.arc(0, 0, r1, 0, TAU, true);

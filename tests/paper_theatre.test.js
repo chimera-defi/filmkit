@@ -19,7 +19,10 @@ const makeCtx = calls => {
       if (k === 'createPattern') return () => ({ pattern: true }); // cached, not a per-frame draw
       if (k === 'measureText') return s => ({ width: String(s).length * 8 });
       if (k === 'createLinearGradient' || k === 'createRadialGradient') return (...a) => { calls.push([k, ...a]); return { addColorStop() {} }; };
-      return (...a) => { calls.push([k, ...a.map(v => (typeof v === 'object' && v ? '[obj]' : v))]); return g; };
+      return (...a) => {
+        if ((k === 'arc' || k === 'ellipse') && (a[2] < 0 || a[3] < 0)) throw new Error('negative radius in ' + k);
+        calls.push([k, ...a.map(v => (typeof v === 'object' && v ? '[obj]' : v))]); return g;
+      };
     },
     set(t, k, v) { t[k] = v; calls.push(['set:' + k, typeof v === 'object' && v ? '[obj]' : v]); return true; },
   });
@@ -128,6 +131,9 @@ test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', 
     P.bike(g, 1400, 1200, { r: 0, dist: 200 });
     P.splash(g, 500, 800, -0.18, { dur: 0 });
     P.canalWater(g, 0, 100, 0, 0, 0, { warm: true, sunX: 50 });
+    P.houses(g, 0, 400, 300, 400, { scaleH: -100 });
+    P.canopyPatter(g, 0, 0, 100, 100, 200, 0.2, { dur: 0 });
+    P.kerbAndGutter(g, 0, -400, 400, 100, 0);
   };
   record(P, draw);
 });
