@@ -159,6 +159,9 @@
 
   // Core cut-paper sheet renderer: flat matte fill, fixed jittered edge, drop shadow, paper fibre
   const DEF_SHADOW = { dx: 6, dy: 9, blur: 14, c: 'rgba(10,16,28,0.34)' };
+  const SH_A = { dx: 7, dy: 9, blur: 13, c: 'rgba(6,12,22,0.40)' };
+  const SH_B = { dx: 5, dy: 7, blur: 10, c: 'rgba(6,12,22,0.40)' };
+  const SH_C = { dx: 6, dy: 8, blur: 12, c: 'rgba(12,26,44,0.30)' };
   function sheet(g, pts, fill, o = {}) {
     const { seed = 1, amp = 1.6, step = 20, shadow = DEF_SHADOW, fibre = 0.28, clipFn = null, alpha = 1 } = o;
     const jpts = amp > 0.01 ? jitter(pts, seed, amp, step, true) : pts;
@@ -201,6 +204,156 @@
     }
     g.restore();
     return jpts;
+  }
+
+  function drawWheel(g, cx, cy, sd, r, wheelAng) {
+    g.save();
+    g.translate(cx, cy);
+    g.save();
+    g.rotate(wheelAng);
+    g.fillStyle = PAL.spoke;
+    for (let i = 0; i < 18; i++) {
+      g.save();
+      g.rotate((i / 18) * TAU);
+      g.fillRect(-2.2, 16, 4.4, Math.max(0, r - 48));
+      g.restore();
+    }
+    g.restore();
+    const sc = FK.scale || 1;
+    g.save();
+    g.shadowColor = 'rgba(6,12,22,0.44)';
+    g.shadowOffsetX = 10 * sc;
+    g.shadowOffsetY = 12 * sc;
+    g.shadowBlur = 18 * sc;
+    ring(g, r, r - 34, PAL.tyre);
+    g.restore();
+    ring(g, r - 33, r - 52, PAL.rim);
+    ring(g, r - 51, r - 58, PAL.rimShade);
+    sheet(g, arcPoly(0, 0, 26, 26, 0, TAU, 16), PAL.rimShade, {
+      seed: sd + 2, amp: 0.7, step: 12, fibre: 0.18,
+      shadow: { dx: 4, dy: 5, blur: 8, c: 'rgba(8,14,24,0.38)' },
+    });
+    sheet(g, arcPoly(0, 0, 11, 11, 0, TAU, 12), PAL.spoke, {
+      seed: sd + 3, amp: 0.4, step: 10, shadow: null, fibre: 0.1,
+    });
+    const mgR0 = r + 10, mgR1 = r + 32, aStart = -Math.PI * 0.94, aEnd = -Math.PI * 0.22;
+    const mgPts = [...arcPoly(0, 0, mgR1, mgR1, aStart, aEnd, 22), ...arcPoly(0, 0, mgR0, mgR0, aEnd, aStart, 22)];
+    sheet(g, mgPts, PAL.navy, {
+      seed: sd + 5, amp: 1.2, step: 20, fibre: 0.24,
+      shadow: { dx: 6, dy: 9, blur: 14, c: 'rgba(6,12,22,0.42)' },
+    });
+    g.fillStyle = PAL.rim;
+    for (const sa of [-Math.PI * 0.88, -Math.PI * 0.56]) {
+      g.save();
+      g.rotate(sa);
+      g.fillRect(0, -3.5, mgR0 + 4, 7);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  function solveLeg(px, py, hipX, hipY) {
+    const L1 = 275, L2 = 275, ddx = px - hipX, ddy = py - hipY;
+    const d = FK.clamp(Math.hypot(ddx, ddy), 90, L1 + L2 - 14);
+    const baseA = Math.atan2(ddy, ddx);
+    const cosK = FK.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+    const kneeA = baseA - Math.acos(cosK);
+    return [hipX + Math.cos(kneeA) * L1, hipY + Math.sin(kneeA) * L1];
+  }
+
+  function drawTrouserLeg(g, px, py, col, cuffCol, sd, hipX, hipY) {
+    const [kx, ky] = solveLeg(px, py, hipX, hipY);
+    const ax = px - 10, ay = py - 28;
+    sheet(g, [
+      [hipX - 50, hipY - 40], [hipX + 54, hipY - 34], [kx + 46, ky - 14], [kx + 40, ky + 22],
+      [ax + 32, ay], [ax - 32, ay], [kx - 36, ky + 6], [hipX - 52, hipY + 26],
+    ], col, {
+      seed: sd, amp: 1.4, step: 22, fibre: 0.26,
+      shadow: SH_A,
+    });
+    sheet(g, rectPoly(ax - 36, ay - 22, 72, 26), cuffCol, {
+      seed: sd + 1, amp: 1.0, step: 14, shadow: null, fibre: 0.24,
+    });
+    sheet(g, [
+      [px - 42, py - 30], [px + 18, py - 28], [px + 68, py - 10],
+      [px + 64, py + 12], [px - 44, py + 12],
+    ], PAL.shoe, {
+      seed: sd + 2, amp: 1.1, step: 14, fibre: 0.20,
+      shadow: SH_B,
+    });
+    sheet(g, rectPoly(px - 38, py + 8, 76, 14), '#171c22', {
+      seed: sd + 3, amp: 0.6, step: 14, shadow: null, fibre: 0.1,
+    });
+  }
+
+  function tube(g, x1, y1, x2, y2, thick, col, sd) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * (thick * 0.5), ny = (dx / len) * (thick * 0.5);
+    sheet(g, [[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], col, {
+      seed: sd, amp: 0.9, step: 24, fibre: 0.22,
+      shadow: SH_A,
+    });
+  }
+
+  function ring(g, r0, r1, col) {
+    r0 = Math.max(0, r0); r1 = Math.max(0, r1);
+    if (!(r0 > r1)) return;
+    g.beginPath();
+    g.arc(0, 0, r0, 0, TAU, false);
+    g.arc(0, 0, r1, 0, TAU, true);
+    g.fillStyle = col;
+    g.fill('evenodd');
+  }
+
+  function facet(g, pts, col, sd, amp, step, sh, fibre, seed, newsClip) {
+    sheet(g, pts, col, { seed: seed + sd, amp, step, shadow: sh, fibre, clipFn: newsClip });
+  }
+
+  function foldSheet(g, pts, col, sd, amp = 1.5, step = 22, shadow, fibre = 0.28, alpha = 1, seed) {
+    sheet(g, pts, col, { seed: seed + sd, amp, step, shadow, fibre, alpha });
+  }
+
+  function seg(g, pts, col, sd, amp, step, shadow, fibre) {
+    return sheet(g, pts, col, { seed: sd, amp, step, shadow, fibre });
+  }
+
+  function stepBoot(ph) {
+    const c = Math.cos(ph), sn = Math.sin(ph), lift = Math.max(0, sn);
+    return { dx: c * 52, dy: -lift * 26, rot: lift * 0.24 * (c > 0 ? -1 : 1) + (sn > 0 ? -0.1 : 0.04) };
+  }
+
+  function stompCurve(tau) {
+    if (tau < 0 || tau > 0.26) return 0;
+    const u = tau / 0.26;
+    return u < 0.55 ? FK.ease.out(u / 0.55) : 1 - FK.ease.in((u - 0.55) / 0.45);
+  }
+
+  function hopCurve(tau) {
+    return tau > 0 && tau < 0.42 ? Math.sin((tau / 0.42) * Math.PI) : 0;
+  }
+
+  function drawOneBoot(g, b, isBack, sd) {
+    g.save();
+    g.translate(b.dx, b.dy);
+    g.rotate(b.rot);
+    const shScale = FK.clamp(1 + b.dy / 90, 0.35, 1);
+    g.save();
+    g.globalAlpha = 0.38 * shScale;
+    g.fillStyle = '#101822';
+    g.beginPath();
+    g.ellipse(12, -b.dy + 4, 46 * shScale, 10 * shScale, 0, 0, TAU);
+    g.fill();
+    g.restore();
+    seg(g, [[-15, -162], [17, -162], [14, -95], [-16, -95]], PAL.legDark, sd + 1, 1.0, 18,
+      { dx: 4, dy: 5, blur: 8, c: 'rgba(8,14,24,0.34)' }, 0.22);
+    seg(g, [[-22, -108], [22, -108], [24, -34], [52, -26], [58, -12], [54, -4], [-25, -4], [-24, -38]],
+      isBack ? PAL.yellowMid : PAL.yellow, sd + 2, 1.3, 16,
+      { dx: 6, dy: 7, blur: 12, c: 'rgba(8,14,24,0.36)' }, 0.24);
+    seg(g, [[-25, -112], [25, -112], [24, -92], [-24, -92]], isBack ? PAL.yellowShade : PAL.yellowHi, sd + 3, 1.0, 14,
+      { dx: 2, dy: 4, blur: 6, c: 'rgba(10,16,28,0.22)' }, 0.22);
+    seg(g, [[-26, -12], [56, -12], [55, 2], [14, 2], [10, -2], [-2, -2], [-4, 2], [-27, 2]], PAL.bootSole, sd + 4, 0.9, 14,
+      null, 0.18);
+    g.restore();
   }
 
   // Torn-edge horizontal ridge strip (great for sky bands, clouds, water ribbons)
@@ -611,15 +764,12 @@
         }
       }
     } : null;
-    const facet = (pts, col, sd, amp, step, sh, fibre) => sheet(g, pts, col, {
-      seed: seed + sd, amp, step, shadow: sh, fibre, clipFn: newsClip,
-    });
-    facet([[-98, -26], [98, -26], [62, 10], [-62, 10]], cDark, 1, 1.1, 18, shadow, 0.26);
+    facet(g, [[-98, -26], [98, -26], [62, 10], [-62, 10]], cDark, 1, 1.1, 18, shadow, 0.26, seed, newsClip);
     const peakLean = sk * 54, peakH = -96 + sk * 46;
-    facet([[peakLean, peakH], [48, -14], [-4, -10]], cMid, 2, 1.2, 16, { dx: 4, dy: 5, blur: 8, c: 'rgba(10,16,28,0.28)' }, 0.26);
-    facet([[peakLean, peakH], [-4, -10], [-48, -14]], cLight, 3, 1.2, 16, { dx: 3, dy: 4, blur: 7, c: 'rgba(10,16,28,0.22)' }, 0.26);
-    facet([[-108, -28], [2, -16], [0, 14], [-68, 12]], cLight, 4, 1.3, 18, { dx: 4, dy: 7, blur: 10, c: 'rgba(10,16,28,0.30)' }, 0.28);
-    facet([[2, -16], [108, -28], [68, 12], [0, 14]], cMid, 5, 1.3, 18, { dx: 4, dy: 7, blur: 10, c: 'rgba(10,16,28,0.26)' }, 0.28);
+    facet(g, [[peakLean, peakH], [48, -14], [-4, -10]], cMid, 2, 1.2, 16, { dx: 4, dy: 5, blur: 8, c: 'rgba(10,16,28,0.28)' }, 0.26, seed, newsClip);
+    facet(g, [[peakLean, peakH], [-4, -10], [-48, -14]], cLight, 3, 1.2, 16, { dx: 3, dy: 4, blur: 7, c: 'rgba(10,16,28,0.22)' }, 0.26, seed, newsClip);
+    facet(g, [[-108, -28], [2, -16], [0, 14], [-68, 12]], cLight, 4, 1.3, 18, { dx: 4, dy: 7, blur: 10, c: 'rgba(10,16,28,0.30)' }, 0.28, seed, newsClip);
+    facet(g, [[2, -16], [108, -28], [68, 12], [0, 14]], cMid, 5, 1.3, 18, { dx: 4, dy: 7, blur: 10, c: 'rgba(10,16,28,0.26)' }, 0.28, seed, newsClip);
     g.restore();
     if (sk < 0.94) {
       g.save();
@@ -645,12 +795,8 @@
       b1 = { dx: -24, dy: 0, rot: -0.02 };
       b2 = { dx: 28, dy: 2, rot: 0.03 };
     } else if (mode === 'walk') {
-      const step = ph => {
-        const c = Math.cos(ph), sn = Math.sin(ph), lift = Math.max(0, sn);
-        return { dx: c * 52, dy: -lift * 26, rot: lift * 0.24 * (c > 0 ? -1 : 1) + (sn > 0 ? -0.1 : 0.04) };
-      };
-      b1 = step(phase);
-      b2 = step(phase + Math.PI);
+      b1 = stepBoot(phase);
+      b2 = stepBoot(phase + Math.PI);
       bodyDy = -Math.abs(Math.sin(phase)) * 10;
       bodyTilt = 0.04;
     } else if (mode === 'stop') {
@@ -660,70 +806,40 @@
       bodyDy = recoil * 6;
       bodyTilt = -0.045 * Math.exp(-Math.max(0, actionT) * 5);
     } else if (mode === 'stamp') {
-      const stompCurve = tau => {
-        if (tau < 0 || tau > 0.26) return 0;
-        const u = tau / 0.26;
-        return u < 0.55 ? FK.ease.out(u / 0.55) : 1 - FK.ease.in((u - 0.55) / 0.45);
-      };
       const lift1 = stompCurve(actionT), lift2 = stompCurve(actionT - 0.28);
       b2 = { dx: 28, dy: -lift1 * 48, rot: -lift1 * 0.25 };
       b1 = { dx: -24, dy: -lift2 * 48, rot: -lift2 * 0.25 };
       bodyDy = -(lift1 + lift2) * 10;
     } else if (mode === 'hop') {
-      const hopCurve = tau => (tau > 0 && tau < 0.42 ? Math.sin((tau / 0.42) * Math.PI) : 0);
       const h = Math.max(hopCurve(actionT), hopCurve(actionT - 0.52));
       bodyDy = -h * 66;
       b1 = { dx: -22 - h * 6, dy: -h * 58, rot: -h * 0.16 };
       b2 = { dx: 26 + h * 6, dy: -h * 64, rot: h * 0.14 };
       bodyTilt = h * 0.05;
     }
-    const seg = (pts, col, sd, amp, step, shadow, fibre) => sheet(g, pts, col, { seed: sd, amp, step, shadow, fibre });
-    const drawOneBoot = (b, isBack, sd) => {
-      g.save();
-      g.translate(b.dx, b.dy);
-      g.rotate(b.rot);
-      const shScale = FK.clamp(1 + b.dy / 90, 0.35, 1);
-      g.save();
-      g.globalAlpha = 0.38 * shScale;
-      g.fillStyle = '#101822';
-      g.beginPath();
-      g.ellipse(12, -b.dy + 4, 46 * shScale, 10 * shScale, 0, 0, TAU);
-      g.fill();
-      g.restore();
-      seg([[-15, -162], [17, -162], [14, -95], [-16, -95]], PAL.legDark, sd + 1, 1.0, 18,
-        { dx: 4, dy: 5, blur: 8, c: 'rgba(8,14,24,0.34)' }, 0.22);
-      seg([[-22, -108], [22, -108], [24, -34], [52, -26], [58, -12], [54, -4], [-25, -4], [-24, -38]],
-        isBack ? PAL.yellowMid : PAL.yellow, sd + 2, 1.3, 16,
-        { dx: 6, dy: 7, blur: 12, c: 'rgba(8,14,24,0.36)' }, 0.24);
-      seg([[-25, -112], [25, -112], [24, -92], [-24, -92]], isBack ? PAL.yellowShade : PAL.yellowHi, sd + 3, 1.0, 14,
-        { dx: 2, dy: 4, blur: 6, c: 'rgba(10,16,28,0.22)' }, 0.22);
-      seg([[-26, -12], [56, -12], [55, 2], [14, 2], [10, -2], [-2, -2], [-4, 2], [-27, 2]], PAL.bootSole, sd + 4, 0.9, 14,
-        null, 0.18);
-      g.restore();
-    };
     g.save();
     g.translate(x, y);
     g.scale(s, s);
-    drawOneBoot(b1, true, seed + 10);
-    drawOneBoot(b2, false, seed + 30);
+    drawOneBoot(g, b1, true, seed + 10);
+    drawOneBoot(g, b2, false, seed + 30);
     g.save();
     g.translate(0, bodyDy);
     g.rotate(bodyTilt);
     const hemSway = Math.sin(t * 2.4 + seed) * 3.5;
-    seg([[-50, -325], [50, -325], [90 + hemSway, -138], [-88 + hemSway, -138]], PAL.yellowShade, seed + 50, 1.8, 22,
+    seg(g, [[-50, -325], [50, -325], [90 + hemSway, -138], [-88 + hemSway, -138]], PAL.yellowShade, seed + 50, 1.8, 22,
       { dx: 8, dy: 12, blur: 16, c: 'rgba(8,14,24,0.38)' }, 0.26);
-    seg([[-48, -330], [10, -330], [20 + hemSway, -140], [-92 + hemSway, -144]], PAL.yellow, seed + 51, 1.7, 22,
+    seg(g, [[-48, -330], [10, -330], [20 + hemSway, -140], [-92 + hemSway, -144]], PAL.yellow, seed + 51, 1.7, 22,
       { dx: 5, dy: 7, blur: 10, c: 'rgba(10,16,28,0.24)' }, 0.26);
-    seg([[8, -330], [50, -330], [92 + hemSway, -144], [14 + hemSway, -140]], PAL.yellowHi, seed + 52, 1.7, 22,
+    seg(g, [[8, -330], [50, -330], [92 + hemSway, -144], [14 + hemSway, -140]], PAL.yellowHi, seed + 52, 1.7, 22,
       { dx: 4, dy: 6, blur: 8, c: 'rgba(10,16,28,0.20)' }, 0.25);
-    seg([[20, -218], [60, -214], [64, -174], [18, -176]], PAL.yellowMid, seed + 53, 1.1, 14,
+    seg(g, [[20, -218], [60, -214], [64, -174], [18, -176]], PAL.yellowMid, seed + 53, 1.1, 14,
       { dx: 3, dy: 5, blur: 6, c: 'rgba(10,16,28,0.22)' }, 0.24);
     if (showHood) {
-      seg([[-52, -318], [-34, -342], [36, -342], [54, -318], [58, -280], [-56, -280]], PAL.yellowMid, seed + 54, 1.3, 16,
+      seg(g, [[-52, -318], [-34, -342], [36, -342], [54, -318], [58, -280], [-56, -280]], PAL.yellowMid, seed + 54, 1.3, 16,
         { dx: 4, dy: 6, blur: 9, c: 'rgba(10,16,28,0.26)' }, 0.25);
-      seg([[-42, -334], [-48, -366], [-34, -396], [2, -408], [38, -396], [48, -364], [40, -334]], PAL.yellow, seed + 55, 1.3, 14,
+      seg(g, [[-42, -334], [-48, -366], [-34, -396], [2, -408], [38, -396], [48, -364], [40, -334]], PAL.yellow, seed + 55, 1.3, 14,
         { dx: 5, dy: 7, blur: 11, c: 'rgba(8,14,24,0.34)' }, 0.26);
-      seg([[-2, -408], [38, -396], [48, -364], [40, -334], [6, -334], [12, -372]], PAL.yellowHi, seed + 56, 1.1, 14,
+      seg(g, [[-2, -408], [38, -396], [48, -364], [40, -334], [6, -334], [12, -372]], PAL.yellowHi, seed + 56, 1.1, 14,
         { dx: 3, dy: 4, blur: 6, c: 'rgba(10,16,28,0.18)' }, 0.24);
     }
     g.restore();
@@ -802,91 +918,29 @@
     const { r = 350, wheelbase = 960, dist = 0, seed = 900 } = o;
     const hubY = groundY - r, xRear = xFront - wheelbase, wheelAng = r ? dist / r : 0;
     const crankX = xRear + wheelbase * 0.44, crankY = hubY + r * 0.14, crankAng = r ? dist / (r * 0.62) : 0;
-    const drawWheel = (cx, cy, sd) => {
-      g.save();
-      g.translate(cx, cy);
-      g.save();
-      g.rotate(wheelAng);
-      g.fillStyle = PAL.spoke;
-      for (let i = 0; i < 18; i++) {
-        g.save();
-        g.rotate((i / 18) * TAU);
-        g.fillRect(-2.2, 16, 4.4, Math.max(0, r - 48));
-        g.restore();
-      }
-      g.restore();
-      const ring = (r0, r1, col) => {
-        r0 = Math.max(0, r0); r1 = Math.max(0, r1);
-        if (!(r0 > r1)) return;
-        g.beginPath();
-        g.arc(0, 0, r0, 0, TAU, false);
-        g.arc(0, 0, r1, 0, TAU, true);
-        g.fillStyle = col;
-        g.fill('evenodd');
-      };
-      const sc = FK.scale || 1;
-      g.save();
-      g.shadowColor = 'rgba(6,12,22,0.44)';
-      g.shadowOffsetX = 10 * sc;
-      g.shadowOffsetY = 12 * sc;
-      g.shadowBlur = 18 * sc;
-      ring(r, r - 34, PAL.tyre);
-      g.restore();
-      ring(r - 33, r - 52, PAL.rim);
-      ring(r - 51, r - 58, PAL.rimShade);
-      sheet(g, arcPoly(0, 0, 26, 26, 0, TAU, 16), PAL.rimShade, {
-        seed: sd + 2, amp: 0.7, step: 12, fibre: 0.18,
-        shadow: { dx: 4, dy: 5, blur: 8, c: 'rgba(8,14,24,0.38)' },
-      });
-      sheet(g, arcPoly(0, 0, 11, 11, 0, TAU, 12), PAL.spoke, {
-        seed: sd + 3, amp: 0.4, step: 10, shadow: null, fibre: 0.1,
-      });
-      const mgR0 = r + 10, mgR1 = r + 32, aStart = -Math.PI * 0.94, aEnd = -Math.PI * 0.22;
-      const mgPts = [...arcPoly(0, 0, mgR1, mgR1, aStart, aEnd, 22), ...arcPoly(0, 0, mgR0, mgR0, aEnd, aStart, 22)];
-      sheet(g, mgPts, PAL.navy, {
-        seed: sd + 5, amp: 1.2, step: 20, fibre: 0.24,
-        shadow: { dx: 6, dy: 9, blur: 14, c: 'rgba(6,12,22,0.42)' },
-      });
-      g.fillStyle = PAL.rim;
-      for (const sa of [-Math.PI * 0.88, -Math.PI * 0.56]) {
-        g.save();
-        g.rotate(sa);
-        g.fillRect(0, -3.5, mgR0 + 4, 7);
-        g.restore();
-      }
-      g.restore();
-    };
-    const tube = (x1, y1, x2, y2, thick, col, sd) => {
-      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-      const nx = (-dy / len) * (thick * 0.5), ny = (dx / len) * (thick * 0.5);
-      sheet(g, [[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], col, {
-        seed: sd, amp: 0.9, step: 24, fibre: 0.22,
-        shadow: { dx: 7, dy: 9, blur: 13, c: 'rgba(6,12,22,0.40)' },
-      });
-    };
-    drawWheel(xRear, hubY, seed + 10);
-    drawWheel(xFront, hubY, seed + 30);
+    drawWheel(g, xRear, hubY, seed + 10, r, wheelAng);
+    drawWheel(g, xFront, hubY, seed + 30, r, wheelAng);
     const headTopX = xFront - 120, headTopY = hubY - r * 1.18;
     const headBotX = xFront - 85, headBotY = hubY - r * 0.82;
     const seatTopX = crankX - 118, seatTopY = hubY - r * 1.20;
-    tube(xRear, hubY, crankX, crankY, 22, PAL.navyDark, seed + 51);
-    tube(xRear, hubY, seatTopX + 20, seatTopY + 55, 20, PAL.navyDark, seed + 52);
-    tube(crankX, crankY, seatTopX, seatTopY, 32, PAL.navy, seed + 53);
-    tube(crankX, crankY, headBotX, headBotY, 34, PAL.navyHi, seed + 54);
-    tube(seatTopX + 12, seatTopY + 32, headTopX, headTopY + 12, 28, PAL.navy, seed + 55);
-    tube(headTopX, headTopY, headBotX, headBotY, 38, PAL.navyHi, seed + 56);
-    tube(headBotX, headBotY, xFront, hubY, 30, PAL.navy, seed + 57);
+    tube(g, xRear, hubY, crankX, crankY, 22, PAL.navyDark, seed + 51);
+    tube(g, xRear, hubY, seatTopX + 20, seatTopY + 55, 20, PAL.navyDark, seed + 52);
+    tube(g, crankX, crankY, seatTopX, seatTopY, 32, PAL.navy, seed + 53);
+    tube(g, crankX, crankY, headBotX, headBotY, 34, PAL.navyHi, seed + 54);
+    tube(g, seatTopX + 12, seatTopY + 32, headTopX, headTopY + 12, 28, PAL.navy, seed + 55);
+    tube(g, headTopX, headTopY, headBotX, headBotY, 38, PAL.navyHi, seed + 56);
+    tube(g, headBotX, headBotY, xFront, hubY, 30, PAL.navy, seed + 57);
     const stemTopX = headTopX - 34, stemTopY = headTopY - 220;
-    tube(headTopX, headTopY, stemTopX, stemTopY, 20, PAL.rimShade, seed + 58);
-    tube(stemTopX - 68, stemTopY + 18, stemTopX + 26, stemTopY - 6, 22, '#242b33', seed + 63);
+    tube(g, headTopX, headTopY, stemTopX, stemTopY, 20, PAL.rimShade, seed + 58);
+    tube(g, stemTopX - 68, stemTopY + 18, stemTopX + 26, stemTopY - 6, 22, '#242b33', seed + 63);
     const saddleX = seatTopX - 24, saddleY = seatTopY - 82;
-    tube(seatTopX, seatTopY, saddleX, saddleY + 14, 18, PAL.rimShade, seed + 59);
+    tube(g, seatTopX, seatTopY, saddleX, saddleY + 14, 18, PAL.rimShade, seed + 59);
     sheet(g, [
       [saddleX - 78, saddleY - 12], [saddleX + 68, saddleY - 6],
       [saddleX + 58, saddleY + 18], [saddleX - 66, saddleY + 20],
     ], '#1c2026', {
       seed: seed + 62, amp: 1.0, step: 16, fibre: 0.18,
-      shadow: { dx: 5, dy: 7, blur: 10, c: 'rgba(6,12,22,0.40)' },
+      shadow: SH_B,
     });
     sheet(g, arcPoly(crankX, crankY, 64, 64, 0, TAU, 20), PAL.rimShade, {
       seed: seed + 60, amp: 0.9, step: 16, fibre: 0.20,
@@ -894,43 +948,11 @@
     });
     const crankR = 110;
     const pedX = crankX + Math.cos(crankAng) * crankR, pedY = crankY + Math.sin(crankAng) * crankR;
-    tube(crankX, crankY, pedX, pedY, 18, PAL.rim, seed + 61);
+    tube(g, crankX, crankY, pedX, pedY, 18, PAL.rim, seed + 61);
     const hipX = saddleX - 6, hipY = saddleY - 18;
-    const solveLeg = (px, py) => {
-      const L1 = 275, L2 = 275, ddx = px - hipX, ddy = py - hipY;
-      const d = FK.clamp(Math.hypot(ddx, ddy), 90, L1 + L2 - 14);
-      const baseA = Math.atan2(ddy, ddx);
-      const cosK = FK.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
-      const kneeA = baseA - Math.acos(cosK);
-      return [hipX + Math.cos(kneeA) * L1, hipY + Math.sin(kneeA) * L1];
-    };
-    const drawTrouserLeg = (px, py, col, cuffCol, sd) => {
-      const [kx, ky] = solveLeg(px, py);
-      const ax = px - 10, ay = py - 28;
-      sheet(g, [
-        [hipX - 50, hipY - 40], [hipX + 54, hipY - 34], [kx + 46, ky - 14], [kx + 40, ky + 22],
-        [ax + 32, ay], [ax - 32, ay], [kx - 36, ky + 6], [hipX - 52, hipY + 26],
-      ], col, {
-        seed: sd, amp: 1.4, step: 22, fibre: 0.26,
-        shadow: { dx: 7, dy: 9, blur: 13, c: 'rgba(6,12,22,0.40)' },
-      });
-      sheet(g, rectPoly(ax - 36, ay - 22, 72, 26), cuffCol, {
-        seed: sd + 1, amp: 1.0, step: 14, shadow: null, fibre: 0.24,
-      });
-      sheet(g, [
-        [px - 42, py - 30], [px + 18, py - 28], [px + 68, py - 10],
-        [px + 64, py + 12], [px - 44, py + 12],
-      ], PAL.shoe, {
-        seed: sd + 2, amp: 1.1, step: 14, fibre: 0.20,
-        shadow: { dx: 5, dy: 7, blur: 10, c: 'rgba(6,12,22,0.40)' },
-      });
-      sheet(g, rectPoly(px - 38, py + 8, 76, 14), '#171c22', {
-        seed: sd + 3, amp: 0.6, step: 14, shadow: null, fibre: 0.1,
-      });
-    };
     const ped2X = crankX - Math.cos(crankAng) * crankR, ped2Y = crankY - Math.sin(crankAng) * crankR;
-    drawTrouserLeg(ped2X, ped2Y, PAL.trouserShade, '#162b23', seed + 68);
-    drawTrouserLeg(pedX, pedY, PAL.trouser, PAL.trouserShade, seed + 72);
+    drawTrouserLeg(g, ped2X, ped2Y, PAL.trouserShade, '#162b23', seed + 68, hipX, hipY);
+    drawTrouserLeg(g, pedX, pedY, PAL.trouser, PAL.trouserShade, seed + 72, hipX, hipY);
     sheet(g, [
       [hipX - 66, hipY - 12], [hipX + 74, hipY - 22], [hipX + 185, hipY - 360], [hipX - 18, hipY - 360],
     ], '#222b36', {
@@ -997,7 +1019,7 @@
         [sx + 2, clY(sy - 14)], [sx + 10, clY(sy + 42)], [14, clY(-colH * 0.24)], [34, clY(6)],
       ], PAL.splash[2], {
         seed: seed + 41, amp: 2.6, step: 16, fibre: 0.16, alpha: fade * (1 - fall * 0.25),
-        shadow: { dx: 6, dy: 8, blur: 12, c: 'rgba(12,26,44,0.30)' },
+        shadow: SH_C,
       });
       sheet(g, [
         [sx - 10, clY(sy - 12)], [sx - 52 - fanK * 92, clY(sy - 145 - fanK * 155 + fall * 75)],
@@ -1006,7 +1028,7 @@
         [sx + 12, clY(sy - 34)],
       ], PAL.splash[1], {
         seed: seed + 43, amp: 2.8, step: 15, fibre: 0.15, alpha: fade,
-        shadow: { dx: 6, dy: 8, blur: 12, c: 'rgba(12,26,44,0.30)' },
+        shadow: SH_C,
       });
       sheet(g, [
         [sx - 4, clY(sy + 14)], [sx - 96 - fanK * 175, clY(sy - 95 - fanK * 95 + fall * 85)],
@@ -1127,7 +1149,6 @@
   function hand(g, x, y, o = {}) {
     const { side = 'right', s = 1, rot = 0, open = 0, seed = 880 } = o;
     const flip = side === 'left' ? -1 : 1, op = FK.clamp(open);
-    const seg = (pts, col, sd, amp, step, shadow, fibre) => sheet(g, pts, col, { seed: sd, amp, step, shadow, fibre });
     g.save();
     g.translate(x, y);
     g.rotate(rot);
@@ -1135,30 +1156,30 @@
     g.save();
     g.translate(-56, -24);
     g.rotate(-0.18 - op * 0.22);
-    seg([[-10, -14], [48, -10], [64, 4], [52, 22], [-10, 18]], PAL.skinShade, seed + 1, 1.0, 14,
+    seg(g, [[-10, -14], [48, -10], [64, 4], [52, 22], [-10, 18]], PAL.skinShade, seed + 1, 1.0, 14,
       { dx: 4, dy: 6, blur: 10, c: 'rgba(8,14,24,0.32)' }, 0.22);
     g.restore();
-    seg([[-520, -255], [-162, -118], [-192, 16], [-560, -82]], PAL.yellow, seed + 2, 1.8, 24,
+    seg(g, [[-520, -255], [-162, -118], [-192, 16], [-560, -82]], PAL.yellow, seed + 2, 1.8, 24,
       { dx: 8, dy: 12, blur: 18, c: 'rgba(8,14,24,0.40)' }, 0.26);
-    seg([[-520, -255], [-162, -118], [-178, -48], [-540, -168]], PAL.yellowHi, seed + 3, 1.5, 24,
+    seg(g, [[-520, -255], [-162, -118], [-178, -48], [-540, -168]], PAL.yellowHi, seed + 3, 1.5, 24,
       { dx: 4, dy: 6, blur: 8, c: 'rgba(10,16,28,0.18)' }, 0.25);
-    seg([[-194, -124], [-134, -102], [-164, 24], [-224, 4]], PAL.yellowMid, seed + 4, 1.3, 16,
+    seg(g, [[-194, -124], [-134, -102], [-164, 24], [-224, 4]], PAL.yellowMid, seed + 4, 1.3, 16,
       { dx: 6, dy: 9, blur: 14, c: 'rgba(8,14,24,0.36)' }, 0.25);
-    seg([[-164, -112], [-132, -100], [-162, 22], [-192, 12]], PAL.yellowHi, seed + 5, 1.1, 14,
+    seg(g, [[-164, -112], [-132, -100], [-162, 22], [-192, 12]], PAL.yellowHi, seed + 5, 1.1, 14,
       { dx: 4, dy: 6, blur: 9, c: 'rgba(8,14,24,0.24)' }, 0.24);
-    seg([[-156, -86], [-64, -68], [-38, -28], [-54, 20], [-152, 12]], PAL.skin, seed + 6, 1.2, 16,
+    seg(g, [[-156, -86], [-64, -68], [-38, -28], [-54, 20], [-152, 12]], PAL.skin, seed + 6, 1.2, 16,
       { dx: 6, dy: 8, blur: 13, c: 'rgba(8,14,24,0.34)' }, 0.24);
     const fSpread = op * 0.24;
     g.save();
     g.translate(-52, -18);
     g.rotate(0.14 - fSpread * 0.6);
-    seg([[-8, -14], [48, -12], [62, 2], [46, 18], [-10, 18]], PAL.skinShade, seed + 7, 1.0, 14,
+    seg(g, [[-8, -14], [48, -12], [62, 2], [46, 18], [-10, 18]], PAL.skinShade, seed + 7, 1.0, 14,
       { dx: 4, dy: 6, blur: 9, c: 'rgba(8,14,24,0.28)' }, 0.22);
     g.restore();
     g.save();
     g.translate(-68, -48);
     g.rotate(0.46 - fSpread);
-    seg([[-10, -16], [62, -10], [82, 4], [74, 22], [-6, 18]], PAL.skinHi, seed + 8, 1.0, 14,
+    seg(g, [[-10, -16], [62, -10], [82, 4], [74, 22], [-6, 18]], PAL.skinHi, seed + 8, 1.0, 14,
       { dx: 4, dy: 7, blur: 10, c: 'rgba(8,14,24,0.28)' }, 0.22);
     g.restore();
     g.restore();
@@ -1221,31 +1242,29 @@
     const [cLight, cMid, cDark] = cols;
     const sh = { dx: 8, dy: 14, blur: 18, c: 'rgba(10,18,30,0.38)' };
     const shSoft = { dx: 4, dy: 7, blur: 11, c: 'rgba(10,18,30,0.26)' };
-    const f = (pts, col, sd, amp = 1.5, step = 22, shadow = sh, fibre = 0.28, alpha = 1) =>
-      sheet(g, pts, col, { seed: seed + sd, amp, step, shadow, fibre, alpha });
     g.save();
     g.translate(x, y);
     g.rotate(rot);
     g.scale(s * (1 + settle * 0.65), s * (1 - settle * 0.55));
     if (stage === 'sheet') {
-      f([[-188, -134], [2, -134], [0, 134], [-188, 134]], cLight, 1);
-      f([[0, -134], [188, -134], [188, 134], [-2, 134]], cMid, 2, 1.5, 22, shSoft);
-      f([[122, -134], [188, -134], [188, -72]], cDark, 3, 0.9, 14, null, 0.22);
-      f([[122, -134], [188, -72], [126, -70]], cLight, 4, 1.0, 14,
-        { dx: -4, dy: 6, blur: 10, c: 'rgba(10,18,30,0.30)' }, 0.26);
+      foldSheet(g, [[-188, -134], [2, -134], [0, 134], [-188, 134]], cLight, 1, 1.5, 22, sh, 0.28, 1, seed);
+      foldSheet(g, [[0, -134], [188, -134], [188, 134], [-2, 134]], cMid, 2, 1.5, 22, shSoft, 0.28, 1, seed);
+      foldSheet(g, [[122, -134], [188, -134], [188, -72]], cDark, 3, 0.9, 14, null, 0.22, 1, seed);
+      foldSheet(g, [[122, -134], [188, -72], [126, -70]], cLight, 4, 1.0, 14,
+        { dx: -4, dy: 6, blur: 10, c: 'rgba(10,18,30,0.30)' }, 0.26, 1, seed);
     } else if (stage === 'half') {
-      f([[-194, -68], [194, -68], [198, 92], [-198, 92]], cDark, 11, 1.4, 22, sh, 0.26);
-      f([[-190, -82], [2, -82], [0, 76], [-192, 76]], cLight, 12, 1.4, 22, shSoft);
-      f([[0, -82], [190, -82], [192, 76], [-2, 76]], cMid, 13, 1.4, 22, shSoft);
+      foldSheet(g, [[-194, -68], [194, -68], [198, 92], [-198, 92]], cDark, 11, 1.4, 22, sh, 0.26, 1, seed);
+      foldSheet(g, [[-190, -82], [2, -82], [0, 76], [-192, 76]], cLight, 12, 1.4, 22, shSoft, 0.28, 1, seed);
+      foldSheet(g, [[0, -82], [190, -82], [192, 76], [-2, 76]], cMid, 13, 1.4, 22, shSoft, 0.28, 1, seed);
     } else if (stage === 'triangle') {
-      f([[-194, 58], [194, 58], [182, 102], [-182, 102]], cDark, 21, 1.4, 20, sh, 0.26);
-      f([[0, -188], [2, 62], [-164, 62]], cLight, 22, 1.5, 20, sh);
-      f([[0, -188], [164, 62], [-2, 62]], cMid, 23, 1.5, 20, shSoft);
-      f([[0, -42], [44, 58], [-44, 58]], cDark, 26, 0.8, 14, null, 0.20, 0.22);
-      f([[-190, 52], [2, 58], [0, 96], [-182, 92]], cLight, 24, 1.3, 18,
-        { dx: 0, dy: -6, blur: 12, c: 'rgba(10,18,30,0.32)' });
-      f([[0, 58], [190, 52], [182, 92], [-2, 96]], cMid, 25, 1.3, 18,
-        { dx: 0, dy: -6, blur: 12, c: 'rgba(10,18,30,0.28)' });
+      foldSheet(g, [[-194, 58], [194, 58], [182, 102], [-182, 102]], cDark, 21, 1.4, 20, sh, 0.26, 1, seed);
+      foldSheet(g, [[0, -188], [2, 62], [-164, 62]], cLight, 22, 1.5, 20, sh, 0.28, 1, seed);
+      foldSheet(g, [[0, -188], [164, 62], [-2, 62]], cMid, 23, 1.5, 20, shSoft, 0.28, 1, seed);
+      foldSheet(g, [[0, -42], [44, 58], [-44, 58]], cDark, 26, 0.8, 14, null, 0.20, 0.22, seed);
+      foldSheet(g, [[-190, 52], [2, 58], [0, 96], [-182, 92]], cLight, 24, 1.3, 18,
+        { dx: 0, dy: -6, blur: 12, c: 'rgba(10,18,30,0.32)' }, 0.28, 1, seed);
+      foldSheet(g, [[0, 58], [190, 52], [182, 92], [-2, 96]], cMid, 25, 1.3, 18,
+        { dx: 0, dy: -6, blur: 12, c: 'rgba(10,18,30,0.28)' }, 0.28, 1, seed);
     } else {
       boat(g, 0, 38, { kind, s: 1.82, t: 0, sink: 0, wet: 0, showWake: false, seed, shadow: sh });
     }
