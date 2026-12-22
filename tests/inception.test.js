@@ -78,3 +78,21 @@ test('city helper: draws a lit folded skyline, changes with time, stays determin
   calls.length = 0; I.city(g, 2.4, { seed: 7, folds: folds(2.4), sky: false, creases: false });
   assert.ok(calls.length > 300 && calls.every(c => c[0] !== 'arc'));
 });
+
+test('city helper: zero or out-of-range fov never emits non-finite coordinates', () => {
+  FK.W = 640; FK.H = 360;
+  const grad = { addColorStop() {} }, calls = [];
+  const g = new Proxy({}, {
+    get(_, k) {
+      if (k === 'canvas') return {};
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      return (...a) => { calls.push([k, ...a]); return g; };
+    },
+    set() { return true; },
+  });
+  const folds = [{ hx: 0, hz: 126, nx: 0, nz: 1, angle: 1.2, radius: 60 }];
+  for (const fov of [0, -30, 180, NaN]) {
+    calls.length = 0; I.city(g, 1.5, { seed: 7, folds, cam: { fov } });
+    for (const c of calls) for (const v of c) if (typeof v === 'number') assert.ok(Number.isFinite(v), `fov ${fov}: ${c}`);
+  }
+});

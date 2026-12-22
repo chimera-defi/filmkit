@@ -62,6 +62,8 @@
   const norm = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
   const mixP = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u });
   const offsetP = (p, n, d) => ({ x: p.x + n.x * d, y: p.y + n.y * d, z: p.z + n.z * d });
+  const center4 = pts => ({ x: (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4,
+    y: (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4, z: (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4 });
 
   const LAYOUTS = new Map();
   function layout(seed) {
@@ -108,13 +110,15 @@
       const u2 = { x: u.x * cr - r.x * sr, y: u.y * cr - r.y * sr, z: u.z * cr - r.z * sr };
       r = r2; u = u2;
     }
-    const focal = (FK.H / 2) / Math.tan((c.fov * Math.PI / 180) / 2);
+    const fov = FK.clamp(+c.fov || 52, 1, 179);
+    const focal = (FK.H / 2) / Math.tan((fov * Math.PI / 180) / 2);
     return { eye, f, r, u, focal };
   }
   const toCam = (p, cam) => {
     const d = sub(p, cam.eye);
     return [dot(d, cam.r), dot(d, cam.u), dot(d, cam.f)];
   };
+  const project = (p, cam) => [FK.W / 2 + cam.focal * p[0] / p[2], FK.H / 2 - cam.focal * p[1] / p[2]];
   const clipNear = (pts, near = 1) => {
     const out = [];
     for (let i = 0; i < pts.length; i++) {
@@ -162,7 +166,7 @@
       for (const p of cp) depth += p[2];
       depth /= cp.length;
       if (depth > 760) return null;
-      const out = cp.map(p => [(FK.W / 2 + cam.focal * p[0] / p[2]), (FK.H / 2 - cam.focal * p[1] / p[2])]);
+      const out = cp.map(p => project(p, cam));
       return { pts: out, depth };
     };
 
@@ -177,33 +181,29 @@
       const v = (tile.hsh - 0.5) * 18 * (tile.road ? 0.5 : 1);
       col = [col[0] + v, col[1] + v, col[2] + v];
       if (under > 0.02) col = blend(col, look.under, Math.min(1, under * 0.94));
-      const fcx = (fp[0].x + fp[1].x + fp[2].x + fp[3].x) / 4;
-      const fcy = (fp[0].y + fp[1].y + fp[2].y + fp[3].y) / 4;
-      const fcz = (fp[0].z + fp[1].z + fp[2].z + fp[3].z) / 4;
-      const dist = Math.hypot(fcx - cam.eye.x, fcy - cam.eye.y, fcz - cam.eye.z);
+      const fc = center4(fp);
+      const dist = Math.hypot(fc.x - cam.eye.x, fc.y - cam.eye.y, fc.z - cam.eye.z);
       const fog = FK.clamp((dist - 180) / 520);
       col = blend(col, look.fog, fog * (under > 0.02 ? 0.38 : 0.72));
-      const face = { pts: fp, fill: rgb(col), depth: 0, deco: [], seam: true };
+      const deco = [];
       if (tile.dash) {
         const dx = x; // the boulevard centreline lies on this tile's inner edge
         const dqs = [[dx - 0.45, cz - 4.5], [dx + 0.45, cz - 4.5], [dx + 0.45, cz + 4.5], [dx - 0.45, cz + 4.5]]
           .map(([px, pz]) => foldPt(px, pz, px, 0.12, pz));
         const dc = blend(blend(look.lit, look.under, under), look.fog, fog * 0.7);
-        face.deco.push({ pts: dqs, fill: rgb(dc, 0.72) });
+        deco.push({ pts: dqs, fill: rgb(dc, 0.72) });
       }
-      const sp = screenPts(face.pts);
+      const sp = screenPts(fp);
       if (!sp) continue;
       const dec = [];
-      for (const d of face.deco) {
+      for (const d of deco) {
         const sd = screenPts(d.pts);
         if (sd) dec.push({ pts: sd.pts, fill: d.fill });
       }
-      face.pts = sp.pts; face.depth = sp.depth; face.deco = dec;
-      faces.push(face);
+      faces.push({ pts: sp.pts, fill: rgb(col), depth: sp.depth, deco: dec, seam: true });
     }
 
     for (const b of L.buildings) {
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
       const fab = [[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]];
       const B = fab.map(([fx, fz]) => foldPt(fx, fz, fx, 0, fz));
       const T = fab.map(([fx, fz]) => foldPt(fx, fz, fx, b.h, fz));
@@ -212,9 +212,8 @@
       const distB = Math.hypot(boxC.x - cam.eye.x, boxC.y - cam.eye.y, boxC.z - cam.eye.z);
       const fog = FK.clamp((distB - 180) / 520), fogMix = fog * 0.72;
       const addFace = (pts, baseCol, normal, deco, seam) => {
-        const fc = { x: 0, y: 0, z: 0 };
-        for (const p of pts) { fc.x += p.x / pts.length; fc.y += p.y / pts.length; fc.z += p.z / pts.length; }
-        if (dot(normal, { x: cam.eye.x - fc.x, y: cam.eye.y - fc.y, z: cam.eye.z - fc.z }) <= 0) return;
+        const fc = center4(pts);
+        if (dot(normal, sub(cam.eye, fc)) <= 0) return;
         const lam = 0.58 + 0.42 * Math.max(0, dot(normal, sunDir));
         const shade = FK.clamp(lam, 0, 1.25);
         const fill = rgb(blend([baseCol[0] * shade, baseCol[1] * shade, baseCol[2] * shade], look.fog, fogMix));
@@ -231,8 +230,7 @@
         const [a, c] = WALLS[k];
         const pts = [B[a], B[c], T[c], T[a]];
         let n = norm(cross(sub(pts[1], pts[0]), sub(pts[3], pts[0])));
-        const fc = { x: (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4,
-          y: (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4, z: (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4 };
+        const fc = center4(pts);
         if (dot(n, sub(fc, boxC)) < 0) n = { x: -n.x, y: -n.y, z: -n.z };
         const visible = dot(n, sub(cam.eye, fc)) > 0;
         if (!visible) continue;
@@ -257,12 +255,9 @@
         addFace(pts, base, n, deco, true);
       }
       const roofN = norm(cross(sub(T[1], T[0]), sub(T[3], T[0])));
-      const roofPts = [T[0], T[1], T[2], T[3]];
-      let rn = roofN;
-      const rfc = { x: (T[0].x + T[1].x + T[2].x + T[3].x) / 4, y: (T[0].y + T[1].y + T[2].y + T[3].y) / 4,
-        z: (T[0].z + T[1].z + T[2].z + T[3].z) / 4 };
-      if (dot(rn, sub(rfc, boxC)) < 0) rn = { x: -rn.x, y: -rn.y, z: -rn.z };
-      addFace(roofPts, look.roof[b.roofIdx % look.roof.length], rn, [], true);
+      const rfc = center4(T);
+      const rn = dot(roofN, sub(rfc, boxC)) < 0 ? { x: -roofN.x, y: -roofN.y, z: -roofN.z } : roofN;
+      addFace(T, look.roof[b.roofIdx % look.roof.length], rn, [], true);
     }
 
     faces.sort((a, b) => b.depth - a.depth);
@@ -292,11 +287,9 @@
         const tx = -f.nz, tz = f.nx, pts = [];
         for (let s = -320; s <= 320; s += 28) {
           const x = f.hx + tx * s, z = f.hz + tz * s;
-          const p = foldPt(x, z, x, 0.35, z);
-          const cp = clipNear([toCam(p, cam)]);
-          if (!cp.length) { pts.push(null); continue; }
-          const c = cp[0];
-          pts.push([FK.W / 2 + cam.focal * c[0] / c[2], FK.H / 2 - cam.focal * c[1] / c[2]]);
+          const p = foldPt(x, z, x, 0.35, z), c = toCam(p, cam);
+          if (c[2] < 1) { pts.push(null); continue; }
+          pts.push(project(c, cam));
         }
         for (let pass = 0; pass < 2; pass++) {
           g.beginPath();
