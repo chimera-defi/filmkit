@@ -35,7 +35,7 @@
   // walk cycle synced to travel: dist = world px travelled; manifest cycle {frames, stride (sprite px per full cycle)}.
   // -> {frame, bob (px, 0 at a contact pose, up at passing), ph}; with feet planted, stride*s = world px per cycle
   const walk = (dist, o) => {
-    const ph = ((dist / (o.stride * (o.s || 1))) % 1 + 1) % 1;
+    const step = o.stride * (o.s || 1), ph = step ? ((dist / step) % 1 + 1) % 1 : 0;
     return { frame: Math.floor(ph * o.n) % o.n, bob: (o.bob ?? 3) * (0.5 - 0.5 * Math.cos(4 * Math.PI * ph)), ph };
   };
   // tail/limb sway: sprite drawn in vertical strips; strips left of fraction `x1` shift in y by dy(u), u = 0 at x1 .. 1 at the tip
@@ -65,7 +65,7 @@
       const y1 = Math.min(h, Math.ceil(Math.max(...ys))), c = FK.mk(x1 - x0, y1 - y0), x = c.getContext('2d');
       x.translate(-x0, -y0); x.save(); poly(x, p.poly); x.clip(); x.drawImage(el, 0, 0); x.restore();
       x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
-      parts.forEach(q => { if (q.of === i) { poly(x, q.erase || q.poly); x.fill(); } }); // children draw separately
+      parts.forEach((q, j) => { if (q.of === i && i < j) { poly(x, q.erase || q.poly); x.fill(); } }); // valid (earlier) children draw separately
       return { c, x0, y0 };
     });
     return { base, cuts };
@@ -89,7 +89,8 @@
     g.translate(-ax, -ay); g.drawImage(b.base, 0, 0);
     parts.forEach((p, i) => {
       g.save();
-      if (p.of != null) g.setTransform(T[p.of]); // the parent's final matrix (already includes the sprite placement)
+      const pm = p.of != null ? T[p.of] : null; // a missing, forward or cyclic parent falls back to the root pose
+      if (pm) g.setTransform(pm); // the parent's final matrix (already includes the sprite placement)
       const [px, py] = p.pivot || [0, 0], c = b.cuts[i];
       g.translate(p.dx || 0, p.dy || 0); g.translate(px, py); if (p.rot) g.rotate(p.rot); g.scale(p.sx ?? 1, p.sy ?? 1);
       g.translate(-px, -py); T[i] = g.getTransform(); g.drawImage(c.c, c.x0, c.y0);
