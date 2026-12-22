@@ -34,6 +34,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
   let clearance = 0, minClearance = Infinity, maxClearance = 0, hot = false, cueOn = false, lastNear = null, leap = null;
 
   const surfPoint = (time, u, phi) => new V().fromArray(pointAt(time, whale.surfacePoint(u, phi)));
+  const lair = surfPoint(1.6, .6, Math.PI / 2);
   const camOff = new V(), lookOff = new V(), camUp = new V(0, 1, 0), tmp = new V(), UP = new V(0, 1, 0);
   const fromPos = new V(), fromQ = new THREE.Quaternion(), prevPos = new V(), prevQ = new THREE.Quaternion();
   let blend = 0, ridden = false, leftWhale = false, camFresh = true, baseFov = camera.fov;
@@ -81,7 +82,7 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     return { front: f, normal: nb };
   }
   function resetRun() {
-    mode = 'cruise'; whaleT = 0; rideClock = 0; yaw = .68; speed = CRUISE_SPEED; bank = 0;
+    mode = 'cruise'; whaleT = T - 1.2; rideClock = 0;   // a few seconds to read the hint before the first breach yaw = .68; speed = CRUISE_SPEED; bank = 0;
     pos.set(-5.8, 0, 4.7); pos.y = hoverHeight(); vel.set(0, 0, 0);
     rideU = .55; ridePhi = Math.PI / 2; rideFrame = null; landAge = 0; landPulse = 0; landed = false;
     clearance = 0; minClearance = Infinity; maxClearance = 0; hot = false; cueOn = false; lastNear = null; leftWhale = false; leap = null;
@@ -128,10 +129,13 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     const steer = (input.left ? 1 : 0) - (input.right ? 1 : 0), throttle = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     yaw += steer * (1.25 - .18 * clamp((speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED))) * dt;
     // Hands off the steering while the back is up: the board drifts toward the whale.
-    if (!steer && cueOn && lastNear) yaw += clamp(angleDelta(desiredYawTo(lastNear.point.x, lastNear.point.z), yaw), -1, 1) * .9 * dt;
-    else if (!steer && Math.hypot(pos.x, pos.z) > 3.5) yaw += clamp(angleDelta(desiredYawTo(0, 0), yaw), -1, 1) * .6 * dt;   // and loiters near it in between
-    if (throttle) speed += throttle * 1.8 * dt; else speed += (CRUISE_SPEED - speed) * Math.min(1, dt * .35);
-    speed = clamp(speed, MIN_SPEED, MAX_SPEED);
+    if (!steer && cueOn && lastNear) yaw += clamp(angleDelta(desiredYawTo(lastNear.point.x, lastNear.point.z), yaw), -1, 1) * 1.2 * dt;
+    else if (!steer && Math.hypot(pos.x - lair.x, pos.z - lair.z) > 2) yaw += clamp(angleDelta(desiredYawTo(lair.x, lair.z), yaw), -1, 1) * 1.2 * dt;   // and waits where it will surface
+    // Hands off near the whale the board idles, so its circle stays tight enough to be in reach next breach.
+    const idle = !steer && !throttle && Math.hypot(pos.x - lair.x, pos.z - lair.z) < 4.5;
+    if (throttle) speed += throttle * 1.8 * dt; else speed += ((idle ? MIN_SPEED : CRUISE_SPEED) - speed) * Math.min(1, dt * (idle ? 1 : .35));
+    // Beside the whale a boost would only swing the board in circles around it.
+    speed = clamp(speed, MIN_SPEED, cueOn ? Math.max(CRUISE_SPEED * .8, speed - 4 * dt) : MAX_SPEED);
     const r = Math.hypot(pos.x, pos.z);
     if (r > 8.5) yaw += angleDelta(desiredYawTo(0, 0), yaw) * Math.min(1, dt * (r > 11 ? 1.4 : .42));
     forwardAt(yaw, 0, fwd);
@@ -222,10 +226,10 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
   }
   function updateCue(near) {
     cueOn = false; hot = false;
-    if (mode !== 'ride' && near && near.point.y > 1.05 && near.horizontal < 6) {
+    // Offered only while the whale is rising: a leap started later is thrown off within seconds.
+    if (mode !== 'ride' && near && near.point.y > 1.05 && near.horizontal < 6 && whaleT < tHit - 2.9) {
       cueOn = true;
-      // Not hot when the whale is about to dive: a leap started then would be thrown straight off.
-      hot = near.horizontal < 3.5 && near.vertical > -1.4 && near.vertical < 3 && whaleT < tHit - .45;
+      hot = near.horizontal < 4 && near.vertical > -1.4 && near.vertical < 5;
     }
     if (mode === 'ride' && rideFrame) {
       cue.visible = landPulse > .03;

@@ -1,7 +1,8 @@
 # Ride something that moves (a playable third-person or first-person course)
 
-For a page where the viewer steers onto a moving subject (a whale's back, a train roof). Used in
-`examples/whale_cloud/ride.js`; the steadiness rules come from reading a sibling prototype's course and lens code.
+For a page where the viewer steers onto a moving subject (a whale's back, a train roof). "Keep it steady" and
+"Keep the camera readable" come from reading a sibling prototype's course and lens code; `examples/whale_cloud/ride.js`
+uses only the exponential camera smoothing and tall-screen FOV from them. "Make it playable" is what that file does.
 
 ## Keep it steady
 - Give the course one clock: time is the long axis, and steering only moves the rider sideways. Every pose is then a
@@ -17,11 +18,14 @@ For a page where the viewer steers onto a moving subject (a whale's back, a trai
 - Widen the field of view on a tall screen, or the subject is cropped.
 
 ## Make it playable by a person
-A scripted pilot that reacts in one frame proves nothing. In the first ride here it landed every run, while a pilot
-half a second late almost never did.
+A scripted pilot that reacts in one frame proves nothing. In the first ride here it landed every run, while pilots
+reacting 0.3-0.5 s or more late landed 1 run in 24.
 - Turn a well-timed press into a guided leap: a fixed arc onto the target, not a free jump the player must aim.
-- With hands off the controls, drift toward the subject, so chances keep coming.
+- Offer the jump only while there is a long ride left, not as the subject is about to leave.
+- With hands off the controls, wait near where the subject will appear, so every pass is in reach.
 - Show the instruction on screen while playing, and change it at the moment to act.
 - Entering play mode must start the clock even from a paused or scrubbed page.
-- Test with real key events through the page's own loop, a 0.5 s delay and no steering (`ride_check.js`, `people`).
+- Test with real key events through the page's own loop, a 0.5 s delay and no steering, including
+  one who skips the first passes (`ride_check.js`, `people`).
+- Check the renderer's quality settings from the play camera: a low camera can need more ray steps than the still views.
 - Test left and right against screen axes, not against the sign the code used.

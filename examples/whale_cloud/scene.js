@@ -243,7 +243,7 @@ function frame(t, { reset = false, passes = 1, live = false, moving = false } = 
   clouds.whaleDistance(wScene, cam, w, h);
   R.setRenderTarget(wRT); R.setClearColor(0, 0); R.clear(); R.render(wScene, cam); R.setRenderTarget(null);
   const cw = Math.max(64, Math.round(w * scale)), ch = Math.max(64, Math.round(h * scale));
-  cu.steps.value = moving ? 90 : 160;
+  cu.steps.value = moving && P.cam !== 'ride' ? 90 : 160;   // Ride flies low: fewer steps cut hard edges in the clouds
   for (let i = 0; i < passes; i++) clouds.render(cam, cw, ch, { reset: reset && i === 0, minBlend: live && (timeMoved || todChanged) ? .06 : 0, splashBlend: live && timeMoved ? .6 : 0, whaleBlend: live && timeMoved ? .75 : 0 });
   R.setRenderTarget(null); R.clear(); clouds.composite(wRT.texture);
   wScene.overrideMaterial = depthOnly; R.render(wScene, cam); wScene.overrideMaterial = null; R.render(dScene, cam);   // whale depth first, so drops behind the body stay hidden
