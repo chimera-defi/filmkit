@@ -43,7 +43,7 @@
     };
     // one column [xs, xs + w] between 3D points p0, p1; two stretched halves
     const strip = (g, T, xs, w, p0, p1, bob) => {
-      if (p0[1] < 0.6 || p1[1] < 0.6) return null;
+      if (![p0[0], p0[1], p1[0], p1[1]].every(Number.isFinite) || p0[1] < 0.6 || p1[1] < 0.6) return null;
       const a = S.rows(xs + w / 2), xa = cx + f * p0[0] / p0[1], xb = cx + f * p1[0] / p1[1], Zm = (p0[1] + p1[1]) / 2;
       const sy = ys => cy + f * (h - Yof(a, ys) - bob) / Zm, x0 = Math.min(xa, xb), dw = Math.abs(xb - xa) + 0.7;
       const y0 = sy(0), y1 = sy(a.bb), y2 = sy(T.naturalHeight);
@@ -58,7 +58,7 @@
     // rock(car) -> m bob, grade(s) -> {mul: [r, g, b, a], add: [r, g, b, a]} per column, tint {c, a} outside,
     // zoomBlur {vp, eps, n = 6}.
     const draw = (g, sN, o = {}) => {
-      const T = FK.need(S.id).el, step = ST, portalS = o.portalS ?? 1e9, rock = o.rock || (() => 0);
+      const T = FK.need(S.id).el, portalS = o.portalS ?? 1e9, rock = o.rock || (() => 0);
       const [gin, gout] = lay.map(k => fresh(k, g)), rects = new Map([[gin, []], [gout, []]]),
         dk = o.dark === true ? [14, 10, 9, 0.88] : o.dark;
       const put = (ctx, xs, w, p0, p1, bob, s) => {
@@ -71,12 +71,12 @@
           ctx.fillRect(r[0] - 0.5, -3000, r[1] + 1, 7000); ctx.restore();
         }
       };
-      for (const [xs, w, l] of sideCols(o.cars || 5, step).reverse()) { // far to near
+      for (const [xs, w, l] of sideCols(o.cars || 5, ST).reverse()) { // far to near
         const car = Math.floor(l / LC), lw = LC * w / (xs < g1 ? g1 - FC : g2 - g1), s = sN + l;
         put(s > portalS ? gin : gout, xs, w, pos(sN, xs, l), pos(sN, xs + w, l + lw), rock(car), s);
       }
-      if (front(sN)) for (let xs = F0; xs < FC; xs += step) {
-        const w = Math.min(step, FC - xs);
+      if (front(sN)) for (let xs = F0; xs < FC; xs += ST) {
+        const w = Math.min(ST, FC - xs);
         put(sN > portalS ? gin : gout, xs, w, pos(sN, xs), pos(sN, xs + w), rock(0), sN);
       }
       if (o.grade) for (const [ly, rs] of rects) for (const [key, op] of [['mul', 'multiply'], ['add', 'screen']]) {

@@ -20,6 +20,7 @@
     const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, base = FK.mk(w, h), bx = base.getContext('2d');
     bx.drawImage(el, 0, 0); bx.globalCompositeOperation = 'destination-out'; bx.fillStyle = '#000';
     parts.forEach(p => { path(bx, p.erase || p.poly); bx.fill(); });
+    const under = parts.map(p => { const a = []; for (let q = p.of; q != null && a.length < parts.length; q = parts[q]?.of) a.push(q); return a; });
     const cuts = parts.map((p, i) => {
       const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]);
       const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
@@ -27,7 +28,7 @@
       const c = FK.mk(x1 - x0, y1 - y0), x = c.getContext('2d');
       x.translate(-x0, -y0); x.save(); path(x, p.poly); x.clip(); x.drawImage(el, 0, 0); x.restore();
       x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
-      parts.forEach(q => { if (q.of === i) { path(x, q.erase || q.poly); x.fill(); } }); // children are drawn separately
+      parts.forEach((q, j) => { if (under[j].includes(i)) { path(x, q.erase || q.poly); x.fill(); } }); // descendants draw separately
       return { c, x0, y0 };
     });
     return { base, cuts };
@@ -41,7 +42,8 @@
     const key = key0 + '|' + parts.map(p => p.poly.join() + '/' + (p.erase ? p.erase.join() : '') + '/' + (p.of ?? '')).join('|');
     let b = cache.get(key); if (!b) cache.set(key, (b = build(el, parts)));
     const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, m = (a && a.m) || {};
-    const ax = o.ax ?? (o.fx ?? m.fx ?? 0) * w, ay = o.ay ?? (o.fy ?? m.fy ?? 0) * h;
+    const ax = o.ax ?? (o.fx != null ? o.fx * w : m.ax ?? (m.fx ?? 0.5) * w);
+    const ay = o.ay ?? (o.fy != null ? o.fy * h : m.ay ?? (m.fy ?? 1) * h);
     g.save(); FK.place(g, x, y, o); if (o.a != null) g.globalAlpha = o.a; if (o.op) g.globalCompositeOperation = o.op;
     g.translate(-ax, -ay); g.drawImage(b.base, 0, 0);
     const T = [];
@@ -87,6 +89,7 @@
       for (let i = 1; i < 200; i++) T.push(T[i - 1] + ev * (0.75 + 0.5 * FK.hash(i, sd + 17)));
       cache.set(key, T);
     }
+    for (let i = T.length; i < 1e5 && T[T.length - 1] < t + 0.1; i++) T.push(T[i - 1] + ev * (0.75 + 0.5 * FK.hash(i, sd + 17)));
     let v = 0;
     for (let i = 0; i < T.length && T[i] < t + 0.1; i++) {
       for (const d of (o.double ?? 0.15) > FK.hash(i, sd + 3) ? [0, dur + 0.12] : [0]) {
@@ -110,10 +113,10 @@
   };
   const lid = (g, o) => {
     const k = FK.clamp(o.k || 0); if (k <= 0.02) return;
-    const c = typeof o.skin === 'string' ? o.skin : `rgb(${o.skin[0]},${o.skin[1]},${o.skin[2]})`, rx = o.rx, ry = o.ry, h = ry * 2 * k;
+    const skin = o.skin ?? '#e8b894', c = typeof skin === 'string' ? skin : `rgb(${skin.join(',')})`, rx = o.rx, ry = o.ry, h = ry * 2 * k;
     g.save(); g.translate(o.x, o.y); if (o.rot) g.rotate(o.rot); if (o.a != null) g.globalAlpha = o.a;
     g.beginPath(); g.ellipse(0, 0, rx * 1.08, ry * 1.12, 0, 0, 7); g.clip();
-    g.fillStyle = c; g.fillRect(-rx * 1.2, -ry * 1.3, rx * 2.4, ry * 1.3 + h - ry * 0.1); // lid slides down from the top
+    g.fillStyle = c; g.fillRect(-rx * 1.2, -ry * 1.3, rx * 2.4, ry * 1.3 + h - ry * 0.9); // lid slides down from the top
     g.strokeStyle = o.ink || '#2a1812'; g.lineWidth = Math.max(1.5, ry * 0.28); g.lineCap = 'round'; g.beginPath();
     const yl = -ry * 0.1 + h - ry * 0.9; g.moveTo(-rx, yl); g.quadraticCurveTo(0, yl + ry * 0.45 * k, rx, yl); g.stroke(); // lash line
     g.restore();
