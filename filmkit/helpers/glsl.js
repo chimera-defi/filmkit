@@ -13,7 +13,10 @@
   };
   const compile = (gl, type, src, url) => {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`glsl: ${url} does not compile:\n${gl.getShaderInfoLog(s)}`);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(s); gl.deleteShader(s);
+      throw new Error(`glsl: ${url} does not compile:\n${log}`);
+    }
     return s;
   };
   const set = (gl, loc, info, v) => { // value by the declared type; arrays for vectors
