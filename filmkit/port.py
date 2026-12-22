@@ -37,14 +37,17 @@ def kit_names():
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if "--into" not in a or len(a) < 3:
+    if "--into" not in a:
         sys.exit(__doc__)
     if a.count("--into") != 1:
         sys.exit("port: give --into once")
     k = a.index("--into")
-    if k + 1 >= len(a):
+    if k + 1 >= len(a) or a[k + 1].startswith("--"):
         sys.exit("port: --into needs a directory")
-    files = [pathlib.Path(x) for i, x in enumerate(a) if not x.startswith("--") and a[i - 1] != "--into"]
+    into = pathlib.Path(a[k + 1])
+    files = [pathlib.Path(x) for x in a[:k] + a[k + 2:] if x != "--lib" and not x.startswith("--")]
+    if not files:
+        sys.exit(__doc__)
     try:
         srcs = [f.read_text() for f in files]
     except (OSError, UnicodeDecodeError) as e:
@@ -54,13 +57,20 @@ if __name__ == "__main__":
         if re.search(r"\bFK\b", src):
             sys.exit(f"{f}: already uses the name FK; rename that variable first")
         outs.append((f, port(src)))
-    into = pathlib.Path(a[k + 1])
+    dests = [into / f.name for f, _ in outs]
+    seen = {}
+    for f, dest in zip(files, dests):
+        if dest in seen:
+            sys.exit(f"port: {seen[dest]} and {f} would both write {dest}")
+        seen[dest] = f
+        if dest.exists() and not dest.is_symlink():
+            sys.exit(f"port: refusing to overwrite {dest}")
     try: into.mkdir(parents=True, exist_ok=True)
     except OSError as e: sys.exit(f"port: cannot create {into}: {e}")
     known = kit_names()
-    for f, out in outs:
+    for (f, out), dest in zip(outs, dests):
         try:
-            with atomic_replace(into / f.name) as tmp: tmp.write_text(out)
-        except OSError as e: sys.exit(f"port: cannot write {into / f.name}: {e}")
+            with atomic_replace(dest) as tmp: tmp.write_text(out)
+        except OSError as e: sys.exit(f"port: cannot write {dest}: {e}")
         missing = sorted(set(re.findall(r"FK[.](\w+)", out)) - known)
         print(f"{f.name}: not in kit: {', '.join(missing) or '-'}")

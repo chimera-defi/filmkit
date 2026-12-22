@@ -35,6 +35,18 @@ test('rig.cut: honours shadow and form options', () => {
     assert.strictEqual(shadows.length, 1); assert.strictEqual(forms.length, 1); // no shadow/form when omitted
   } finally { FK.shadow = origShadow; FK.formOverlay = origForm; }
 });
+test('rig.cut: missing, forward, self and cyclic parents fall back to the root pose', () => {
+  const strict = new Proxy(g, { get: (t, k) => (k === 'setTransform' ? m => { if (!m) throw new TypeError('setTransform undefined'); } : t[k]) });
+  const p = [[0, 0], [20, 0], [20, 20]];
+  const cases = {
+    missing: [{ poly: p, of: 5 }], forward: [{ poly: p, of: 1 }, { poly: p }],
+    self: [{ poly: p, of: 0 }], cyclic: [{ poly: p, of: 1 }, { poly: p, of: 0 }],
+  };
+  for (const [name, parts] of Object.entries(cases)) assert.doesNotThrow(() => FK.rig.cut(strict, 's', 0, 0, { key: 'bad-' + name }, parts), name);
+});
+test('rig.walk: a zero-length stride stays finite and holds the contact pose', () => {
+  assert.deepStrictEqual(FK.rig.walk(10, { n: 8, stride: 0 }), { frame: 0, bob: 0, ph: 0 });
+});
 test('rig nod / flick / crank: stepped on twos, bounded, deterministic', () => {
   const { nod, flick, crank } = FK.rig;
   assert.strictEqual(nod(1.01, { seed: 2 }), nod(1.04, { seed: 2 })); assert.strictEqual(Math.abs(nod(3, { amp: 0, seed: 2 })), 0);
