@@ -4,14 +4,19 @@
 // A train that enters a tunnel: clip at the mouth with g.clip (inside g.save), never draw through the stone.
 (() => {
   const rail = pts => {
-    const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, v));
-    for (let i = 1; i < pts.length; i++) {
+    const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, v)), n = pts.length;
+    for (let i = 1; i < n; i++) {
       c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     }
-    const len = c[c.length - 1];
+    if (n < 2) {
+      const p = pts[0] || [0, 0];
+      return { pts, len: 0, at: () => [p[0], p[1], 0], dAt: () => 0, yAt: () => p[1],
+        place: () => ({ x: p[0], y: p[1], a: 0 }) };
+    }
+    const len = c[n - 1], down = pts[n - 1][0] < pts[0][0];
     const seg = (v, key) => { // segment j and fraction f for arc length (key 0) or x (key 1)
       let j = 1; const val = i => (key ? pts[i][0] : c[i]);
-      while (j < pts.length - 1 && v > val(j)) j++;
+      while (j < n - 1 && (key && down ? v < val(j) : v > val(j))) j++;
       return [j, cl((v - val(j - 1)) / (val(j) - val(j - 1) || 1), 0, 1)];
     };
     const at = d => {
@@ -21,8 +26,9 @@
     const dAt = x => { const [j, f] = seg(x, 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
     const yAt = x => { const [j, f] = seg(x, 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };
     const place = (d, half) => {
-      const p = at(d - half), q = at(d + half);
-      return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, a: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+      const p = at(d - half), q = at(d + half),
+        a = q[0] !== p[0] || q[1] !== p[1] ? Math.atan2(q[1] - p[1], q[0] - p[0]) : at(d)[2];
+      return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, a };
     };
     return { pts, len, at, dAt, yAt, place };
   };

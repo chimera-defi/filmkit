@@ -1,0 +1,150 @@
+// node --test: nature helpers (water, particles, fold, flight, wheel, rail) edge cases and purity
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const { spawnSync } = require('child_process');
+const root = path.join(__dirname, '..'), corePath = path.join(root, 'filmkit/canvas/core.js');
+const FK = require(corePath);
+global.window = { FK };
+const im = { naturalWidth: 40, naturalHeight: 60 }, zero = { naturalWidth: 0, naturalHeight: 0, width: 0, height: 0 };
+let calls = [], mkcalls = [];
+const recCtx = log => {
+  const st = { depth: 0 };
+  const g = new Proxy({}, {
+    get(_, k) {
+      if (k === 'canvas') return {};
+      if (k === 'save') return () => { st.depth++; log.push(['save']); };
+      if (k === 'restore') return () => { st.depth--; if (st.depth < 0) throw new Error('unbalanced restore'); log.push(['restore']); };
+      if (k.startsWith('create')) return () => g;
+      return (...a) => { log.push([k, ...a]); return g; };
+    },
+    set: (_, k, v) => { log.push(['set', k, v]); return true; }
+  });
+  return { g, st };
+};
+const main = recCtx(calls), g = main.g;
+FK.mk = () => ({ width: 0, height: 0, naturalWidth: 40, naturalHeight: 60, getContext: () => recCtx(mkcalls).g });
+FK.A = {
+  r: { el: im, m: {} }, z: { el: zero, m: {} },
+  b: { frames: [im, im, im], m: { fps: 12, faces: 'right', wheels: [[10, 10, 5]] } }
+};
+FK.need = id => FK.A[id];
+FK.shadow = () => {};
+FK.sprite = (g_, id, x, y, o) => calls.push(['sprite', id, y, o.frame, o.flip, o.sx, o.sy]);
+for (const h of ['particles', 'wheel', 'flight', 'water', 'fold']) {
+  new Function(fs.readFileSync(path.join(root, `filmkit/helpers/${h}.js`), 'utf8'))();
+}
+const rail = require(path.join(root, 'filmkit/helpers/rail.js'));
+const run = f => { calls.length = 0; mkcalls.length = 0; const r = f(); return { r, calls: calls.slice() }; };
+const finite = v => typeof v !== 'number' || Number.isFinite(v);
+const allFinite = log => log.every(c => c.every(finite));
+
+test('rail: single-point and empty rails are zero-length and usable', () => {
+  const R = rail([[5, 6]]);
+  assert.strictEqual(R.len, 0);
+  assert.deepStrictEqual(R.at(0), [5, 6, 0]);
+  assert.deepStrictEqual(R.at(99), [5, 6, 0]);
+  assert.strictEqual(R.dAt(5), 0); assert.strictEqual(R.yAt(5), 6);
+  assert.deepStrictEqual(R.place(0, 3), { x: 5, y: 6, a: 0 });
+  const E = rail([]);
+  assert.strictEqual(E.len, 0);
+  assert.deepStrictEqual(E.at(0), [0, 0, 0]);
+  assert.strictEqual(E.yAt(0), 0);
+});
+
+test('rail: dAt/yAt work on decreasing x-monotone rails', () => {
+  const D = rail([[100, 0], [50, 50], [0, 100]]), half = Math.hypot(50, 50) / 2;
+  assert.ok(Math.abs(D.dAt(75) - half) < 1e-9);
+  assert.ok(Math.abs(D.yAt(75) - 25) < 1e-9);
+  const [x, y] = D.at(D.dAt(75));
+  assert.ok(Math.abs(x - 75) < 1e-6 && Math.abs(y - 25) < 1e-6);
+});
+
+test('rail: place with zero half keeps the local tangent', () => {
+  const R = rail([[0, 0], [30, 40], [90, 40]]), p = R.place(25, 0), t = R.at(25);
+  assert.deepStrictEqual([p.x, p.y], [t[0], t[1]]);
+  assert.ok(Math.abs(p.a - t[2]) < 1e-12);
+});
+
+test('cycle: distance mode without a positive stride falls back to time, never NaN', () => {
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 2 / 12, 0, 0, { dist: 0 })).r, 2);
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 5 / 12, 0, 0, { dist: 10, stride: 0 })).r, 2);
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 200, stride: 300 })).r, 2);
+});
+
+test('warp: zero scale and zero-size sources stay finite; at() collapses to the anchor', () => {
+  const y = run(() => FK.warp(g, 'r', 5, 9, 0.3, { n: 4, s: 0, amp: 10 }));
+  assert.ok(y.calls.some(c => c[0] === 'drawImage') && allFinite(y.calls));
+  assert.deepStrictEqual(y.r.at(0, 0), [5, 9]);
+  const x = run(() => FK.warp(g, 'r', 5, 9, 0.3, { n: 4, s: 0, axis: 'x', amp: 10 }));
+  assert.ok(x.calls.some(c => c[0] === 'drawImage') && allFinite(x.calls));
+  assert.deepStrictEqual(x.r.at(0, 0), [5, 9]);
+  const z = run(() => FK.warp(g, 'z', 5, 9, 0.3, { n: 2, amp: 10 }));
+  assert.ok(allFinite(z.calls));
+  assert.deepStrictEqual(z.r.at(0, 0), [5, 9]);
+});
+
+const spriteSy = (u, step) => {
+  const { calls: cs } = run(() => FK.fold(g, 0, 0, u, { src: im, cycle: 'b', step }));
+  return cs.find(c => c[0] === 'sprite')[6];
+};
+
+test('fold: step poses end on the settle pose (no pop at u = 0.7)', () => {
+  const held = spriteSy(0.699999, true), settle = spriteSy(0.7, true), smooth = spriteSy(0.7, false);
+  assert.ok(Math.abs(held - settle) < 1e-3, `${held} vs ${settle}`);
+  assert.ok(Math.abs(settle - smooth) < 1e-12);
+  assert.ok(Math.abs(spriteSy(0.6, true) - 0.8 * 1.2) < 1e-12);
+});
+
+test('dust and scraps are silent at the end of their life and when life is zero', () => {
+  assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0.9)).calls.filter(c => c[0] === 'drawImage').length, 0);
+  assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
+  assert.strictEqual(run(() => FK.scraps(g, 0, 0, 0, 2.6)).calls.filter(c => c[0] === 'fill' || c[0] === 'stroke').length, 0);
+  assert.strictEqual(run(() => FK.scraps(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
+  assert.ok(run(() => FK.dust(g, 0, 0, 0, 0.1)).calls.some(c => c[0] === 'drawImage'));
+  assert.ok(run(() => FK.scraps(g, 0, 0, 0, 0.1)).calls.some(c => c[0] === 'fill'));
+});
+
+test('petals, soft motes and glints keep finite geometry on zero-size rects', () => {
+  const p = run(() => FK.petals(g, 1, { rect: [10, 20, 0, 0], n: 3, seed: 1 }));
+  assert.strictEqual(p.calls.filter(c => c[0] === 'ellipse').length, 3);
+  assert.ok(allFinite(p.calls));
+  const m = run(() => FK.motes(g, 1, { soft: true, rect: [10, 20, 0, 0], n: 3, seed: 1 }));
+  assert.strictEqual(m.calls.filter(c => c[0] === 'drawImage').length, 3);
+  assert.ok(allFinite(m.calls));
+  const gl = run(() => FK.surf.glints(g, { pt: (x, y) => [x, y] }, { x: 0, y: 0, w: 9, h: 0 }, 1, { n: 3, seed: 1 }));
+  assert.ok(gl.calls.some(c => c[0] === 'moveTo'));
+  assert.ok(allFinite(gl.calls));
+});
+
+test('water ring, wake and splash draw nothing when their duration is zero', () => {
+  assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
+  assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
+  assert.strictEqual(run(() => FK.splash(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
+});
+
+test('wake: zero step returns instead of looping forever', () => {
+  const water = path.join(root, 'filmkit/helpers/water.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+new Function(fs.readFileSync(${JSON.stringify(water)},'utf8'))();
+FK.surf.wake(g, t=>[t,0], 1, {step:0});`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 2000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
+test('helpers restore canvas state and are independent of frame order', () => {
+  const frames = [0.3, 1.1, 2.4], ops = [
+    t => FK.petals(g, t, { seed: 3 }), t => FK.motes(g, t, { seed: 3 }),
+    t => FK.motes(g, t, { soft: true, seed: 3 }), t => FK.splash(g, 10, 20, 0.2, t),
+    t => FK.cycle(g, 'b', t, 0, 0, { dist: t * 50 }), t => FK.spokes(g, 'b', t, 0, 0),
+    t => FK.warp(g, 'r', 5, 9, t, { n: 4 }), t => FK.bird(g, 'b', t, () => [0, 0]),
+    t => FK.dust(g, 0, 0, 0, t), t => FK.scraps(g, 0, 0, 0, t),
+    t => FK.fold(g, 0, 0, Math.min(1, t / 3), { src: im, cycle: 'b' })
+  ];
+  for (const t of frames) for (const f of ops) {
+    const before = main.st.depth;
+    run(() => f(t));
+    assert.strictEqual(main.st.depth, before);
+  }
+  const snap = order => order.map(t => ops.map(f => { calls.length = 0; f(t); return calls.slice(); }));
+  assert.deepStrictEqual(snap([...frames].reverse()).reverse(), snap(frames));
+});
