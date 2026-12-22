@@ -8,7 +8,7 @@ from .. import env, safeio
 
 def output_path(path):
     p = pathlib.Path(path).expanduser().resolve()
-    downloads = pathlib.Path.home() / 'Downloads'
+    downloads = (pathlib.Path.home() / 'Downloads').resolve()
     if p == downloads or downloads in p.parents:
         raise ValueError('choose an output outside Downloads')
     return p
@@ -25,12 +25,9 @@ class Source:
         return pathlib.Path(os.environ.get(self.env) or
                             pathlib.Path.home() / '.cache' / 'filmkit' / self.name).expanduser().resolve()
 
-    def _head(self, d):
-        r = subprocess.run(['git', '-C', str(d), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=env.clean_env())
-        return r.stdout.strip() if r.returncode == 0 else ''
-
     def _pinned(self, d):
-        if self._head(d) != self.sha:
+        r = subprocess.run(['git', '-C', str(d), 'rev-parse', 'HEAD'], capture_output=True, text=True, env=env.clean_env())
+        if r.returncode or r.stdout.strip() != self.sha:
             raise ValueError(f'{self.name}: not the pinned commit {self.sha}; use a fresh {self.env} cache')
 
     def fetch(self):

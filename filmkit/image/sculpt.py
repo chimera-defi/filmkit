@@ -2,6 +2,7 @@
 import json
 import pathlib
 import types
+import zipfile
 
 import numpy as np
 from PIL import Image
@@ -13,6 +14,7 @@ REPO = 'https://github.com/gokayfem/image-to-sculpt'
 SHA = '454381c13f2506b12d392e9286a8d32fc9549566'
 SOURCE = Source('sculpt', REPO, SHA, 'FILMKIT_IMAGE_TO_SCULPT')
 GEOM = 'skills/image-to-sculpt/scripts/i2s/geom.py'
+MAX_DIM = 65535
 
 
 def geometry(src):
@@ -25,9 +27,19 @@ def geometry(src):
 
 
 def mesh(path):
-    with np.load(path, allow_pickle=False) as data:
-        V = np.asarray(data['verts'], dtype=float)
-        F = np.asarray(data['faces'])
+    path = pathlib.Path(path)
+    try:
+        with np.load(path, allow_pickle=False) as data:
+            raw_v, raw_f = data['verts'], data['faces']
+    except (KeyError, IndexError, TypeError, EOFError, ValueError, zipfile.BadZipFile) as e:
+        raise ValueError(f'{path.name}: unreadable mesh archive ({e})') from e
+    if raw_v.dtype.kind == 'c':
+        raise ValueError(f'{path.name}: verts must be finite Nx3')
+    try:
+        V = np.asarray(raw_v, dtype=float)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f'{path.name}: verts must be finite Nx3') from e
+    F = np.asarray(raw_f)
     if V.ndim != 2 or V.shape[1] != 3 or not len(V) or not np.isfinite(V).all():
         raise ValueError(f'{path.name}: verts must be finite Nx3')
     if (F.ndim != 2 or F.shape[1] != 3 or not len(F) or F.dtype.kind not in 'iu'
@@ -43,11 +55,17 @@ def stills(case_dir, out_dir, every=1):
     steps = sorted((case / 'build' / 'steps').glob('*.npz'))
     if not steps:
         raise ValueError('no baked build/steps/*.npz meshes')
-    cfg = json.loads((case / 'case.json').read_text())
-    w, h = cfg['work']['size']
-    K = np.asarray(cfg['front']['K'], dtype=float)
-    center = np.asarray(cfg['front']['center'], dtype=float)
-    if (not isinstance(w, int) or not isinstance(h, int) or w < 1 or h < 1
+    raw_cfg = (case / 'case.json').read_text()
+    try:
+        cfg = json.loads(raw_cfg)
+        w, h = cfg['work']['size']
+        K = np.asarray(cfg['front']['K'], dtype=float)
+        center = np.asarray(cfg['front']['center'], dtype=float)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f'invalid case.json: {e}') from e
+    limit = Image.MAX_IMAGE_PIXELS or 89_478_485
+    if (type(w) is not int or type(h) is not int or not 1 <= w <= MAX_DIM or not 1 <= h <= MAX_DIM
+            or w * h > limit
             or K.shape != (4,) or not np.isfinite(K).all() or (K[:2] <= 0).any()
             or center.shape != (3,) or not np.isfinite(center).all() or center[1] <= 0):
         raise ValueError('invalid work size, front.K or front.center in case.json')
@@ -59,9 +77,8 @@ def stills(case_dir, out_dir, every=1):
     selected = list(range(0, len(steps), every))
     if selected[-1] != len(steps) - 1:
         selected.append(len(steps) - 1)
-    out.mkdir(parents=True, exist_ok=True)
     turn = out / 'turntable'
-    turn.mkdir(exist_ok=True)
+    turn.mkdir(parents=True, exist_ok=True)
 
     def draw(V, F, normals, cam, path):
         # Upstream defaults to rejecting triangles spanning 48 px; allow coarse baked
