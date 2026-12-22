@@ -168,6 +168,8 @@
   const SH_A = { dx: 7, dy: 9, blur: 13, c: 'rgba(6,12,22,0.40)' };
   const SH_B = { dx: 5, dy: 7, blur: 10, c: 'rgba(6,12,22,0.40)' };
   const SH_C = { dx: 6, dy: 8, blur: 12, c: 'rgba(12,26,44,0.30)' };
+  const FOLD_SH = { dx: 8, dy: 14, blur: 18, c: 'rgba(10,18,30,0.38)' };
+  const FOLD_SH_SOFT = { dx: 4, dy: 7, blur: 11, c: 'rgba(10,18,30,0.26)' };
   function sheet(g, pts, fill, o = {}) {
     const { seed = 1, amp = 1.6, step = 20, shadow = DEF_SHADOW, fibre = 0.28, clipFn = null, alpha = 1 } = o;
     const fibreAmt = finite(fibre), alphaAmt = finite(alpha, 1);
@@ -633,6 +635,7 @@
 
   const RAIN_RECT = [-180, -100, 1440, 1550], RAIN_LEN = [32, 68], RAIN_W = [2.2, 4.0];
   const BOAT_SHADOW = { dx: 6, dy: 10, blur: 14, c: 'rgba(10,18,30,0.38)' };
+  const DROP_OPTS = { amp: 0.6, step: 10, shadow: null, fibre: 0.1, seed: 0, alpha: 0 };
   const SHIELD_OFFSET = [55, -185];
   const ZERO_SUNK = [0, 0, 0];
   // Cut-paper rain slivers falling diagonally
@@ -643,8 +646,8 @@
       len = RAIN_LEN, w = RAIN_W, alpha = 0.48, seed = 600,
     } = o;
     n = finite(n, 55); speed = finite(speed, 1150); angle = finite(angle, 0.21); alpha = finite(alpha, 0.48); seed = finite(seed, 600);
-    rect = Array.isArray(rect) ? rect.map(v => finite(v)) : RAIN_RECT;
-    len = Array.isArray(len) ? len.map(v => finite(v)) : RAIN_LEN; w = Array.isArray(w) ? w.map(v => finite(v)) : RAIN_W;
+    rect = Array.isArray(rect) ? (rect === RAIN_RECT ? rect : rect.map(v => finite(v))) : RAIN_RECT;
+    len = Array.isArray(len) ? (len === RAIN_LEN ? len : len.map(v => finite(v))) : RAIN_LEN; w = Array.isArray(w) ? (w === RAIN_W ? w : w.map(v => finite(v))) : RAIN_W;
     const [rx, ry, rw, rh] = rect, sinA = Math.sin(angle), cosA = Math.cos(angle);
     g.save();
     for (let i = 0; i < n; i++) {
@@ -696,7 +699,7 @@
     x0 = finite(x0); x1 = finite(x1); yTop = finite(yTop);
     let { n = 6, seed = 680, fallH = 1280 } = o;
     n = finite(n, 6); seed = finite(seed, 680); fallH = finite(fallH, 1280);
-    const drop = { amp: 0.6, step: 10, shadow: null, fibre: 0.1, seed: 0, alpha: 0 };
+    const drop = DROP_OPTS;
     g.save();
     for (let i = 0; i < n; i++) {
       const period = 1.4 + FK.hash(i, seed + 1) * 1.1;
@@ -1011,7 +1014,7 @@
       s = 1, dur = 0.48, clipBotY = null, shield = false, shieldOffset = SHIELD_OFFSET, seed = 950,
     } = o;
     x = finite(x); y = finite(y); s = finite(s, 1); seed = finite(seed, 950);
-    shieldOffset = Array.isArray(shieldOffset) ? shieldOffset.map(v => finite(v)) : [0, 0];
+    shieldOffset = Array.isArray(shieldOffset) ? (shieldOffset === SHIELD_OFFSET ? shieldOffset : shieldOffset.map(v => finite(v))) : [0, 0];
     const clipFinite = Number.isFinite(clipBotY);
     const tStart = -0.18;
     const u = (dt - tStart) / dur;
@@ -1185,6 +1188,13 @@
     g.restore();
   }
 
+  const HAND_CUFF = [
+    { k: 2, pts: [[-520, -255], [-162, -118], [-192, 16], [-560, -82]], col: PAL.yellow, amp: 1.8, step: 24, sh: { dx: 8, dy: 12, blur: 18, c: 'rgba(8,14,24,0.40)' }, fibre: 0.26 },
+    { k: 3, pts: [[-520, -255], [-162, -118], [-178, -48], [-540, -168]], col: PAL.yellowHi, amp: 1.5, step: 24, sh: { dx: 4, dy: 6, blur: 8, c: 'rgba(10,16,28,0.18)' }, fibre: 0.25 },
+    { k: 4, pts: [[-194, -124], [-134, -102], [-164, 24], [-224, 4]], col: PAL.yellowMid, amp: 1.3, step: 16, sh: { dx: 6, dy: 9, blur: 14, c: 'rgba(8,14,24,0.36)' }, fibre: 0.25 },
+    { k: 5, pts: [[-164, -112], [-132, -100], [-162, 22], [-192, 12]], col: PAL.yellowHi, amp: 1.1, step: 14, sh: { dx: 4, dy: 6, blur: 9, c: 'rgba(8,14,24,0.24)' }, fibre: 0.24 },
+    { k: 6, pts: [[-156, -86], [-64, -68], [-38, -28], [-54, 20], [-152, 12]], col: PAL.skin, amp: 1.2, step: 16, sh: { dx: 6, dy: 8, blur: 13, c: 'rgba(8,14,24,0.34)' }, fibre: 0.24 },
+  ];
   // Child's cut-paper hand + yellow raincoat cuff & sleeve (for close inserts S2, S4, S6)
   // Anchor (x, y) is the fingertip grip point so hands align cleanly to boats/paper.
   function hand(g, x, y, o = {}) {
@@ -1201,16 +1211,7 @@
     seg(g, [[-10, -14], [48, -10], [64, 4], [52, 22], [-10, 18]], PAL.skinShade, seed + 1, 1.0, 14,
       { dx: 4, dy: 6, blur: 10, c: 'rgba(8,14,24,0.32)' }, 0.22);
     g.restore();
-    seg(g, [[-520, -255], [-162, -118], [-192, 16], [-560, -82]], PAL.yellow, seed + 2, 1.8, 24,
-      { dx: 8, dy: 12, blur: 18, c: 'rgba(8,14,24,0.40)' }, 0.26);
-    seg(g, [[-520, -255], [-162, -118], [-178, -48], [-540, -168]], PAL.yellowHi, seed + 3, 1.5, 24,
-      { dx: 4, dy: 6, blur: 8, c: 'rgba(10,16,28,0.18)' }, 0.25);
-    seg(g, [[-194, -124], [-134, -102], [-164, 24], [-224, 4]], PAL.yellowMid, seed + 4, 1.3, 16,
-      { dx: 6, dy: 9, blur: 14, c: 'rgba(8,14,24,0.36)' }, 0.25);
-    seg(g, [[-164, -112], [-132, -100], [-162, 22], [-192, 12]], PAL.yellowHi, seed + 5, 1.1, 14,
-      { dx: 4, dy: 6, blur: 9, c: 'rgba(8,14,24,0.24)' }, 0.24);
-    seg(g, [[-156, -86], [-64, -68], [-38, -28], [-54, 20], [-152, 12]], PAL.skin, seed + 6, 1.2, 16,
-      { dx: 6, dy: 8, blur: 13, c: 'rgba(8,14,24,0.34)' }, 0.24);
+    for (const r of HAND_CUFF) seg(g, r.pts, r.col, seed + r.k, r.amp, r.step, r.sh, r.fibre);
     const fSpread = op * 0.24;
     g.save();
     g.translate(-52, -18);
@@ -1287,8 +1288,7 @@
     x = finite(x); y = finite(y); s = finite(s, 1); settle = finite(settle); rot = finite(rot); seed = finite(seed, 760);
     const cols = kind === 'yellow' ? PAL.boatYellow : kind === 'news' ? PAL.boatNews : PAL.boatBlue;
     const [cLight, cMid, cDark] = cols;
-    const sh = { dx: 8, dy: 14, blur: 18, c: 'rgba(10,18,30,0.38)' };
-    const shSoft = { dx: 4, dy: 7, blur: 11, c: 'rgba(10,18,30,0.26)' };
+    const sh = FOLD_SH, shSoft = FOLD_SH_SOFT;
     g.save();
     g.translate(x, y);
     g.rotate(rot);
