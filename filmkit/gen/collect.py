@@ -89,6 +89,7 @@ def main(argv=None):
         if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
     src = a.src or (files[-1] if files else None)
     if not src: sys.exit("no inbox PNG after --since")
+    if os.path.islink(a.out): sys.exit(f"{a.out}: refusing a symlinked out dir")
     try: os.makedirs(a.out, exist_ok=True)
     except OSError as e: sys.exit(f"cannot create output directory {a.out}: {e}")
     dst = os.path.abspath(os.path.join(a.out, a.name))

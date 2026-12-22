@@ -202,7 +202,7 @@ def _cached(out, key, dest, kind, model):
                 try: same = _sha(dest) == sha
                 except OSError as e: raise Refused(f"{dest.name} is not a readable file: {e}")
                 if not same: raise Refused(f"{dest.name} already holds a different file; use another --name")
-            elif not dest.exists():
+            if not dest.exists() or dest.is_symlink() or dest.stat().st_nlink > 1:
                 fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent); os.close(fd)
                 tmp = pathlib.Path(tmpname)
                 try:
@@ -239,6 +239,7 @@ def _release(tid):
 def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
     out = pathlib.Path(out)
+    if out.is_symlink(): raise Refused(f"refusing a symlinked out dir: {out}")
     try: out.mkdir(parents=True, exist_ok=True)
     except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     model = model or DEFAULT[kind]
@@ -315,6 +316,7 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     inbox = pathlib.Path(inbox)
     if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
     out = pathlib.Path(out)
+    if out.is_symlink(): raise Refused(f"refusing a symlinked out dir: {out}")
     try: out.mkdir(parents=True, exist_ok=True)
     except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     t0 = time.time()

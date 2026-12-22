@@ -192,6 +192,8 @@ async function people(browser, url) {
         const st = ride.state(); seen.push(st);
         if (!out.hints.includes(hint.textContent)) out.hints.push(hint.textContent);
         if (st.mode === 'ride') { out.landedAt = i; break; }
+        const was = seen[seen.length - 2];
+        if (st.mode === 'air' && was.mode === 'air' && st.target.join() === was.target.join()) out.ringFrozen = true;
         const old = seen[seen.length - 31];
         if (old && old.hot && old.mode === 'cruise' && st.mode === 'cruise') { key('keydown', ' '); key('keyup', ' '); }
       }
@@ -222,6 +224,7 @@ async function people(browser, url) {
     assert(out.hints.includes('Hang on…'), `no airborne hint: ${JSON.stringify(out.hints)}`);
     assert(out.buttonSpaceIgnored, 'Space on a focused button also jumped');
     assert(out.landedAt > 0 && out.riding, `a slow player with only Space did not land: ${JSON.stringify(out)}`);
+    assert(!out.ringFrozen, 'the landing ring hangs in the air while the whale climbs');
     assert(out.hints.includes('Jump now!') && out.ridingHint.startsWith('Riding!'), `hints wrong: ${JSON.stringify(out.hints)}`);
     assert(out.restored, 'leaving the ride did not restore the view');
     for (const l of out.late) assert(l.breach === l.skip && l.seconds > 5, `missed breaches spoil the ride: ${JSON.stringify(out.late)}`);

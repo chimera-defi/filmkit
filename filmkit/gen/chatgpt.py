@@ -45,7 +45,11 @@ def export(path, out, tag, limit=CHUNK * CHUNKS, write=True):
     else: raise ValueError(f"{path}: no JPEG under {limit} bytes")
     data = b.getvalue(); sha = hashlib.sha256(data).hexdigest(); name = f"fk_{tag}_{sha[:8]}.jpg"
     if write:
-        o = pathlib.Path(out); side = o / ".sha-cache"; side.mkdir(mode=0o750, parents=True, exist_ok=True)
+        o = pathlib.Path(out)
+        if o.is_symlink(): raise ValueError(f"{o}: refusing a symlinked out dir")
+        side = o / ".sha-cache"
+        if side.is_symlink(): raise ValueError(f"{side}: refusing a symlinked .sha-cache directory")
+        side.mkdir(mode=0o750, parents=True, exist_ok=True)
         f = o / name
         with atomic_replace(f) as tmp: tmp.write_bytes(data)
         st = f.stat()
@@ -129,6 +133,7 @@ def main(argv=None):
     try: head, reqs = parse(pathlib.Path(a.requests).read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"chatgpt: {e}")
     if not a.dry and not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land); see recipes/chatgpt-images.md")
+    if not a.dry and pathlib.Path(a.out).is_symlink(): sys.exit(f"chatgpt: refusing a symlinked out dir: {a.out}")
     try: stage(reqs, write=not a.dry)
     except (OSError, ValueError) as e: sys.exit(f"outbox export failed: {e}")
     b = brief(head, reqs, a.chat)
