@@ -156,6 +156,25 @@ class Repaint(unittest.TestCase):
             with self.assertRaises(SystemExit): image_cli.main(["repaint", str(src) + "x", str(out)])
 
 class PaintDefects(unittest.TestCase):
+    def test_finish_strength_above_one_does_not_invert_highlights(self):
+        from filmkit.paint import finish
+        ramp = np.tile(np.linspace(0, 1, 256, dtype=np.float32), (8, 1))[..., None].repeat(3, -1)
+        off = dict(halation=0, ca=0, grain=0, yiq=0, tape=0)
+        for out in (finish.finish(ramp, 7, 2.0, **off), finish.finish(ramp, 7, tone=2.0, **off)):
+            lum = out.mean(-1)[0]
+            self.assertFalse((np.diff(lum) < -1e-6).any(), "a brighter input must not come out darker")
+        for tone in (51.0, 60.0, 100.0):
+            lum = finish.finish(ramp, 7, tone=tone, **off).mean(-1)[0]
+            self.assertFalse((np.diff(lum) < -1e-6).any(), "lift must saturate with the rest of tone")
+        np.testing.assert_array_equal(finish.finish(ramp, 7, 2.0), finish.finish(ramp, 7, 1.0))
+        names = ("halation", "ca", "tone", "grain", "yiq", "tape")
+        for name in names:
+            kw = {n: 0.0 for n in names}; kw[name] = 2.0
+            one = dict(kw); one[name] = 1.0
+            np.testing.assert_array_equal(finish.finish(ramp, 7, **kw), finish.finish(ramp, 7, **one))
+        white = np.ones((16, 16, 3), np.float32)
+        self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
+
     def test_over_uint8_preserves_dtype_and_does_not_wrap(self):
         from filmkit.paint import comp
         dst = np.full((4, 6, 4), 255, np.uint8); src = np.full((4, 6, 4), 128, np.uint8)
