@@ -18,7 +18,7 @@
   };
   let tmp; // draw anything blurred (a sprite group, a clipped shape): fn(ctx) draws under g's transform; px in layer px
   FK.blurred = (g, px, fn) => {
-    if (px < 0.4) return fn(g);
+    if (px < 0.4) { g.save(); fn(g); g.restore(); return; }
     const { width: cw, height: ch } = g.canvas;
     if (!tmp || tmp.width !== cw || tmp.height !== ch) tmp = FK.mk(cw, ch);
     const x = tmp.getContext('2d'), m = g.getTransform();
