@@ -32,10 +32,11 @@ def finish(img, seed=0, strength=1.0, **opt):
     if sq: src = src[..., 0]
     a = src.astype(np.float32) / (255 if src.dtype == np.uint8 else 1)
     o = _fin(a[..., None].repeat(3, -1) if a.ndim == 2 else a, seed, strength, opt); o = o[..., 0] if a.ndim == 2 else o
-    o = np.round(o * 255).astype(np.uint8) if src.dtype == np.uint8 else o.astype(np.float32)
+    o = np.round(o * 255).astype(np.uint8) if src.dtype == np.uint8 else o.astype(src.dtype if np.issubdtype(src.dtype, np.floating) else np.float32)
     return o[..., None] if sq else o
 
 def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1 -> same, clipped
+    if a.shape[0] == 0 or a.shape[1] == 0: return np.clip(a, 0, 1).copy()
     alpha = a[..., 3:] if a.shape[-1] == 4 else None; x = a[..., :3].copy(); h, w, _ = x.shape; k = w / 2048
     o = {n: opt.get(n, 1) * strength for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
     if o["halation"] > 0:                                                                # 1 halation: warm bloom off highlights
@@ -49,7 +50,7 @@ def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1
         lift = .02 * o["tone"]; x = lift * np.array([.9, 1, 1.25], np.float32) + (1 - lift) * x; kn, ce = .80, .965
         x = x + min(o["tone"], 1) * (np.where(x > kn, kn + (ce - kn) * np.tanh((x - kn) / (ce - kn)), x) - x)
     if o["grain"] > 0:                                                                   # 4 clumped grain, strongest in shadows
-        n = gblur(rng.standard_normal((h, w)).astype(np.float32), .7); n /= n.std() + 1e-6; lum = np.clip(x @ LUM, 0, 1)
+        n = gblur(rng.standard_normal((h, w)).astype(np.float32), .7); sd = n.std(); n = n / (sd + 1e-6) if sd > 0 else np.zeros_like(n); lum = np.clip(x @ LUM, 0, 1)
         env = np.clip(1.12 - .95 * lum ** 1.55, .12, 1.12); x = x + (n * env * .017 * o["grain"])[..., None] * np.array([1, 1, 1.1], np.float32)
     if o["yiq"] > 0:                                                                     # 5 chroma bleeds sideways more than luma
         M = np.array([[.299, .587, .114], [.596, -.274, -.322], [.211, -.523, .312]], np.float32); q = x @ M.T

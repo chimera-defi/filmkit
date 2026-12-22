@@ -8,6 +8,7 @@ def _res(a, size, how):
 def gblur(a, sigma):
     """Gaussian blur of an HxW or HxWxC float array: reflect-padded FFT; big sigmas run on a reduced copy."""
     if sigma < .05: return a
+    if a.shape[0] == 0 or a.shape[1] == 0: return np.zeros_like(a, dtype=np.float32)
     if a.ndim == 3: return np.stack([gblur(a[..., c], sigma) for c in range(a.shape[2])], -1)
     h, w = a.shape; f = max(1, int(sigma // 4))
     if f > 1: a = _res(a, (max(1, w // f), max(1, h // f)), Image.BOX); sigma /= f
@@ -18,6 +19,7 @@ def gblur(a, sigma):
 
 def fbm(h, w, scales, seed):
     """scales: ((cell_px, weight), ...) -> h x w noise, zero mean, unit variance, bicubic-upsampled square cells."""
+    if h <= 0 or w <= 0: return np.zeros((max(h, 0), max(w, 0)), np.float32)
     rng = np.random.default_rng(seed); out = np.zeros((h, w), np.float32)
     for cell, wt in scales:
         gh, gw = int(h / cell) + 4, int(w / cell) + 4
@@ -41,13 +43,16 @@ def voronoi_flagstones(w, h, cell_px, seed, mortar_px):
             sj, si = cj + dj + 1, ci + di + 1; s = sd[sj, si]
             d = np.hypot(px - (si - 1 + s[..., 0]) * cell_px, py - (sj - 1 + s[..., 1]) * cell_px)
             new = d < d1; d2 = np.where(new, d1, np.minimum(d2, d)); ids = np.where(new, sj * (gw + 2) + si, ids); d1 = np.minimum(d1, d)
+    if mortar_px <= 0: return ids.astype(np.int32), np.zeros((h, w), np.float32)
     t = np.clip(((d2 - d1) / 2 - mortar_px * .35) / (mortar_px * .65), 0, 1)
-    return ids, (1 - t * t * (3 - 2 * t)).astype(np.float32)
+    return ids.astype(np.int32), (1 - t * t * (3 - 2 * t)).astype(np.float32)
 
 def gouache(rgb, mask, seed, strength=.065, dabs=90):
     """Opaque-paint look on an h x w x 3 float image where mask (h x w, 0..1) is: 4-scale mottling, soft angled flat-brush
     dabs drawn at 1/4 res, a warm/cool shift in opposite R/B directions, warm bounce where luminance < .28."""
-    h, w = mask.shape; rng = np.random.default_rng(seed); k = w / 2048
+    h, w = mask.shape
+    if h == 0 or w == 0: return np.zeros((h, w, 3), np.float32)
+    rng = np.random.default_rng(seed); k = w / 2048
     mot = fbm(h, w, ((72 * k, .45), (26 * k, .32), (10.5 * k, .16), (4.5 * k, .07)), seed)
     sh, sw = max(16, h // 4), max(16, w // 4); val, tmp = np.zeros((sh, sw), np.float32), np.zeros((sh, sw), np.float32)
     for _ in range(dabs):
