@@ -180,12 +180,13 @@
     g.shadowOffsetX = 0;
     g.shadowOffsetY = 0;
     if (fibre > 0 || clipFn) {
+      const alpha0 = g.globalAlpha;
       g.clip();
       if (clipFn) clipFn(g);
       if (fibre > 0) {
         const pat = getFibrePattern(g);
         if (pat) {
-          g.globalAlpha *= fibre;
+          g.globalAlpha = alpha0 * fibre;
           g.fillStyle = pat;
           let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
           for (const p of jpts) {
