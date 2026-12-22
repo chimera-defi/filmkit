@@ -13,7 +13,10 @@
   };
   const compile = (gl, type, src, url) => {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`glsl: ${url} does not compile:\n${gl.getShaderInfoLog(s)}`);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(s); gl.deleteShader(s);
+      throw new Error(`glsl: ${url} does not compile:\n${log}`);
+    }
     return s;
   };
   const set = (gl, loc, info, v) => { // value by the declared type; arrays for vectors
@@ -32,10 +35,19 @@
     const build = () => {
       cv = FK.mk(1, 1); const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false });
       if (!gl) throw new Error('glsl: no WebGL2 in this browser');
-      const pr = gl.createProgram();
-      gl.attachShader(pr, compile(gl, gl.VERTEX_SHADER, VS, 'vertex'));
-      gl.attachShader(pr, compile(gl, gl.FRAGMENT_SHADER, src, url)); gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(`glsl: ${url} does not link:\n${gl.getProgramInfoLog(pr)}`);
+      const pr = gl.createProgram(); let vs, fs;
+      try {
+        vs = compile(gl, gl.VERTEX_SHADER, VS, 'vertex');
+        fs = compile(gl, gl.FRAGMENT_SHADER, src, url);
+      } catch (e) {
+        if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); gl.deleteProgram(pr);
+        throw e;
+      }
+      gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+      gl.deleteShader(vs); gl.deleteShader(fs); // the linked program keeps what it needs
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+        gl.deleteProgram(pr); throw new Error(`glsl: ${url} does not link:\n${gl.getProgramInfoLog(pr)}`);
+      }
       U = {};
       for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i < n; i++) {
         const info = gl.getActiveUniform(pr, i), name = info.name.replace(/\[0\]$/, '');

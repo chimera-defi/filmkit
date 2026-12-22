@@ -1,6 +1,6 @@
 // filmkit look: form shadow on sprites, horizon haze, light shafts, dappled shade. Pure in t; light presets are data.
 (() => {
-  const FK = window.FK, rgba = (c, a) => `rgba(${FK.rgb(c)},${a})`, cache = new Map(), lay = {};
+  const FK = window.FK, rgba = (c, a) => `rgba(${FK.rgb(c)},${a})`, cache = new Map();
   FK.LIGHT = { // light = direction toward the light; k = shadow width in px at scale 1
     day: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 }, dusk: { light: [-1, -0.2], c: '#5a3a80', a: 0.42, k: 22 },
     dawn: { light: [1, -0.2], c: '#7a5a8a', a: 0.4, k: 22 },
@@ -60,7 +60,7 @@
     }
     g.restore();
   };
-  let blot; // dapple: soft blotches drifting inside rect [x, y, w, h]; clip a polygon first for any other shape
+  let blot, layer, layerKey = ''; // dapple: soft blotches drifting inside rect [x, y, w, h]; clip a polygon first for any other shape
   FK.dapple = (g, t, rect, o = {}) => {
     const { seed = 0, a = 0.22, c = '#4a4a8c', sz = 90 } = o, [x0, y0, w, h] = rect, s = seed * 100;
     if (!blot) {
@@ -68,7 +68,10 @@
       r.addColorStop(0, '#fff'); r.addColorStop(0.5, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');
       blot.getContext('2d').fillStyle = r; blot.getContext('2d').fillRect(0, 0, 128, 128);
     }
-    const L = (lay[w + 'x' + h] = lay[w + 'x' + h] || FK.mk(w, h)), lg = L.getContext('2d');
+    const key = w + 'x' + h; // one scratch layer, resized when the rect changes, is fully redrawn each call
+    if (!layer) layer = FK.mk(w, h);
+    if (layerKey !== key) { layer.width = w; layer.height = h; layerKey = key; }
+    const lg = layer.getContext('2d');
     lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
     for (let i = 0, n = Math.min(60, Math.ceil((w * h) / (sz * sz * 2.2))); i < n; i++) {
       const bx = (FK.hash(i, 11 + s) * w + 18 * FK.noise(t * 0.12 + i, 3, 5 + s) + 6 * t) % (w + 1);
@@ -79,6 +82,6 @@
     }
     lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-in'; lg.fillStyle = c; lg.fillRect(0, 0, w, h);
     g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = a;
-    g.drawImage(L, x0, y0); g.restore();
+    g.drawImage(layer, x0, y0); g.restore();
   };
 })();

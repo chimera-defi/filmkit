@@ -9,8 +9,9 @@
   // o.face 'left'|'right' flips when the art faces the other way (manifest "faces"). Other options as FK.sprite.
   FK.cycle = (g, id, t, x, y, o = {}) => {
     const a = FK.need(id), n = a.frames.length;
-    const k = o.dist != null ? Math.floor(o.dist / (o.stride ?? a.m.stride) * n + 1e-6)
-      : Math.floor(t * (o.fps ?? a.m.fps ?? 12) + (o.phase || 0) + 1e-6);
+    const stride = o.stride ?? a.m.stride,
+      k = o.dist != null && stride > 0 ? Math.floor(o.dist / stride * n + 1e-6)
+        : Math.floor(t * (o.fps ?? a.m.fps ?? 12) + (o.phase || 0) + 1e-6);
     const frame = ((k % n) + n) % n, flip = !!o.flip !== !!(o.face && a.m.faces && o.face !== a.m.faces);
     FK.sprite(g, id, x, y, { ...o, frame, flip });
     return frame;
@@ -40,23 +41,22 @@
     const a = FK.need(id), el = o.src || a.el, w = el.naturalWidth || el.width, h = el.naturalHeight || el.height;
     const [ax, ay] = anchor(a, o, w, h), { amp = 8, speed = 0.5, len = 0.8, pow = 1.6, bias = 0 } = o;
     const { axis = 'y', pin = 'max' } = o;
-    const s = o.s ?? 1, L2 = axis === 'y' ? h : w, sg = (o.flip ? -1 : 1) * s;
+    const s = o.s ?? 1, L2 = axis === 'y' ? h : w, sg = (o.flip ? -1 : 1) * s, sc = axis === 'y' ? sg : s;
     const n = Math.max(o.n ?? 28, Math.ceil(L2 / 2));
     const wave = f => amp * Math.sin(TAU * (f / len - speed * t))
       + 0.35 * amp * Math.sin(TAU * ((1.7 * f) / len - 1.3 * speed * t) + 2);
     const off = f => (wave(f) + bias) * Math.pow(f, pow);
-    const fOf = p => FK.clamp(pin === 'max' ? 1 - p / L2 : p / L2);
-    const div = axis === 'y' ? sg : s;
+    const fOf = p => (L2 ? FK.clamp(pin === 'max' ? 1 - p / L2 : p / L2) : 0);
     g.save(); place(g, x, y, o); g.translate(-ax, -ay);
     for (let i = 0; i < n && !o.dry; i++) {
-      const p0 = (i * L2) / n, p1 = ((i + 1) * L2) / n, d = off(fOf((p0 + p1) / 2)) / div;
+      const p0 = (i * L2) / n, p1 = ((i + 1) * L2) / n, d = sc ? off(fOf((p0 + p1) / 2)) / sc : 0;
       if (axis === 'y') g.drawImage(el, 0, p0, w, p1 - p0, d, p0, w, p1 - p0 + 1);
       else g.drawImage(el, p0, 0, p1 - p0, h, p0, d, p1 - p0 + 1, h);
     }
     g.restore();
     const co = Math.cos(o.rot || 0), si = Math.sin(o.rot || 0);
     return { at: (ix, iy) => {
-      const d = off(fOf(axis === 'y' ? iy : ix)), lx = (ix - ax) * sg + (axis === 'y' ? d : 0);
+      const d = sc ? off(fOf(axis === 'y' ? iy : ix)) : 0, lx = (ix - ax) * sg + (axis === 'y' ? d : 0);
       const ly = (iy - ay) * s + (axis === 'x' ? d : 0);
       return [x + lx * co - ly * si, y + lx * si + ly * co];
     } };
