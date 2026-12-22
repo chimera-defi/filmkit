@@ -95,3 +95,39 @@ def main_ratchet(argv=None):
         print(f"ratchet: {e}", file=sys.stderr); return 2
     print("wrote", out_p, sz)
     return 0
+
+def make_frames(video, times, out=None, width=390, cols=4):
+    """Contact sheet of the frames at `times` seconds, each labelled with its time."""
+    vp = pathlib.Path(video)
+    if not vp.is_file(): raise FileNotFoundError(f"video not found: {vp}")
+    if not times: raise ValueError("at least one time required")
+    if width <= 0 or cols <= 0: raise ValueError("--w and --cols must be positive")
+    imgs = [_grab_frame(vp, float(t), width) for t in times]
+    h = max(im.height for im in imgs)
+    rows = math.ceil(len(imgs) / cols)
+    pad, gap = 4, 2
+    sheet = Image.new("RGB", (cols * (width + gap) - gap, rows * (h + gap) - gap), (20, 20, 20))
+    d = ImageDraw.Draw(sheet)
+    for i, (im, t) in enumerate(zip(imgs, times)):
+        x, y = (i % cols) * (width + gap), (i // cols) * (h + gap)
+        sheet.paste(im, (x, y))
+        label = f"{float(t):g}s"
+        d.rectangle((x, y, x + 7 * len(label) + pad, y + 13), fill=(0, 0, 0))
+        d.text((x + pad, y + 2), label, fill=(255, 255, 0))
+    out_p = pathlib.Path(out) if out else vp.with_name(vp.stem + "_frames.jpg")
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    with atomic_replace(out_p) as tmp: sheet.save(tmp)
+    return out_p, sheet.size
+
+def main_frames(argv=None):
+    ap = argparse.ArgumentParser(prog="filmkit frames", description="Contact sheet of frames at given seconds, each labelled with its time.")
+    ap.add_argument("video"); ap.add_argument("times", nargs="+", type=float, help="seconds")
+    ap.add_argument("--w", type=int, default=390, help="tile width in px (default: 390)")
+    ap.add_argument("--cols", type=int, default=4, help="columns in the sheet (default: 4)")
+    ap.add_argument("-o", "--out", default=None, help="output image (default: beside video)")
+    a = ap.parse_args(argv)
+    try: out_p, sz = make_frames(a.video, a.times, a.out, a.w, a.cols)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"frames: {e}", file=sys.stderr); return 2
+    print("wrote", out_p, sz)
+    return 0

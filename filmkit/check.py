@@ -232,3 +232,26 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
+
+def main_facts(argv=None):
+    """One-line summary of a video: duration, size, fps, frames, MB, loudness/peak or no audio."""
+    ap = argparse.ArgumentParser(prog="filmkit facts", description="One-line facts about a video.")
+    ap.add_argument("video")
+    a = ap.parse_args(argv)
+    p = pathlib.Path(a.video)
+    try:
+        if not p.is_file(): raise FileNotFoundError(f"video not found: {p}")
+        info = probe(p)
+        if info is None: raise RuntimeError(f"ffprobe could not read {p}")
+        audio = "no audio"
+        if info.get("audio_codec"):
+            from .cut import loud
+            m = loud.measure(p)
+            audio = "silent" if m is None else f"{m[0]:.1f} LUFS, TP {m[1]:.1f} dBFS"
+        mb = p.stat().st_size / (1024 * 1024)
+        print(f"{info['duration']:.2f}s  {info['width']}x{info['height']}  {info['fps']:.3f} fps  "
+              f"{info['frames']} frames  {mb:.2f} MB  {audio}")
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"facts: {e}", file=sys.stderr); return 2
+    return 0
