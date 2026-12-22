@@ -111,6 +111,7 @@
       },
       sweep(g, c, name, u) { // yellow multiply at 90 %, revealed south to north
         const l = R[name]; if (!l) throw new Error('unknown region ' + name);
+        if (!l.p.length) return;
         const ys = l.p.map(p => p[1]), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(Hm, Math.max(...ys)), top = y1 - u * (y1 - y0);
         g.save(); g.translate(W / 2 - c.x * c.z, H / 2 - c.y * c.z); g.scale(c.z, c.z);
         g.beginPath(); g.rect(-9e3, top, 3e4, 9e3); g.clip();

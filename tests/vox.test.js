@@ -49,6 +49,44 @@ const run = (opts, frame) => {
   files['/story_resolved.json'] = 'tests/fixtures/vox_story_resolved.json'; delete V.pieceFx; delete V.elements.blob; delete V.pieces.slab;
   return { seen, log, text: log.filter(l => l[0] === 'fillText').map(l => l[1][0]), scales: log.filter(l => l[0] === 'scale').map(l => l[1].join(',')) };
 };
+const drawStory = (story, frame, opts) => {
+  const f = path.join(tmp, 'story-' + (drawStory.n = (drawStory.n || 0) + 1) + '.json');
+  fs.writeFileSync(f, JSON.stringify(story)); files['/story_resolved.json'] = f;
+  const { q, log } = rec();
+  try { FK.vox(opts); FK.shots.vox.draw(q, frame / 30); }
+  finally { files['/story_resolved.json'] = 'tests/fixtures/vox_story_resolved.json'; }
+  return log;
+};
+const tokens = JSON.parse(fs.readFileSync(D + 'tokens.json', 'utf8'));
+test('zero-length arrow and trail paths do not throw; spline keeps empty and single-point paths', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080);
+  assert.deepStrictEqual(ink.spline([]), []); assert.deepStrictEqual(ink.spline([[1, 2]]), [[1, 2]]);
+  for (const pts of [[], [[-6, 38]]]) {
+    const story = { ...base, elements: [{ type: 'arrow', pts, at: 0, end: 100, mover: 'ship' }, { type: 'trail', pts, at: 0, end: 100 }] };
+    assert.doesNotThrow(() => drawStory(story, 60));
+  }
+});
+test('arrowhead follows the incoming stroke when the path ends in a repeated point', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
+  ink.arrow(q, [[0, 96], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100]], 1, 0);
+  const ys = log.filter(l => l[0] === 'arc').map(l => l[1][1]);
+  assert.ok(Math.min(...ys) < 85, 'arrowhead points back along the stroke: ' + Math.min(...ys));
+});
+test('extras do not need beats when captions and credit are off', () => {
+  const story = { ...base, elements: [], label: 'L', endcard: { lines: ['CARD'], frames: 60 } };
+  const text = drawStory(story, 220, { extras: true }).filter(l => l[0] === 'fillText').map(l => l[1][0]);
+  assert.ok(text.includes('L')); assert.ok(text.includes('CARD'));
+});
+test('a reveal of an empty region sends no NaN to canvas', () => {
+  const story = { ...base, map: { ...base.map, land: [...base.map.land, { name: 'Empty', featured: true, pts: [] }] }, elements: [{ type: 'reveal', region: 'Empty', at: 0 }] };
+  const bad = drawStory(story, 30).flatMap(([k, a]) => a.filter(v => typeof v === 'number' && !Number.isFinite(v)).map(() => [k, a]));
+  assert.deepStrictEqual(bad, []);
+});
+test('ransom measures and centres by code point, not UTF-16 unit', () => {
+  const C = FK.vox_.collage(tokens, 1920, 1080), { q } = rec(), w = 96 * 0.9 + 9;
+  const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);
+  assert.ok(Math.abs((r.x1 - r.x0) - 2 * w) < 1e-9, 'two glyphs wide'); assert.ok(Math.abs((r.x0 + r.x1) / 2 - 100) < 1e-9, 'centred');
+});
 test('extras on: element hook, pieceFx, registered mover, flip, label, cross, captions, standing label', () => {
   const r = run({ extras: true }, 20);
   assert.deepStrictEqual(r.seen.el[0], ['blob', 20, 'function', 'number']); assert.ok(r.seen.fx >= 2, 'pieceFx for the piece and the mover'); assert.ok(r.seen.slab >= 1, 'registered kind drawn');
