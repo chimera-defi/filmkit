@@ -306,8 +306,9 @@ function startLive() {
   });
   addEventListener('keyup', e => {
     const k = rideKeys[e.key];
-    if (k && P.cam === 'ride') { ride.setInput(k, false); e.preventDefault(); }
+    if (k) { ride.setInput(k, false); if (P.cam === 'ride') e.preventDefault(); }
   });
+  addEventListener('blur', () => { for (const k of Object.values(rideKeys)) ride.setInput(k, false); });   // a key released elsewhere sends no keyup
   // Closed centripetal spline. Skim the near lip, cross the window and climb out behind it.
   const rail = new THREE.CatmullRomCurve3([
     [-2,4.4,9], [-5.25,3.8,4], [-6.1,3.15,-1], [-6.1,3.6,-5], [-6.1,3.8,-9],

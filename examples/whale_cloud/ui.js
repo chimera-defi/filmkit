@@ -133,6 +133,7 @@ export const mountUI = live => {
     if (!on) return;
     const r = live.ride.state(), touch = touchOnly.matches;
     const text = r.mode === 'ride' ? (touch ? 'Riding! Jump to leave' : 'Riding! Space jumps off · Esc exits')
+      : r.mode === 'air' ? 'Hang on…'
       : r.hot && r.mode === 'cruise' ? (touch ? 'Jump now!' : 'Press Space now!')
       : r.cueOn && r.mode === 'cruise' ? 'Steer toward the ring' : touch ? 'Find the whale, then Jump onto its back' : '← → steer · W faster · Space jumps onto the whale';
     if (el.textContent !== text) el.textContent = text;

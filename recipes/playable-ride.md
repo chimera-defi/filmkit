@@ -4,7 +4,7 @@ For a page where the viewer steers onto a moving subject (a whale's back, a trai
 "Keep the camera readable" come from reading a sibling prototype's course and lens code; `examples/whale_cloud/ride.js`
 uses only the exponential camera smoothing and tall-screen FOV from them. "Make it playable" is what that file does.
 
-## Keep it steady
+## Keep it steady (advice from the prototype; `ride.js` neither slices time nor uses one course clock)
 - Give the course one clock: time is the long axis, and steering only moves the rider sideways. Every pose is then a
   function of (time, x), so a demo pilot, a replay and a player share one code path.
 - Step physics in fixed slices of 1/120 s or less, so a slow phone and a fast desktop fly the same line.

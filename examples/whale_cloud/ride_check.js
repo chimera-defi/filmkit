@@ -141,7 +141,7 @@ async function functional(browser, url) {
     document.getElementById('orbit').click();
     const leftMode = !ride.active;
     document.getElementById('ride').click();
-    const retry = ride.active && ride.state().mode === 'cruise' && Math.abs(ride.state().whaleT - 8.8) < 1e-9;
+    const retry = ride.active && ride.state().mode === 'cruise' && Math.abs(ride.state().whaleT - 8.8) < 1e-9 && ride.state().yaw === .68 && ride.state().speed === 2.9;
     return { jumped, noJump, leftWhale, leftMode, retry, steerRight, whaleRight };
   });
   await p.close();
@@ -184,6 +184,8 @@ async function people(browser, url) {
       key('keydown', ' ', document.getElementById('more'));
       __step(2);
       out.buttonSpaceIgnored = ride.state().mode === 'cruise';
+      key('keydown', 'w'); window.dispatchEvent(new Event('blur'));
+      out.blurReleases = !ride.inputs.up;
       const seen = [];
       for (let i = 0; i < 2400; i++) {
         __step(1);
@@ -216,6 +218,8 @@ async function people(browser, url) {
     });
     await p.close();
     assert(out.moves, 'ride entered from a paused page is frozen');
+    assert(out.blurReleases, 'a key stays held after the page loses focus');
+    assert(out.hints.includes('Hang on…'), `no airborne hint: ${JSON.stringify(out.hints)}`);
     assert(out.buttonSpaceIgnored, 'Space on a focused button also jumped');
     assert(out.landedAt > 0 && out.riding, `a slow player with only Space did not land: ${JSON.stringify(out)}`);
     assert(out.hints.includes('Jump now!') && out.ridingHint.startsWith('Riding!'), `hints wrong: ${JSON.stringify(out.hints)}`);

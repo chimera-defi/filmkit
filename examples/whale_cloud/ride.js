@@ -82,7 +82,8 @@ export function makeRide(THREE, { whale, pointAt, clouds, wScene, fxScene, camer
     return { front: f, normal: nb };
   }
   function resetRun() {
-    mode = 'cruise'; whaleT = T - 1.2; rideClock = 0;   // a few seconds to read the hint before the first breach yaw = .68; speed = CRUISE_SPEED; bank = 0;
+    // Starting just before the loop's end gives a few seconds to read the hint before the first breach.
+    mode = 'cruise'; whaleT = T - 1.2; rideClock = 0; yaw = .68; speed = CRUISE_SPEED; bank = 0;
     pos.set(-5.8, 0, 4.7); pos.y = hoverHeight(); vel.set(0, 0, 0);
     rideU = .55; ridePhi = Math.PI / 2; rideFrame = null; landAge = 0; landPulse = 0; landed = false;
     clearance = 0; minClearance = Infinity; maxClearance = 0; hot = false; cueOn = false; lastNear = null; leftWhale = false; leap = null;
