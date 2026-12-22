@@ -699,7 +699,7 @@
     x0 = finite(x0); x1 = finite(x1); yTop = finite(yTop);
     let { n = 6, seed = 680, fallH = 1280 } = o;
     n = finite(n, 6); seed = finite(seed, 680); fallH = finite(fallH, 1280);
-    const drop = DROP_OPTS;
+    const drop = { ...DROP_OPTS };
     g.save();
     for (let i = 0; i < n; i++) {
       const period = 1.4 + FK.hash(i, seed + 1) * 1.1;
