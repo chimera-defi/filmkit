@@ -67,22 +67,35 @@ def tools(d):
     return runpy.run_path(str(d / SKILL / "scripts/glsl_tools.py"))
 
 
+def glsl_dir(film):
+    """FILM/glsl, refusing to write through a symlinked directory."""
+    out = pathlib.Path(film) / "glsl"
+    if out.is_symlink(): raise ValueError(f"refusing a symlinked glsl dir: {out}")
+    return out
+
+
+def uniforms(source):
+    """(name, type) for each uniform declaration, with comments removed first."""
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", source, flags=re.S)
+    return [(name.strip(), typ) for typ, names in
+            re.findall(r"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+([^;]+);", code)
+            for name in names.split(",")]
+
+
 def wrap(source):
     """Turn a bundled mainImage scene into a full FK.glsl WebGL2 fragment shader."""
-    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", source, flags=re.S)
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", source, flags=re.S)
     if re.search(r"^\s*#\s*version\b|\bvoid\s+main\s*\(", code, re.M):
         raise ValueError("scene must provide mainImage, without #version or main()")
     if not re.search(r"\bvoid\s+mainImage\s*\(\s*out\s+vec4\s+\w+\s*,\s*in\s+vec2\s+\w+\s*\)", code):
         raise ValueError("scene needs void mainImage(out vec4 color, in vec2 coord)")
-    uniforms = dict((name.strip(), typ) for typ, names in
-                    re.findall(r"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+([^;]+);", code)
-                    for name in names.split(","))
+    declared = dict(uniforms(code))
     prelude = ["#version 300 es", "precision highp float;", "precision highp int;",
                "precision mediump sampler3D;"]
     for name, typ in (("uResolution", "vec2"), ("uTime", "float")):
-        if name in uniforms and uniforms[name] != typ:
+        if name in declared and declared[name] != typ:
             raise ValueError(f"{name} must be {typ}")
-        if name not in uniforms:
+        if name not in declared:
             prelude.append(f"uniform {typ} {name};")
     return "\n".join(prelude) + "\nout vec4 fkShaderColor;\n" + source + (
         "\nvoid main() { vec4 c; mainImage(c, gl_FragCoord.xy); fkShaderColor = c; }\n")
@@ -94,8 +107,7 @@ def bundle(film, name, funcs, modules=()):
     d = tree()
     api = tools(d)
     lib = api["Library"]()
-    out = pathlib.Path(film) / "glsl"
-    if out.is_symlink(): raise ValueError(f"refusing a symlinked glsl dir: {out}")
+    out = glsl_dir(film)
     scene = out / f"{name}.scene.glsl"
     source = scene.read_text(encoding="utf-8")
     defined = {it.name for it in api["parse"](source) if it.kind in ("fn", "struct", "const", "define")}
@@ -142,8 +154,14 @@ def listing(lib, module=None):
     return [f"{m}: {' '.join(dict.fromkeys(i.name for i in by[m]))}" for m in lib.modules if m in by]
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"shader: {message}", file=sys.stderr)
+        sys.exit(2)
+
+
 def main(a):
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = _Parser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch")
     sub.add_parser("list").add_argument("module", nargs="?")
