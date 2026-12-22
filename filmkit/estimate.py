@@ -8,6 +8,10 @@ def _make(): from . import make; return make        # make imports this module: 
 
 def is_char_tag(tag): return tag == "char" or tag.startswith("char_")
 
+def _refs(s):
+    rs = (s or {}).get("refs") or []
+    return [rs] if isinstance(rs, str) else list(rs)
+
 def must_list(s):
     ms = s.get("must_show") or []; return [ms] if isinstance(ms, str) else [str(x) for x in ms]
 
@@ -54,23 +58,14 @@ def char_tag(p, s, who=None):
 
 def shot_refs(f, s):
     """External ref paths declared on shot `s` (`shot.refs`: str or [str]), resolved against film dir `f`."""
-    rs = (s or {}).get("refs") or []
-    rs = [rs] if isinstance(rs, str) else list(rs)
-    out = [pathlib.Path(r) if pathlib.Path(r).is_absolute() else pathlib.Path(f) / r for r in rs if r]
+    out = [pathlib.Path(r) if pathlib.Path(r).is_absolute() else pathlib.Path(f) / r for r in _refs(s) if r]
     for q in out:
         if not q.exists(): print(f"warning: shot {(s or {}).get('id')} ref not found, dropped: {q}", file=sys.stderr)
     return [q for q in out if q.exists()]
 
 def external_refs(f, p, shots=None):
     """[(shot_id, path_str)] for every kept shot declaring external `refs` (automatic External art disclosure)."""
-    out = []
-    for s in p.get("shots") or []:
-        if shots and s["id"] not in shots: continue
-        rs = s.get("refs") or []
-        rs = [rs] if isinstance(rs, str) else list(rs)
-        for r in rs:
-            if r: out.append((s["id"], str(r)))
-    return out
+    return [(s["id"], str(r)) for s in p.get("shots") or [] if not shots or s["id"] in shots for r in _refs(s) if r]
 
 def external_art_lines(f, p, shots=None):
     """Markdown section lines for REPORT.md when any shot uses external `refs`, else []."""
@@ -102,14 +97,14 @@ def char_ref(f, p, tag):
 
 def needs_chars(p, shots=None):
     """Character art tags the kept shots draw from (a shot's subject, a character prop, all cast members of a cast clip)."""
-    out = []
+    out, ids = [], {k for k, _, _ in chars(p)}
     for s in p["shots"]:
         if shots and s["id"] not in shots: continue
         if s.get("subject"): out.append(char_tag(p, s))
         if (s.get("clip") or {}).get("cast"):
             cast = s.get("cast") or []
             out += [char_tag(p, s, who) for who in cast] if cast else [char_tag(p, s)]
-        out += [char_tag(p, s, x["name"]) for x in s.get("props") or [] if x["name"] in {k for k, _, _ in chars(p)}]
+        out += [char_tag(p, s, x["name"]) for x in s.get("props") or [] if x["name"] in ids]
     return sorted(set(x for x in out if x), key=lambda t: (t != "char", t))
 
 def needs_char(p, shots=None): return bool(needs_chars(p, shots))
@@ -119,7 +114,10 @@ def gait_jobs(p, m, shots=None):
     mk = _make()
     if not p.get("character"): return []
     gs = sorted({s["subject"]["motion"] for s in p["shots"] if s.get("subject") and (not shots or s["id"] in shots)} & set(mk.PACE))
-    return [(f"gait_{g}_sheet", mk.gait_prompt(g, p), "16:9", False) for g in gs if g not in {k[5:] for k in (m or {}).get("cycles", {})}]
+    cycles = (m or {}).get("cycles") if isinstance(m, dict) else None
+    done = {k[5:] for k, v in (cycles if isinstance(cycles, dict) else {}).items()
+            if isinstance(k, str) and k.startswith("gait_") and isinstance(v, dict) and isinstance(v.get("frames"), list) and v["frames"]}
+    return [(f"gait_{g}_sheet", mk.gait_prompt(g, p), "16:9", False) for g in gs if g not in done]
 
 def input_key(f, p, job):
     """The stale-art key s_keys uses for one job (refs: char.png on a subject or cast tag)."""
@@ -137,17 +135,26 @@ def pending(f, p, shots=None, redo=False):
         except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e: raise RuntimeError(f"{mpath}: cannot read manifest: {e}")
         if not isinstance(m, dict): raise RuntimeError(f"{mpath}: manifest must be a JSON object")
     else: m = {}
-    jobs += gait_jobs(p, m, shots)
+    if "cycles" in m and not isinstance(m["cycles"], dict): raise RuntimeError(f"{mpath}: manifest cycles must be a JSON object")
+    cycle_tags = {f"gait_{k[5:]}_sheet" for k, v in (m.get("cycles") or {}).items()
+                  if isinstance(k, str) and k.startswith("gait_") and isinstance(v, dict)
+                  and isinstance(v.get("frames"), list) and v["frames"]
+                  and all(isinstance(x, str) and x and (f / x).exists() for x in v["frames"])}
+    jobs += gait_jobs(p, {}, shots)
+    def keys(j):
+        tag = j[0]; mdl = image_model(p, tag)
+        if is_char_tag(tag):
+            s = mk.sprite(p) + j[1]; return stale.input_key(s, [], "1:1", mdl), stale.input_key(s, [], "1:1")
+        if tag.startswith("gait_"):
+            r = [art / "char.png"]; return stale.input_key(j[1], r, "16:9", mdl), stale.input_key(j[1], r, "16:9")
+        return input_key(f, p, j), None
     def need(j):
-        png = art / f"{j[0]}.png"
-        if not png.exists(): return True
+        tag, png = j[0], art / f"{j[0]}.png"
+        if not png.exists(): return not tag.startswith("gait_") or tag not in cycle_tags   # a complete cycle already exists: make skips its sheet
         if not redo: return False
-        if not is_char_tag(j[0]) and (j[0].startswith("gait_") or j[0].endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
-        k = (stale.input_key(mk.sprite(p) + j[1], [], "1:1", image_model(p, j[0])) if is_char_tag(j[0]) else
-             stale.input_key(j[1], [art / "char.png"], "16:9", image_model(p, j[0])) if j[0].startswith("gait_") else input_key(f, p, j))
-        lg = (stale.input_key(mk.sprite(p) + j[1], [], "1:1") if is_char_tag(j[0]) else
-              stale.input_key(j[1], [art / "char.png"], "16:9") if j[0].startswith("gait_") else None)
-        return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, j[0])) == "stale"
+        if not is_char_tag(tag) and (tag.startswith("gait_") or tag.endswith(("_subj", "_cast"))) and not (art / "char.png").exists(): return False   # ref file missing: nothing to compare
+        k, lg = keys(j)
+        return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, tag)) == "stale"
     return {"images": [j for j in jobs if need(j)],
             "clips": [s for s in p["shots"] if s.get("clip") and (not shots or s["id"] in shots) and not (art / f"{s['id']}_clip.mp4").exists()]}
 
@@ -156,7 +163,10 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     kf = k if callable(k) else (lambda sid: k)
     from .gen.gen import total_cost, video_cost
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
-    pend["clips"] = [s for s in pend["clips"] if not (f / "art" / f"{s['id']}_clip.mp4.inflight").exists()]   # task id already paid: resumed, not bought again
+    def paid(mark):   # only a marker holding a task id is an already-paid resume; an empty/unreadable marker is not
+        try: return mark.exists() and bool(mark.read_text().split())
+        except (OSError, UnicodeDecodeError): return False
+    pend["clips"] = [s for s in pend["clips"] if not paid(f / "art" / f"{s['id']}_clip.mp4.inflight")]
     if clips_only: pend["images"] = []
     ip_of = lambda tag: route.image_price(image_model(p, tag))
     prices = [ip_of(j[0]) for j in pend["images"]]

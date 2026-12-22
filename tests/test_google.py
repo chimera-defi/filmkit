@@ -110,6 +110,31 @@ class GoogleProvider(unittest.TestCase):
             genmod.Gen(provider=g, out=self.home / "o").video("v", "p", image="x.png", model="veo3.1-fast")
         self.assertFalse((self.home / "o/v.mp4.inflight").exists())
 
+    def test_empty_or_non_image_inline_body_rejected(self):
+        bad = [
+            ("whitespace-body", "image/png", "   "),
+            ("invalid-body", "image/png", "!!!!"),
+            ("text-mime", "text/plain", base64.b64encode(b"not an image").decode()),
+            ("html-mime", "text/gem-secret-key-xyz", base64.b64encode(b"<html>").decode()),
+        ]
+        for label, mime, data in bad:
+            with self.subTest(label), tempfile.TemporaryDirectory() as d:
+                home = pathlib.Path(d); (home / "secrets").mkdir()
+                (home / "secrets/gemini_api_key").write_text("gem-secret-key-xyz\n"); (home / "secrets/gemini_api_key").chmod(0o600)
+                reply = {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": mime, "data": data}}]}}]}
+                resp = mock.Mock(status_code=200)
+                resp.json.return_value = reply
+                out = home / "o"
+                with mock.patch.dict(os.environ, {"HOME": str(home)}), \
+                     mock.patch.object(gmod.requests, "post", return_value=resp):
+                    g = gmod.Gemini()
+                    with self.assertRaises(RuntimeError) as ctx:
+                        genmod.Gen(provider=g, out=out).image("k", "p", model="gemini-3.1-flash-image")
+                self.assertNotIsInstance(ctx.exception, genmod.Refused)
+                self.assertNotIn("gem-secret-key-xyz", str(ctx.exception))
+                self.assertFalse((out / "k.png").exists())
+                self.assertTrue((out / "k.png.inflight").exists())
+
     def test_provider_selection(self):
         (self.home / "secrets/apimart_api_key").write_text("am-secret"); (self.home / "secrets/apimart_api_key").chmod(0o600)
         self.assertIsInstance(genmod.select_provider(), genmod.ApiMart)

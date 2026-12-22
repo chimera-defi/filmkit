@@ -34,10 +34,8 @@ def _load_prices():
 def estimate_cost(model, usage=None, prices=None):
     """Return (usd_cost, note) for a Gemini image call; unknown prices default to 0.04 ('estimate')."""
     table = _load_prices() if prices is None else prices
-    if model in table:
-        cost, note = table[model]
-        return float(cost), ("estimate" if note == "estimate" else "")
-    return DEFAULT_COST, "estimate"
+    cost, note = table.get(model, (DEFAULT_COST, "estimate"))
+    return float(cost), ("estimate" if note == "estimate" else "")
 
 
 class Gemini(Provider):
@@ -81,7 +79,16 @@ class Gemini(Provider):
         b64, mime = self._extract_image(r)
         if not b64:
             raise Refused("gemini returned no image: " + self._red(str(r)[:300]))
-        raw = base64.b64decode(b64)
+        if not isinstance(mime, str) or not mime.lower().startswith("image/"):
+            raise RuntimeError("gemini returned a non-image media type: " + self._red(str(mime)[:120]))
+        if not isinstance(b64, str):
+            raise RuntimeError("gemini returned an unreadable image payload")
+        try:
+            raw = base64.b64decode("".join(b64.split()), validate=True)
+        except (ValueError, TypeError):
+            raise RuntimeError("gemini returned an unreadable image payload")
+        if not raw:
+            raise RuntimeError("gemini returned an empty image")
         cost, note = estimate_cost(model, r.get("usageMetadata"))
         tid = f"gem-{uuid.uuid4().hex[:12]}"
         self._cache[tid] = (f"data:{mime};base64,{base64.b64encode(raw).decode()}", cost, note)
