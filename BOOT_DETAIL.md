@@ -2,6 +2,23 @@
 
 Linked from `BOOT.md`; keep every rule, number and path here word for word.
 
+## Two ways to direct: Draft-to-Inspire → Step-to-Elevate
+Always prototype at **$0 code, stills, or 360p–480p first**; upgrade to 720p/1080p or pricier models **only after** beats, timing and frames are locked — never burn credits on unapproved drafts.
+- **Mode A — Auto First-Draft (default):** from a vibe or prompt, ship a complete low-cost v1 right away so the user reacts to concrete frames.
+- **Mode B — Guided / Escalation:** after v1, print a short **"How we made it"** over the 6 steps — **(1) Spine & openings → (2) Look & palette → (3) Keyframes → (4) Animatic / 360p–480p → (5) Beat-sync & sound → (6) High-res render** — and name the **2–3 highest-leverage steps to revisit**. Iterate stepwise on locked beats (or offer Guided from Step 1 for high-realism/action/tight-beat asks).
+
+## Taste (universal craft)
+- **Catchy by default.** A stranger on a phone, sound off, decides in 3 s: open strong with something moving, conflict early, nothing holds still for long.
+- **Frame 0:** strongest picture with the title complete on it (never a near-blank opening or slow-typing title).
+- **One spine, said in a line.** One joke or idea that escalates; cut any beat that doesn't move it.
+- **Cause, then effect, on screen.** The promise comes first, then the shot; never show the result before its cause.
+- **Threes and a running score.** Repeat a beat three times, change the third; a corner counter turns a list into a story.
+- **Say less than you show.** Short whole captions (≤2 lines, ~28 chars/line at 4:5, ~40 at 16:9, font ≥5% of frame width, never typed); one focal point per frame.
+- **Sound sells hits.** A boom per impact (~10 dB over ducked music); score sections follow the story's turns.
+- **Match-cut, don't fade.** A scene change keeps one thing constant (position, object, zoom) while the look changes; no fades to black, no waiting. The last image is built from earlier elements (a prop returns as the stamp). Cutting dead time took one film from 30.2 s to 26.1 s.
+- **Clean ending & credits.** Short line over a quiet image, then the 3–5 s end card (`"endcard"` in `timeline.json`, `filmkit/helpers/endcard.js`). For multi-part series that may merge into a feature, render parts with `--no-endcard`, merge via `examples/abc_pillars/stitch_feature.py`. Credit every model/delegate kept; never label the film "AI-made", "parody" or "not verified" (unknowns go in the report only).
+- **Reimagine, don't transcribe.** Sharpen the idea while keeping earlier parts' best lines, traits and promises; every language version matches every beat's exact frame.
+
 ## Workflow
 1. **Brief & 3 spines:** Write `IDEAS.md` (request verbatim) and `STORY.md` with **3 candidate spines and openings**; commit to the strongest one before building. Brief a builder with intent, not a shot list (spine, mood, length, audience): over-specified scenes, techniques and bans came back plodding, and supplied starter code was copied into 10 of 10 films (0 of 9 without). Mark any reference "inspiration only" and name the seconds to borrow.
 2. **Busiest frame still & $0 look:** Lay out the busiest frame as a still (plus any second-language version). Try a code look at $0 before paying. If the payoff depends on an uncertain transition or interaction, use two frames or one tiny motion test to see whether it reads before building the rest.
@@ -44,20 +61,3 @@ Linked from `BOOT.md`; keep every rule, number and path here word for word.
 1. **Ratchet:** Name the last praised version, keep its liked traits, and list every change against the user's verbatim words. Revert any unasked change.
 2. **Side-by-side sheet:** `filmkit ratchet OLD.mp4 NEW.mp4 sheet.png --old ... --new ...` for 0–3 s and every section change.
 3. **Quorum:** Two independent reviewers (not the maker) read the user's verbatim notes + old/new sheets and answer: *"anything they would call worse?"* Both must pass before shipping.
-
-## Two ways to direct: Draft-to-Inspire → Step-to-Elevate
-Always prototype at **$0 code, stills, or 360p–480p first**; upgrade to 720p/1080p or pricier models **only after** beats, timing and frames are locked — never burn credits on unapproved drafts.
-- **Mode A — Auto First-Draft (default):** from a vibe or prompt, ship a complete low-cost v1 right away so the user reacts to concrete frames.
-- **Mode B — Guided / Escalation:** after v1, print a short **"How we made it"** over the 6 steps — **(1) Spine & openings → (2) Look & palette → (3) Keyframes → (4) Animatic / 360p–480p → (5) Beat-sync & sound → (6) High-res render** — and name the **2–3 highest-leverage steps to revisit**. Iterate stepwise on locked beats (or offer Guided from Step 1 for high-realism/action/tight-beat asks).
-
-## Taste (universal craft)
-- **Catchy by default.** A stranger on a phone, sound off, decides in 3 s: open strong with something moving, conflict early, nothing holds still for long.
-- **Frame 0:** strongest picture with the title complete on it (never a near-blank opening or slow-typing title).
-- **One spine, said in a line.** One joke or idea that escalates; cut any beat that doesn't move it.
-- **Cause, then effect, on screen.** The promise comes first, then the shot; never show the result before its cause.
-- **Threes and a running score.** Repeat a beat three times, change the third; a corner counter turns a list into a story.
-- **Say less than you show.** Short whole captions (≤2 lines, ~28 chars/line at 4:5, ~40 at 16:9, font ≥5% of frame width, never typed); one focal point per frame.
-- **Sound sells hits.** A boom per impact (~10 dB over ducked music); score sections follow the story's turns.
-- **Match-cut, don't fade.** A scene change keeps one thing constant (position, object, zoom) while the look changes; no fades to black, no waiting. The last image is built from earlier elements (a prop returns as the stamp). Cutting dead time took one film from 30.2 s to 26.1 s.
-- **Clean ending & credits.** Short line over a quiet image, then the 3–5 s end card (`"endcard"` in `timeline.json`, `filmkit/helpers/endcard.js`). For multi-part series that may merge into a feature, render parts with `--no-endcard`, merge via `examples/abc_pillars/stitch_feature.py`. Credit every model/delegate kept; never label the film "AI-made", "parody" or "not verified" (unknowns go in the report only).
-- **Reimagine, don't transcribe.** Sharpen the idea while keeping earlier parts' best lines, traits and promises; every language version matches every beat's exact frame.
