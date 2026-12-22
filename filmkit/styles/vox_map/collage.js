@@ -152,11 +152,12 @@
         if (el.date && left > 0) { g.font = `30px "${F.type}"`; g.letterSpacing = '4px'; g.fillText(String(el.date).slice(0, left), 34, 94 + ls.length * 82 + 4); g.letterSpacing = '0px'; }
         g.restore(); tag(g, 'FIG. 0' + (el.fig || 1), 64 + 70, 62, k, 11, f, 22);
       },
-      sheet(g, el, k, f) { // beige sheet bottom-centre: bold Caslon line + ransom word; returns the word's rect
-        const w = 1060, h = 250, cx = W / 2, cy = H - 40 - h / 2;
+      sheet(g, el, k, f) { // beige sheet bottom-centre: bold Caslon line + ransom word, each shrunk to fit; returns the word's rect
+        const w = 1060, h = 250, cx = W / 2, cy = H - 40 - h / 2, n = [...el.word].length, S = n * (88 * 0.9 + 9) <= w ? 88 : ((w - 40) / n - 9) / 0.9;
         g.save(); place(g, cx, cy, k, 31, f, 0.006); shadow(g); g.fillStyle = C.sheet; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
-        g.fillStyle = C.ink; g.font = `bold 52px "${F.serif}"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(el.line, 0, -h / 2 + 62); g.restore();
-        return ransom(g, el.word, cx, cy + 52, Math.max(0, k - 8), 32, f, 88);
+        g.fillStyle = C.ink; g.font = `bold 52px "${F.serif}"`; const lw = g.measureText(el.line).width; if (lw > w - 40) g.font = `bold ${(52 * (w - 40)) / lw}px "${F.serif}"`;
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(el.line, 0, -h / 2 + 62); g.restore();
+        return ransom(g, el.word, cx, cy + 52, Math.max(0, k - 8), 32, f, S);
       },
     };
   };
