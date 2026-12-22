@@ -1,7 +1,9 @@
 """End-to-end tests for `filmkit sheet` and `filmkit ratchet` CLI commands."""
 import pathlib, subprocess, sys, tempfile, unittest
+from unittest import mock
 from PIL import Image
 from filmkit import __main__ as cli
+from filmkit.review import sheets
 
 class SheetsCliTests(unittest.TestCase):
     def _make_clip(self, path, color):
@@ -31,6 +33,22 @@ class SheetsCliTests(unittest.TestCase):
             r = subprocess.run([sys.executable, "bin/ratchet_sheet.py", str(v1), str(v2), str(rat2), "--old", "0,1", "--new", "0,1", "--w", "100"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(rat2.is_file())
+
+    def test_probe_failure_is_reported_not_zero(self):
+        for kw in ({"returncode": 1, "stdout": "", "stderr": "bad"},
+                   {"returncode": 0, "stdout": "N/A", "stderr": ""},
+                   {"returncode": 0, "stdout": "nan", "stderr": ""},
+                   {"returncode": 0, "stdout": "0", "stderr": ""}):
+            r = subprocess.CompletedProcess(["ffprobe"], kw["returncode"], kw["stdout"], kw["stderr"])
+            with mock.patch.object(sheets.subprocess, "run", return_value=r):
+                with self.assertRaises(RuntimeError):
+                    sheets._probe_duration("v.mp4")
+
+    def test_empty_ratchet_times_are_rejected(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
+                                                                 return_value=Image.new("RGB", (8, 8))):
+            with self.assertRaises(ValueError):
+                sheets.make_ratchet("old.mp4", "new.mp4", pathlib.Path(d) / "r.png", "", "")
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,19 @@
 """atomic_replace (filmkit/safeio.py): the destination changes only when the block succeeds."""
-import os, pathlib, sys, tempfile, unittest
+import os, pathlib, stat, subprocess, sys, tempfile, time, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from filmkit.safeio import atomic_replace
+from filmkit.safeio import append_text, atomic_replace
+
+_APPEND_WORKER = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+from filmkit.safeio import append_text
+dest, start, n = sys.argv[2], float(sys.argv[3]), int(sys.argv[4])
+while time.time() < start:
+    time.sleep(0.005)
+for i in range(200):
+    append_text(dest, f"{n}-{i}\\n")
+"""
+
 
 class AtomicReplace(unittest.TestCase):
     def setUp(self):
@@ -48,6 +60,38 @@ class AtomicReplace(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             with atomic_replace(self.dir / "nope" / "x.txt"):
                 pass
+
+    def test_new_file_mode_follows_umask(self):
+        old = os.umask(0o022)
+        try:
+            dest = self.dir / "new.txt"
+            with atomic_replace(dest) as tmp:
+                tmp.write_text("x")
+            self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o644)
+        finally:
+            os.umask(old)
+
+    def test_existing_file_mode_is_preserved(self):
+        old = os.umask(0o022)
+        try:
+            dest = self.dir / "old.txt"; dest.write_text("a"); dest.chmod(0o640)
+            with atomic_replace(dest) as tmp:
+                tmp.write_text("b")
+            self.assertEqual(stat.S_IMODE(dest.stat().st_mode), 0o640)
+        finally:
+            os.umask(old)
+
+    def test_concurrent_appends_keep_every_row(self):
+        dest = self.dir / "cost.log"
+        root = str(pathlib.Path(__file__).resolve().parents[1])
+        start = time.time() + 0.3
+        procs = [subprocess.Popen([sys.executable, "-c", _APPEND_WORKER, root, str(dest), str(start), str(n)])
+                 for n in range(4)]
+        self.assertEqual([p.wait(timeout=60) for p in procs], [0, 0, 0, 0])
+        rows = dest.read_text().splitlines()
+        self.assertEqual(len(rows), 800)
+        self.assertEqual(len(set(rows)), 800)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["cost.log"])
 
 if __name__ == "__main__":
     unittest.main()

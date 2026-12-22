@@ -7,6 +7,7 @@
     const I = T.ink, C = T.palette, hash = FK.hash, noise = FK.noise;
     const cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
     const spline = (p, n = 24) => { // Catmull-Rom through screen points -> dense polyline
+      if (p.length < 2) return p.slice();
       const o = [];
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
@@ -43,7 +44,15 @@
       g.restore();
     };
     const head = (g, p, seed) => { // arrowhead: 26 px strokes at +-.48 rad off the tangent
-      const [a, b] = [p[Math.max(0, p.length - 8)], p[p.length - 1]], t = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI;
+      if (p.length < 2) return;
+      const b = p[p.length - 1]; let a = p[Math.max(0, p.length - 8)];
+      if (a[0] === b[0] && a[1] === b[1]) { // a zero-length tail still points along the incoming stroke
+        let i = p.length - 2;
+        while (i > 0 && p[i][0] === b[0] && p[i][1] === b[1]) i--;
+        if (p[i][0] === b[0] && p[i][1] === b[1]) return;
+        a = p[i];
+      }
+      const t = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI;
       for (const s of [-1, 1]) line(g, [b, [b[0] + Math.cos(t + s * I.arrow_rad) * I.arrow_head, b[1] + Math.sin(t + s * I.arrow_rad) * I.arrow_head]], 1, seed + s, { w: 5 });
     };
     return {
