@@ -3,7 +3,7 @@
 (() => {
   const FK = window.FK;
   const TAU = Math.PI * 2;
-  const wrap = (x, m) => ((x % m) + m) % m;
+  const wrap = (x, m) => (m ? ((x % m) + m) % m : 0);
 
   const PAL = {
     // Cool rain field
@@ -54,6 +54,8 @@
     // Warm gold (S9)
     goldSky: ['#d9964a', '#e8b468', '#f4cf88', '#fae4b0'],
     goldWater: ['#c98c42', '#dda355', '#edc074', '#f8db9a'],
+    // Card
+    cardBg: '#1b2430',
   };
 
   // Cached deterministic 256x256 handmade paper fibre texture
@@ -105,6 +107,7 @@
   // Deterministic edge jitter (fixed per sheet via seed, never boils per frame)
   function jitter(pts, seed = 1, amp = 1.6, step = 18, closed = true) {
     if (amp <= 0.01 || pts.length < 2) return pts;
+    if (!(step > 0)) step = 18;
     const out = [];
     const n = closed ? pts.length : pts.length - 1;
     for (let i = 0; i < n; i++) {
@@ -145,6 +148,7 @@
   }
 
   function arcPoly(cx, cy, rx, ry, a0, a1, steps = 20) {
+    steps = Math.max(1, steps);
     const pts = [];
     for (let i = 0; i <= steps; i++) {
       const a = FK.lerp(a0, a1, i / steps);
@@ -201,6 +205,7 @@
 
   // Torn-edge horizontal ridge strip (great for sky bands, clouds, water ribbons)
   function tornStrip(x0, x1, yTop, yBot, seed, amp = 14, step = 42, freq = 0.0045) {
+    if (!(step > 0)) step = 42;
     const pts = [];
     for (let x = x0; x <= x1; x += step) {
       const y = yTop + amp * FK.noise(x * freq, 1.3, seed) + amp * 0.35 * FK.noise(x * freq * 3.1, 4.7, seed + 2);
@@ -489,6 +494,7 @@
   // Expanding cut-paper raindrop rings on the gutter & wet road
   function rainRings(g, x0, x1, y, h, t, o = {}) {
     const { n = 14, period = 1.35, rMax = 38, seed = 650, alpha = 0.65 } = o;
+    if (!(period > 0)) return;
     g.save();
     for (let i = 0; i < n; i++) {
       const ph = FK.hash(i, seed + 1) * period;
@@ -793,8 +799,8 @@
   // Rigid bicycle: spoked wheels turning by distance, mudguards, dark navy frame, crank/pedal, green trouser leg
   function bike(g, xFront, groundY, o = {}) {
     const { r = 350, wheelbase = 960, dist = 0, seed = 900 } = o;
-    const hubY = groundY - r, xRear = xFront - wheelbase, wheelAng = dist / r;
-    const crankX = xRear + wheelbase * 0.44, crankY = hubY + r * 0.14, crankAng = dist / (r * 0.62);
+    const hubY = groundY - r, xRear = xFront - wheelbase, wheelAng = r ? dist / r : 0;
+    const crankX = xRear + wheelbase * 0.44, crankY = hubY + r * 0.14, crankAng = r ? dist / (r * 0.62) : 0;
     const drawWheel = (cx, cy, sd) => {
       g.save();
       g.translate(cx, cy);
@@ -945,7 +951,7 @@
     } = o;
     const tStart = -0.18;
     const u = (dt - tStart) / dur;
-    if (u <= 0 || u >= 1) return;
+    if (!(u > 0 && u < 1)) return;
     const rise = u < 0.34 ? FK.ease.out3(u / 0.34) : 1;
     const fall = u > 0.42 ? FK.ease.inOut((u - 0.42) / 0.58) : 0;
     const hK = Math.max(0.02, rise * (1 - fall * 0.96));
@@ -1296,7 +1302,8 @@
     const nStrips = warm ? 24 : 22, span = x1 - x0 + 260;
     for (let i = 0; i < nStrips; i++) {
       const h1 = FK.hash(i, seed + 41), h2 = FK.hash(i, seed + 42), h3 = FK.hash(i, seed + 43);
-      const sy = y0 + 22 + h2 * (h - 54), depthK = FK.clamp((sy - y0) / h);
+      const sy = y0 + 22 + h2 * (h - 54), rawDepth = (sy - y0) / h;
+      const depthK = FK.clamp(Number.isNaN(rawDepth) ? 0 : rawDepth);
       let sx;
       if (warm && sunX != null) {
         const spread = 140 + depthK * 360;

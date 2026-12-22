@@ -1,6 +1,7 @@
 // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
-// The hashes below were captured from the unchanged style file; only the two deliberate defect fixes
-// (negative-time kerbDrips wrap and sheet clipFn alpha leak) changed their scenes' hashes.
+// BASELINE holds hashes captured from the unchanged style file; only the sheet clipFn alpha-leak fix
+// (boats/insert/finish, via the newsprint clip) changed original scene hashes, and negDrips records
+// the negative-time kerbDrips wrap fix.
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
 const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
 const core = require('../filmkit/canvas/core.js');
@@ -56,12 +57,17 @@ const SCENES = {
   },
   finale: (g, P, T) => { for (const t of T) { P.gull(g, 900, 300, t, { wingPhase: t }); P.canalWater(g, 0, 1920, 900, 400, t); P.canalWater(g, 0, 1920, 900, 400, t, { warm: true, sunX: 900 }); } },
 };
-const EXPECTED = {
+const BASELINE = {
   sky: '6ed6ed685b1ade60', town: '143539b8dc1e829c', street: '1908367aa486978f',
-  weather: '5c6e660cd9f66724', negDrips: '63715a07a5d245d1', boats: '38497e70569505e5',
-  child: '591681e95a587717', bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1',
-  patter: 'bd3d42abefaea74a', hand: '62ee8487ebd733a7', insert: '01f21d64de86cdc3',
-  finish: 'e6348054033097f2', finale: '36e8d55a9261b648',
+  weather: '5c6e660cd9f66724', boats: '771a4f0570c8ff16', child: '591681e95a587717',
+  bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1', patter: 'bd3d42abefaea74a',
+  hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
+  finale: '36e8d55a9261b648',
+};
+const EXPECTED = {
+  ...BASELINE,
+  boats: '38497e70569505e5', insert: '01f21d64de86cdc3', finish: 'e6348054033097f2',
+  negDrips: '63715a07a5d245d1',
 };
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
@@ -112,4 +118,16 @@ test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () 
   });
   const alphas = calls.filter(c => c[0] === 'set:globalAlpha').map(c => c[1]);
   assert.ok(alphas.length >= 2 && Math.abs(alphas[alphas.length - 1] - 0.28) < 1e-9, 'fibre alpha: ' + alphas);
+});
+
+test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', () => {
+  const P = load(), draw = (g, P) => {
+    P.polyPath(g, P.arcPoly(0, 0, 10, 10, 0, Math.PI, 0));
+    P.rain(g, 0, { rect: [0, 0, 0, 0] });
+    P.rainRings(g, 0, 100, 100, 50, 0, { period: 0 });
+    P.bike(g, 1400, 1200, { r: 0, dist: 200 });
+    P.splash(g, 500, 800, -0.18, { dur: 0 });
+    P.canalWater(g, 0, 100, 0, 0, 0, { warm: true, sunX: 50 });
+  };
+  record(P, draw);
 });
