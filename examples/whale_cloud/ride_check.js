@@ -62,7 +62,12 @@ async function regression(browser, url) {
   await p.evaluate(() => { document.getElementById('ride').click(); __step(30); document.getElementById('orbit').click(); document.getElementById('ui').style.display='none'; document.querySelector('header').style.display='none'; live.setT(3.5); live.setPlay(false); });
   await p.mouse.move(48, 27); await p.mouse.down(); await p.mouse.move(61, 21, { steps: 4 }); await p.mouse.up();
   const back = await grab(p); await clean(p);
-  assert(back === BASELINE.orbit, `orbit after ride differs: ${back}`);
+  // Ride starts near the end of the loop, so cloud drift counts one wrap: compare with a page that looped the same way without riding.
+  p = await openPage(browser, url, 96, 54);
+  await p.evaluate(() => { live.setT(8.8); __step(2); document.getElementById('ui').style.display='none'; document.querySelector('header').style.display='none'; live.setT(3.5); live.setPlay(false); });
+  await p.mouse.move(48, 27); await p.mouse.down(); await p.mouse.move(61, 21, { steps: 4 }); await p.mouse.up();
+  const looped = await grab(p); await clean(p);
+  assert(back === looped, `orbit after ride differs: ${back} vs ${looped}`);
   assert(orbit === BASELINE.orbit, `orbit changed: ${orbit}`);
   assert(sun === BASELINE.sun, `sun changed: ${sun}`);
   assert(fly === BASELINE.fly, `fly changed: ${fly}`);
@@ -90,6 +95,7 @@ async function functional(browser, url) {
     }
     function run(doJump, maxFrames, stay = 240) {
       if (live.params.cam !== 'ride') live.update({ cam: 'ride' }); else ride.enter();
+      for (const k of ['left', 'right', 'up', 'down']) ride.setInput(k, false);   // the last run's keys must not steer this one
       let landedAt = 0, ridingFrames = 0, minC = 1e9, maxC = 0, minD = 1e9, maxTurn = 0, maxFov = 0, view = null, fov = null;
       for (let i = 0; i < maxFrames; i++) {
         steer();
@@ -135,7 +141,7 @@ async function functional(browser, url) {
     document.getElementById('orbit').click();
     const leftMode = !ride.active;
     document.getElementById('ride').click();
-    const retry = ride.active && ride.state().mode === 'cruise' && ride.state().whaleT === 0;
+    const retry = ride.active && ride.state().mode === 'cruise' && Math.abs(ride.state().whaleT - 8.8) < 1e-9 && ride.state().yaw === .68 && ride.state().speed === 2.9;
     return { jumped, noJump, leftWhale, leftMode, retry, steerRight, whaleRight };
   });
   await p.close();
@@ -159,6 +165,72 @@ async function functional(browser, url) {
   assert(j.maxTurn < .14, `camera snaps: ${j.maxTurn} rad in one frame`);
   assert(j.occludesClouds === true, 'board is not in the scene used for cloud depth occlusion');
   return result;
+}
+
+// Play it as a person does: real key events through the page's own frame loop, reacting half a second late.
+async function people(browser, url) {
+  const run = async (w, h) => {
+    const p = await openPage(browser, url, w, h);
+    const out = await p.evaluate(() => {
+      const ride = live.ride, hint = document.getElementById('ridehint'), out = { hints: [] };
+      const key = (type, k, el = document.body) => el.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+      live.setLevel(0);
+      const fov0 = ride.state().fov;
+      live.setT(2);   // scrubbed, so paused
+      document.getElementById('ride').click();
+      const from = ride.state().pos.join();
+      __step(10);
+      out.moves = live.playing && ride.state().pos.join() !== from;
+      key('keydown', ' ', document.getElementById('more'));
+      __step(2);
+      out.buttonSpaceIgnored = ride.state().mode === 'cruise';
+      key('keydown', 'w'); window.dispatchEvent(new Event('blur'));
+      out.blurReleases = !ride.inputs.up;
+      const seen = [];
+      for (let i = 0; i < 2400; i++) {
+        __step(1);
+        const st = ride.state(); seen.push(st);
+        if (!out.hints.includes(hint.textContent)) out.hints.push(hint.textContent);
+        if (st.mode === 'ride') { out.landedAt = i; break; }
+        const old = seen[seen.length - 31];
+        if (old && old.hot && old.mode === 'cruise' && st.mode === 'cruise') { key('keydown', ' '); key('keyup', ' '); }
+      }
+      __step(60);
+      out.riding = ride.state().mode === 'ride'; out.fov = ride.state().fov; out.ridingHint = hint.textContent;
+      for (const id of ['orbit', 'ride', 'sun', 'fly', 'ride', 'ride', 'orbit']) { document.getElementById(id).click(); __step(2); }
+      out.restored = !ride.active && hint.hidden && Math.abs(ride.state().fov - fov0) < .01;
+      // Whoever misses one, two or three breaches still gets the whole ride on a later one.
+      out.late = [1, 2, 3].map(skip => {
+        document.getElementById('orbit').click(); document.getElementById('ride').click();
+        const past = []; let breach = -1, was = ride.state().whaleT, frames = 0;
+        for (let i = 0; i < 6000 && ride.state().mode !== 'ride'; i++) {
+          ride.tick(1 / 60);
+          const st = ride.state(); past.push(st);
+          if (st.whaleT < was - 5) breach++;
+          was = st.whaleT;
+          const old = past[past.length - 31];
+          if (old && old.hot && old.mode === 'cruise' && st.mode === 'cruise' && breach >= skip) { key('keydown', ' '); key('keyup', ' '); }
+        }
+        while (ride.state().mode === 'ride' && frames < 1200) { ride.tick(1 / 60); frames++; }
+        return { skip, breach, seconds: frames / 60 };
+      });
+      return out;
+    });
+    await p.close();
+    assert(out.moves, 'ride entered from a paused page is frozen');
+    assert(out.blurReleases, 'a key stays held after the page loses focus');
+    assert(out.hints.includes('Hang on…'), `no airborne hint: ${JSON.stringify(out.hints)}`);
+    assert(out.buttonSpaceIgnored, 'Space on a focused button also jumped');
+    assert(out.landedAt > 0 && out.riding, `a slow player with only Space did not land: ${JSON.stringify(out)}`);
+    assert(out.hints.includes('Jump now!') && out.ridingHint.startsWith('Riding!'), `hints wrong: ${JSON.stringify(out.hints)}`);
+    assert(out.restored, 'leaving the ride did not restore the view');
+    for (const l of out.late) assert(l.breach === l.skip && l.seconds > 5, `missed breaches spoil the ride: ${JSON.stringify(out.late)}`);
+    return out;
+  };
+  // Tiny pages keep this fast under software rendering; they get the touch wording.
+  const wide = await run(192, 108), tall = await run(108, 234);
+  assert(tall.fov > 76 && wide.fov < 76, `riding fov: tall ${tall.fov}, wide ${wide.fov}`);
+  return { landedAt: [wide.landedAt, tall.landedAt] };
 }
 
 async function touchAndWide(browser, url) {
@@ -249,7 +321,8 @@ async function sheet(browser, url) {
     const logic = await functional(browser, url);
     const pixels = await regression(browser, url);
     await touchAndWide(browser, url);
+    const played = await people(browser, url);
     const run = await sheet(browser, url);
-    console.log(JSON.stringify({ verdict: 'PASS', landedAt: logic.jumped.landedAt, ridingFrames: logic.jumped.ridingFrames, clearance: [logic.jumped.minC, logic.jumped.maxC], maxCameraTurnPerFrame: logic.jumped.maxTurn, steerRight: logic.steerRight, whaleRight: logic.whaleRight, noJumpLanded: logic.noJump.landed, retry: logic.retry, regression: pixels, sheet: 'proofs/ride_sheet.png', screenshots: ['proofs/ride_390.png', 'proofs/ride_1280.png'], sheetLabels: run.labels }, null, 2));
+    console.log(JSON.stringify({ verdict: 'PASS', landedAt: logic.jumped.landedAt, ridingFrames: logic.jumped.ridingFrames, clearance: [logic.jumped.minC, logic.jumped.maxC], maxCameraTurnPerFrame: logic.jumped.maxTurn, steerRight: logic.steerRight, whaleRight: logic.whaleRight, noJumpLanded: logic.noJump.landed, slowPlayerLandedAt: played.landedAt, retry: logic.retry, regression: pixels, sheet: 'proofs/ride_sheet.png', screenshots: ['proofs/ride_390.png', 'proofs/ride_1280.png'], sheetLabels: run.labels }, null, 2));
   } finally { await browser.close(); srv.close(); }
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
