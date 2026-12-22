@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process');
+const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -18,53 +18,79 @@ const total = Math.max(duration > 0 ? 1 : 0, ~~(duration * fps + 0.5));
 // A shot-local preview can refer to a script outside the film.
 const last = A.shot && A.shot !== true ? Infinity : total - 1;
 const frameAt = t => Math.max(0, Math.min(last, Math.round(t * fps)));
+const inside = (f, root) => {
+  const r = path.relative(root, f);
+  return r && !r.startsWith('..') && !path.isAbsolute(r);
+};
+function filmFile(rel) { // a manifest/timeline asset must resolve inside the film dir (no ../ or symlink escape)
+  if (typeof rel !== 'string' || !rel) throw new Error('bad asset path: ' + rel);
+  const real = fs.realpathSync(path.resolve(DIR, rel)), root = fs.realpathSync(DIR);
+  if (!inside(real, root)) throw new Error('asset path escapes the film: ' + rel);
+  return real;
+}
+const tempName = file => {
+  const ext = path.extname(file);
+  return path.join(path.dirname(file), `.${path.basename(file, ext)}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}${ext}`);
+};
+const replaceFile = (file, data) => {
+  const tmp = tempName(file);
+  try { fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); }
+  finally { fs.rmSync(tmp, { force: true }); }
+};
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
   for (const [id, file, r, vf, from, to] of todo) { // from/to: seconds of the take kept (cut A..B)
-    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = DIR + '/' + file, st = fs.statSync(mp4);
+    const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = filmFile(file), st = fs.statSync(mp4);
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
-    const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : ''), tmp = d + '.tmp';
+    const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : '');
     if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
-      fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
-      cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''),
-        '-q:v', '2',
-        tmp + '/%05d.jpg']);
-      fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); fs.writeFileSync(d + '.stamp', stamp);
+      const tmp = tempName(d);
+      try {
+        fs.mkdirSync(tmp);
+        cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', mp4, ...cut, '-vf', 'fps=' + r + (vf ? ',' + vf : ''),
+          '-q:v', '2',
+          tmp + '/%05d.jpg']);
+        fs.rmSync(d, { recursive: true, force: true }); fs.renameSync(tmp, d); replaceFile(d + '.stamp', stamp);
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
     }
     clips[id] = { n: fs.readdirSync(d).length, fps: r };
   }
   for (const [id, im] of Object.entries(MAN.images || {})) { // FK.plate blur copies; an object blur is used as is
     for (const sg of Array.isArray(im.blur) ? im.blur : []) {
-      const src = DIR + '/' + im.file, st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
+      const src = filmFile(im.file), st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
       const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
       fs.mkdirSync(path.dirname(out), { recursive: true });
       if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
-        const vf = 'gblur=sigma=' + sg;
-        cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2',
-          out + '.tmp.jpg']);
-        fs.renameSync(out + '.tmp.jpg', out); fs.writeFileSync(out + '.stamp', stamp);
+        const vf = 'gblur=sigma=' + sg, tmp = tempName(out);
+        try {
+          cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2', tmp]);
+          fs.renameSync(tmp, out); replaceFile(out + '.stamp', stamp);
+        } finally { fs.rmSync(tmp, { force: true }); }
       }
     }
   }
-  fs.writeFileSync(DIR + '/.fk_cache/clips.tmp', JSON.stringify(clips));
-  fs.renameSync(DIR + '/.fk_cache/clips.tmp', DIR + '/.fk_cache/clips.json');
+  replaceFile(DIR + '/.fk_cache/clips.json', JSON.stringify(clips));
 }
-const server = () => http.createServer((req, res) => {
-  let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
-  if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
-  const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
-  const ok = f.startsWith(ROOT + '/filmkit/') || f.startsWith(DIR + '/');
-  if (!ok || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
-    res.writeHead(404); return res.end();
-  }
-  const type = { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type });
-  fs.createReadStream(f).pipe(res);
-});
+const server = () => {
+  const realDir = fs.realpathSync(DIR), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
+  return http.createServer((req, res) => {
+    let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
+    if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
+    const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
+    let real; try { real = fs.realpathSync(f); } catch { res.writeHead(404); return res.end(); }
+    const ok = inside(real, realKit) || inside(real, realDir);
+    if (!ok || fs.statSync(real).isDirectory()) {
+      res.writeHead(404); return res.end();
+    }
+    const type = { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(real)] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': type });
+    fs.createReadStream(real).pipe(res);
+  });
+};
 const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
   '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' + (A.grade ? ',' + A.grade : ''),
   '-c:v', 'libx264', ...(A.x264 || '-crf 16 -preset fast').split(/ +/).filter(Boolean),
@@ -76,21 +102,25 @@ async function* frames(page, f0, f1) {
 }
 // Feed the same JPEG stream to one temporal filter chain and one x264 encoder for any worker split.
 async function encode(source, outFile) {
-  const ff = cp.spawn('ffmpeg', [...FFMPEG, outFile], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const tmpOut = tempName(outFile);
+  const ff = cp.spawn('ffmpeg', [...FFMPEG, tmpOut], { stdio: ['pipe', 'inherit', 'inherit'] });
   const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
   // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
   let pipeError; ff.stdin.on('error', e => { pipeError = e; });
   const dead = closed.then(c => { throw new Error('ffmpeg exited ' + c); });   // only awaited while writing: an early exit must not hang a drain wait
   dead.catch(() => {});
   try {
-    for await (const buf of source) {
-      if (pipeError) throw pipeError;
-      if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
-    }
-  } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
-  ff.stdin.end();
-  const code = await closed;
-  if (code !== 0) throw new Error('ffmpeg exited ' + code);
+    try {
+      for await (const buf of source) {
+        if (pipeError) throw pipeError;
+        if (!ff.stdin.write(buf)) await Promise.race([new Promise(resolve => ff.stdin.once('drain', resolve)), dead]);
+      }
+    } catch (e) { ff.kill('SIGKILL'); await closed; throw e; }   // no orphan encoder, no half file under a deleted tmp dir
+    ff.stdin.end();
+    const code = await closed;
+    if (code !== 0) throw new Error('ffmpeg exited ' + code);
+    fs.renameSync(tmpOut, outFile);   // replace a planted output symlink instead of following it
+  } finally { fs.rmSync(tmpOut, { force: true }); }
 }
 (async () => {
   const jobs = +(A.jobs || 1), chunk = +(A.chunk || 30);
@@ -146,14 +176,14 @@ async function encode(source, outFile) {
     if (A.still) {
       const k = frameAt(A.t || 0), T = k / fps;
       await page.evaluate(T => FK.load(T, T), T);
-      fs.writeFileSync(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
+      replaceFile(A.still, b64(await page.evaluate(([k, q]) => FK.jpeg(k, q), [k, q])));
     } else if (A.sheet) {
       const a = parseFloat(A.from || 0), b = parseFloat(A.to || duration), n = parseInt(A.n || 6);
       const requested = A.times ? A.times.split(',').map(Number)
         : (n <= 1 ? [a] : [...Array(n).keys()].map(i => a + (i * (b - a)) / (n - 1)));
       const times = requested.map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
-      fs.writeFileSync(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
+      replaceFile(A.sheet, b64(await page.evaluate(([t, c]) => FK.sheet(t, c), [times, +(A.cols || 3)])));
     } else if (A.out) {
       const f0 = Math.max(0, +(A.from || 0)), f1 = Math.min(+(A.to ?? 1e9), total - 1), t0 = process.hrtime();
       await encode(frames(page, f0, f1), A.out);

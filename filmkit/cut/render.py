@@ -1,10 +1,10 @@
 """Render wrapper: timeline.json -> mp4 (stills get camera moves, clips are trimmed, audio muxed). Needs ffmpeg."""
-import sys, subprocess, pathlib, tempfile
-from .. import timeline
+import subprocess, sys, pathlib, tempfile
+from .. import env, timeline
+from ..safeio import atomic_replace
 from . import camera
 
-def ff(*a):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
+ff = env.ff   # the one ffmpeg runner: filmkit/env.py
 
 def render(tl_path, out, workdir=None):
     tl_path = pathlib.Path(tl_path); base = tl_path.parent; t = timeline.load(tl_path)
@@ -13,22 +13,29 @@ def render(tl_path, out, workdir=None):
     fps, W, H = t["fps"], t["w"], t["h"]
     wd = pathlib.Path(workdir or tempfile.mkdtemp(prefix="filmkit_")); wd.mkdir(parents=True, exist_ok=True)
     parts = []
-    for s in t["shots"]:
-        n = round((s["end"] - s["start"]) * fps); part = wd / f"{s['id']}.mp4"
+    for i, s in enumerate(t["shots"]):
+        n = round((s["end"] - s["start"]) * fps); part = wd / f"part_{i:06d}.mp4"
         enc = ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
         if s.get("draw"):
             raise SystemExit(f"shot {s['id']}: draw shots need the canvas renderer (filmkit/canvas/render.sh)")
-        if s.get("clip"):
-            ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, part)
-        else:
-            ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, part)
+        with atomic_replace(part) as tmp:
+            if s.get("clip"):
+                ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, tmp)
+            else:
+                ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, tmp)
         parts.append(part)
-    lst = wd / "list.txt"; lst.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
+    lst = wd / "list.txt"
+    with atomic_replace(lst) as tmp:
+        tmp.write_text("".join(f"file '{p.name}'\n" for p in parts))
     vf = []
     if t.get("end_fade"): vf = ["-vf", f"fade=t=out:st={t['end_fade'].get('start', t['duration'] - t['end_fade']['dur'])}:d={t['end_fade']['dur']}"]
     aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
-    ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", out)
+    with atomic_replace(out) as tmp:
+        ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", tmp)
     return out
 
 if __name__ == "__main__":
-    print(render(sys.argv[1], sys.argv[2]))
+    if len(sys.argv) != 3: sys.exit("usage: python -m filmkit.cut.render timeline.json out.mp4")
+    try: print(render(sys.argv[1], sys.argv[2]))
+    except SystemExit: raise
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e: sys.exit(f"render: {e}")

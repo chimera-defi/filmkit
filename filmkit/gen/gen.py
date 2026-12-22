@@ -7,6 +7,8 @@ Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or l
 """
 import os, re, time, json, math, base64, pathlib, threading
 import requests
+from ..safeio import atomic_replace, append_text
+from .collect import out_name
 
 class Provider:
     name = "base"
@@ -49,6 +51,95 @@ def never_sent(e):
     """True only for errors that prove the POST never reached the provider (connect failed); a ReadTimeout or reset may have."""
     return isinstance(e, Refused) or isinstance(e, requests.ConnectTimeout) or (
         isinstance(e, requests.ConnectionError) and ("NewConnectionError" in str(e) or "Failed to establish" in str(e)))
+
+def check_download_url(url):
+    """Download URLs from provider responses must be plain http(s) with a public host and no embedded credentials."""
+    import ipaddress, socket
+    from urllib.parse import urlsplit
+    if not isinstance(url, str):
+        raise RuntimeError("download URL must be a string")
+    def shown():
+        return re.sub(r"(?<=://)[^/@\s]+@", "[REDACTED]@", url)[:120]
+    try:
+        u = urlsplit(url)
+    except ValueError as e:
+        raise RuntimeError(f"refusing invalid download URL: {shown()}") from e
+    if u.scheme not in ("http", "https") or not u.hostname or u.username is not None or u.password is not None:
+        raise RuntimeError(f"refusing download URL with unsupported scheme, missing host, or credentials: {shown()}")
+    host = u.hostname.rstrip(".").lower()
+    if (not host or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in host)
+            or host == "localhost" or host.endswith((".localhost", ".local", ".localdomain"))
+            or host in ("ip6-localhost", "ip6-loopback")):
+        raise RuntimeError(f"refusing download URL on a local or malformed host: {shown()}")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        try:  # decimal / octal / hex / short IPv4 forms that inet_aton resolves (e.g. 2130706433, 127.1)
+            ip = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(host)))
+        except (OSError, ValueError):
+            ip = None
+    if ip is not None and not ip.is_global:
+        raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
+    return url
+
+REDIRECTS = (301, 302, 303, 307, 308)
+
+def open_download(url, timeout, headers=None):
+    """GET a checked public URL with requests, loading a redirect only after its Location is also checked."""
+    from urllib.parse import urljoin
+    cur = check_download_url(url)
+    for _ in range(6):
+        r = requests.get(cur, timeout=timeout, headers=headers, allow_redirects=False)
+        if getattr(r, "status_code", None) not in REDIRECTS:
+            return r
+        hdrs = getattr(r, "headers", None)
+        getter = getattr(hdrs, "get", None)
+        loc = getter("Location") if callable(getter) else None
+        close = getattr(r, "close", None)
+        if callable(close): close()
+        if not isinstance(loc, str) or not loc:
+            raise RuntimeError(f"refusing download redirect without Location: {cur[:120]}")
+        cur = check_download_url(urljoin(cur, loc))
+    raise RuntimeError(f"refusing download with too many redirects: {url[:120]}")
+
+def media_task_of(line):
+    """Task id from a media.log line (`task=...`), or None."""
+    m = re.search(r"task=(\S+)", line); return m.group(1) if m else None
+
+def media_log_state(folder, err):
+    """Parse a folder's media.log/cost.log for budget gates. Returns (ml, sub, done, failed, logged, pend, tids).
+    `err` is the refusal exception class (CapRefused for Gen, Refused for media)."""
+    mf = pathlib.Path(folder) / "media.log"
+    if not mf.exists(): return [], [], [], [], set(), [], set()
+    try: ml = mf.read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as e: raise err(f"media.log unreadable: {e}")
+    def flowdrop(l): return (l.split() + ["", "", "", ""])[3] == "flowdrop"
+    sub = [l for l in ml if l.startswith("SUBMITTED ")]
+    failed = [l for l in ml if l.startswith("FAILED ")]
+    done = [l for l in ml if l.startswith("DELIVERED ") and not flowdrop(l)]
+    logged = set()                                   # task ids reconciled in the note column of cost.log
+    sf = pathlib.Path(folder) / "cost.log"
+    if sf.exists():
+        try: rows = sf.read_text().splitlines()
+        except (OSError, UnicodeDecodeError) as e: raise err(f"cost.log unreadable: {e}")
+        for l in rows:
+            cols = l.split("\t")
+            if len(cols) >= 4: logged.update(cols[3].split())
+    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [media_task_of(l)] if t}
+    pend = [l for l in sub if media_task_of(l) not in settled]
+    tids = {t for l in sub + done + failed for t in [media_task_of(l)] if t}
+    return ml, sub, done, failed, logged, pend, tids
+
+def pending_estimate(line, est, err):
+    """est= value of a SUBMITTED media.log line, or `est` when the line predates est=; a bad value raises `err`."""
+    m = re.search(r"est=(\S+)", line)
+    if not m:
+        if "est=" in line: raise err(f"media.log has an unreadable pending estimate: {line[:120]}")
+        return est
+    try: v = float(m.group(1))
+    except ValueError: raise err(f"media.log has an unreadable pending estimate: {line[:120]}")
+    if not math.isfinite(v) or v <= 0: raise err(f"media.log has an invalid pending estimate: {line[:120]}")
+    return v
 
 def _video_body(model, prompt, image_url, seconds):
     """Build /v1/videos/generations body; seedance-* uses image_with_roles (first_frame) + resolution (supports model@720p alias)."""
@@ -148,7 +239,7 @@ class Gen:
         if key not in self._providers: self._providers[key] = select_provider(model)
         return self._providers[key]
     def _record(self, tag, model, cost, note=""):
-        with self._lock, open(self.log, "a") as f: f.write(f"{tag}\t{model}\t{cost}\t{note}\n")
+        with self._lock: append_text(self.log, f"{tag}\t{model}\t{cost}\t{note}\n")
     def _claim(self, dest, timeout):
         """`<dest>.inflight`, created O_EXCL before submit and holding `<task id>[ recorded]` once submit returns:
         a second run of one key never pays twice; a marker with a task id is resumed (polled), not resubmitted.
@@ -161,13 +252,18 @@ class Gen:
             except FileExistsError:
                 try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
                 except FileNotFoundError: continue          # unlinked under us: claim again
+                except (OSError, UnicodeDecodeError):       # undecodable marker: treat as empty (no task id) until stale
+                    try: age = time.time() - mark.stat().st_mtime
+                    except FileNotFoundError: continue
+                    parts = []
                 if parts: return mark, parts[0], "recorded" in parts[1:]
                 if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
         raise RuntimeError(f"{dest.name}: already in flight")
     @staticmethod
     def _mark(mark, text):
-        tmp = mark.with_name(f"{mark.name}.tmp.{os.getpid()}"); tmp.write_text(text); os.replace(tmp, mark)
+        with atomic_replace(mark) as tmp:
+            tmp.write_text(text)
     @staticmethod
     def _lock_poll(mark):
         """O_EXCL `<marker>.poll` holding our pid: two live runs never poll one task. A dead owner's lock is taken over."""
@@ -177,9 +273,11 @@ class Gen:
             except FileExistsError:
                 try:
                     pid = int(pl.read_text().strip() or 0)
-                    if pid <= 0: raise ProcessLookupError                 # empty/garbage lock is stale, never pid 0/-1
+                    if pid <= 0:                                          # empty lock: its owner may sit between create and write, so only an old one is stale; never kill(0/-1)
+                        if time.time() - pl.stat().st_mtime < 30: break
+                        raise ProcessLookupError
                     os.kill(pid, 0)
-                except (ProcessLookupError, ValueError, FileNotFoundError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
+                except (ProcessLookupError, ValueError, OverflowError, FileNotFoundError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
@@ -192,21 +290,34 @@ class Gen:
             except requests.RequestException: continue   # transient network error: keep polling
             if st != "pending": return st, url, cost
         return "timeout", None, None
-    def _pending_media(self):
-        """Return (reserved_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
-        mf = self.log.parent / "media.log"
-        if not mf.exists(): return 0.0, 0
-        ml = mf.read_text().splitlines()
-        sub = [l for l in ml if l.startswith("SUBMITTED ")]
-        done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-        settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
-        pend = [l for l in sub for m in [re.search(r"task=(\S+)", l)] if m and m.group(1) not in settled]
-        reserved = sum(float(m.group(1)) for l in pend for m in [re.search(r"est=(\S+)", l)] if m)
-        tids = {m.group(1) for l in sub + done for m in [re.search(r"task=(\S+)", l)] if m}
-        unkeyed = sum(1 for l in sub + done if not re.search(r"task=(\S+)", l))
-        return reserved, len(tids) + unkeyed
+    def _pending_media(self, est=0.0):
+        """Return (reserved_usd, reserved_video_usd, call_count) from sibling media.log so Gen shares BUDGET with media.py."""
+        ml, sub, done, failed, logged, pend, tids = media_log_state(self.log.parent, CapRefused)
+        if any(not media_task_of(l) for l in sub):
+            raise CapRefused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+        if any(not media_task_of(l) for l in done):
+            raise CapRefused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
+        for l in done:
+            if media_task_of(l) not in logged:
+                raise CapRefused(f"media.log has a delivered call (task {media_task_of(l)}) with no cost.log row: add its cost to cost.log before spending")
+        def kind_model(l):
+            toks = l.split()
+            for i, t in enumerate(toks[:6]):
+                if t in ("still", "clip", "music"):
+                    return t, (toks[i + 1] if i + 1 < len(toks) else "")
+            return "", ""
+        vid = video_models()
+        reserved = video_reserved = 0.0
+        for l in pend:
+            v = pending_estimate(l, est, CapRefused)
+            reserved += v
+            kind, model = kind_model(l)
+            if kind == "clip" or model.partition("@")[0] in vid:
+                video_reserved += v
+        return reserved, video_reserved, len(tids)
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
+        tag = out_name(tag)
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
         mark, tid, recorded = self._claim(dest, timeout)
@@ -218,16 +329,20 @@ class Gen:
         if tid is None:                                     # a resumed task is already paid: no cap gates
             try:
                 with self._lock:                            # check + reserve atomically: parallel calls can't all pass
-                    m_res, m_calls = self._pending_media()
-                    spent = (total_cost(self.log) if self.log.exists() else 0.0) + self._res[0] + m_res
+                    m_res, m_vres, m_calls = self._pending_media(est)
+                    capped = self.cap is not None or self.cap_video is not None or self.cap_calls is not None
+                    logged_total, logged_video = spend_costs(self.log) if capped and self.log.exists() else (0.0, 0.0)
+                    spent = logged_total + self._res[0] + m_res
                     if self.cap is not None and spent + est > self.cap + 1e-9:          # float sums: 3 x 0.14 > 0.42
                         raise CapRefused(f"{tag}: spend cap {self.cap} reached (logged+reserved {spent:.3f} + est {est:.3f}); not submitted")
                     if self.cap_calls is not None:
-                        g_calls = sum(1 for l in (self.log.read_text().splitlines() if self.log.exists() else []) if l.strip() and "\tmedia " not in l)
+                        try: rows = self.log.read_text().splitlines() if self.log.exists() else []
+                        except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
+                        g_calls = sum(1 for l in rows if l.strip() and "\tmedia " not in l)
                         if g_calls + m_calls + self._res[2] + 1 > self.cap_calls:
                             raise CapRefused(f"{tag}: call cap {self.cap_calls} reached; not submitted")
                     isv = model in video_models() or model.partition("@")[0] in video_models()
-                    if self.cap_video is not None and isv and video_cost(self.log) + self._res[1] + est > self.cap_video + 1e-9:
+                    if self.cap_video is not None and isv and logged_video + m_vres + self._res[1] + est > self.cap_video + 1e-9:
                         raise CapRefused(f"{tag}: video cap {self.cap_video} reached; not submitted")
                     self._res[0] += est; res[0] = est
                     self._res[2] += 1; res[2] = 1
@@ -257,10 +372,14 @@ class Gen:
                 from urllib.parse import unquote, urlparse
                 data = pathlib.Path(unquote(urlparse(url).path)).read_bytes()
             else:
-                r = requests.get(url, timeout=180); r.raise_for_status()
+                url = check_download_url(url)
+                r = open_download(url, 180); r.raise_for_status()
+                if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
                 if str(r.headers.get("content-type", "")).startswith("text/"): raise RuntimeError(f"{tag}: download is {r.headers['content-type']}, not media (task {tid} kept)")
                 data = r.content
-            tmp = dest.with_name(dest.name + f".part.{os.getpid()}"); tmp.write_bytes(data); os.replace(tmp, dest); done = True; return dest
+            with atomic_replace(dest) as tmp:
+                tmp.write_bytes(data)
+            done = True; return dest
         finally:
             with self._lock: self._res[0] -= res[0]; self._res[1] -= res[1]; self._res[2] -= res[2]
             pl.unlink(missing_ok=True)
@@ -285,6 +404,24 @@ class Gen:
                 seconds = route.fit_seconds(m, want)
         prov = self._provider_for(model)
         return self._run(tag, model, lambda: prov.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est, prov=prov)
+
+
+def spend_costs(log):
+    """Strict (total, video) cost sums for a cap decision: every nonblank row must hold a finite, non-negative cost."""
+    total, video, vm = 0.0, 0.0, video_models()
+    try: lines = pathlib.Path(log).read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as e: raise CapRefused(f"cost.log unreadable: {e}")
+    for n, line in enumerate(lines, 1):
+        if not line.strip(): continue
+        c = line.split("\t")
+        try: cost = float(c[2])
+        except (IndexError, ValueError):
+            raise CapRefused(f"cost.log row {n} has no readable cost: repair it before spending")
+        if not math.isfinite(cost) or cost < 0:
+            raise CapRefused(f"cost.log row {n} has an invalid cost {c[2]!r}: repair it before spending")
+        total += cost
+        if c[1].partition("@")[0] in vm: video += cost
+    return total, video
 
 def video_models():
     return {m["model"] for m in json.loads(pathlib.Path(__file__).with_name("models.json").read_text())["video"]}

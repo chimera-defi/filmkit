@@ -118,6 +118,32 @@ class T(unittest.TestCase):
         j = json.loads((self.out / "s1_plate.pick.json").read_text())
         self.assertEqual((j["candidates"], j["skipped"], j["winner"]), (["s1_plate_c1"], ["s1_plate_c2"], "s1_plate_c1")); self.assertTrue(w.exists())
 
+    def test_m_changed_refs_and_model_are_new_inputs(self):
+        ref = self.out / "ref.png"; ref.write_bytes(b"one")
+        pick.best_of(self.gen, "s1_plate", "p", 2, Q, judge=scripted([OK, OK]), refs=[ref])
+        n = len(Gen.calls)
+        pick.best_of(self.gen, "s1_plate", "p", 2, Q, judge=scripted([OK, OK]), refs=[ref])
+        self.assertEqual(len(Gen.calls), n)                                     # same inputs stay free
+        ref.write_bytes(b"two")
+        pick.best_of(self.gen, "s1_plate", "p", 2, Q, judge=scripted([OK, OK]), refs=[ref])
+        self.assertEqual(len(Gen.calls), n + 2)                                 # changed reference bytes regenerate
+        n = len(Gen.calls)
+        pick.best_of(self.gen, "s1_plate", "p", 2, Q, judge=scripted([OK, OK]), refs=[ref], model="m1")
+        self.assertEqual(len(Gen.calls), n + 2)                                 # changed model regenerates
+        n = len(Gen.calls)
+        pick.best_of(self.gen, "s1_plate", "p", 2, Q, judge=scripted([OK, OK]), refs=[ref], model="m1")
+        self.assertEqual(len(Gen.calls), n)
+
+    def test_n_malformed_pick_json_is_stale_and_skipped_by_report_helpers(self):
+        self.go(scripted([OK, OK, OK]))
+        pj = self.out / "s1_plate.pick.json"; pj.write_text("{oops")
+        n = len(Gen.calls)
+        self.go(scripted([OK, OK, OK]))
+        self.assertEqual(len(Gen.calls), n + 3)                                 # corrupt record is stale, not a crash
+        (self.out / "broken.pick.json").write_text("{oops")
+        self.assertEqual(pick.unresolved(self.out), [])
+        self.assertTrue(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg").exists())
+
 class Make(unittest.TestCase):
     def test_keys_stage_judged(self):
         with tempfile.TemporaryDirectory() as t:

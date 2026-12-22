@@ -8,10 +8,11 @@ twice: it returns "CACHED" and copies the file (`--fresh` to pay again). Every d
   DELIVERED <time> <kind> <model> task=<id> cost=<usd> <bytes>B sha256=<12 hex> <path>
 Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies finished files out of the FlowDrop inbox
 (the inbox is left alone). Recipe: recipes/media-route.md."""
-import argparse, hashlib, json, math, os, pathlib, re, shutil, sys, time
+import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download, never_sent
 from .collect import out_name
+from .. import safeio
 
 BASE = os.environ.get("GEN_BASE_URL", "https://api.apimart.ai")
 INBOX = os.environ.get("FLOW_INBOX", str(pathlib.Path.home() / "drop-inbox"))
@@ -19,6 +20,20 @@ DEFAULT = dict(still="gpt-image-2", clip="gemini-omni-1.2-flash", music="flowmus
 EXT = {"still": ".png", "clip": ".mp4", "music": ".wav"}
 
 MEDIA = (".mp4", ".mov", ".wav", ".mp3", ".m4a", ".png", ".jpg", ".jpeg", ".webp")   # what `collect` takes from the inbox
+_LOCKS, _LOCKS_GUARD = {}, threading.Lock()
+_INFLIGHT, _INFLIGHT_GUARD = set(), threading.Lock()   # task ids this process is already polling
+
+@contextlib.contextmanager
+def _dir_lock(out):
+    """Serialize budget checks and submits per output directory across threads (global process lock) and processes (flock on the dir)."""
+    with _LOCKS_GUARD: local = _LOCKS.setdefault(str(out), threading.Lock())
+    with local:
+        fd = os.open(out, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN); os.close(fd)
 
 def _h():
     return {"Authorization": "Bearer " + load_key("apimart")}
@@ -29,8 +44,10 @@ def _red(text):
 
 def _post(path, body):
     r = requests.post(BASE + path, headers={**_h(), "Content-Type": "application/json"}, json=body, timeout=120)
-    if r.status_code >= 400:
+    if 400 <= r.status_code < 500:
         raise Refused(_red(f"HTTP {r.status_code} " + r.text[:300]))
+    if r.status_code >= 500:
+        raise RuntimeError(_red(f"submit may have been accepted: HTTP {r.status_code} " + r.text[:300]))
     try: return r.json()["data"][0]["task_id"]
     except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
@@ -48,8 +65,11 @@ def _wait(tid, kind, timeout=900, poll_interval=5):
         if resp.status_code >= 400:
             raise RuntimeError(_red(f"task {tid} HTTP {resp.status_code}: {resp.text[:300]}"))
         try:
-            d = resp.json().get("data") or {}
+            j = resp.json()
         except ValueError:
+            time.sleep(poll_interval); continue
+        d = j.get("data") if isinstance(j, dict) else None
+        if not isinstance(d, dict):
             time.sleep(poll_interval); continue
         st = d.get("status")
         if st in ("completed", "succeeded"):
@@ -66,22 +86,27 @@ def _url(res, kind):
     return u[0] if isinstance(u, list) else u
 
 def _save(src_bytes_iter, dest):
-    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
+    fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent)
+    tmp = pathlib.Path(tmpname)
     h = hashlib.sha256(); n = 0
-    with open(tmp, "wb") as f:
-        for chunk in src_bytes_iter:
-            f.write(chunk); h.update(chunk); n += len(chunk)
-    if n == 0:
-        tmp.unlink(); raise RuntimeError(f"empty download for {dest.name}")
-    os.replace(tmp, dest)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            for chunk in src_bytes_iter:
+                f.write(chunk); h.update(chunk); n += len(chunk)
+        if n == 0:
+            raise RuntimeError(f"empty download for {dest.name}")
+        os.replace(tmp, dest)
+    finally:
+        try: tmp.unlink()
+        except FileNotFoundError: pass
     return n, h.hexdigest()
 
 def _log(out, kind, model, tid, cost, n, sha, dest):
     line = (f"DELIVERED {time.strftime('%F %T')} {kind} {model} task={tid} "
             f"cost={'?' if cost is None else cost} {n}B sha256={sha[:12]} {dest}")
-    with open(out / "media.log", "a") as f: f.write(line + "\n")
+    safeio.append_text(out / "media.log", line + "\n")
     if cost is not None:                                    # shared cost.log row (tag, model, cost, note); both `Gen` and `media` read BUDGET + cost.log
-        with open(out / "cost.log", "a") as f: f.write(f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
+        safeio.append_text(out / "cost.log", f"{dest.stem}\t{model}\t{cost}\tmedia {kind} {tid}\n")
     return line
 
 RATE = dict(still=0.0085, music=0.06, clip={"360p": 0.019, "720p": 0.056})   # measured 12-05 for the default models (recipes/media-route.md)
@@ -90,8 +115,13 @@ MARGIN = 1.02                                                                   
 
 def _norm(kind, name, kw):
     """The request fields that are really sent, defaults filled in; this is what makes two calls 'the same'."""
-    secs = kw.get("seconds") or (10 if kind == "music" else 3)
     if kind == "still": return {"size": kw.get("size") or "16:9"}
+    secs = kw.get("seconds")
+    if secs is None: secs = 10 if kind == "music" else 3
+    try: ok_secs = isinstance(secs, (int, float)) and not isinstance(secs, bool) and math.isfinite(secs) and secs > 0
+    except OverflowError: ok_secs = False
+    if not ok_secs:
+        raise Refused(f"{kind} needs seconds > 0, got {secs!r}")
     if kind == "clip": return {"seconds": secs, "res": kw.get("res") or "360p"}
     return {"seconds": secs, "bpm": str(kw["bpm"]) if kw.get("bpm") else "", "title": name}
 
@@ -101,7 +131,9 @@ def _price(kind, model, p):
     if model == DEFAULT[kind]:
         return (RATE["clip"][p["res"]] * p["seconds"] if kind == "clip" else RATE[kind]) * MARGIN
     if kind == "music": return None
-    for m in json.load(open(pathlib.Path(__file__).with_name("models.json"))).get("video" if kind == "clip" else "image", []):
+    with open(pathlib.Path(__file__).with_name("models.json")) as f:
+        models = json.load(f).get("video" if kind == "clip" else "image", [])
+    for m in models:
         if m["model"] == model:
             return max(m["cost"], BILLED.get(model, 0)) * (p["seconds"] if m["unit"] == "per second" else 1) * MARGIN
 
@@ -117,46 +149,30 @@ def _budget(out, kind, model, p):
         assert all(math.isfinite(x) and x >= 0 for x in (spent, *rows))
     except Exception:
         raise Refused("BUDGET or cost.log unreadable: need 'dollars=D calls=N' (finite, not negative) and cost.log rows 'tag<TAB>model<TAB>cost<TAB>note'; fix it before spending")
-    ml = _lines(out / "media.log")
-    def task_of(l):
-        m = re.search(r"task=(\S+)", l); return m.group(1) if m else None
-    sub = [l for l in ml if l.startswith("SUBMITTED ")]; failed = sum(l.startswith("FAILED ") for l in ml)
-    done = [l for l in ml if l.startswith("DELIVERED ") and " flowdrop " not in l]
-    logged = set()                                         # task ids reconciled in the note column of cost.log
-    for l in _lines(out / "cost.log"):
-        cols = l.split("\t")
-        if len(cols) >= 4: logged.update(cols[3].split())
-    if any(not task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    ml, sub, done, failed, logged, pend, tids = media_log_state(out, Refused)
+    if any(not media_task_of(l) for l in done): raise Refused("media.log has a DELIVERED line with no task id: repair it before spending (it cannot be counted against the budget)")
     for l in done:
-        tid = task_of(l)
-        if not tid: raise Refused("a delivered line has no task id: fix media.log before the next call")
+        tid = media_task_of(l)
         if tid not in logged:
             if " cost=? " in l:
                 raise Refused("a delivered call has no billed cost (cost=?): read its task's cost and add a row with the task id to cost.log before the next call")
             raise Refused(f"a delivered call (task {tid}) has no cost.log row: add its cost to cost.log before the next call")
     est = _price(kind, model, p)
     if est is None: raise Refused(f"no price for {model} as {kind}: add it to models.json or use a default model")
-    if any(not task_of(l) for l in sub):
-        raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
-    settled = {t for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for t in [task_of(l)] if t}
-    pend = [l for l in sub if task_of(l) not in settled]       # sent, not delivered or failed: counted at the estimate it was sent with
-    def est_of(l):
-        m = re.search(r"est=(\S+)", l)
-        if not m:
-            if "est=" in l: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
-            return est
-        try: v = float(m.group(1))
-        except ValueError: raise Refused(f"media.log has an unreadable pending estimate: {l[:120]}")
-        if not math.isfinite(v) or v <= 0: raise Refused(f"media.log has an invalid pending estimate: {l[:120]}")
-        return v
-    reserved = sum(est_of(l) for l in pend)
-    tids = {t for l in sub + done + [l for l in ml if l.startswith("FAILED ")] for t in [task_of(l)] if t}
-    calls = len(tids) + 1
+    if any(not media_task_of(l) for l in sub): raise Refused("media.log has a SUBMITTED line with no task id: repair it before spending (it cannot be counted against the budget)")
+    reserved = sum(pending_estimate(l, est, Refused) for l in pend)
+    calls = len(tids) + 1                        # one per task id, whether the log holds its SUBMITTED line, its DELIVERED line or both
     if spent + reserved + est > dollars or calls > ncalls:
         raise Refused(f"budget stop: spent ${spent:.3f} + {len(pend)} pending ${reserved:.3f} + this call ~${est:.3f} vs ${dollars}, call {calls} vs {ncalls}. Ask for a new line; do not edit BUDGET yourself")
 
 def _key(kind, prompt, model, p, image):
-    img = hashlib.sha256(open(image, "rb").read()).hexdigest() if image and kind == "clip" else ""
+    img = ""
+    if image and kind == "clip":
+        try:
+            with open(image, "rb") as f:
+                img = hashlib.sha256(f.read()).hexdigest()
+        except OSError as e:
+            raise Refused(f"image unreadable: {e}")
     return hashlib.sha256(json.dumps([kind, model, prompt, p, img], sort_keys=True).encode()).hexdigest()[:16]
 
 def _sha(path):
@@ -164,18 +180,43 @@ def _sha(path):
 
 def _cached(out, key, dest, kind, model):
     """A line when the same call was already paid for and its file is unchanged (media.cache: key, file name, sha256); copies it to dest."""
-    for l in reversed(_lines(out / "media.cache")):
-        k, nm, sha = l.split("\t")
+    try: cache = _lines(out / "media.cache")
+    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.cache unreadable: {e}")
+    for l in reversed(cache):
+        cols = l.split("\t")
+        try: ok_row = len(cols) == 3 and bool(cols[1]) and out_name(cols[1]) == cols[1]
+        except ValueError: ok_row = False
+        if not ok_row:
+            raise Refused("media.cache has a malformed row: repair it before spending")
+        k, nm, sha = cols
+        if k != key: continue
         src = out / nm
-        if k == key and src.is_file() and _sha(src) == sha:
+        try: src_ok = src.is_file()
+        except OSError as e: raise Refused(f"media.cache file unreadable: {e}")
+        if not src_ok: continue
+        try: src_sha = _sha(src)
+        except OSError as e: raise Refused(f"media.cache file unreadable: {e}")
+        if src_sha != sha: continue
+        try:
             if dest.exists() and not os.path.samefile(src, dest):
-                if _sha(dest) != sha: raise Refused(f"{dest.name} already holds a different file; use another --name")
-            elif not dest.exists(): shutil.copyfile(src, dest)
-            return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
+                try: same = _sha(dest) == sha
+                except OSError as e: raise Refused(f"{dest.name} is not a readable file: {e}")
+                if not same: raise Refused(f"{dest.name} already holds a different file; use another --name")
+            elif not dest.exists():
+                fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent); os.close(fd)
+                tmp = pathlib.Path(tmpname)
+                try:
+                    shutil.copyfile(src, tmp); os.replace(tmp, dest)
+                finally:
+                    try: tmp.unlink()
+                    except FileNotFoundError: pass
+        except OSError as e: raise Refused(f"media.cache copy failed: {e}")
+        return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
 def _pending_task(out, key):
     """Return the task_id of an unsettled SUBMITTED call matching `key` so a crashed poll resumes instead of paying twice."""
-    ml = _lines(out / "media.log")
+    try: ml = _lines(out / "media.log")
+    except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.log unreadable: {e}")
     settled = {m.group(1) for l in ml if l.startswith(("DELIVERED ", "FAILED ")) for m in [re.search(r"task=(\S+)", l)] if m}
     for l in reversed(ml):
         if l.startswith("SUBMITTED ") and f" key={key} " in l:
@@ -184,49 +225,88 @@ def _pending_task(out, key):
                 return m.group(1)
     return None
 
+def _claim(tid):
+    """Reserve a submitted task for this process; a parallel call for the same task is refused instead of polling it too."""
+    with _INFLIGHT_GUARD:
+        if tid in _INFLIGHT:
+            raise Refused(f"the same call (task {tid}) is already in flight: wait for it to finish instead of paying twice")
+        _INFLIGHT.add(tid)
+
+def _release(tid):
+    with _INFLIGHT_GUARD:
+        _INFLIGHT.discard(tid)
+
 def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     """Generate one still, clip or music track into out/<name>; returns the log line (CACHED, with no spend, when the same call was already paid for)."""
-    out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(out)
+    try: out.mkdir(parents=True, exist_ok=True)
+    except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     model = model or DEFAULT[kind]
     if name is None: name = re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
     try: name = out_name(name)
     except ValueError as e: raise Refused(str(e))
+    if kind == "clip" and kw.get("image") and not pathlib.Path(kw["image"]).is_file():
+        raise Refused(f"image not found: {kw['image']}")
     dest = out / (name + EXT[kind])
     p = _norm(kind, name, kw)
     key = _key(kind, prompt, model, p, kw.get("image"))
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-    tid = None if fresh else _pending_task(out, key)
-    if tid is None:
-        _budget(out, kind, model, p)
-        if kind == "still":
-            tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
-        elif kind == "clip":
-            body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
-            if kw.get("image"):
-                try:
-                    with open(kw["image"], "rb") as fh:
-                        up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
-                                           files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
-                        up.raise_for_status()
-                        body["image_urls"] = [up.json()["url"]]
-                except (requests.RequestException, KeyError, ValueError) as e:
-                    raise Refused(_red(f"image upload failed: {e}"))
-            tid = _post("/v1/videos/generations", body)
+    with _dir_lock(out):
+        if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
+        tid = None if fresh else _pending_task(out, key)
+        mark = dest.with_name(dest.name + ".inflight")
+        if tid is not None:
+            mark.unlink(missing_ok=True)                 # SUBMITTED already records this task: resume it
         else:
-            body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
-            if p["bpm"]: body["bpm"] = p["bpm"]
-            tid = _post("/v1/music/generations", body)
-        with open(out / "media.log", "a") as f:
-            f.write(f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
-    try: url, cost = _wait(tid, kind)
-    except RuntimeError:                              # the task failed on the vendor side (billed nothing)
-        with open(out / "media.log", "a") as f: f.write(f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
-        raise
-    with requests.get(url, stream=True, timeout=300) as r:
-        r.raise_for_status()
-        n, sha = _save(r.iter_content(1 << 16), dest)
-    with open(out / "media.cache", "a") as f: f.write(f"{key}\t{dest.name}\t{sha}\n")
-    return _log(out, kind, model, tid, cost, n, sha, dest)
+            _budget(out, kind, model, p)
+            try:
+                with os.fdopen(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY), "w") as fh: fh.write(key)
+            except FileExistsError:
+                raise Refused(f"{dest.name}: a previous submit may have been accepted; check the provider, then delete {mark.name} to retry")
+            try:
+                if kind == "still":
+                    tid = _post("/v1/images/generations", {"model": model, "prompt": prompt, "size": p["size"], "n": 1})
+                elif kind == "clip":
+                    body = {"model": model, "prompt": prompt, "duration": p["seconds"], "resolution": p["res"]}
+                    if kw.get("image"):
+                        try:
+                            with open(kw["image"], "rb") as fh:
+                                up = requests.post(BASE + "/v1/uploads/images", headers=_h(), timeout=120,
+                                                   files={"file": (pathlib.Path(kw["image"]).name, fh, "image/png")})
+                                up.raise_for_status()
+                                body["image_urls"] = [up.json()["url"]]
+                        except (requests.RequestException, KeyError, ValueError, TypeError, OSError) as e:
+                            raise Refused(_red(f"image upload failed: {e}"))
+                    tid = _post("/v1/videos/generations", body)
+                else:
+                    body = {"model": model, "version": "lyria-3.5", "title": name, "sound_prompt": prompt, "length": p["seconds"]}
+                    if p["bpm"]: body["bpm"] = p["bpm"]
+                    tid = _post("/v1/music/generations", body)
+                safeio.append_text(out / "media.log", f"SUBMITTED {time.strftime('%F %T')} {kind} {model} key={key} task={tid} est={_price(kind, model, p):.4f} {dest}\n")   # persisted before polling so a crash resumes without double-paying
+                mark.unlink(missing_ok=True)
+            except BaseException as e:
+                if never_sent(e): mark.unlink(missing_ok=True)   # provably not accepted: free the retry
+                raise
+        _claim(tid)                                  # inside the lock: a parallel caller for the same task is refused, not polled twice
+    try:
+        try: url, cost = _wait(tid, kind)
+        except RuntimeError:                              # the task failed on the vendor side (billed nothing)
+            safeio.append_text(out / "media.log", f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
+            raise
+        with open_download(check_download_url(url), 300) as r:
+            r.raise_for_status()
+            if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
+            n, sha = _save(r.iter_content(1 << 16), dest)
+        safeio.append_text(out / "media.cache", f"{key}\t{dest.name}\t{sha}\n")
+        return _log(out, kind, model, tid, cost, n, sha, dest)
+    finally:
+        # Release under the dir lock: a parallel caller reads media.log and claims inside this lock, so it
+        # either sees our task still in flight or sees it settled, never a stale pending row after release.
+        with _dir_lock(out): _release(tid)
+
+def _inbox_name_ok(name):
+    try: out_name(name); return True
+    except ValueError: return False
 
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
@@ -234,19 +314,34 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
     inbox = pathlib.Path(inbox)
     if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
-    out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
+    out = pathlib.Path(out)
+    try: out.mkdir(parents=True, exist_ok=True)
+    except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     t0 = time.time()
+    def ready():
+        out_rows = []
+        for p in inbox.iterdir():
+            if not p.is_file() or p.is_symlink() or p.name.startswith(".") or p.suffix.lower() not in MEDIA: continue
+            try: out_name(p.name)
+            except ValueError: continue
+            try: st = p.stat()
+            except OSError: continue
+            if st.st_size > 0 and st.st_mtime >= since: out_rows.append((st.st_mtime, p))
+        return [p for _, p in sorted(out_rows, key=lambda row: row[0])]
     while True:
-        new = sorted((p for p in inbox.iterdir()
-                      if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in MEDIA and p.stat().st_size > 0 and p.stat().st_mtime >= since),
-                     key=lambda p: p.stat().st_mtime)
+        new = ready()
         if len(new) >= n or time.time() - t0 >= wait: break
         time.sleep(5)
     lines = []
     for p in new[:n]:
         dest = out / p.name
-        tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
-        shutil.copy2(p, tmp); os.replace(tmp, dest)
+        fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=out); os.close(fd)
+        tmp = pathlib.Path(tmpname)
+        try:
+            shutil.copy2(p, tmp); os.replace(tmp, dest)
+        finally:
+            try: tmp.unlink()
+            except FileNotFoundError: pass
         sha = hashlib.sha256(dest.read_bytes()).hexdigest()
         lines.append(_log(out, "flowdrop", "flow", "-", None, dest.stat().st_size, sha, dest))
     return lines
@@ -265,12 +360,13 @@ def main(argv=None):
         try:
             since = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0.0
             lines = collect(a.out, a.inbox, since, a.n, a.wait)
-        except (Refused, ValueError) as e: print("REFUSED:", e, file=sys.stderr); return 2
+        except (Refused, ValueError, OSError) as e: print("REFUSED:", e, file=sys.stderr); return 2
         print("\n".join(lines) or "nothing new in " + a.inbox); return 0 if lines else 1
     if not a.prompt: p.error("prompt required")
-    secs = a.seconds or (10 if a.kind == "music" else 3)
+    secs = a.seconds if a.seconds is not None else (10 if a.kind == "music" else 3)
     try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
-    except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
+    except (Refused, OSError) as e: print("REFUSED:", e, file=sys.stderr); return 2
+    except (RuntimeError, requests.RequestException, TimeoutError) as e: print("ERROR:", e, file=sys.stderr); return 1
     return 0
 
 if __name__ == "__main__": sys.exit(main())

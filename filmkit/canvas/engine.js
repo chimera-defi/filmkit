@@ -139,19 +139,6 @@
   FK.rgb = rgb; FK.tinted = tinted; FK.need = need;
   FK.img = id => { if (!need(id).el) throw new Error('asset is not an image: ' + id); return A[id]; };
   FK.cyc = id => { if (!need(id).frames) throw new Error('asset is not a cycle: ' + id); return A[id]; };
-  FK.rimmed = (key, im, lx, ly, k, c) => { // thin edge of the sprite facing (lx, ly), k sprite px thick
-    const kk = [key, 'rim', lx, ly, k, c].join('|'), n = Math.hypot(lx, ly) || 1;
-    if (!tints.has(kk)) {
-      const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, r = FK.mk(w, h), x = r.getContext('2d');
-      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-out';
-      x.drawImage(im, (-lx / n) * k, (-ly / n) * k);
-      x.globalCompositeOperation = 'source-in'; x.fillStyle = c; x.fillRect(0, 0, w, h); tints.set(kk, r);
-    }
-    return tints.get(kk);
-  };
-  FK.place = (g, x, y, o = {}) => { // translate, rotate, scale (flip) g: the caller wraps it in save/restore
-    g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
-  };
   FK.shadow = (g, x, y, w, h, o = {}) => { // soft multiply ellipse
     const [R, G, B] = rgb(o.c || '#2b2a55'), a = o.a ?? 0.4, gr = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
     for (const [s, f] of [[0, 1], [0.55, 0.55], [1, 0]]) gr.addColorStop(s, `rgba(${R},${G},${B},${a * f})`);

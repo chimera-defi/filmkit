@@ -7,6 +7,8 @@ effects are loud, summed, peak-limited to <= -1 dBFS. --mux: out/film.mp4 + the 
 lowpass keeps AAC peaks under -1 dBFS; without it the encoder overshoots to 0 dB."""
 import json, pathlib, subprocess, sys, wave
 import numpy as np
+from .. import env
+from ..safeio import atomic_replace
 
 SR, CEIL = 44100, 10 ** (-1 / 20)
 MAJ = [[0, 4, 7, 12], [7, 11, 14, 19], [9, 12, 16, 21], [5, 9, 12, 17]]        # I V vi IV, semitones above the root
@@ -66,8 +68,9 @@ def read(p):
         return (z.reshape(-1, w.getnchannels()).mean(1) if w.getnchannels() > 1 else z), w.getframerate()
 
 def write(p, y):
-    with wave.open(str(p), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    with atomic_replace(p) as tmp:
+        with wave.open(str(tmp), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
 
 def mix(y, fx):
     n = len(y); z = np.zeros(n); z[:min(n, len(fx))] = fx[:n]
@@ -79,17 +82,22 @@ def mix(y, fx):
 
 def main(a):
     if not a or a[0].startswith("-"): sys.exit(__doc__)
-    d = pathlib.Path(a[0]); r = json.loads((d / "story_resolved.json").read_text()); (d / "out").mkdir(exist_ok=True)
-    y = compose(r, r.get("music")); write(d / "out/music.wav", y); final = d / "out/music.wav"
-    if (d / "out/track.wav").exists():
-        fx, sr = read(d / "out/track.wav")
-        if sr != SR: sys.exit(f"out/track.wav is {sr} Hz, expected {SR}")
-        write(d / "out/mix.wav", mix(y, fx)); final = d / "out/mix.wav"
-    print(f"{final.relative_to(d)} {len(y) / SR:.2f}s")
-    if "--mux" in a:
-        cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-               "-af", "lowpass=f=14000,lowpass=f=14000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(d / "out/final.mp4")]
-        subprocess.run(cmd, check=True); print("out/final.mp4")
+    try:
+        d = pathlib.Path(a[0])
+        if (d / "out").is_symlink(): raise ValueError(f"refusing a symlinked out dir: {d / 'out'}")
+        r = json.loads((d / "story_resolved.json").read_text()); (d / "out").mkdir(exist_ok=True)
+        y = compose(r, r.get("music")); write(d / "out/music.wav", y); final = d / "out/music.wav"
+        if (d / "out/track.wav").exists():
+            fx, sr = read(d / "out/track.wav")
+            if sr != SR: sys.exit(f"out/track.wav is {sr} Hz, expected {SR}")
+            write(d / "out/mix.wav", mix(y, fx)); final = d / "out/mix.wav"
+        print(f"{final.relative_to(d)} {len(y) / SR:.2f}s")
+        if "--mux" in a:
+            with atomic_replace(d / "out/final.mp4") as tmp:
+                cmd = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(d / "out/film.mp4"), "-i", str(final), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                       "-af", "lowpass=f=14000,lowpass=f=14000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(tmp)]
+                subprocess.run(cmd, check=True, env=env.clean_env()); print("out/final.mp4")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, ZeroDivisionError, OverflowError, wave.Error, EOFError, subprocess.CalledProcessError) as e: sys.exit(f"music: {e}")
 
 if __name__ == "__main__":
     main(sys.argv[1:])

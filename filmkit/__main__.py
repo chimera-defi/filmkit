@@ -1,6 +1,7 @@
 """python -m filmkit new NAME [--style vox-map [--script s.txt]] [--brief brief.md] [--seconds 2] [--size 1920x1080] [--fps 30]: a ready film dir.
 python -m filmkit make FILM [--from S] [--until S] [--only S] [--ref ref.mp4] [--force-render] [--pick K] [--dry]: brief to film.
 python -m filmkit loop FILM [--stage plan|keys|clips|render|gate] [--ref REF.mp4] [--dry]: gated review loop.
+python -m filmkit render FILM [--preset draft|final] [--where host|sandbox] [--res 960x540|1080p]: render draft or final.
 python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit sheet FILM.mp4 [--out DIR] [--w 390]: cut Catchy Pass phone-width sheets (first3.png, all.png).
 python -m filmkit scan FILM.mp4 [--fps 30] [--still 2.5]: first-second motion, flashes, still stretches (exit 1 on a flash or still).
@@ -13,44 +14,83 @@ python -m filmkit glsl fetch|list|add FILM STUDY: shader studies from glsl-studi
 python -m filmkit shader fetch|search|bundle: shader-skills functions (docs/SHADER_SKILLS.md).
 python -m filmkit repoint FILM: no-op (film scripts find the kit at run time).
 Files come from filmkit/template/; scripts in the film dir find this checkout via $FILMKIT_HOME or `import filmkit`."""
-import argparse, json, math, pathlib, sys
+import argparse, json, math, pathlib, shutil, sys
+from .safeio import atomic_replace
 
 KIT = pathlib.Path(__file__).resolve().parents[1]
 TEMPLATE = KIT / "filmkit" / "template"
+MAX_DIM = 65535
+MAX_FPS = 100_000
+MAX_FRAMES = 10_000_000
+
+def _finite(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return False
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
 
 def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, script=None):
+    if name is None or not str(name).strip():
+        sys.exit("film name must not be empty")
     d = pathlib.Path(name)
     if d.exists():
         if not d.is_dir(): sys.exit(f"{d} exists and is not a directory")
         if any(d.iterdir()): sys.exit(f"{d} exists and is not empty")
-    try: finite_seconds = isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and math.isfinite(seconds)
-    except OverflowError: finite_seconds = False
-    if not (finite_seconds and seconds > 0):
+    if not (_finite(seconds) and seconds > 0):
         sys.exit(f"{name}: seconds must be a finite number > 0")
-    if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0): sys.exit(f"{name}: fps must be a positive integer")
-    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
-        sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers")
+    if not (isinstance(fps, int) and not isinstance(fps, bool) and 0 < fps <= MAX_FPS and _finite(fps)):
+        sys.exit(f"{name}: fps must be a positive integer up to {MAX_FPS}")
+    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and 0 < x <= MAX_DIM and _finite(x) for x in size)):
+        sys.exit(f"{name}: size must look like WIDTHxHEIGHT with positive integers up to {MAX_DIM}")
+    try:
+        frame_count = seconds * fps
+        if not _finite(frame_count) or frame_count > MAX_FRAMES:
+            raise OverflowError
+    except OverflowError:
+        sys.exit(f"{name}: seconds and fps give too many frames (max {MAX_FRAMES})")
+    script_text = None
+    if style and script:
+        try: script_text = pathlib.Path(script).read_text()
+        except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read script {script}: {e}")
+    brief_text = None
     if brief:
         bp = pathlib.Path(brief)
-        if not bp.is_file(): sys.exit(f"{name}: brief not found or not a file: {brief}")
-        try: bp.read_text()
+        if not bp.exists(): sys.exit(f"{name}: brief not found: {brief}")      # exists, not is_file: a pipe (process substitution) is a valid brief and must not be read twice
+        try: brief_text = bp.read_text()
         except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read brief {brief}: {e}")
-    for src in sorted(TEMPLATE.rglob("*")):
-        if src.is_dir() or ((brief or style) and src.name == "open.js"):
-            continue
-        dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
-        if dst.suffix == ".sh":
-            dst.chmod(0o755)
-    (d / "out").mkdir(exist_ok=True)
+        from . import make as _make
+        try:
+            plan = _make.parse_brief(brief_text)
+            _make.validate_plan(plan, f"{name}/plan.json")
+        except ValueError as e: sys.exit(str(e))
+        errs = _make.check_plan(plan)
+        if errs: sys.exit("brief: " + "; ".join(errs))
+    created = not d.exists()
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        for src in sorted(TEMPLATE.rglob("*")):
+            if src.is_dir() or ((brief or style) and src.name == "open.js"):
+                continue
+            dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
+            with atomic_replace(dst) as tmp:
+                tmp.write_text(src.read_text().replace("__SECONDS__", str(seconds)))
+            if dst.suffix == ".sh":
+                dst.chmod(0o755)
+        (d / "out").mkdir(exist_ok=True)
+    except OSError as e:
+        if created and d.is_dir() and not d.is_symlink():
+            shutil.rmtree(d, ignore_errors=True)
+        sys.exit(f"{name}: cannot create film directory: {e}")
     if style:
         from .styles import vox_map
-        vox_map.scaffold(d, script, size, fps)
+        vox_map.scaffold(d, script, size, fps, script_text=script_text)
         print(f"{d}/ ready (vox-map): see {d}/README.txt; first `PYTHONPATH={KIT} python3 -m filmkit.styles.vox_map.build {d}`")
         return d
     if brief:
         from . import make
-        make.init_from_brief(d, pathlib.Path(brief))
+        make.init_from_brief(d, pathlib.Path(brief), brief_text)
         from . import env
         print(f"{d}/ ready: edit {d}/plan.json, then `{env.kit() / 'bin/filmkit'} make {d} --until keys`")
         return d
@@ -59,7 +99,8 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
                      "in": {"type": "fade", "dur": 0.4}}],
           "end_fade": {"start": round(seconds - 0.4, 2), "dur": 0.4},
           "endcard": {"seconds": 3.5, "lines": []}}
-    (d / "timeline.json").write_text(json.dumps(tl, indent=1) + "\n")
+    with atomic_replace(d / "timeline.json") as tmp:
+        tmp.write_text(json.dumps(tl, indent=1) + "\n")
     k = f"FILMKIT_HOME={KIT} "                          # film scripts find the kit through it unless filmkit is pip-installed
     print(f"{d}/ ready. Render: {k}bash {d}/render.sh   Review: {k}bash {d}/review/strip.sh   Sound: bash {d}/audio/make.sh")
     return d
@@ -75,6 +116,9 @@ def main(a=None):
     if a[:1] == ["make"]:
         from . import make
         return make.main(a[1:])
+    if a[:1] == ["render"]:
+        from . import render
+        return render.main(a[1:])
     if a[:1] == ["loop"]:
         from . import loop
         return loop.main(a[1:])
@@ -125,6 +169,7 @@ def main(a=None):
     if o.cmd == "repoint":
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
+        if o.script and not o.style: sys.exit("--script needs --style vox-map")
         sz = o.size or ("1920x1080" if o.style else "1280x720")
         try:
             dims = tuple(int(x) for x in sz.lower().split("x"))

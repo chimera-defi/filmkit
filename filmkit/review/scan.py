@@ -1,24 +1,25 @@
 """`filmkit scan`: the temporal checks a single frame cannot show (flashes, a dead opening, still stretches). CPU only."""
-import argparse, subprocess, sys
+import argparse, math, subprocess, sys
 import numpy as np
+from .. import env
 
 W, H, GY, GX = 96, 160, 5, 3   # grey copy and the block grid used for local flashes
 
 def _fps(video):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
-                        "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True)
+                        "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True, env=env.clean_env())
     try:
         a, b = r.stdout.strip().split("/"); fps = float(a) / float(b)
-        if fps <= 0: raise ValueError
+        if not math.isfinite(fps) or fps <= 0: raise ValueError
         return fps
-    except (ValueError, ZeroDivisionError):
+    except (ValueError, ZeroDivisionError, OverflowError):
         raise RuntimeError(f"no video stream in {video}")
 
 def frame_stats(video):
     """Stream the film once: per-step mean abs luma diff, and the block-mean luma grid per frame. Returns (diffs, blocks, fps)."""
     fps = _fps(video)
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
-                         stdout=subprocess.PIPE)
+                         stdout=subprocess.PIPE, env=env.clean_env())
     n, prev, diffs, blocks = W * H, None, [], []
     while True:
         b = p.stdout.read(n)
@@ -37,8 +38,14 @@ def frame_stats(video):
     return np.array(diffs), np.array(blocks), fps
 
 def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
+    try: ok_still = isinstance(still_s, (int, float)) and not isinstance(still_s, bool) and math.isfinite(still_s) and still_s > 0
+    except OverflowError: ok_still = False
+    if not ok_still:
+        raise ValueError("still seconds must be a positive finite number")
     d, blk, fps = frame_stats(video)
-    k = int(round(fps)); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
+    try: still_frames = max(1, int(still_s * fps))
+    except OverflowError: raise ValueError("still seconds must be a positive finite number")
+    k = max(1, int(round(fps))); first = float(d[:k].mean()); rest = float(np.median(d[k:])) if len(d) > k else 0.0
     flashes = []   # a block (or the whole frame) jumps and is back within 6 frames (0.2 s); a hard cut does not come back
     for i in range(1, len(blk) - 6):
         jump = blk[i] - blk[i - 1]
@@ -48,7 +55,7 @@ def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
     still, run, total = [], 0, len(blk) / fps
     for i, v in enumerate(d):
         run = run + 1 if v < still_eps else 0
-        if run == int(still_s * fps):
+        if run == still_frames:
             t0 = (i - run + 1) / fps
             if t0 < total - tail_s:   # the end card holds still by design
                 still.append(round(t0, 2))
@@ -62,7 +69,7 @@ def main_scan(argv=None):
     a = ap.parse_args(argv)
     try:
         r = scan(a.video, a.still)
-    except (RuntimeError, OSError) as e:
+    except (RuntimeError, OSError, ValueError) as e:
         print(f"scan: {e}", file=sys.stderr); return 2
     for k, v in r.items():
         print(f"{k}: {v}")

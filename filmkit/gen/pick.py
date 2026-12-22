@@ -2,9 +2,11 @@
 Idea from ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one; code ours.
 PhyDetEx's finding that targeted defect questions beat a free-form "is this good". No dependency: the judge is any
 program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module is inert and k is 1."""
-import hashlib, json, os, pathlib, re, shlex, shutil, subprocess
+import hashlib, json, os, pathlib, re, shlex, shutil, subprocess, tempfile
 from .gen import CapRefused
 from .. import stale
+from ..safeio import atomic_replace
+from .. import env
 
 HARD_W = 100   # a failed hard question outweighs any number of soft ones
 
@@ -58,7 +60,7 @@ def command_judge(timeout=30):
         raise RuntimeError("FILMKIT_JUDGE must start with a program, not NAME=value (no env prefix; wrap it in a script)")
     def judge(image, questions):
         try: r = subprocess.run(argv, input=json.dumps({"image": str(image), "questions": list(questions)}),
-                                capture_output=True, text=True, timeout=timeout)
+                                capture_output=True, text=True, timeout=timeout, env=env.clean_env())
         except subprocess.TimeoutExpired: raise RuntimeError(f"judge timed out after {timeout} s")
         except OSError as e: raise RuntimeError(f"judge could not start ({type(e).__name__})")
         if r.returncode: raise RuntimeError(f"judge exited with code {r.returncode}")
@@ -76,7 +78,7 @@ def effective_k(k, judge=None):
 
 def shot_k(p, shot_id, override=None):
     """Candidates for one shot's keyframes: --pick wins, then the shot's own `k` (tier.py fills it), then plan keys.k; 1 with no judge."""
-    s = next((x for x in p.get("shots") or [] if x.get("id") == shot_id), None) or {}
+    s = next((x for x in p.get("shots") or [] if str(x.get("id")) == str(shot_id)), None) or {}
     return effective_k(override or s.get("k") or (p.get("keys") or {}).get("k"))
 
 def score(answers, questions):
@@ -85,6 +87,22 @@ def score(answers, questions):
     hard = any(not o for o, (_, _, h) in zip(ok, questions) if h)
     return hard, sum((HARD_W if h else 1) for o, (_, _, h) in zip(ok, questions) if o)
 
+def _pick(path):
+    """Read a pick.json object, or None when it is unreadable or malformed (stale, not a crash)."""
+    try: d = json.loads(pathlib.Path(path).read_text())
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError): return None
+    return d if isinstance(d, dict) else None
+
+def _inputs_key(prompt, refs, size, k, questions, model):
+    parts = [prompt, size, k, [list(q) for q in questions]]
+    extra = []
+    if refs:
+        try: extra.append([hashlib.sha256(pathlib.Path(r).read_bytes()).hexdigest() for r in refs])
+        except OSError as e: raise RuntimeError(f"cannot read reference image: {e}")
+    mdl = model.strip() or None if isinstance(model, str) else model
+    if mdl: extra.append(mdl)
+    return hashlib.sha256(json.dumps(parts + extra).encode()).hexdigest()
+
 def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", log=print, model=None):
     """Generate up to k candidates `<tag>_c1..ck` via gen.image, judge each, copy the winner to `<tag>.png`, write
     `<tag>.pick.json`. One regeneration round (k more) if every candidate fails a hard question. A cap refusal stops
@@ -92,10 +110,11 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     kw = {"model": model} if model else {}
     judge = judge or command_judge(); out = pathlib.Path(gen.out); dest = out / f"{tag}.png"; pj = out / f"{tag}.pick.json"
     if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size, **kw)
-    key = hashlib.sha256(json.dumps([prompt, size, k, [list(q) for q in questions]]).encode()).hexdigest()
-    if dest.exists() and pj.exists() and json.loads(pj.read_text()).get("key") == key: return dest   # judged already
+    key = _inputs_key(prompt, refs, size, k, questions, model)
+    saved = _pick(pj) if pj.exists() else None
+    if dest.exists() and saved and saved.get("key") == key: return dest   # judged already
     old = sorted(out.glob(f"{tag}_c[0-9]*.png")) + ([pj] if pj.exists() else [])   # other inputs or a missing winner: old candidates are stale
-    if old and (not dest.exists() or (pj.exists() and json.loads(pj.read_text()).get("key") != key)): stale.archive(old[0], "pick inputs changed or winner missing", extra=old[1:])
+    if old and (not dest.exists() or (pj.exists() and (saved or {}).get("key") != key)): stale.archive(old[0], "pick inputs changed or winner missing", extra=old[1:])
     rows, capped, skipped = [], False, []
     def run(lo, hi):
         nonlocal capped
@@ -112,35 +131,41 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     run(1, k)
     if rows and best()["hard_fail"] and not capped: run(k + 1, 2 * k)
     if not rows: raise RuntimeError(f"{tag}: no candidate could be generated")
-    w = best(); shutil.copyfile(out / f"{w['candidate']}.png", dest)
+    w = best()
+    with atomic_replace(dest) as tmp:
+        shutil.copyfile(out / f"{w['candidate']}.png", tmp)
     bad = [q[0] for a, q in zip(w["answers"], questions) if a != q[1]]
     reason = (f"{w['candidate']} kept; failed: {'; '.join(bad)}" if bad else f"{w['candidate']} passed every question") + ("; spend cap stopped the candidates" if capped else "")
-    pj.write_text(json.dumps({"key": key, "questions": [q[0] for q in questions], "candidates": [r["candidate"] for r in rows],
-                              "answers": rows, "skipped": skipped, "winner": w["candidate"], "reason": reason, "unresolved": w["hard_fail"]}, indent=1))
+    with atomic_replace(pj) as tmp:
+        tmp.write_text(json.dumps({"key": key, "questions": [q[0] for q in questions], "candidates": [r["candidate"] for r in rows],
+                                   "answers": rows, "skipped": skipped, "winner": w["candidate"], "reason": reason, "unresolved": w["hard_fail"]}, indent=1))
     return dest
 
 def unresolved(art):
     """[(tag, reason)] for picks that still fail a hard question: the REPORT.md 'needs your eyes' list."""
     r = []
     for f in sorted(pathlib.Path(art).glob("*.pick.json")):
-        d = json.loads(f.read_text())
-        if d.get("unresolved"): r.append((f.name[:-len(".pick.json")], d["reason"]))
+        d = _pick(f)
+        if d and d.get("unresolved"): r.append((f.name[:-len(".pick.json")], d.get("reason", "")))
     return r
 
 def contact_sheet(art, dest):
     """review/picks.jpg: one row per judged tag, its candidates side by side, the winner outlined green (red if unresolved)."""
     from PIL import Image, ImageDraw
-    art = pathlib.Path(art); picks = sorted(art.glob("*.pick.json"))
-    if not picks: return None
-    c = (240, 135); n = max(len(json.loads(p.read_text())["candidates"]) for p in picks)
-    sheet = Image.new("RGB", (n * c[0], len(picks) * c[1]), (110,) * 3)
-    for r, p in enumerate(picks):
-        d = json.loads(p.read_text())
+    art = pathlib.Path(art); rows = [(p, _pick(p)) for p in sorted(art.glob("*.pick.json"))]
+    rows = [(p, d) for p, d in rows if d and isinstance(d.get("candidates"), list)]
+    if not rows: return None
+    c = (240, 135); n = max(len(d["candidates"]) for _, d in rows)
+    sheet = Image.new("RGB", (n * c[0], len(rows) * c[1]), (110,) * 3)
+    for r, (p, d) in enumerate(rows):
         for i, name in enumerate(d["candidates"]):
-            if not (art / f"{name}.png").exists(): continue
+            if not isinstance(name, str) or not (art / f"{name}.png").exists(): continue
             im = Image.open(art / f"{name}.png").convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
             tile.paste(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2)); dr = ImageDraw.Draw(tile)
             dr.text((4, 4), name, fill=(255, 255, 0))
-            if name == d["winner"]: dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d["unresolved"] else (40, 220, 60), width=4)
+            if name == d.get("winner"): dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d.get("unresolved") else (40, 220, 60), width=4)
             sheet.paste(tile, (i * c[0], r * c[1]))
-    pathlib.Path(dest).parent.mkdir(exist_ok=True); sheet.save(dest, quality=88); return dest
+    dest = pathlib.Path(dest); dest.parent.mkdir(exist_ok=True)
+    with atomic_replace(dest) as tmp:
+        sheet.save(tmp, format="JPEG", quality=88)
+    return dest

@@ -73,6 +73,19 @@ class Tools(unittest.TestCase):
         self.assertTrue({"luma", "black", "white"}.issubset(set(rows[2]["flags"])), rows[2])
         self.assertTrue({"luma", "a", "black", "white"}.issubset(set(rows[3]["flags"])), rows[3])
 
+    def test_frames_at_matches_sample(self):
+        # batched frame sampling must match sample() exactly, including a negative seek (first frame)
+        v = self.d / "fa.mp4"
+        write_video(v, moving(30, (40, 80, 120)))
+        times = [-0.2, 0.0, 0.2, 0.5, 0.95]
+        got = continuity.frames_at(str(v), times)
+        for t, g in zip(times, got):
+            ref = continuity.sample(str(v), t)
+            self.assertIsNotNone(ref)
+            self.assertTrue(np.array_equal(ref, g), t)
+        many = continuity.seg_stats_many(str(v), [(0.0, 1.0), (0.0, 1.0, 6, 0.25, 0.1, 0.1)])
+        self.assertEqual(many[0], many[1])
+
     def test_continuity_skips_fade_dissolve_and_end_fade_tails(self):
         # Painted watercolour-like bright palette: 0.6s fade-in, 0.6s dissolve-in from dark, 0.8s end_fade
         h, w, fps = 108, 192, 30
@@ -230,6 +243,9 @@ class CamcheckPopsCli(unittest.TestCase):
         g = pops.read_gray(str(v), width=160)
         self.assertEqual(len(pops.diffs(g, box=[0, 0, 1920, 1080])), 59)
         self.assertEqual(len(pops.diffs(g, tiles=4)), 59)
+        for kw in ({}, {"tiles": 4}, {"box": [200, 100, 900, 700]}):  # the chunked pass gives the one-pass values
+            self.assertEqual(pops.diffs(g, chunk=7, **kw).tolist(), pops.diffs(g, chunk=len(g), **kw).tolist())
+        self.assertEqual(len(pops.diffs(g[:1], tiles=4)), 0)
         short = self.d / "short.mp4"
         write_video(short, solid(3, (30, 30, 30)))
         st = self.d / "short.json"

@@ -81,7 +81,7 @@ class FlowTests(unittest.TestCase):
             "SENT wolf 2026-11-26 12:02:00\n"
             "FAIL wolf timeout\n"
         )
-        ev = F.parse_log(log)
+        ev = F.parse_log(log + "SENT bad 2026-99-99 99:99:99\n")
         self.assertEqual([n for n, _ in ev["sent"]], ["boy", "wolf"])
         self.assertEqual(ev["done"]["boy"], "credits=240->230")
         self.assertEqual(ev["notes"], ["PROJECT https://labs.google/fx/tools/flow/project/x1", "FAIL wolf timeout"])
@@ -104,6 +104,15 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("name=clip1", out.getvalue())
             self.assertIn("10 Flow credits", out.getvalue())
+
+    def test_missing_or_malformed_requests_are_clean_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            with self.assertRaises(SystemExit) as cm: F.main([str(d / "missing.txt"), "--out", str(d), "--dry"])
+            self.assertIn("flow:", str(cm.exception))
+            bad = d / "bad.txt"; bad.write_text("only header\n")
+            with self.assertRaises(SystemExit) as cm: F.main([str(bad), "--out", str(d), "--dry"])
+            self.assertIn("flow:", str(cm.exception))
 
     def test_live_collection_mocked_no_resource_warnings(self):
         with tempfile.TemporaryDirectory() as d:

@@ -8,6 +8,9 @@ Mac Chrome, paths must be on the Mac or staged there first).
 Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJECT/STOP/FAIL lines from the worker).
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
+from ..safeio import atomic_replace
+from .collect import assign, inbox_files
+from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
 BROWSER = os.environ.get("FLOW_BROWSER", "")            # optional browser id from list_connected_browsers (signed in to Google Flow)
@@ -98,15 +101,6 @@ Final output: only the BROWSER/PROJECT/SENT/DONE/FAIL/STOP lines.
 Requests:
 {items}"""
 
-def assign(sent, files):
-    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest mp4 after its send and before the next send}."""
-    out = {}
-    for i, (n, t0) in enumerate(sent):
-        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
-        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
-        if hit: out[n] = hit[-1]
-    return out
-
 def assign_in_order(done, files):
     """FlowDrop stamps a file when it reaches the host, seconds after the click, so send windows can mix clips up.
     done: names in send order that printed DONE; files: [(path, mtime)]. Pairs the k-th DONE with the k-th arrival;
@@ -116,8 +110,10 @@ def assign_in_order(done, files):
 
 def parse_log(log):
     """Extract structured events from flow_worker.log."""
-    sent = [(m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S")))
-            for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M)]
+    sent = []
+    for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M):
+        try: sent.append((m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))))
+        except (ValueError, OverflowError): pass
     done = {m[1]: m[2] for m in re.finditer(r"^DONE (\S+)\s*(.*)$", log, re.M)}
     notes = [m[1] for m in re.finditer(r"^(PROJECT .*|STOP .*|FAIL .*)$", log, re.M)]
     return dict(sent=sent, done=done, notes=notes)
@@ -125,9 +121,8 @@ def parse_log(log):
 def collect_mp4(src, out_dir, name):
     """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
     dest = pathlib.Path(out_dir) / f"{name}.mp4"
-    tmp = dest.with_name(f".{dest.name}.tmp.{os.getpid()}")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dest)
+    with atomic_replace(dest) as tmp:
+        shutil.copy2(src, tmp)
     return str(dest), dest.stat().st_size
 
 def main(argv=None):
@@ -139,7 +134,8 @@ def main(argv=None):
     p.add_argument("--credit-cap", type=int, default=None, help="max Flow credits to spend in this batch")
     p.add_argument("--dry", action="store_true", help="print worker brief without launching Chrome/claude")
     a = p.parse_args(argv)
-    head, reqs = parse(pathlib.Path(a.requests).read_text())
+    try: head, reqs = parse(pathlib.Path(a.requests).read_text())
+    except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"flow: {e}")
     if not a.dry and not INBOX:
         sys.exit("set FLOW_INBOX (directory where downloaded Flow .mp4 clips land); see recipes/google-flow.md")
     b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
@@ -152,20 +148,19 @@ def main(argv=None):
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
     os.makedirs(a.out, exist_ok=True)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs))
+        r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs), env=env.clean_env())
         log = r.stdout
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         print("worker timed out")
-    pathlib.Path(a.out, "flow_worker.log").write_text(log)
+    with atomic_replace(pathlib.Path(a.out, "flow_worker.log")) as tmp:
+        tmp.write_text(log)
     ev = parse_log(log)
     for line in ev["notes"]:
         print(line)
     done = [n for n, _ in ev["sent"] if n in ev["done"]]
     def scan():
-        return [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f)))
-                for d, _, fs in os.walk(INBOX) for f in fs
-                if f.lower().endswith(".mp4") and not f.startswith(".") and os.path.getmtime(os.path.join(d, f)) >= t0]   # arrival is stamped on this host, after the batch started
+        return inbox_files(INBOX, (".mp4",), t0, skip_hidden=True)   # arrival is stamped on this host, after the batch started
     files = scan()
     for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break

@@ -25,12 +25,14 @@ crop strip of every 4th frame across the held range.
 import argparse, pathlib, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from .. import env
+from ..safeio import atomic_replace
 
-def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
+ff = env.ff   # the one ffmpeg runner: filmkit/env.py
 
 def fps_of(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
-                        "-of", "csv=p=0", p], capture_output=True, text=True, check=True).stdout.strip().rstrip(",")   # some ffprobe builds add ","
+                        "-of", "csv=p=0", p], capture_output=True, text=True, check=True, env=env.clean_env()).stdout.strip().rstrip(",")   # some ffprobe builds add ","
     n, d = r.split("/"); return float(n) / float(d)
 
 def inbetween(fr, A, B, tmp):
@@ -88,23 +90,27 @@ def main(argv=None):
     ap.add_argument("--src", type=int, help="frame whose pixels are held (default: --hold A); may be later than A")
     ap.add_argument("--keep-warm", type=int, help="leave current-frame pixels with R - B above this (skin) un-held")
     a = ap.parse_args(argv)
-    fps = fps_of(a.inp)
-    with tempfile.TemporaryDirectory() as tmp:
-        fr = pathlib.Path(tmp) / "f"; fr.mkdir()
-        ff("-i", a.inp, "-vsync", "0", "-start_number", "0", str(fr / "%05d.png"))
-        frames = sorted(fr.glob("*.png"))
-        for A, B in a.between:
-            if not 0 <= A < B - 1 < len(frames) - 1: sys.exit(f"--between {A} {B}: need 0 <= A < B-1, B < {len(frames)}")
-            ims = inbetween(frames, A, B, tmp)
-            if a.hard: ims = hard(frames, ims, A, B, [int(v) for v in a.hard.split(",")], a.feather)
-            for k, im in enumerate(ims): im.save(frames[A + 1 + k])
-        if a.hold is not None:
-            if not a.poly: sys.exit("--hold needs --poly")
-            poly = [tuple(float(v) for v in q.split(",")) for q in a.poly.split(";")]
-            d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None,
-                     a.src, a.keep_warm)
-            print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
-        ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", a.out)  # 4:4:4: 4:2:0 darkens
+    try:
+        fps = fps_of(a.inp)
+        with tempfile.TemporaryDirectory() as tmp:
+            fr = pathlib.Path(tmp) / "f"; fr.mkdir()
+            ff("-i", a.inp, "-vsync", "0", "-start_number", "0", str(fr / "%05d.png"))
+            frames = sorted(fr.glob("*.png"))
+            for A, B in a.between:
+                if not 0 <= A < B - 1 < len(frames) - 1: sys.exit(f"--between {A} {B}: need 0 <= A < B-1, B < {len(frames)}")
+                ims = inbetween(frames, A, B, tmp)
+                if a.hard: ims = hard(frames, ims, A, B, [int(v) for v in a.hard.split(",")], a.feather)
+                for k, im in enumerate(ims): im.save(frames[A + 1 + k])
+            if a.hold is not None:
+                if not a.poly: sys.exit("--hold needs --poly")
+                poly = [tuple(float(v) for v in q.split(",")) for q in a.poly.split(";")]
+                d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None,
+                         a.src, a.keep_warm)
+                print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
+            with atomic_replace(a.out) as tmp:
+                ff("-framerate", f"{fps}", "-i", str(fr / "%05d.png"), "-c:v", "libx264", "-crf", "14", "-pix_fmt", "yuv444p", str(tmp))  # 4:4:4: 4:2:0 darkens
+    except (OSError, ValueError, TypeError, KeyError, IndexError, ZeroDivisionError, OverflowError, subprocess.CalledProcessError) as e:
+        sys.exit(f"seam: {e}")
     print(f"{a.out}: {len(frames)} frames at {fps:g} fps; in-betweens {a.between}")
 
 if __name__ == "__main__":

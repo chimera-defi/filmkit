@@ -1,5 +1,5 @@
 """Offline tests for filmkit.gen.media: the pieces that do not call the API (live proof is in recipes/media-route.md)."""
-import contextlib, io, os, pathlib, tempfile, time, unittest
+import contextlib, gc, io, os, pathlib, tempfile, threading, time, unittest, warnings
 from unittest import mock
 from filmkit.gen import media as M
 
@@ -26,6 +26,14 @@ class MediaTests(unittest.TestCase):
             (inbox / "notes.pdf").write_bytes(b"x"); (inbox / "clip.MP4").write_bytes(b"y")
             lines = M.collect(out, inbox, since=0, n=1)
             self.assertEqual(len(lines), 1); self.assertIn("clip.MP4", lines[0]); self.assertFalse((out / "notes.pdf").exists())
+
+    def test_collect_skips_control_char_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            inbox, out = pathlib.Path(d, "in"), pathlib.Path(d, "out"); inbox.mkdir()
+            (inbox / "a\nDELIVERED x.png").write_bytes(b"bad"); (inbox / "ok.png").write_bytes(b"ok")
+            lines = M.collect(out, inbox, since=0, n=1)
+            self.assertEqual(len(lines), 1); self.assertIn("ok.png", lines[0])
+            self.assertFalse(any("DELIVERED x" in p.name for p in out.iterdir()))
 
     def test_errors_never_carry_the_key(self):
         with mock.patch.object(M, "load_key", return_value="SECRETKEY"):
@@ -105,6 +113,21 @@ class MediaTests(unittest.TestCase):
              mock.patch.object(M.requests, "get", side_effect=[r502, M.requests.ConnectionError("reset"), rok]):
             url, cost = M._wait("t_retry", "still", timeout=10, poll_interval=0)
             self.assertEqual((url, cost), ("http://ok", 0.0085))
+
+    def test_ambiguous_submit_keeps_marker_and_refusal_frees_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            with mock.patch.object(M, "_post", side_effect=RuntimeError("submit may have been accepted: HTTP 502")):
+                with self.assertRaises(RuntimeError): M.make("still", "x", out, name="a")
+            mark = out / "a.png.inflight"
+            self.assertTrue(mark.is_file() and not mark.is_symlink())
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not retry")), \
+                 self.assertRaises(M.Refused):
+                M.make("still", "x", out, name="a")
+            mark.unlink()
+            with mock.patch.object(M, "_post", side_effect=M.Refused("HTTP 400")), self.assertRaises(M.Refused):
+                M.make("still", "x", out, name="a")
+            self.assertFalse(mark.exists())
 
     def test_make_resumes_pending_task_id_without_reposting(self):
         with tempfile.TemporaryDirectory() as d:
@@ -227,6 +250,26 @@ class MediaBranches(unittest.TestCase):
                                  ("flowmusic", "lyria-3.5", "song", "a song", 12, "120"))
             self.assertEqual(M._url({"music": [{"audio_url": "a.m4a"}]}, "music"), "a.m4a")
 
+    def test_nonpositive_seconds_are_refused_before_submit(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
+                for kind in ("clip", "music"):
+                    for sec in (0, -2):
+                        with self.assertRaises(M.Refused, msg=(kind, sec)):
+                            M.make(kind, "x", out, seconds=sec)
+            err = io.StringIO()
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")), \
+                 contextlib.redirect_stderr(err):
+                self.assertEqual(M.main(["music", "x", "--out", str(out), "--seconds", "0"]), 2)
+            self.assertIn("seconds > 0", err.getvalue())
+
+    def test_missing_clip_image_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
+                with self.assertRaises(M.Refused): M.make("clip", "a clip", out, name="c", image=str(out / "missing.png"))
+
     def test_clip_upload_failure_is_refused_and_redacted(self):
         from filmkit.gen import media as MM
         with tempfile.TemporaryDirectory() as d:
@@ -239,6 +282,27 @@ class MediaBranches(unittest.TestCase):
                 with self.assertRaises(MM.Refused) as cm: MM.make("clip", "a clip", out, name="c", image=str(img))
                 self.assertNotIn("SECRETKEY", str(cm.exception))
             self.assertFalse((out / "media.log").exists())
+
+    def test_pricing_and_key_close_files_no_resource_warnings(self):
+        with tempfile.TemporaryDirectory() as d:
+            img = pathlib.Path(d, "ref.png"); img.write_bytes(b"img")
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", ResourceWarning)
+                M._key("clip", "p", "gemini-omni-1.2-flash", {"seconds": 3, "res": "360p"}, str(img))
+                M._price("clip", "veo3.1-fast", {"seconds": 3, "res": "360p"})
+                gc.collect()
+            rw = [w for w in caught if issubclass(w.category, ResourceWarning)]
+            self.assertEqual(rw, [], [f"{w.filename}:{w.lineno}: {w.message}" for w in rw])
+
+    def test_clip_upload_malformed_response_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            img = out / "ref.png"; img.write_bytes(b"img")
+            up = mock.Mock(); up.raise_for_status = lambda: None; up.json.return_value = []
+            with mock.patch.object(M, "load_key", return_value="SECRETKEY"), \
+                 mock.patch.object(M.requests, "post", return_value=up), \
+                 mock.patch.object(M, "_post", side_effect=AssertionError("must not submit")):
+                with self.assertRaises(M.Refused): M.make("clip", "a clip", out, name="c", image=str(img))
 
     def test_main_cli_collect_prompt_and_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -280,6 +344,49 @@ class MediaBudgetReconcile(unittest.TestCase):
             with self.assertRaises(M.Refused):          # a task-less SUBMITTED cannot be counted: refuse, never spend
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
 
+class MediaOverlapPoll(unittest.TestCase):
+    def test_overlapping_caller_for_same_task_does_not_submit_or_poll_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            poll_started, release_poll = threading.Event(), threading.Event()
+            results = {}
+            def fake_wait(tid, kind):
+                poll_started.set()
+                if not release_poll.wait(5):
+                    raise AssertionError("first caller's poll was never released")
+                return ("http://example.test/out.png", 0.0085)
+            def run(key):
+                try: results[key] = ("ok", M.make("still", "a boat", out, name="a"))
+                except Exception as e: results[key] = ("err", e)
+            resp = mock.MagicMock(); resp.iter_content.return_value = iter([b"png"]); resp.raise_for_status.return_value = None
+            get = mock.MagicMock(); get.return_value.__enter__.return_value = resp
+            with mock.patch.object(M, "_post", return_value="t_overlap") as post, \
+                 mock.patch.object(M, "_wait", side_effect=fake_wait) as wait, \
+                 mock.patch.object(M.requests, "get", get):
+                first = threading.Thread(target=run, args=("first",))
+                second = threading.Thread(target=run, args=("second",))
+                try:
+                    first.start()
+                    self.assertTrue(poll_started.wait(5), "first caller did not reach poll")
+                    second.start(); second.join(5)
+                    self.assertFalse(second.is_alive(), "second caller did not return while first was polling")
+                    self.assertEqual(results["second"][0], "err")
+                    self.assertIsInstance(results["second"][1], M.Refused)
+                    self.assertEqual(post.call_count, 1)
+                    self.assertEqual(wait.call_count, 1)
+                    self.assertEqual(get.call_count, 0)
+                finally:
+                    release_poll.set()
+                    first.join(5); second.join(5)
+                self.assertFalse(first.is_alive(), "first caller did not finish after release")
+                self.assertFalse(second.is_alive(), "second caller did not finish")
+            self.assertEqual(results["first"][0], "ok")
+            self.assertTrue(results["first"][1].startswith("DELIVERED "))
+            self.assertEqual(post.call_count, 1)
+            self.assertEqual(wait.call_count, 1)
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual((out / "a.png").read_bytes(), b"png")
+
 class MediaPendingEstimateEdges(unittest.TestCase):
     def test_malformed_pending_estimate_is_refused_not_crashed_or_bypassed(self):
         with tempfile.TemporaryDirectory() as d:
@@ -294,3 +401,12 @@ class MediaPendingEstimateEdges(unittest.TestCase):
             (out / "BUDGET").write_text("dollars=0.025 calls=9")
             with self.assertRaises(M.Refused):
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+
+    def test_unreadable_media_log_is_refused_not_crashed(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            (out / "media.log").write_bytes(b"SUBMITTED \xff\xfe\n")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
+            with self.assertRaises(M.Refused):
+                M._pending_task(out, "k")

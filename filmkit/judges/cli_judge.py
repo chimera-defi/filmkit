@@ -4,6 +4,7 @@ One call to a vision CLI chosen by env FILMKIT_JUDGE_CLI: `claude` (default; hai
 `agy` (gemini-4-hydrogen-medium, medium effort). FILMKIT_JUDGE_MODEL overrides the model. Errors print the exit code or a
 short reason on stderr, never the CLI's output, env or keys. The pick has one 30 s window, so all questions go in one call."""
 import json, os, re, subprocess, sys
+from .. import env
 
 CLIS = {"claude": lambda p, m: ["claude", "-p", "--model", m or "haiku", "--allowed-tools=Read", p],
         "agy": lambda p, m: ["agy", "-p", p, "--model", m or "gemini-4-hydrogen-medium", "--effort", "medium"]}
@@ -30,12 +31,14 @@ def window():
     return min(28.0, max(1.0, t))
 
 def main():
-    d = json.load(sys.stdin); image, qs = str(d["image"]), list(d["questions"])
+    try:
+        d = json.load(sys.stdin); image, qs = str(d["image"]), list(d["questions"])
+    except (ValueError, TypeError, KeyError) as e: sys.exit(f"cli_judge: bad input JSON: {e}")
     name = os.environ.get("FILMKIT_JUDGE_CLI", "claude").strip() or "claude"
     if name not in CLIS: sys.exit(f"cli_judge: FILMKIT_JUDGE_CLI must be one of {', '.join(CLIS)}")
     if not os.path.isfile(image): sys.exit("cli_judge: image not found")
     try: r = subprocess.run(CLIS[name](prompt(image, qs), os.environ.get("FILMKIT_JUDGE_MODEL", "").strip()), stdin=subprocess.DEVNULL,
-                            capture_output=True, text=True, timeout=window())
+                            capture_output=True, text=True, timeout=window(), env=env.clean_env())
     except subprocess.TimeoutExpired: sys.exit(f"cli_judge: {name} timed out")
     except OSError as e: sys.exit(f"cli_judge: could not start {name} ({type(e).__name__})")
     if r.returncode: sys.exit(f"cli_judge: {name} exited with code {r.returncode}")

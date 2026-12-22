@@ -31,7 +31,8 @@ film-kit/bin/filmkit doctor      # says what is missing; never prints a key
 ```
 
 `doctor` exits with status 1 if any check reports `MISS`. A missing API key
-alone is fine for the free story film. If Playwright is missing, point `PW`
+alone is fine for the free story film. If Playwright is missing, install it
+(`bun add playwright`, or `npm install playwright` with Node) and point `PW`
 at its installed package directory (`node_modules/playwright`) before rendering.
 
 ![The Lantern Keeper: a 24 s film made from a 9-line brief by a fresh agent with this kit, $0.28 in generation](docs/lantern.jpg)
@@ -74,7 +75,7 @@ You need:
 - ffmpeg and ffprobe
 - Node 18+ with Playwright, and Chrome or Chromium
 
-No editable install is needed once the Python deps are present: `bin/filmkit` runs from any folder. After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
+No editable install is needed once the Python deps are present: `bin/filmkit` runs from any folder (the bare `filmkit` command below needs the editable install above, or use `$FK`). After the clone, set `FK=$PWD/film-kit/bin/filmkit`.
 For module commands below, also set `KIT=$PWD/film-kit` and `export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"` before changing folders.
 
 | path | cost | time | you get |
@@ -107,10 +108,10 @@ Mix routes inside one film: a shot can be pure code, a shader, a painted keyfram
 
 | route | what you get | run | cost |
 |---|---|---|---|
-| **Code** | painted plates, characters, camera, water, particles, rigs | the canvas compositor (`FK.*`, [CANVAS](docs/CANVAS.md)); `filmkit image paint-scene`, `repaint` | $0 |
-| **Shaders** | 210 real-time materials: marbling, ice, fur, terrain, liquids | `filmkit glsl fetch`, then `glsl add FILM print/11` ([GLSL_STUDIES](docs/GLSL_STUDIES.md)) | $0 |
+| **Code** | painted plates, characters, camera, water, particles, rigs | the canvas compositor (`FK.*`, [CANVAS](docs/CANVAS.md)); `filmkit image paint-scene NAME OUT`, `filmkit image repaint IN OUT` | $0 |
+| **Shaders** | 210 real-time materials: marbling, ice, fur, terrain, liquids | `filmkit glsl fetch`, then `filmkit glsl add FILM print/11` ([GLSL_STUDIES](docs/GLSL_STUDIES.md)) | $0 |
 | **Map explainer** | engraved map, ink routes, cut-out pieces, captions, music | `filmkit new NAME --style vox-map` ([below](#map-explainers-vox-map)) | $0 |
-| **Image layers** | photo dot portraits, baked clay stills and turntables | `filmkit image dots PHOTO OUT.map.txt`, `image sculpt-stills CASE OUT` ([IMAGE](docs/IMAGE.md)) | $0 |
+| **Image layers** | photo dot portraits, baked clay stills and turntables | `filmkit image dots PHOTO OUT.map.txt`, `filmkit image sculpt-stills CASE OUT` ([IMAGE](docs/IMAGE.md)) | $0 |
 | **Image models (API)** | keyframes, plates, cut-outs; the router picks the cheapest model that passes a quality floor | `filmkit image gen PROMPT OUT [--route flare]` (APIMart) | $0.0085 an image (gpt-image-2) to about $0.10 (flare) |
 | **Gemini images** | Nano Banana and Gemini image models, direct | `GEN_PROVIDER=gemini` ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#google-gemini-direct-api)) | about $0.04 an image |
 | **ChatGPT Instant** | many keyframes or cut-out sheets in one batch, in your signed-in Chrome | `python3 -m filmkit.gen.chatgpt req.txt --out art/in` ([skill](skills/chatgpt-images/SKILL.md)) | $0 on a ChatGPT plan |
@@ -118,7 +119,7 @@ Mix routes inside one film: a shot can be pure code, a shader, a painted keyfram
 | **Google Flow** | Veo clips from text, frames, or a character sheet that keeps the character | `python3 -m filmkit.gen.flow clips.txt --out art/flow --credit-cap 30` ([skill](skills/google-flow/SKILL.md)) | about $0.25 a clip in plan credits |
 | **Realistic footage** | live-action looks and recurring characters, checked for drift, cut in code | [recipes/video-model-film.md](recipes/video-model-film.md) | as the video route |
 | **3D props** | a rigid prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d ([IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props)) | $0 |
-| **Sound** | wind, river and cue effects; a music bed made in code; -16 LUFS | built into `make`; `python3 -m filmkit.cut.music FILM --mux` | $0 |
+| **Sound** | wind, river and cue effects; a music bed made in code; -16 LUFS | built into `make`; map films: `python3 -m filmkit.cut.music FILM --mux` | $0 |
 
 The two signed-in routes (ChatGPT, Flow) are optional and drive your own Chrome: connect it and keep the rules in [docs/CHROME.md](docs/CHROME.md).
 
@@ -141,7 +142,7 @@ Full setup, worker flags, and cleanup checklist: [docs/CHROME.md](docs/CHROME.md
 An engraved paper map, marker-ink routes, cut-out halftone pieces, typewriter titles and typed captions, timed to a
 script. All drawn in code, so it costs nothing.
 
-1. `$FK new strait --style vox-map --script script.txt` (one sentence per line; each line is a beat).
+1. Write `script.txt`, one sentence per line (each line is a beat), then `$FK new strait --style vox-map --script script.txt`.
 2. Edit `strait/story.json`: map, labels, camera, elements. Every field: [STORY.md](docs/styles/vox-map/STORY.md).
 3. `python3 -m filmkit.styles.vox_map.build strait`, then open `strait/review/sheet.jpg`.
 4. `FILMKIT_HOME=$PWD/film-kit bash strait/render.sh`.
@@ -155,11 +156,11 @@ More:
 
 ## How it works
 
-`make` runs these stages in order. Each one skips work whose output exists, so a re-run is free.
+`new --brief` turns brief lines into `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed. `make` then runs these stages in order; each one skips work whose output exists, so a re-run is free.
 
 | stage | what happens | you look at |
 |---|---|---|
-| `new --brief` | brief lines become `plan.json`: one shot per beat, with framing, clip flags, beat times, palette, camera, light and sound bed | `plan.json` |
+| `plan` | tiers filled by rule, schema checks, lint and blocking warnings, clip lengths snapped to the model; writes `timeline.json`, `manifest.json` and a `shots/<id>.js` per shot | plan warnings, `tier_curve.tsv` |
 | `keys` | one character reference, then per shot an empty plate and the subject and props on magenta, keyed to alpha (one retry when the model paints a scene instead) | `review/keys.jpg` |
 | `clips` | a video clip from the shot's plate, only for flagged shots, inside `caps.video` | |
 | `sheet` | a free contact sheet of every shot | `review/sheet.jpg` |
@@ -186,15 +187,15 @@ Why each rule exists, with numbers: [docs/LESSONS.md](docs/LESSONS.md). Blind ga
 | one frame, no model: film grain, halation, chroma in under 2 s | `filmkit image finish IN OUT` | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md) |
 | a plate painted in code, as far, mid and foreground layers | `filmkit image paint-scene platform OUT --layers DIR` (16-25 s at 2048x1152) | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
 | brush strokes that follow the forms of any frame | `filmkit image repaint IN OUT` | [code painting](docs/IMAGE_TOOLS.md#code-painting) |
-| real-time shader material (marbling, ice, fur, terrain), 210 studies | `filmkit glsl fetch` once, then `glsl list`, `glsl add FILM print/11` | [GLSL_STUDIES](docs/GLSL_STUDIES.md) |
-| a procedural shader world (terrain, water, fog, atmosphere), 21 modules | `filmkit shader fetch`, `shader search TERM`, `shader bundle FILM NAME FUNCS...` | [SHADER_SKILLS](docs/SHADER_SKILLS.md) |
+| real-time shader material (marbling, ice, fur, terrain), 210 studies | `filmkit glsl fetch` once, then `filmkit glsl list`, `filmkit glsl add FILM print/11` | [GLSL_STUDIES](docs/GLSL_STUDIES.md) |
+| a procedural shader world (terrain, water, fog, atmosphere), 21 modules | `filmkit shader fetch`, `filmkit shader search TERM`, `filmkit shader bundle FILM NAME FUNCS...` | [SHADER_SKILLS](docs/SHADER_SKILLS.md) |
 | a rigid 3D prop on a plate's perspective (optional, 1 GB) | `filmkit.model3d` over sand3d | [IMAGE_TOOLS](docs/IMAGE_TOOLS.md#3d-props) |
 | a code-made music bed under a map film's effects | `python3 -m filmkit.cut.music FILM --mux` | [STORY.md](docs/styles/vox-map/STORY.md) |
 | a check that a generated clip keeps its character | `python3 -m filmkit.review.drift SHEET CLIP OUT.jpg` | [video-model-film](recipes/video-model-film.md) |
 | a shot written by hand | the canvas compositor (`FK.*`) | [CANVAS](docs/CANVAS.md) |
-| the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `--shot ID` | [PRIOR_ART](docs/PRIOR_ART.md) |
+| the cost of a run before you pay, and a one-shot pilot | `filmkit make NAME --dry`, `filmkit make NAME --shot ID` | [PRIOR_ART](docs/PRIOR_ART.md) |
 | art that is kept when its prompt changes (`--redo` archives it to `art/rejected/`) | stale-art keys, on by default | [PRIOR_ART](docs/PRIOR_ART.md) |
-| props that sit on their surface to the pixel (wheel on rail, foot on ground) | `filmkit.review.align` | [PRIOR_ART](docs/PRIOR_ART.md) |
+| props that sit on their surface to the pixel (wheel on rail, foot on ground) | `python3 -m filmkit.review.align SRC CONTACTS.json` | [enter-occluder](recipes/enter-occluder.md) |
 | a mix at -16 LUFS with a measured review row | built into `make` | [PRIOR_ART](docs/PRIOR_ART.md) |
 
 ![finish before/after](docs/img/finish_before_after.jpg)
@@ -215,7 +216,7 @@ Eight skills ship in [`skills/`](skills/README.md). Link one into your agent's s
 | [map-explainer](skills/map-explainer/SKILL.md) | a map-and-collage explainer from a script, in any language |
 | [film-reach](skills/film-reach/SKILL.md) | frame 0, shape, captions and the post, for films going to X (v2, graded by source) |
 | [match-cut](skills/match-cut/SKILL.md) | a match-cut video from open-licence stills, credits included |
-| [dolly](skills/dolly/SKILL.md) | smooth dolly camera rigs and motion helpers |
+| [dolly](skills/dolly/SKILL.md) | a flat UI screenshot filmed as a product-reveal shot with a simulated macro lens (outside tool) |
 
 ## Extend it
 
@@ -241,7 +242,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 | [docs/LOOKS.md](docs/LOOKS.md) | the look library: 29 mug looks, print looks, sticker finishes and film styles, each reusable on any subject (`filmkit/looks_fx.py`) |
 | [docs/SCORES.md](docs/SCORES.md) | blind gate scores, kit versions against a hand-built reference |
 | [docs/PRIOR_ART.md](docs/PRIOR_ART.md) | why not HyperFrames, Remotion, Motion Canvas or Manim; credits |
-| [docs/TOOLS.md](docs/TOOLS.md) | 12 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg...): licence, fit, use or skip |
+| [docs/TOOLS.md](docs/TOOLS.md) | 14 outside tools (three.js, Blender, Bullet, Tone.js, FFmpeg, dolly, Inception-City...): licence, fit, use or skip |
 | [docs/DIRECTOR_BRIEF.md](docs/DIRECTOR_BRIEF.md) | the prompt for a lead agent: finish line, tier budget, kit-fault protocol, brief syntax |
 | [skills/](skills/README.md) | eight agent skills ([above](#agent-skills)) |
 | [docs/EXTEND.md](docs/EXTEND.md) | add a provider, model, look, style pack, judge or skill |
@@ -249,7 +250,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 
 ## Credits
 
-**End card on every film.** `filmkit new` writes `"endcard"` into `timeline.json`: the last seconds show the models credited (one line each in `lines`), then `github.com/chimera-defi/filmkit`, Chimeric Labs and `chimericlabs.xyz` in large type ([`filmkit/helpers/endcard.js`](filmkit/helpers/endcard.js); `"endcard": false` opts out). No disclaimer line.
+**End card.** Add `"endcard"` to a film's `timeline.json`; `filmkit new NAME` with no brief writes one by default: the last seconds show the models credited (one line each in `lines`), then `github.com/chimera-defi/filmkit`, Chimeric Labs and `chimericlabs.xyz` in large type ([`filmkit/helpers/endcard.js`](filmkit/helpers/endcard.js); `"endcard": false` opts out). No disclaimer line.
 
 Ideas and code we build on. Licences are from each project's repository; full notes in
 [docs/PRIOR_ART.md](docs/PRIOR_ART.md) and [docs/TOOLS.md](docs/TOOLS.md).
@@ -265,6 +266,7 @@ Ideas and code we build on. Licences are from each project's repository; full no
 - [Pillow](https://python-pillow.org/), [NumPy](https://numpy.org/), [Requests](https://requests.readthedocs.io/): image work and API calls.
 
 **Shipped in the repo**
+- [Inception-City](https://github.com/msavastano/Inception-City) (MIT): the fold algebra for the opt-in `inception` helper; demo `examples/inception_city`.
 - [Natural Earth](https://www.naturalearthdata.com/) 1:110m land (public domain): map outlines.
 - Fonts: [Anton](https://github.com/googlefonts/AntonFont) and [Libre Caslon](https://github.com/thundernixon/Libre-Caslon) (SIL OFL 1.1), Permanent Marker and Special Elite (Apache-2.0); licence files sit beside them in `filmkit/styles/vox_map/fonts/`.
 
@@ -288,7 +290,7 @@ Ideas and code we build on. Licences are from each project's repository; full no
 **Fast loop (12-06).** Python runs through `uv` (scripts carry their own deps: `uv run --script examples/tools_v2/make.py`), the render driver runs under `bun` (`render.sh` picks bun, else node; `FK_JS=node` forces node), and a full render is one browser with `JOBS` workers pulling 30-frame chunks, each encoded at final settings. Where it stays Node: `node --test tests/*.test.js` (`bun test` is a different runner and fails one test) and Playwright itself, which Bun only drives. Measured on 12 threads: tools_v2 `build.sh both` 988.6 s to 309.2 s; a still takes 1.6 s, an 8-frame sheet 2.5 s. Rust: no port; the cost is canvas raster inside Chrome, audio is 1.6 s.
 
 1. Build in your own `git worktree`.
-2. Run the tests: `uv run --with pillow --with numpy --with requests --with pytest python -m pytest -q tests/` and `node --test tests/*.test.js` (offline; one renders a 3 s demo; Node stays here because `bun test` is a different runner and fails one test).
+2. Run the tests: `uv run --no-project --with pillow --with numpy --with scipy --with requests --with pytest --with pytest-xdist --with pip --with setuptools python -m pytest -q -n auto --dist=loadscope tests/` and `node --test tests/*.test.js` (offline; one renders a 3 s demo; Node stays here because `bun test` is a different runner and fails one test). `--no-project` matches CI by keeping the filmkit package out of the test env; without it `test_scaffold` fails because the scaffolded scripts find the installed kit, and pip/setuptools are what `test_package`'s wheel check builds with.
    CI runs both on every PR ([tests.yml](.github/workflows/tests.yml)).
 3. Land with a visible merge (`git merge --no-ff`, or a PR merged with `--merge`) and add a line to [CHANGELOG.md](CHANGELOG.md).
 

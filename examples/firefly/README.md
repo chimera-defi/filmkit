@@ -14,7 +14,7 @@ cp -r "$KIT/examples/firefly" "${TMPDIR:-/tmp}/firefly" && cd "${TMPDIR:-/tmp}"
 $FK make firefly --only plan       # cause-and-effect lint: no warnings
 $FK blocking firefly               # 0 errors, 0 warnings
 $FK make firefly --only sheet      # review/sheet.jpg (included here)
-FILMKIT_HOME=$KIT bash firefly/render.sh   # 720 frames, 1920x1080
+$FK render firefly                 # 720 frames, 1920x1080: out/film.mp4 (picture), out/final.mp4 (finished)
 $FK make firefly --only audio && $FK make firefly --only review && $FK make firefly --only report
 ```
 

@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, math, pathlib, re, subprocess, sys, time
+import argparse, inspect, json, math, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint
@@ -10,6 +10,7 @@ from .cut.key import feather, key, on_key
 from .gen import pick, route
 from .gen.gen import Gen, total_cost, video_cost
 from .review import continuity, pops
+from .safeio import atomic_replace, append_text
 
 P = pathlib.Path
 STAGES = ["plan", "keys", "clips", "sheet", "render", "audio", "review", "report"]
@@ -94,9 +95,14 @@ MARK = "// made from plan.json by make: edit plan.json, or delete this line to k
 DOC = json.loads(P(__file__).with_name("plan_doc.json").read_text())
 
 J = lambda p: json.loads(P(p).read_text())
+def _write_text(path, text):
+    with atomic_replace(P(path)) as tmp: tmp.write_text(text)
+def _symlink_dir(f, *names):
+    return next((f / n for n in names if (f / n).is_symlink()), None)
 def W(p, o):  # only touch the file when the content changes: a re-run must not make the film look out of date
     t = json.dumps(o, indent=1) + "\n"
-    if not P(p).exists() or P(p).read_text() != t: P(p).write_text(t)
+    p = P(p)
+    if p.is_symlink() or not p.exists() or p.read_text() != t: _write_text(p, t)
 def run(cmd, f): return subprocess.run([str(c) for c in cmd], cwd=f, env=env.env(), capture_output=True, text=True)
 def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
@@ -279,9 +285,19 @@ def parse_brief(text):
     title = kv.get("title", "Untitled")
     beats = beats or [x for x in re.split(r"(?<=[.!?])\s+", " ".join(rest)) if x][:4] or [title]
     n = len(beats); raw_sec = kv.get("seconds") or kv.get("duration") or "24"
-    sm = re.fullmatch(r"\s*((?:\d+(?:\.\d+)?|\.\d+))\s*s?\s*", str(raw_sec))
-    if not sm or float(sm[1]) <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
-    sec = float(sm[1])
+    sm = re.match(r"\s*~?((?:\d+(?:\.\d+)?|\.\d+))(?![\d.])(?!\s*m(?:in|ins|inutes?)?\b)", str(raw_sec))      # leading number as before ('24 seconds', '22s total'); minutes are refused
+    try: sec = float(sm[1]) if sm else 0.0
+    except (ValueError, OverflowError): sec = float("nan")
+    if not sm or not math.isfinite(sec) or sec <= 0: raise ValueError(f"brief: seconds `{raw_sec}` is not a positive number of seconds")
+    raw_size = kv.get("size", "1920x1080")
+    sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw_size) if isinstance(raw_size, str) else None
+    try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: raise ValueError(f"brief: plan size `{raw_size}` must look like WIDTHxHEIGHT with positive integers")
+    raw_fps = kv.get("fps", 30)
+    try: fps = int(raw_fps)
+    except (ValueError, OverflowError): raise ValueError(f"brief: plan fps `{raw_fps}` must be a positive integer")
+    if fps <= 0: raise ValueError(f"brief: plan fps `{raw_fps}` must be a positive integer")
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
@@ -292,7 +308,10 @@ def parse_brief(text):
         secs = [d if d is not None else round(left / free, 2) for d in dur]; sec = round(sum(secs), 2) if not free else sec
         if free: j = max(i for i, d in enumerate(dur) if d is None); secs[j] = round(sec - sum(secs) + secs[j], 2)   # remainder on an untimed beat
     else:
-        each = round(sec / n, 1); secs = [each] * (n - 1) + [round(sec - each * (n - 1), 1)]
+        each = round(sec / n, 1)
+        if sec - each * (n - 1) < each / 2: each = math.floor(round(sec / n * 100, 6)) / 100   # 11 beats in 5 s round up to 0.5 each and leave the last shot 0 s: round down instead
+        if each <= 0: raise ValueError(f"brief: {n} beats do not fit in seconds: {sec:g} (each shot needs at least 0.01 s)")
+        secs = [each] * (n - 1) + [round(sec - each * (n - 1), 2)]   # the last shot takes the exact remainder: 12.75 s must not become 12.8
     chars = {}   # id -> description; a single unnamed character keeps the legacy plan (no `characters`, every shot has it)
     for c in cl:
         m = re.match(r"([a-z][a-z0-9]*)\s*=\s*(.+)", c); head = re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", c.lower())[0]
@@ -324,7 +343,10 @@ def parse_brief(text):
         prev = cast or prev
         cdesc = chars[cast[0]] if cast else char
         fr = (fm[1].lower() if fm else "medium"); fr = "close" if fr.startswith("close") else "wide" if fr in ("wide", "long", "establishing") else "medium"
-        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(b0); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
+        ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""
+        no_ids = lambda text: re.sub(rf"(?i)\b(?:{ids})\b", " ", text) if ids else text   # a character id "Dawn" is no time word
+        bt = no_ids(beat)
+        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(no_ids(b0)); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
         for c in (chars if len(chars) > 1 else ()):   # every character, cast or only named ("who:" subset, a name in the setting), leaves the empty plate
             if c != (cast or [None])[0]: where = setting_of(where, chars[c], lt, chars) or where
         cid = cast[0] if cast else hn
@@ -339,7 +361,6 @@ def parse_brief(text):
         d = -1 if mot and (gait or verb == "ride") and LEFT.search(b0) else 1
         if gait and fr != "wide": h, y = TRACK[fr]                # tracked walk: thighs-up, the feet below the frame edge
         sc = float(wm["scale"]) if "scale" in wm and re.fullmatch(r"\d*\.?\d+", wm["scale"]) else SCALE.get(wm.get("scale", ""))
-        ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""; bt = re.sub(rf"(?i)\b(?:{ids})\b", " ", beat) if ids else beat   # a character id "Dawn" is no time word
         light = ("dusk" if re.search("dusk|sunset|evening|twilight|night", bt, re.I) else "dawn" if re.search(r"\b(?:dawn|sunrise)\b", bt, re.I)   # the beat beats the style line
                  else "dusk" if re.search("dusk|sunset|evening|twilight|night", kv.get("style") or kv.get("look") or "", re.I)
                  else shots[-1]["light"] if shots and not lt and not DAYW.search(beat) else "day")   # no time word: the plate is "same place and light as" the shot before
@@ -383,12 +404,16 @@ def parse_brief(text):
             "light": light,   # the beat or style line, not the palette: it names dusk for the end only
             "clip": {"prompt": cm[2].strip(), "seconds": route.video_plan(s)[1], **({"cast": True} if act else {})} if cm else None})
     bed = "river" if "river" in snd else "none" if re.search("none|silent", snd) else "wind"
-    return {"title": title, "seconds": sec, "size": kv.get("size", "1920x1080"), "fps": int(kv.get("fps", 30)),
+    return {"title": title, "seconds": sec, "size": raw_size, "fps": fps,
             "style": style, **({"look": kv["look"].strip().lower()} if lk else {}), **({"character": char} if char else {}), **({"characters": chars} if len(chars) > 1 else {}),
             "caps": caps_of(kv.get("caps")), "sound": {"bed": bed, "cues": []}, "shots": shots}
 
-def init_from_brief(film, brief):
-    t = P(brief).read_text(); (film / "brief.md").write_text(t)
+def init_from_brief(film, brief, text=None):
+    if text is None:
+        try: t = P(brief).read_text()
+        except (OSError, UnicodeError) as e: sys.exit(f"{brief}: cannot read brief: {e}")
+    else: t = text
+    _write_text(film / "brief.md", t)
     try: plan = parse_brief(t)
     except ValueError as e: sys.exit(str(e))
     W(film / "plan.json", {"_doc": DOC, **plan})
@@ -398,118 +423,195 @@ def init_from_brief(film, brief):
         sys.exit(f"{message} Edit {film / 'plan.json'}, then run `filmkit make {shlex.quote(str(film))} --only plan` (bin/filmkit in the kit) to finish here.")
     print(message)
 
+num = timeline.is_num
+
 def load_plan(film):
     path = P(film) / "plan.json"
     try: raw = J(path)
     except OSError as e: sys.exit(f"{path} unreadable: {e.strerror or e}")
     except UnicodeDecodeError as e: sys.exit(f"{path} is not valid UTF-8: {e}")
     except json.JSONDecodeError as e: sys.exit(f"{path} invalid JSON: {e.msg} (line {e.lineno} column {e.colno})")
+    except (ValueError, RecursionError) as e: sys.exit(f"{path} invalid JSON: {e}")
+    return validate_plan(raw, path)
+
+def validate_plan(raw, path):
     if not isinstance(raw, dict): sys.exit(f"{path}: plan must be a JSON object")
-    miss = [k for k in ("title", "seconds", "size", "fps", "caps", "sound", "shots") if k not in raw]
-    if miss: sys.exit(f"{path}: plan missing {', '.join(miss)}")
+    if not isinstance(raw.get("shots"), list) or not all(isinstance(x, dict) and "id" in x for x in raw["shots"]):
+        sys.exit(f"{path}: plan shots must be a list of objects with an id")
+    for x in raw["shots"]:
+        if x["id"] is None or isinstance(x["id"], (bool, dict, list, tuple, set)):
+            sys.exit(f"{path}: plan shot id must be a string or number")
+    for k in ("caps", "sound", "clips"):
+        if k in raw and not isinstance(raw[k], dict): sys.exit(f"{path}: plan {k} must be an object")
     def bad(msg): sys.exit(f"{path}: {msg}")
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
-    if not isinstance(raw["title"], str): bad("plan title must be a string")
-    if not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
-    if not isinstance(raw["size"], str) or not re.fullmatch(r"\d+[xX]\d+", raw["size"]): bad("plan size must look like WIDTHxHEIGHT")
-    if not (isinstance(raw["fps"], int) and not isinstance(raw["fps"], bool) and raw["fps"] > 0): bad("plan fps must be a positive integer")
-    if not isinstance(raw["caps"], dict): bad("plan caps must be an object")
+    if "title" in raw and not isinstance(raw["title"], str): bad("plan title must be a string")
+    if "seconds" in raw and not (num(raw["seconds"]) and raw["seconds"] > 0): bad("plan seconds must be a finite number > 0")
+    if "size" in raw:
+        sm_sz = re.fullmatch(r"(\d+)[xX](\d+)", raw["size"]) if isinstance(raw["size"], str) else None
+        try: ok_sz = bool(sm_sz) and int(sm_sz[1]) > 0 and int(sm_sz[2]) > 0
+        except ValueError: ok_sz = False
+        if not ok_sz: bad("plan size must look like WIDTHxHEIGHT with positive integers")
+    if "fps" in raw and not (isinstance(raw["fps"], int) and not isinstance(raw["fps"], bool) and raw["fps"] > 0): bad("plan fps must be a positive integer")
+    caps = raw.get("caps") or {}
     for k in ("total", "video"):
-        if not (num(raw["caps"].get(k)) and raw["caps"][k] >= 0): bad(f"plan caps.{k} must be a finite non-negative number")
-    if "renders" in raw["caps"] and not (isinstance(raw["caps"]["renders"], int) and not isinstance(raw["caps"]["renders"], bool) and raw["caps"]["renders"] >= 0):
+        if k in caps and not (num(caps[k]) and caps[k] >= 0): bad(f"plan caps.{k} must be a finite non-negative number")
+    if "renders" in caps and not (isinstance(caps["renders"], int) and not isinstance(caps["renders"], bool) and caps["renders"] >= 0):
         bad("plan caps.renders must be a non-negative integer")
-    snd = raw["sound"]
-    if not isinstance(snd, dict): bad("plan sound must be an object")
-    if "bed" in snd and not isinstance(snd["bed"], str): bad("plan sound.bed must be a string")
-    if "cues" in snd and not (isinstance(snd["cues"], list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
-        bad("plan sound.cues must be a list of {t, kind} objects")
+    if "sound" in raw:
+        snd = raw["sound"]
+        if not isinstance(snd.get("bed"), str): bad("plan sound.bed must be a string")
+        if not (isinstance(snd.get("cues"), list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+            bad("plan sound.cues must be a list of {t, kind} objects")
     for k in ("style", "look", "character"):
         if raw.get(k) is not None and not isinstance(raw[k], str): bad(f"plan {k} must be a string")
     if raw.get("keys") is not None and not isinstance(raw["keys"], dict): bad("plan keys must be an object")
-    sh = raw["shots"]
-    if not isinstance(sh, list): bad("plan shots must be a list")
-    for idx, x in enumerate(sh):
-        if not isinstance(x, dict): bad(f"plan shots[{idx}] must be an object")
-        if not isinstance(x.get("id"), str) or not x["id"]: bad(f"plan shots[{idx}] needs a string id")
-        if not (num(x.get("seconds")) and x["seconds"] > 0): bad(f"plan shot {x['id']}: seconds must be a finite number > 0")
+    video_models = {m["model"] for m in route._DB["video"]}
+    def clip_fields(c, where):
+        if c.get("model") is not None:
+            if not isinstance(c["model"], str): bad(f"{where}: clip.model must be a string")
+            if c["model"] and c["model"].partition("@")[0] not in video_models: bad(f"{where}: unknown video model: {c['model']}")
+        if c.get("min_motion") is not None and not num(c["min_motion"]): bad(f"{where}: clip.min_motion must be a finite number")
+        if c.get("cast") is not None and not isinstance(c["cast"], bool): bad(f"{where}: clip.cast must be true or false")
+    if "clips" in raw: clip_fields(raw["clips"], "plan clips")
+    for idx, x in enumerate(raw["shots"]):
+        sid = x.get("id")
+        if "seconds" in x and not (num(x["seconds"]) and x["seconds"] > 0): bad(f"plan shot {sid}: seconds must be a finite number > 0")
         cam = x.get("camera")
-        if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): bad(f"plan shot {x['id']}: camera must be an object with a move string")
-        if cam.get("amount") is not None and not num(cam["amount"]): bad(f"plan shot {x['id']}: camera.amount must be a finite number")
-        if not isinstance(x.get("in"), str): bad(f"plan shot {x['id']}: in must be a string")
+        if cam is not None:
+            if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): bad(f"plan shot {sid}: camera must be an object with a move string")
+            if cam.get("amount") is not None and not num(cam["amount"]): bad(f"plan shot {sid}: camera.amount must be a finite number")
+        if "in" in x and not isinstance(x["in"], str): bad(f"plan shot {sid}: in must be a string")
         for k in ("plate", "lighting", "light", "beat"):
-            if x.get(k) is not None and not isinstance(x[k], str): bad(f"plan shot {x['id']}: {k} must be a string")
-        if x.get("scale") is not None and not num(x["scale"]): bad(f"plan shot {x['id']}: scale must be a finite number")
-        if x.get("must_show") is not None and not isinstance(x["must_show"], (list, str)): bad(f"plan shot {x['id']}: must_show must be a list of words")
-        if x.get("avoid") is not None and not (isinstance(x["avoid"], list) and all(isinstance(a, str) for a in x["avoid"])): bad(f"plan shot {x['id']}: avoid must be a list of strings")
-        if x.get("refs") is not None and not (isinstance(x["refs"], str) or (isinstance(x["refs"], list) and all(isinstance(r, str) for r in x["refs"]))): bad(f"plan shot {x['id']}: refs must be a path or list of paths")
-        if x.get("cast") is not None and not (isinstance(x["cast"], list) and all(isinstance(c, str) for c in x["cast"])): bad(f"plan shot {x['id']}: cast must be a list of character ids")
-        if x.get("fx") is not None and not isinstance(x["fx"], list): bad(f"plan shot {x['id']}: fx must be a list")
+            if x.get(k) is not None and not isinstance(x[k], str): bad(f"plan shot {sid}: {k} must be a string")
+        if x.get("scale") is not None and not num(x["scale"]): bad(f"plan shot {sid}: scale must be a finite number")
+        if x.get("must_show") is not None and not isinstance(x["must_show"], (list, str)): bad(f"plan shot {sid}: must_show must be a list of words")
+        if x.get("avoid") is not None and not (isinstance(x["avoid"], list) and all(isinstance(a, str) for a in x["avoid"])): bad(f"plan shot {sid}: avoid must be a list of strings")
+        if x.get("refs") is not None and not (isinstance(x["refs"], str) or (isinstance(x["refs"], list) and all(isinstance(r, str) for r in x["refs"]))): bad(f"plan shot {sid}: refs must be a path or list of paths")
+        if x.get("cast") is not None and not (isinstance(x["cast"], list) and all(isinstance(c, str) for c in x["cast"])): bad(f"plan shot {sid}: cast must be a list of character ids")
+        if x.get("fx") is not None and not isinstance(x["fx"], list): bad(f"plan shot {sid}: fx must be a list")
         for k in ("subject", "fg", "mid"):
             v = x.get(k)
-            if v is not None and (not isinstance(v, dict) or (v and not isinstance(v.get("prompt"), str))): bad(f"plan shot {x['id']}: {k} must be an object with a prompt string")
+            if v is not None and (not isinstance(v, dict) or (v and not isinstance(v.get("prompt"), str))): bad(f"plan shot {sid}: {k} must be an object with a prompt string")
         props = x.get("props")
         if props is not None and (not isinstance(props, list) or not all(isinstance(pr, dict) and isinstance(pr.get("name"), str) and isinstance(pr.get("prompt"), str) for pr in props)):
-            bad(f"plan shot {x['id']}: props must be a list of objects with name and prompt strings")
+            bad(f"plan shot {sid}: props must be a list of objects with name and prompt strings")
         clip = x.get("clip")
         if clip is not None:
-            if not isinstance(clip, dict): bad(f"plan shot {x['id']}: clip must be an object or null")
-            if clip.get("seconds") is not None and not num(clip["seconds"]): bad(f"plan shot {x['id']}: clip.seconds must be a finite number")
-            if clip.get("prompt") is not None and not isinstance(clip["prompt"], str): bad(f"plan shot {x['id']}: clip.prompt must be a string")
-    return {k: v for k, v in raw.items() if k != "_doc"}
+            if not isinstance(clip, dict): bad(f"plan shot {sid}: clip must be an object or null")
+            if clip.get("seconds") is not None and not num(clip["seconds"]): bad(f"plan shot {sid}: clip.seconds must be a finite number")
+            if clip.get("prompt") is not None and not isinstance(clip["prompt"], str): bad(f"plan shot {sid}: clip.prompt must be a string")
+            clip_fields(clip, f"plan shot {sid}")
+    shots = [{**x, "id": str(x["id"])} for x in raw["shots"]]
+    return {**{k: v for k, v in raw.items() if k != "_doc"}, "shots": shots}
 LAYER_NAMES = ("subj", "fg", "mid", "plate", "cast", "clip")   # art file suffixes; a prop or character id must not take one
 
 def check_plan(p):
-    e, sh = [], p["shots"]
-    try: dup = len({s["id"] for s in sh}) != len(sh)
-    except TypeError: dup = True
-    if dup: e.append("shot ids are not unique")
-    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not isinstance(p, dict): return ["plan must be a JSON object"]
+    sh = p.get("shots") or []
+    if not isinstance(sh, list) or not all(isinstance(s, dict) for s in sh): return ["plan shots must be a list of objects"]
+    e = []
+    if len({str(s.get("id")) for s in sh}) != len(sh): e.append("shot ids are not unique")
+    if not isinstance(p.get("title"), str): e.append("plan title must be a string")
+    if not isinstance(p.get("style"), str): e.append("plan style must be a string")
+    sz = p.get("size"); sm = re.fullmatch(r"(\d+)[xX](\d+)", sz) if isinstance(sz, str) else None
+    try: ok_sz = bool(sm) and int(sm[1]) > 0 and int(sm[2]) > 0
+    except ValueError: ok_sz = False
+    if not ok_sz: e.append("plan size must look like WIDTHxHEIGHT with positive integers")
+    fps0 = p.get("fps")
+    if not (isinstance(fps0, int) and not isinstance(fps0, bool) and fps0 > 0 and num(fps0)): e.append("plan fps must be a positive integer")
+    if not (num(p.get("seconds")) and p["seconds"] > 0): e.append("plan seconds must be a positive number")
+    caps = p.get("caps")
+    if not isinstance(caps, dict):
+        e.append("plan caps must be an object"); caps = {}
+    else:
+        for k in ("total", "video"):
+            if not (num(caps.get(k)) and caps[k] >= 0): e.append(f"plan caps.{k} must be a finite number and non-negative")
+        if not (isinstance(caps.get("renders"), int) and not isinstance(caps.get("renders"), bool) and caps["renders"] >= 0):
+            e.append("plan caps.renders must be a non-negative integer")
+    snd = p.get("sound")
+    if not isinstance(snd, dict): e.append("plan sound must be an object")
+    else:
+        if not isinstance(snd.get("bed"), str): e.append("plan sound.bed must be a string")
+        if not (isinstance(snd.get("cues"), list) and all(isinstance(c, dict) and num(c.get("t")) and isinstance(c.get("kind"), str) for c in snd["cues"])):
+            e.append("plan sound.cues must be a list of {t, kind} objects")
+    if p.get("character") is not None and not isinstance(p["character"], str): e.append("plan character must be a string")
     if p.get("characters") is not None and not (isinstance(p["characters"], dict) and all(isinstance(v, str) for v in p["characters"].values())):
         e.append("plan characters must be an object {id: description}"); p = {**p, "characters": None}
-    safe_id = lambda v: isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", v) is not None
+    def safe_id(v):
+        if v is None or isinstance(v, (bool, dict, list, tuple, set)): return False
+        text = str(v)
+        return bool(text) and not text.startswith(".") and not any(c in text for c in "/\\\0*?[]")   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
     bad_chars = [c for c in (p.get("characters") or {}) if not safe_id(c)]
-    if bad_chars: e.append(f"character id {bad_chars[0]!r} must use letters, digits, '_', '-' or '.' (no path separators)")
+    if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
-        sid = s.get("id")
-        if not safe_id(sid): e.append(f"{sid!r}: shot id must use letters, digits, '_', '-' or '.' (no path separators)")
-        if isinstance(sid, str) and sid.startswith("char"): e.append(f"{sid}: shot ids starting with `char` are reserved for character art (art/char*.png)")
-        if not num(s.get("seconds")): e.append(f"{s['id']}: seconds must be a number")
-        if s.get("clip") and s["clip"].get("seconds") is not None and not num(s["clip"]["seconds"]): e.append(f"{s['id']}: clip.seconds must be a number")
-        if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s['id']}: must_show must be a list of words")
+        if not safe_id(s.get("id")):
+            e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
+        if str(s.get("id")).startswith("char"): e.append(f"{s.get('id')}: shot ids starting with `char` are reserved for character art (art/char*.png)")
+        if not num(s.get("seconds")): e.append(f"{s.get('id')}: seconds must be a number")
+        elif s["seconds"] <= 0: e.append(f"{s.get('id')}: seconds must be > 0")   # load_plan refuses a 0 s shot, so the check must too
+        clip0 = s.get("clip")
+        if clip0 is not None and not isinstance(clip0, dict): e.append(f"{s.get('id')}: clip must be an object or null")
+        elif isinstance(clip0, dict) and clip0.get("seconds") is not None and not num(clip0["seconds"]): e.append(f"{s.get('id')}: clip.seconds must be a number")
+        if s.get("must_show") is not None and not isinstance(s["must_show"], (list, str)): e.append(f"{s.get('id')}: must_show must be a list of words")
+        for k in ("plate", "lighting", "light", "beat"):
+            if k in s and not isinstance(s[k], str): e.append(f"{s.get('id')}: {k} must be a string")
     if e and any("must be a number" in x for x in e): return e
-    if abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
+    if num(p.get("seconds")) and abs(sum(s["seconds"] for s in sh) - p["seconds"]) > 0.05: e.append("shot seconds do not add up to plan seconds")
     for s in sh:
-        i = s["id"]
-        if s["camera"]["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
-        for x in [s.get("subject")] + list(s.get("props") or []):
+        i = s.get("id")
+        cam = s.get("camera")
+        if not isinstance(cam, dict) or not isinstance(cam.get("move"), str): e.append(f"{i}: camera must be an object with a move")
+        elif cam["move"] not in MOVES: e.append(f"{i}: camera.move not in {MOVES}")
+        subject = s.get("subject")
+        if subject is not None and not isinstance(subject, dict):
+            e.append(f"{i}: subject must be an object with a prompt"); subject = None
+        props = s.get("props")
+        if props is None: props = []
+        elif not isinstance(props, list) or not all(isinstance(x, dict) for x in props):
+            e.append(f"{i}: props must be a list of objects with name and prompt strings")
+            props = [x for x in props if isinstance(x, dict)] if isinstance(props, list) else []
+        clip = s.get("clip") if isinstance(s.get("clip"), dict) else {}
+        fg = s.get("fg")
+        if fg is not None and not isinstance(fg, dict):
+            e.append(f"{i}: fg must be an object with a prompt"); fg = None
+        for x in [subject] + props:
             if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
-        for x in [s.get("subject")]:
-            if x and x.get("char") and p.get("characters") and x["char"] not in p["characters"]: e.append(f"{i}: subject char {x['char']} is not in plan characters")
-            if x and x.get("char") and x.get("motion") in PACE and x["char"] != next(iter(p.get("characters") or [x["char"]])):
-                e.append(f"{i}: walk or run cycles are drawn for the first (default) character only; use ride, wave, hold, look or breathe for {x['char']}")
-        if any(x.get("motion") in VERBS for x in s.get("props") or []): e.append(f"{i}: ride, hold, wave and look are for the subject only, not props")
-        if s.get("scale") is not None and not (isinstance(s["scale"], (int, float)) and 0 < s["scale"] <= 2): e.append(f"{i}: scale must be a number in (0, 2]")
-        if any(x.get("motion") in PACE for x in s.get("props") or []): e.append(f"{i}: motion walk or run is for the subject only, not props")
-        if not p.get("character") and ((s.get("subject") or {}).get("motion") in PACE or (s.get("clip") or {}).get("cast")):
+        if subject and subject.get("char"):
+            ch = subject["char"]
+            if not isinstance(ch, str): e.append(f"{i}: subject char must be a character id string")
+            elif p.get("characters") and ch not in p["characters"]: e.append(f"{i}: subject char {ch} is not in plan characters")
+            elif subject.get("motion") in PACE and ch != next(iter(p.get("characters") or [ch])):
+                e.append(f"{i}: walk or run cycles are drawn for the first (default) character only; use ride, wave, hold, look or breathe for {ch}")
+        if any(x.get("motion") in VERBS for x in props): e.append(f"{i}: ride, hold, wave and look are for the subject only, not props")
+        if s.get("scale") is not None and not (num(s["scale"]) and 0 < s["scale"] <= 2): e.append(f"{i}: scale must be a number in (0, 2]")
+        if any(x.get("motion") in PACE for x in props): e.append(f"{i}: motion walk or run is for the subject only, not props")
+        if not p.get("character") and ((subject or {}).get("motion") in PACE or clip.get("cast")):
             e.append(f"{i}: a walk or run subject, or a cast clip, needs plan `character` (the sheet and keyframe are drawn from it)")
-        if any(x and x.get("motion") in ("walk", "run") and not x.get("pace", 0) > 0 for x in [s.get("subject")]):
+        if subject and subject.get("motion") in ("walk", "run") and not (num(subject.get("pace", 0)) and subject.get("pace", 0) > 0):
             e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
-        if any(not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in s.get("props") or []):
+        if any(not isinstance(x.get("name"), str) or not re.fullmatch(r"[a-z0-9]+", x.get("name", "")) for x in props):
             e.append(f"{i}: every prop needs a name of lowercase letters or digits")
-        if any(x.get("name") in LAYER_NAMES for x in s.get("props") or []):
+        if any(x.get("name") in LAYER_NAMES for x in props):
             e.append(f"{i}: a prop cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
-        if s.get("fg") and s["fg"].get("overlap") is not None and not (num(s["fg"]["overlap"]) and 0 <= s["fg"]["overlap"] <= 0.5):
+        if fg and fg.get("overlap") is not None and not (num(fg["overlap"]) and 0 <= fg["overlap"] <= 0.5):
             e.append(f"{i}: fg.overlap must be a number in [0, 0.5]")
         if s.get("mid") is not None and not isinstance(s["mid"], dict):
             e.append(f"{i}: mid must be an object {{prompt, side}}")
-        if any(x not in FXS for x in s.get("fx", [])): e.append(f"{i}: fx not in {FXS}")
-        if s["in"] not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
-    cost = sum(_clip_plan(s, p)[2] for s in sh if s.get("clip"))
-    if cost > p["caps"]["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${p['caps']['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
+        fx = s.get("fx", [])
+        if not isinstance(fx, list) or any(x not in FXS for x in fx): e.append(f"{i}: fx not in {FXS}")
+        if s.get("in") not in ("cut", "dissolve", "fade"): e.append(f"{i}: in must be cut, dissolve or fade")
+    if not num(caps.get("video")):
+        if not any(x.startswith("plan caps.video ") for x in e):
+            e.append("plan caps.video must be a finite number")
+    elif caps["video"] >= 0:
+        cost = 0.0
+        for s in sh:
+            clip = s.get("clip")
+            if isinstance(clip, dict):
+                try: cost += _clip_plan(s, p)[2]
+                except (LookupError, TypeError, ValueError, KeyError, AttributeError) as x: e.append(f"{s.get('id')}: clip routing: {x}")
+        if cost > caps["video"] + 1e-9: e.append(f"clips cost ${cost:.2f}, more than caps.video ${caps['video']:.2f}: set `caps:` in the brief header (or caps in plan.json) to the task's budget, or drop a clip")
     return e
 
 def build_timeline(p):
@@ -517,7 +619,7 @@ def build_timeline(p):
     for i, s in enumerate(p["shots"]):
         a, b = round(t, 3), round(t + s["seconds"], 3)
         if i == len(p["shots"]) - 1: b = p["seconds"]
-        shots.append({"id": s["id"], "start": a, "end": b, "draw": f"shots/{s['id']}.js",
+        shots.append({"id": str(s["id"]), "start": a, "end": b, "draw": f"shots/{s['id']}.js",
                       "in": {"type": s["in"], "dur": 0.6} if s["in"] != "cut" else {"type": "cut"}})
         if i and s["in"] == "dissolve": cues[f"d{i}"] = a
         t = b
@@ -564,7 +666,10 @@ def s_plan(f, p, o):
     clip_ch = snap_clips(p) if not chk else False
     if not chk and (changed or clip_ch): tier.persist(f, p, tier.FIELDS + (("clip",) if clip_ch else ()))
     if chk: print("[plan] plan.json has errors: tiers not written")
-    ct = tier.cost_table(p); print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
+    if not chk:
+        try: ct = tier.cost_table(p)
+        except (LookupError, ValueError, TypeError, KeyError, AttributeError): ct = None
+        if ct: print(f"[plan] {tier.summary(ct)}"); tier.log_curve(f, p, "-", append=False)
     for x in warns: print(f"[plan] warn: {x}")
     for s in p["shots"]:
         if s.get("lint_ok"): print(f"[plan] lint override {s['id']}: {s['lint_ok']}")
@@ -587,11 +692,13 @@ def s_plan(f, p, o):
                 if entry.get("from") == 0: entry.pop("from", None)
             else:
                 entry.update(cut)
-    W(f / "manifest.json", m); (f / "shots").mkdir(exist_ok=True)
+    W(f / "manifest.json", m)
+    if (f / "shots").is_symlink(): return False, f"refusing a symlinked shots dir: {f / 'shots'}"
+    (f / "shots").mkdir(exist_ok=True)
     for s in p["shots"]:
         sf = f / "shots" / f"{s['id']}.js"
-        body = MARK + f"FK.auto({json.dumps(s, indent=1)});\n"   # a file that still starts with MARK follows plan.json
-        if not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): sf.write_text(body)
+        body = MARK + f"FK.auto({json.dumps({**s, 'id': str(s['id'])}, indent=1)});\n"   # a file that still starts with MARK follows plan.json
+        if sf.is_symlink() or not sf.exists() or (sf.read_text().startswith(MARK) and sf.read_text() != body): _write_text(sf, body)
     bad = timeline.validate(tl, f)
     return not bad, "; ".join(bad) or f"{len(p['shots'])} shots, {p['seconds']} s, timeline and manifest written"
 
@@ -624,7 +731,10 @@ def s_keys(f, p, o):
     Kf = lambda sid: pick.shot_k(p, sid, ov)               # per-shot k: --pick, else the shot's k, else plan keys.k; 1 without FILMKIT_JUDGE
     t = estimate.table(f, p, shots, getattr(o, "redo", False), k=Kf); print(estimate.render(t), flush=True)
     if t["over"]: return False, estimate.render(t) + "; raise caps in plan.json"
-    art = f / "art"; art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
+    art = f / "art"
+    bad = _symlink_dir(f, "art", "review")
+    if bad: return False, f"refusing a symlinked {bad.name} dir: {bad}"
+    art.mkdir(exist_ok=True); caps, style = p["caps"], p["style"]
     gen = Gen(out=art, cap=caps["total"], cap_video=caps["video"]); m = J(f / "manifest.json"); char = art / "char.png"
     redo = getattr(o, "redo", False)
     STALE = "{}: prompt or reference changed since this art was made; stale art kept. `make --only keys --redo` archives it to art/rejected/ and pays again, or delete it"
@@ -658,7 +768,7 @@ def s_keys(f, p, o):
             cands = [c for g in (f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json") for c in sorted(art.glob(g))]
             stale.archive(png, "inputs changed", extra=raws + cands)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        shot = next((s for s in p["shots"] if s["id"] == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
+        shot = next((s for s in p["shots"] if str(s["id"]) == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
             if judged: pick.best_of(gen, tag, fp, K, _pick_questions(tag, shot, p), refs=refs, size=size, **kw)
             else: gen.image(tag, fp, refs=refs, size=size, **kw)
@@ -667,10 +777,11 @@ def s_keys(f, p, o):
         if on_key(raw) < .55:   # the model painted a scene, not a sprite on magenta: one retry, no ref, then report
             raw = gen.image(tag + "_raw2", fp + ". The background MUST be flat magenta.", size=size, **kw)
             if on_key(raw) < .55: raise RuntimeError(f"{tag}: not on magenta twice; edit its prompt in plan.json")
-        tmp = png.with_name(f"{tag}.tmp.png"); key(raw, tmp)   # the png appears only finished: a half-made one would be adopted as fresh
-        if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
-            sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
-        tmp.replace(png); stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
+        with atomic_replace(png) as tmp:   # the png appears only finished: a half-made one would be adopted as fresh
+            key(raw, tmp)
+            if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
+                sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
+        stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
     print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
@@ -697,9 +808,12 @@ def sheet_keys(f):
         tile.alpha_composite(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2))
         ImageDraw.Draw(tile).text((4, 4), x.name, fill=(255, 255, 0))
         out.paste(tile.convert("RGB"), (i % 4 * c[0], i // 4 * c[1]))
-    out.save(f / "review" / "keys.jpg", quality=88)
+    target = f / "review" / "keys.jpg"
+    with atomic_replace(target) as tmp: out.save(tmp, format="JPEG", quality=88)
 
 def s_clips(f, p, o):
+    bad = _symlink_dir(f, "art")
+    if bad: return False, f"refusing a symlinked art dir: {bad}"
     t = estimate.table(f, p, getattr(o, "shots", None), clips_only=True)
     if t["clips"] and t["over"]: return False, "clip spend refused: " + estimate.render(t) + "; raise caps in plan.json"
     gen = Gen(out=f / "art", cap=p["caps"]["total"], cap_video=p["caps"]["video"]); m = J(f / "manifest.json"); n = 0
@@ -715,7 +829,9 @@ def s_clips(f, p, o):
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
-            if not (mk.exists() and mk.read_text().split()) and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
+            try: paid = mk.exists() and bool(mk.read_text().split())
+            except (OSError, UnicodeDecodeError): paid = False
+            if not paid and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, model=model["model"], seconds=secs, est=usd); n += 1
         entry = {"file": f"art/{tag}.mp4", "fps": round(pops.probe(str(dest))[2], 3)}
@@ -725,6 +841,8 @@ def s_clips(f, p, o):
     W(f / "manifest.json", m); return True, f"{n} new clips"
 
 def s_sheet(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     sh = timeline.load(f / "timeline.json")["shots"]
     ts = [round(x, 2) for s in sh for x in (s["start"] + .15, (s["start"] + s["end"]) / 2, s["end"] - .15)]
     r = run(["node", env.kit() / "filmkit/canvas/render.js", "--project", f, "--sheet", f / "review/sheet.jpg",
@@ -738,19 +856,24 @@ def newest(f, names):
 
 def nframes(p): return round(p["seconds"] * p["fps"])
 def s_render(f, p, o):
+    bad = _symlink_dir(f, "out")
+    if bad: return False, f"refusing a symlinked out dir: {bad}"
     mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
     if mp4.exists() and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
         return True, "out/film.mp4 is newer than its sources; skipped"
-    used = len(log.read_text().splitlines()) if log.exists() else 0
+    used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
-    t0 = time.time(); r = run(["bash", f / "render.sh", mp4, 3], f)
+    rs = [f / "render.sh"] if (f / "render.sh").is_file() else [env.kit() / "filmkit/canvas/render.sh", f]
+    t0 = time.time(); r = run(["bash", *rs, mp4, 3], f)
     if r.returncode: return False, (r.stdout + r.stderr)[-500:]
     dt = time.time() - t0
-    with open(log, "a") as fh: fh.write(f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
+    append_text(log, f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
     return True, f"rendered in {dt:.0f} s"
 
 def s_audio(f, p, o):
+    bad = _symlink_dir(f, "audio", "out")
+    if bad: return False, f"refusing a symlinked {bad.name} dir: {bad}"
     fin = f / "out/final.mp4"
     if fin.exists() and fin.stat().st_mtime >= newest(f, ["out/film.mp4", "plan.json"]):
         return True, "out/final.mp4 is up to date; skipped"
@@ -775,6 +898,8 @@ def spend(f):
     return round((total_cost(log) if log.exists() else 0.0) - vid, 4), round(vid, 4)
 
 def s_review(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     film, fin = f / "out/film.mp4", f / "out/final.mp4"; v = fin if fin.exists() else film
     fps, sec = p["fps"], p["seconds"]
     r = run(["bash", f / "review/strip.sh", v] + ([P(o.ref).resolve()] if o.ref else []), f)
@@ -786,27 +911,24 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    clip = {s["id"] for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
-    lit = {s["id"]: s.get("light") for s in p["shots"]}; ids = [s["id"] for s in p["shots"]]
+    clip = {str(s["id"]) for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
+    lit = {str(s["id"]): s.get("light") for s in p["shots"]}; ids = [str(s["id"]) for s in p["shots"]]
     tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
     fl = pops.analyse(str(film), str(f / "timeline.json"))["flags"]
     t0 = {s["id"]: s["start"] for s in tl["shots"]}   # the cut step itself is pops' cut check; after it a video clip's motion is its own
-    late = {s["id"]: (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
+    late = {str(s["id"]): (.5 / fps if s.get("clip") else .25) for s in p["shots"]}   # (cold run 5: frames 2-3 after two cuts); a gait shot gets .25 s
     ok = [x for x in fl if not (x["shot"] in clip and x["t"] > t0[x["shot"]] + late[x["shot"]]) and not (x["shot"] in tr and tr[x["shot"]][0] <= x["t"] <= tr[x["shot"]][1])]
     chk.append(("pops", not ok, f"{len(ok)} flagged" + (f" at {[x['t'] for x in ok][:8]}; for code-drawn shots, ease the pose switch over a few frames" if ok else "")
                 + (f"; {len(fl) - len(ok)} in planned clip or gait motion or transitions" if len(fl) > len(ok) else "")))
-    st = [continuity.seg_stats(str(film), s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
-          for s in tl["shots"]]
+    st = continuity.seg_stats_many(str(film), [
+        (s["start"], s["end"], *(() if (m := continuity.shot_margins(tl, s)) == (0.0, 0.0) else (6, 0.25, *m)))
+        for s in tl["shots"]])
     L = continuity.LIM
     jumps = [tl["shots"][i] for i in range(1, len(st)) if any(abs(st[i][k] - st[i - 1][k]) > L[k] for k in L)]
     def bad(s):   # a planned light change (e.g. day<->dusk) excuses palette/highlight shifts when luma does not move the wrong way
-        i = tl["shots"].index(s); a, b = lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"])
-        if a == b: return True
-        d = {k: st[i][k] - st[i - 1][k] for k in L}; o = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
-        if a in o and b in o and o[a] != o[b]:
-            return abs(d["luma"]) > L["luma"] and (d["luma"] < 0) != (o[b] < o[a])
-        return any(abs(d[k]) > 2 * L[k] for k in L)
+        i = tl["shots"].index(s)
+        return not continuity.planned_light(st, i, lit.get(ids[ids.index(s["id"]) - 1]), lit.get(s["id"]), L)
     hard = [s["id"] for s in jumps if s["in"]["type"] == "cut" and bad(s)]
     soft = [s["id"] for s in jumps if s["in"]["type"] != "cut"]
     chk.append(("continuity", not hard, f"{len(hard)} hard cuts with a palette jump" + (f": {hard}" if hard else "")
@@ -822,8 +944,10 @@ def s_review(f, p, o):
                ("loudness", abs(m[0] + 16) <= 2 and m[1] <= -1.0, f"{m[0]:.1f} LUFS, true peak {m[1]:.1f} dBFS"))
     try:                                       # one mid-film frame + crop-review: 1:1 crops of the busiest, brightest and darkest regions
         fr = f / "review/mid.png"; fr.unlink(missing_ok=True); (f / "review/crops.jpg").unlink(missing_ok=True)   # never reuse a stale frame
-        r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", fr], f)
-        if r.returncode or not fr.exists(): raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
+        with atomic_replace(fr) as tmp:
+            r = run(["ffmpeg", "-y", "-ss", str(sec / 2), "-i", v, "-frames:v", "1", tmp], f)
+            if r.returncode or not tmp.exists() or tmp.stat().st_size == 0:
+                raise RuntimeError(f"ffmpeg exit {r.returncode}: {(r.stderr or '').strip()[-120:]}")
         from .image_cli import crop_review; crop_review(fr, f / "review/crops.jpg")
         chk.append(("crop-review", True, "review/crops.jpg"))
     except Exception as e:                     # a review extra, never a failure: the reason lands in checks.json
@@ -832,8 +956,10 @@ def s_review(f, p, o):
     return True, "; ".join(f"{n} {'INFO' if ok is None else 'PASS' if ok else 'FAIL'} ({x})" for n, ok, x in chk) + "; look at review/strip.jpg"
 
 def s_report(f, p, o):
+    bad = _symlink_dir(f, "review")
+    if bad: return False, f"refusing a symlinked review dir: {bad}"
     chk = J(f / "review/checks.json") if (f / "review/checks.json").exists() else []; img, vid = spend(f)
-    log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() else 0
+    log = f / "out/renders.log"; used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
     L = [f"# {p['title']}", "", f"{p['seconds']} s, {nframes(p)} frames at {p['fps']} fps, {p['size']}", "",
          f"- renders: {used} of {p['caps']['renders']}",
          f"- spend: images ${img:.3f}, video ${vid:.3f}, total ${img + vid:.3f}", "", "## Checks"]
@@ -848,7 +974,7 @@ def s_report(f, p, o):
     if all(ok is not False for _, ok, _ in chk): L.append("- none flagged; still read review/strip.jpg yourself")
     tier.log_curve(f, p, "fail" if any(c[1] is False for c in chk) else "pass" if chk else "-")
     L += ["", "## Tiers"] + [f"- {i}: {t}" + (f" ({w})" if w else "") for (i, t, _), w in zip(tier.cost_table(p)["rows"], (s.get("tier_why") for s in p["shots"]))]
-    (f / "REPORT.md").write_text("\n".join(L) + "\n"); return True, "REPORT.md written"
+    _write_text(f / "REPORT.md", "\n".join(L) + "\n"); return True, "REPORT.md written"
 
 
 def main(argv=None):
@@ -860,6 +986,7 @@ def main(argv=None):
     ap.add_argument("--pick", type=int, metavar="K", help="candidates per keyframe, 1-3; needs env FILMKIT_JUDGE")
     ap.add_argument("--dry", action="store_true"); o = ap.parse_args(argv); f = P(o.film).resolve()
     o.shots = {x for a in o.shot or [] for x in a.split(",") if x} or None
+    if STAGES.index(o.a) > STAGES.index(o.until): sys.exit(f"make: --from {o.a} is after --until {o.until}")
     stages = [o.only] if o.only else STAGES[STAGES.index(o.a):STAGES.index(o.until) + 1]
     if o.until == "sheet" and not o.only and o.a != "clips" and "clips" in stages:   # the sheet is the free look: no paid clips
         stages.remove("clips"); print("make: --until sheet skips clips (paid); clip shots show their plate", flush=True)
@@ -871,8 +998,13 @@ def main(argv=None):
     miss = [n for n, ok, d in env.doctor() if n in need and not ok]
     if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     p = load_plan(f)
-    bad = sorted(o.shots - {s["id"] for s in p["shots"]}) if o.shots else []
-    if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(s['id'] for s in p['shots'])}")
+    bad = sorted(o.shots - {str(s["id"]) for s in p["shots"]}) if o.shots else []
+    if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(str(s['id']) for s in p['shots'])}")
+    if o.dry:
+        errs = check_plan(p)
+        if errs:
+            print(f"[plan] FAIL: plan.json: {'; '.join(errs)}. Fix plan.json and re-run.")
+            return 1
     if not o.dry and "keys" in stages: print("make: keys and render take minutes; on a 2-minute tool timeout run it in the background", flush=True)
     for st in stages:
         if o.dry: print(f"[{st}] would run"); continue
@@ -880,5 +1012,7 @@ def main(argv=None):
         except Exception as e: ok, msg = False, f"{type(e).__name__}: {e}"
         print(f"[{st}] {'ok' if ok else 'FAIL'}: {msg}")
         if not ok: return 1
-    if o.dry and {"keys", "clips"} & set(stages): print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+    if o.dry and {"keys", "clips"} & set(stages):
+        try: print(estimate.render(estimate.table(f, p, o.shots, o.redo, k=lambda sid: pick.shot_k(p, sid, o.pick))))
+        except Exception as e: print(f"[dry] FAIL: {type(e).__name__}: {e}"); return 1
     return int("review" in stages and not o.dry and any(c[1] is False for c in J(f / "review/checks.json")))

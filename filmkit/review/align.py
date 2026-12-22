@@ -13,6 +13,8 @@ Exit 0 always; --strict exits 1 when any contact exceeds --tol."""
 import sys, json, glob, subprocess, argparse, os
 import numpy as np
 from filmkit.review import pops
+from .. import env
+from ..safeio import atomic_replace
 
 def gray(f):
     return f.astype(np.float32) @ np.array([.299, .587, .114], np.float32)
@@ -28,7 +30,7 @@ def load(src, c, fps, off):
     W, H, vf = pops.probe(src)
     n = int(round((c["t1"] - c["t0"]) * vf)) + 1
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(c["t0"]), "-i", src, "-frames:v", str(n), "-f",
-        "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, env=env.clean_env()).stdout
     fr = np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3)
     return fr, [c["t0"] + i / vf for i in range(len(fr))]
 
@@ -74,11 +76,18 @@ def strip(fr, times, c, path):
         px, py = (i % cols) * tw, (i // cols) * th
         img.paste(Image.fromarray(f[y0:y0 + th, x0:x0 + tw]), (px, py))
         d.text((px + 3, py + 2), f"{times[i]:.3f}s", fill=(255, 255, 0))
-    img.save(path, quality=92)
+    with atomic_replace(path) as tmp: img.save(tmp, quality=92)
+
+def _safe_name(name):
+    if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
+            or any(ch in name for ch in "/\\\0") or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
+        raise ValueError(f"bad contact name {name!r}: use a plain name, not a path")
+    return name
 
 def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
     res = []
     for c in contacts:
+        _safe_name(c["name"])
         fr, times = load(src, c, fps, off)
         g = [gray(f) for f in fr]
         sp = track(g, c["prop"], c.get("follow", True))
@@ -104,11 +113,17 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=1.5); ap.add_argument("--json"); ap.add_argument("--strips")
     ap.add_argument("--strict", action="store_true")
     a = ap.parse_args(argv)
-    res = analyse(a.src, json.load(open(a.contacts)), a.fps, a.t0, a.tol, a.strips)
+    try:
+        res = analyse(a.src, json.load(open(a.contacts)), a.fps, a.t0, a.tol, a.strips)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        print(f"align: {e}", file=sys.stderr); return 2
     print(f"{'contact':<16}{'max px':>8}{'frame':>7}{'t':>8}{'mean':>8}  over {a.tol}")
     for r in res:
         print(f"{r['name']:<16}{r['max']:>8.2f}{r['frame']:>7}{r['t']:>8.3f}{r['mean']:>8.2f}  {r['over'] or '-'}")
-    if a.json: json.dump(res, open(a.json, "w"), indent=1)
+    if a.json:
+        try:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
+        except OSError as e: print(f"align: {e}", file=sys.stderr); return 2
     return 1 if a.strict and any(r["over"] for r in res) else 0
 
 if __name__ == "__main__":

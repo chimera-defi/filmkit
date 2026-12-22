@@ -5,6 +5,7 @@
 import argparse, hashlib, pathlib, re, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw
+from .safeio import atomic_replace
 
 ROUTES = {"gpt-image-2": "gpt-image-2", "flare": "gpt-image-2.6-flare"}   # names in gen/models.json
 
@@ -13,7 +14,10 @@ def _need(path):
     if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
 def _save(im, out):                                   # format follows the extension (a .jpg name never holds PNG bytes)
     out = pathlib.Path(out); jpg = out.suffix.lower() in (".jpg", ".jpeg")
-    try: out.parent.mkdir(parents=True, exist_ok=True); im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(out, **({"quality": 92} if jpg else {}))
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with atomic_replace(out) as tmp:
+            im.convert("RGB" if jpg and im.mode != "RGB" else im.mode).save(tmp, **({"quality": 92} if jpg else {}))
     except (OSError, ValueError, KeyError) as e: _die(f"cannot write {out}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
     return out
 def _open(path):
@@ -69,34 +73,49 @@ def main(a=None):
     if o.cmd == "gen" or o.cmd == "edit":
         from .gen.gen import Gen
         out = pathlib.Path(o.out)
-        if o.cmd == "edit" and out.parent.resolve() == pathlib.Path(o.src).resolve().parent and out.stem == pathlib.Path(o.src).stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
-        if o.cmd == "gen" and o.route == "chatgpt":
-            with tempfile.TemporaryDirectory() as t: im = _open(_chatgpt(o, t)); im.load(); _save(im, out)   # free route: nothing to resume
-        else:   # paid: cache + in-flight marker + cost.log persist beside OUT, keyed by the request, so a rerun resumes or reuses, never pays twice
-            model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference
-            h = hashlib.sha256(repr((o.cmd, model, o.prompt, [(str(pathlib.Path(r).resolve()), pathlib.Path(r).stat().st_mtime_ns) for r in refs])).encode()).hexdigest()[:12]
-            p = Gen(out=out.parent / ".filmkit-image", log=out.parent / "cost.log").image(f"{out.stem}-{h}", o.prompt, refs=refs, model=model)
-            im = _open(p); im.load(); _save(im, out)
+        try:
+            if o.cmd == "edit" and out.parent.resolve() == pathlib.Path(o.src).resolve().parent and out.stem == pathlib.Path(o.src).stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
+            if o.cmd == "gen" and o.route == "chatgpt":
+                with tempfile.TemporaryDirectory() as t: im = _open(_chatgpt(o, t)); im.load(); _save(im, out)   # free route: nothing to resume
+            else:   # paid: cache + in-flight marker + cost.log persist beside OUT, keyed by the request, so a rerun resumes or reuses, never pays twice
+                model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference
+                h = hashlib.sha256(repr((o.cmd, model, o.prompt, [(str(pathlib.Path(r).resolve()), pathlib.Path(r).stat().st_mtime_ns) for r in refs])).encode()).hexdigest()[:12]
+                p = Gen(out=out.parent / ".filmkit-image", log=out.parent / "cost.log").image(f"{out.stem}-{h}", o.prompt, refs=refs, model=model)
+                im = _open(p); im.load(); _save(im, out)
+        except (OSError, ValueError, RuntimeError, TypeError, KeyError) as e:
+            _die(f"{o.cmd} failed: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
         print(out)
     elif o.cmd == "key":
         from .cut.key import key
         try: print(key(o.src, o.out, key=o.key))
         except (OSError, ValueError) as e: _die(f"key failed: {str(e).splitlines()[0]}")
     elif o.cmd == "finish":
-        from .paint.finish import finish; _save(finish(_open(o.src), o.seed, o.strength), o.out); print(o.out)
+        from .paint.finish import finish
+        try: im = finish(_open(o.src), o.seed, o.strength)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"finish failed: {e}")
+        _save(im, o.out); print(o.out)
     elif o.cmd == "paint-scene":
         from .paint.scene import paint_scene, SCENES
         if o.name not in SCENES: _die(f"unknown scene {o.name!r}; have {sorted(SCENES)}")
-        r = paint_scene(o.name, seed=o.seed); _save(r.image, o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
+        try: r = paint_scene(o.name, seed=o.seed)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"paint-scene failed: {e}")
+        _save(r.image, o.out); print(f"{o.name} -> {o.out} in {r.seconds:.1f} s")
         if o.layers:
-            d = pathlib.Path(o.layers); d.mkdir(parents=True, exist_ok=True)
-            for n, l in r.layers.items(): Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(d / f"{n}.png")
+            d = pathlib.Path(o.layers)
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+                for n, l in r.layers.items():
+                    with atomic_replace(d / f"{n}.png") as tmp:
+                        Image.fromarray(np.round(np.clip(l, 0, 1) * 255).astype(np.uint8), "RGBA").save(tmp, format="PNG")
+            except (OSError, ValueError) as e: _die(f"cannot write layers to {d}: {e}")
     elif o.cmd == "repaint":
         from .paint.strokes import repaint
         im = _open(o.src).convert("RGB"); lab = None
         if o.labels:
             L = np.asarray(_open(o.labels).convert("RGB").resize(im.size, Image.NEAREST)).astype(np.int64); lab = np.unique((L[..., 0] << 16) | (L[..., 1] << 8) | L[..., 2], return_inverse=True)[1].reshape(L.shape[:2])
-        _save(Image.fromarray(np.round(repaint(im, lab, seed=o.seed) * 255).astype(np.uint8)), o.out); print(o.out)
+        try: arr = repaint(im, lab, seed=o.seed)
+        except (OSError, ValueError, TypeError, OverflowError) as e: _die(f"repaint failed: {e}")
+        _save(Image.fromarray(np.round(arr * 255).astype(np.uint8)), o.out); print(o.out)
     else:
         print(crop_review(o.src, o.out, o.n, size))
     return 0

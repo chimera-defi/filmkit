@@ -10,9 +10,33 @@ import argparse, os, shutil, sys, tempfile, time
 INBOX = os.environ.get("CHATGPT_INBOX", "")
 
 def out_name(name):
-    if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name:
+    if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name or any(ord(c) < 32 or ord(c) == 127 for c in name):
         raise ValueError(f"bad output name {name!r}: use a plain file name, not a path")
     return name
+
+def inbox_files(inbox, exts, since=0.0, skip_hidden=False):
+    """[(path, mtime)] for regular non-symlink files under inbox with a suffix in exts and mtime >= since; broken links are skipped."""
+    found = []
+    for d, _, names in os.walk(inbox):
+        for n in names:
+            if skip_hidden and n.startswith("."): continue
+            if os.path.splitext(n)[1].lower() not in exts: continue
+            f = os.path.join(d, n)
+            try:
+                if os.path.islink(f) or not os.path.isfile(f): continue
+                m = os.path.getmtime(f)
+            except OSError: continue
+            if m >= since: found.append((f, m))
+    return found
+
+def assign(sent, files):
+    """sent: [(name, epoch)] in send order; files: [(path, mtime)] -> {name: newest file after its send and before the next send}."""
+    out = {}
+    for i, (n, t0) in enumerate(sent):
+        t1 = sent[i + 1][1] if i + 1 < len(sent) else float("inf")
+        hit = [p for p, m in sorted(files, key=lambda f: f[1]) if t0 <= m < t1]
+        if hit: out[n] = hit[-1]
+    return out
 
 def verdict(path):
     import numpy as np
@@ -33,8 +57,13 @@ def inbox_pngs(inbox, t0=0):
         for n in sorted(names):
             if n.startswith("."): continue
             f = os.path.join(dirpath, n)
-            if os.path.splitext(n)[1].lower() in exts and os.path.getmtime(f) >= t0: files.append(f)
-    return sorted(files, key=os.path.getmtime)
+            if os.path.splitext(n)[1].lower() not in exts: continue
+            try:
+                if not os.path.isfile(f): continue
+                mtime = os.path.getmtime(f)
+            except OSError: continue                     # broken symlink or vanished entry
+            if mtime >= t0: files.append((mtime, f))
+    return [f for _, f in sorted(files)]
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -42,7 +71,8 @@ def main(argv=None):
     p.add_argument("--out", default="."); p.add_argument("--preview"); p.add_argument("--bg", default="30,70,40")
     p.add_argument("--list", action="store_true")
     a = p.parse_args(argv)
-    t0 = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0
+    try: t0 = time.mktime(time.strptime(a.since, "%Y-%m-%d %H:%M:%S")) if a.since else 0
+    except ValueError: sys.exit(f"bad --since {a.since!r}: need 'YYYY-MM-DD HH:MM:SS'")
     if a.list or not a.src:
         if not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land), or pass --src")
         files = inbox_pngs(INBOX, t0)
@@ -52,30 +82,45 @@ def main(argv=None):
     if not a.name: sys.exit("--name is required")
     try: a.name = out_name(a.name)
     except ValueError as e: sys.exit(str(e))
+    bg = None
+    if a.preview:
+        try: bg = tuple(int(x) for x in a.bg.split(","))
+        except ValueError: sys.exit("--bg must be R,G,B numbers")
+        if len(bg) != 3 or any(not 0 <= x <= 255 for x in bg): sys.exit("--bg must be R,G,B numbers in 0..255")
     src = a.src or (files[-1] if files else None)
     if not src: sys.exit("no inbox PNG after --since")
-    os.makedirs(a.out, exist_ok=True)
+    try: os.makedirs(a.out, exist_ok=True)
+    except OSError as e: sys.exit(f"cannot create output directory {a.out}: {e}")
     dst = os.path.abspath(os.path.join(a.out, a.name))
     from PIL import Image
-    if os.path.abspath(src) != dst:
-        fd, tmp = tempfile.mkstemp(prefix=f".{a.name}.tmp.", dir=a.out); os.close(fd)
-        try:
-            with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
-            if png: shutil.copy2(src, tmp)
-            else:                                      # the connector may deliver JPEG or WebP; outputs are always PNG
-                with Image.open(src) as im0:
-                    im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(tmp, "PNG")
-            os.replace(tmp, dst)
-        finally:
-            try: os.unlink(tmp)
-            except FileNotFoundError: pass
-    clear, half, v = verdict(dst)
-    with Image.open(dst) as im:
-        print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
-        if a.preview:
-            bg = tuple(int(x) for x in a.bg.split(","))
-            prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
-            base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
-            base.convert("RGB").save(a.preview, quality=85)
+    try:
+        if os.path.abspath(src) != dst:
+            fd, tmp = tempfile.mkstemp(prefix=f".{a.name}.tmp.", dir=a.out); os.close(fd)
+            try:
+                with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
+                if png: shutil.copy2(src, tmp)
+                else:                                      # the connector may deliver JPEG or WebP; outputs are always PNG
+                    with Image.open(src) as im0:
+                        im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(tmp, "PNG")
+                os.replace(tmp, dst)
+            finally:
+                try: os.unlink(tmp)
+                except FileNotFoundError: pass
+        clear, half, v = verdict(dst)
+    except OSError as e: sys.exit(f"{a.name}: cannot read {src}: {e}")
+    try:
+        with Image.open(dst) as im:
+            print(f"{a.name} src={src} size={im.size} mode={im.mode} clear={clear:.3f} half={half:.3f} {v}")
+            if a.preview:
+                prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
+                base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
+                pdir = os.path.dirname(os.path.abspath(a.preview))
+                fd, tmp = tempfile.mkstemp(prefix=".preview.tmp.", suffix=os.path.splitext(a.preview)[1], dir=pdir); os.close(fd)
+                try:
+                    base.convert("RGB").save(tmp, quality=85); os.replace(tmp, a.preview)
+                finally:
+                    try: os.unlink(tmp)
+                    except FileNotFoundError: pass
+    except (OSError, ValueError) as e: sys.exit(f"{a.name}: cannot process {dst}: {e}")
 
 if __name__ == "__main__": main()

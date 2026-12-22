@@ -1,0 +1,7 @@
+[
+ {"cue": "bed", "kind": "wind", "dur": 10.0, "gain": 0.75},
+ {"cue": "fold1", "kind": "whoosh", "dur": 1.0, "gain": 0.5},
+ {"cue": "fold2", "kind": "whoosh", "dur": 0.9, "gain": 0.55},
+ {"cue": "kick", "kind": "thud", "dur": 1.1, "gain": 1.2},
+ {"cue": "kick", "kind": "noise", "dur": 0.6, "gain": 0.35}
+]

@@ -6,15 +6,27 @@ crops.json = {"boy": [[t, x, y, w, h], ...]} in 1080p px; --sheet writes one row
 comparison and prints, per name, the colour distance (delta E, CIE76, of the crop means) of each crop from the first:
 FLAG over --de (default 15). Keep a box inside one flat colour (a cap, a scarf); a box that takes in skin or
 background measures those."""
-import sys, json, argparse, subprocess, io
+import sys, json, argparse, subprocess, math
 import numpy as np
 from .pops import probe
 from . import same
+from .. import env
+from ..safeio import atomic_replace
 
 # Abs shot-to-shot deltas; calibrated on a shipped 44 s hand-built film (0/11 same-lighting cuts flagged; a planned day->dusk
 # change flags until --allow), a one-shot film (real color/black/luma jumps still caught; a borderline black -0.104 cleared),
 # and one reference film.
 LIM = dict(luma=0.14, sat=0.20, a=10.0, b=24.0, black=0.15, white=0.15)
+LIGHT_ORDER = {"day": 3, "dawn": 2, "dusk": 2, "night": 1}
+
+def planned_light(stats, i, a, b, lim=LIM):
+    """True when a planned light change explains the jump between shots i-1 and i: luma must not move
+    against the plan (darker for dusk/night, brighter for dawn/day) and no channel may jump 2x."""
+    if a == b: return False
+    d = {k: stats[i][k] - stats[i - 1][k] for k in lim}
+    if a in LIGHT_ORDER and b in LIGHT_ORDER and LIGHT_ORDER[a] != LIGHT_ORDER[b]:
+        return not (abs(d["luma"]) > lim["luma"] and (d["luma"] < 0) != (LIGHT_ORDER[b] < LIGHT_ORDER[a]))
+    return not any(abs(d[k]) > 2 * lim[k] for k in lim)
 
 def lab(rgb):
     c = rgb / 255.0
@@ -37,18 +49,53 @@ def sample(video, t, w=320):
     W, H, _ = probe(video); h = int(round(w * H / W / 2)) * 2
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
         f"scale={w}:{h}",
-                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True, env=env.clean_env()).stdout
     return np.frombuffer(raw, np.uint8).reshape(h, w, 3) if raw else None
 
-def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
+def _grab_frames(video, times, w, h, fps=None):
+    """RGB frames at `times`, matching `-ss` first-frame-at-or-after selection, in one ffmpeg decode pass."""
+    if fps is None: _, _, fps = probe(video)
+    req = [float(f"{t:.3f}") for t in times]
+    idx = [max(0, math.ceil(t * fps - 1e-9)) for t in req]
+    want, size = sorted(set(i for i in idx if i is not None)), w * h * 3
+    if not want: return [None] * len(idx)
+    sel = "+".join(f"eq(n\\,{i})" for i in want)
+    cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"select='{sel}',scale={w}:{h}",
+           "-vsync", "0", "-frames:v", str(len(want)), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True, env=env.clean_env()).stdout
+    got = {i: np.frombuffer(raw[k * size:k * size + size], np.uint8).reshape(h, w, 3)
+           for k, i in enumerate(want[:len(raw) // size])}
+    return [got.get(i) if i is not None else None for i in idx]
+
+def frames_at(video, times, w=320):
+    """Frames at all `times`, matching `sample(video, t, w)` exactly, in one ffmpeg decode pass instead of two
+    ffmpeg/ffprobe subprocesses per time (`-ss` picks the first frame with pts >= the requested time)."""
+    W, H, fps = probe(video); h = int(round(w * H / W / 2)) * 2
+    return _grab_frames(video, times, w, h, fps)
+
+def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
     ml = max(margin, lo_margin or 0.0)
     mh = max(margin, hi_margin or 0.0)
     if a + ml < b - mh - 1e-6:
         lo, hi = a + ml, b - mh
     else:
         lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
-    fr = [f for f in (sample(video, t) for t in np.linspace(lo, hi, n)) if f is not None]
-    return stats(np.stack(fr))
+    return list(np.linspace(lo, hi, n))
+
+def seg_stats_many(video, specs, w=320):
+    """`seg_stats` for several shots sharing one ffmpeg decode pass. Each spec is the positional args after `video`."""
+    if seg_stats is not _seg_stats_orig: return [seg_stats(video, *sp) for sp in specs]   # a test or caller replaced seg_stats
+    times = [_seg_times(*sp) for sp in specs]
+    frames = frames_at(video, [t for ts in times for t in ts], w) if times else []
+    out, k = [], 0
+    for ts in times:
+        fr = [f for f in frames[k:k + len(ts)] if f is not None]; k += len(ts)
+        out.append(stats(np.stack(fr)))
+    return out
+
+def seg_stats(video, a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
+    return seg_stats_many(video, [(a, b, n, margin, lo_margin, hi_margin)])[0]
+_seg_stats_orig = seg_stats
 
 def shot_margins(tl, shot):
     """Extra (lo_margin, hi_margin) to skip incoming fade/dissolve and outgoing end_fade (+0.05 s seek pad)."""
@@ -67,14 +114,15 @@ def shot_margins(tl, shot):
 
 def sheet(video, crops, out, hgt=240, de=15.0):
     from PIL import Image, ImageDraw
+    reqs = [(name, t, x, y, w, h) for name, lst in crops.items() for t, x, y, w, h in lst]
+    frames = iter(_grab_frames(str(video), [r[1] for r in reqs], 1920, 1080) if reqs else [])
     rows, res = [], {}
     for name, lst in crops.items():
         tiles, labs = [], []
         for t, x, y, w, h in lst:
-            raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf",
-                                  "scale=1920:1080", "-f", "image2pipe", "-c:v", "png", "-"],
-                                 capture_output=True, check=True).stdout
-            im = Image.open(io.BytesIO(raw)).convert("RGB").crop((x, y, x + w, y + h))
+            fr = next(frames)
+            if fr is None: raise OSError(f"ffmpeg gave no frame at {t:.3f}s of {video}")
+            im = Image.fromarray(fr, "RGB").crop((x, y, x + w, y + h))
             labs.append([float(v.mean()) for v in lab(np.asarray(im, np.float32).reshape(-1, 3))])
             im = im.resize((max(int(w * hgt / h), 1), hgt)); ImageDraw.Draw(im).text((4, 4), f"{name} {t:.1f}s",
                 fill=(255, 255, 0))
@@ -88,7 +136,7 @@ def sheet(video, crops, out, hgt=240, de=15.0):
               + ("  FLAG" if max(d) > de else ""))
     img = Image.new("RGB", (max(r.width for r in rows), hgt * len(rows)))
     for j, r in enumerate(rows): img.paste(r, (0, j * hgt))
-    img.save(out, quality=90)
+    with atomic_replace(out) as tmp: img.save(tmp, quality=90)
     return res
 
 def main(argv=None):
@@ -98,32 +146,40 @@ def main(argv=None):
         default=""); p.add_argument("--crops"); p.add_argument("--sheet"); p.add_argument("--json")
     p.add_argument("--de", type=float, default=15.0)
     a = p.parse_args(argv); allow = set(a.allow.split(","))
-    tl = None
-    if a.timeline:
-        with open(a.timeline) as fh: tl = json.load(fh)
-        segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
-    elif a.every:
-        dur = same.probe(a.video)[2]
-        segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
-    else: p.error("need --timeline or --every")
-    st = [(i, seg_stats(a.video, s, e, **dict(zip(("lo_margin", "hi_margin"), shot_margins(tl, sh)))) if sh is not None else seg_stats(a.video, s, e))
-          for sh, i, s, e in segs]
-    print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
-    res, nflag = [], 0
-    for j, (i, s) in enumerate(st):
-        line, fl = "", []
-        if j:
-            d = {k: s[k] - st[j - 1][1][k] for k in s}
-            fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
-            line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
-        nflag += bool(fl); res.append(dict(shot=i, **s, flags=fl))
-        print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
-              f"{s['black']:.2f} {s['white']:.2f}  | {line}")
-    if a.json:
-        with open(a.json, "w") as fh: json.dump(res, fh, indent=1)
-    if a.crops and a.sheet:
-        with open(a.crops) as fh: crops = json.load(fh)
-        sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)
+    try:
+        tl = None
+        if a.timeline:
+            with open(a.timeline, encoding="utf-8") as fh: tl = json.load(fh)
+            if not isinstance(tl, dict) or not isinstance(tl.get("shots"), list): raise ValueError("timeline needs a shots list")
+            segs = [(s, s["id"], s["start"], s["end"]) for s in tl["shots"]]
+        elif a.every is not None:
+            if not (math.isfinite(a.every) and a.every > 0): raise ValueError("--every must be a positive finite number")
+            dur = same.probe(a.video)[2]
+            segs = [(None, f"{t:.0f}s", t, min(t + a.every, dur)) for t in np.arange(0, dur - 0.5, a.every)]
+        else: p.error("need --timeline or --every")
+        if tl is None:
+            st = [(i, seg_stats(a.video, s, e)) for _, i, s, e in segs]
+        else:
+            specs = [(s, e, *((6, 0.25, *shot_margins(tl, sh)) if sh is not None else ())) for sh, i, s, e in segs]
+            st = [(i, v) for (_, i, _, _), v in zip(segs, seg_stats_many(a.video, specs))]
+        print(f"{'shot':10s} luma   sat   a*    b*   black white  | delta vs previous")
+        res = []
+        for j, (i, s) in enumerate(st):
+            line, fl = "", []
+            if j:
+                d = {k: s[k] - st[j - 1][1][k] for k in s}
+                fl = [k for k in LIM if abs(d[k]) > LIM[k]] if a.timeline and i not in allow else []
+                line = " ".join(f"{k}{d[k]:+.2f}" for k in LIM) + ("  FLAG " + ",".join(fl) if fl else "")
+            res.append(dict(shot=i, **s, flags=fl))
+            print(f"{i:10s} {s['luma']:.2f} {s['sat']:.2f} {s['a']:5.1f} {s['b']:5.1f} "
+                  f"{s['black']:.2f} {s['white']:.2f}  | {line}")
+        if a.json:
+            with atomic_replace(a.json) as tmp: tmp.write_text(json.dumps(res, indent=1))
+        if a.crops and a.sheet:
+            with open(a.crops, encoding="utf-8") as fh: crops = json.load(fh)
+            sheet(a.video, crops, a.sheet, de=a.de); print("sheet", a.sheet)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, subprocess.CalledProcessError) as e:
+        print(f"continuity: {e}", file=sys.stderr); return 2
     return 0
 
 if __name__ == "__main__": sys.exit(main())

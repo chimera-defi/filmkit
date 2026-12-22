@@ -2,8 +2,9 @@
 hero = real motion worth a paid clip or a best-of-k key; simple = code-animated subject or props over a plate;
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
-import inspect, json, re, sys
-from .lint import ZOOM, TRAVEL
+import inspect, json, os, pathlib, re, sys, tempfile
+from .safeio import append_text
+from .lint import ZOOM, TRAVEL, speed, width
 
 TIERS = ["still", "simple", "hero"]
 FLOOR = {"still": .04, "simple": .02, "hero": .03}            # least camera travel, fraction of the frame per second
@@ -11,17 +12,6 @@ KEYS = {"still": 1, "simple": 1, "hero": 2}                    # key candidates 
 CUE = re.compile(r"(?i)\b(act|acts|transform\w*|turns? into|enters?|entrance|appears?|arrives?|bursts?|reveals?)\b")
 IDLE = (None, "", "still", "breathe")                          # subject motions that do not move across the frame
 FIELDS = ("tier", "tier_why", "k", "camera", "fx")
-
-def _w(p):
-    try: return int(str(p["size"]).lower().split("x")[0])
-    except (KeyError, ValueError, TypeError): return 0
-
-def speed(c, w, sec):
-    """Camera travel as a fraction of the frame per second: lint.py's own formula."""
-    if not isinstance(c, dict) or not sec: return 0.0
-    a = c.get("amount"); a = 1.0 if a is None else a; m = c.get("move")
-    v = ZOOM[m] * a if m in ZOOM else (TRAVEL.get(m, 0) * a / w if w else 0)
-    return v / sec
 
 def _moves(s):
     subj = s.get("subject") or {}
@@ -35,7 +25,7 @@ def pick(p, i):
 
 def _fill(p, s):
     """Fill only what the shot left out. Returns True if anything changed."""
-    t, w, was = s["tier"], _w(p), json.dumps(s, sort_keys=True)
+    t, w, was = s["tier"], width(p), json.dumps(s, sort_keys=True)
     if KEYS[t] > 1: s.setdefault("k", KEYS[t])
     if t == "still": s.setdefault("fx", ["motes"])
     c = s.get("camera"); sec = s.get("seconds") or 0
@@ -94,12 +84,19 @@ def log_curve(f, p, verdict="-", append=True):
     """One tier_curve.tsv row per shot: shot, tier, est spend, review verdict. Data for a future learned router."""
     path, rows = f / "tier_curve.tsv", cost_table(p)["rows"]
     if not append and path.exists(): return
-    with open(path, "a") as fh: fh.writelines(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows)
+    append_text(path, "".join(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows))
 
 def persist(f, p, fields=FIELDS):
     """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""
-    if not (f / "plan.json").exists(): return
-    raw = json.loads((f / "plan.json").read_text())
+    f = pathlib.Path(f); path = f / "plan.json"
+    if not path.exists(): return
+    raw = json.loads(path.read_text())
     for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in fields if k in s})
     t = json.dumps(raw, indent=1) + "\n"
-    if (f / "plan.json").read_text() != t: (f / "plan.json").write_text(t)
+    if path.is_symlink() or path.read_text() != t:
+        fd, tmpname = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".json", dir=f); os.close(fd)
+        tmp = pathlib.Path(tmpname)
+        try:
+            tmp.write_text(t); os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)

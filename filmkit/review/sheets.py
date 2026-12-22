@@ -1,13 +1,15 @@
 """Contact sheets for the Catchy Pass (`filmkit sheet`) and recut comparison (`filmkit ratchet`)."""
 import argparse, io, math, pathlib, subprocess, sys
 from PIL import Image, ImageDraw
+from .. import env
+from ..safeio import atomic_replace
 
 DEFAULT_RATCHET = "0,0.5,1,1.5,2,2.5,3"
 
 def _probe_duration(video):
     r = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(video)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, env=env.clean_env(),
     )
     if r.returncode != 0 or not r.stdout.strip():
         return 0.0
@@ -29,22 +31,23 @@ def make_sheet(video, out_dir=None, width=390):
     cmds = [
         (["ffmpeg", "-y", "-v", "error", "-i", str(vp), "-t", "3.05",
           "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,0.499)',scale={width}:-2,tile=7x1",
-          "-frames:v", "1", str(first3)], first3),
+          "-frames:v", "1"], first3),
         (["ffmpeg", "-y", "-v", "error", "-i", str(vp),
           "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step})',scale={width}:-2,tile={tile}",
-          "-frames:v", "1", str(all_png)], all_png),
+          "-frames:v", "1"], all_png),
     ]
     for cmd, target in cmds:
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        if r.returncode != 0 or not target.is_file():
-            raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
+        with atomic_replace(target) as tmp:
+            r = subprocess.run([*cmd, str(tmp)], capture_output=True, text=True, env=env.clean_env())
+            if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
+                raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
     return first3, all_png
 
 def _grab_frame(video, t, width):
     r = subprocess.run(
         ["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(video),
          "-frames:v", "1", "-vf", f"scale={width}:-2", "-f", "image2pipe", "-vcodec", "png", "-"],
-        capture_output=True,
+        capture_output=True, env=env.clean_env(),
     )
     if r.returncode != 0 or not r.stdout:
         raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {r.stderr.decode(errors='replace').strip()}")
@@ -66,7 +69,7 @@ def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
         d.text((4, y0 + 3), f"OLD {x:g}s", fill=(255, 255, 0))
         d.text((width + 10, y0 + 3), f"NEW {y:g}s", fill=(0, 255, 255))
     out_p = pathlib.Path(out); out_p.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(out_p)
+    with atomic_replace(out_p) as tmp: sheet.save(tmp)
     return out_p, sheet.size
 
 def main_sheet(argv=None):

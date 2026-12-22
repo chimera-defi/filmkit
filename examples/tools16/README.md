@@ -2,7 +2,7 @@
 
 33 s, 1920x1080, 30 fps, 16:9, with code-made sound. Eight glossy die-cut stickers (one per recommended tool, with a short caption)
 peel onto a dark brushed-steel slab; the camera crane ends on the 4 x 2 grid and "All links in the description"; a credits card closes it.
-The tool evaluation behind it is `../../FILMKIT_16_TOOLS.md`. Final film: `out/tools16.mp4`.
+The tool evaluation behind it (`FILMKIT_16_TOOLS.md`) was dropped from the repo; read it from git history (`git show 88997eb:FILMKIT_16_TOOLS.md`). Final film: `out/tools16.mp4`.
 
 ## Render
 ```bash

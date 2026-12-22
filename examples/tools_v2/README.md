@@ -1,7 +1,7 @@
 # tools_v2: "Sticker bomb" tools demo (2026-12-05)
 
 43.9 s, 1920x1080 and a 1080x1920 phone cut, 30 fps, code-made sound. One wall of brushed steel gets a sticker slapped on it every
-0.09 to 1.1 s: the 16 outside tools and every section change breathe so they can be read (agents about 1 s each), the speed-up is inside a section, and the mug looks are a burst. The stickers: the 16 tools of `../../FILMKIT_16_TOOLS.md`, 14 new FilmKit pieces (media still, clip and music, FlowDrop, cheap-first,
+0.09 to 1.1 s: the 16 outside tools and every section change breathe so they can be read (agents about 1 s each), the speed-up is inside a section, and the mug looks are a burst. The stickers: the 16 tools of the tools16 film (`../tools16/README.md`), 14 new FilmKit pieces (media still, clip and music, FlowDrop, cheap-first,
 the budget gate, the call cache, paper theatre, GLSL studies, the review loop, Ingredients, any provider, the map style, code music),
 the 7 agent skills, 3 agents (Iris, Wren, Rook), 12 film styles (a frame of each earlier film's look with its name, no mugs) and the 29 looks of the `shrek_mug` film.
 Stickers are grouped by kind (tools, new, skills, agents, styles, looks), each group a block on the wall with a small gap, the styles block set slightly off the grid. They lap over each other in five finishes: glossy, anime cel, holographic, flat die-cut, linocut.

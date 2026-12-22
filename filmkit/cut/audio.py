@@ -1,7 +1,8 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
-import math, random, struct, sys, wave
+import array, math, os, pathlib, random, struct, sys, wave
 from .. import timeline
+from ..safeio import atomic_replace
 SR = 44100
 
 def bed(kind, dur, seed=1):
@@ -46,27 +47,44 @@ def read_wav(path):
         s = struct.unpack("<%dh" % (len(d) // 2), d)
         return [sum(s[i:i + ch]) / ch / 32768 for i in range(0, len(s), ch)]  # assumes 44.1k 16-bit
 
+def _wav_path(base, rel):
+    if not isinstance(rel, str) or not rel:
+        raise ValueError("wav event needs a relative file path inside the film")
+    q = pathlib.PurePosixPath(rel)
+    root = pathlib.Path(base).resolve()
+    if q.is_absolute() or ".." in q.parts or "\\" in rel:
+        raise ValueError(f"wav path must be inside the film: {rel}")
+    p = (root / rel).resolve()
+    if root not in p.parents:
+        raise ValueError(f"wav path must be inside the film: {rel}")
+    return p
+
 def mix(tl, events, base="."):
     buf = [0.0] * int(SR * tl["duration"])
     for e in events:
-        s = read_wav(f"{base}/{e['file']}") if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
+        s = read_wav(_wav_path(base, e["file"])) if e["kind"] == "wav" else synth(e["kind"], e.get("dur", .4))
         o = int((timeline.cue(tl, e["cue"]) + e.get("offset", 0)) * SR); g = e.get("gain", 1)
         k = min(int(.01 * SR), len(s) // 2)   # 10 ms linear edge fades so placed samples never click
-        for i, v in enumerate(s):
+        n, b = len(s), buf
+        lo, hi = max(0, -o), min(len(s), len(b) - o)
+        for i in range(lo, hi):
+            v = s[i]
             if i < k: v *= i / k
-            elif i >= len(s) - k: v *= (len(s) - 1 - i) / k
-            if 0 <= o + i < len(buf): buf[o + i] += v * g
+            elif i >= n - k: v *= (n - 1 - i) / k
+            b[o + i] += v * g
     return buf
 
 def write(buf, path):
     pk = max(map(abs, buf), default=0)
     if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
-    with wave.open(str(path), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-        w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, v)) * 32767)) for v in buf))
+    with atomic_replace(path) as tmp:
+        with wave.open(str(tmp), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes(array.array("h", (32767 if v >= 1 or v != v else -32767 if v <= -1 else int(v * 32767) for v in buf)).tobytes())
 
 if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.json out.wav
     if len(sys.argv) != 4:
         sys.exit("usage: python -m filmkit.cut.audio timeline.json events.json out.wav")
     import json
-    write(mix(timeline.load(sys.argv[1]), json.load(open(sys.argv[2]))), sys.argv[3])
+    try: write(mix(timeline.load(sys.argv[1]), json.load(open(sys.argv[2]))), sys.argv[3])
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, MemoryError) as e: sys.exit(f"audio: {e}")

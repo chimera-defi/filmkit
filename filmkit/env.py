@@ -1,5 +1,6 @@
 """Where things are: the kit, Playwright, Chrome, the API key. `doctor()` lists them; `env()` is for subprocesses."""
 import importlib.util, os, pathlib, shutil, subprocess
+from .safeio import atomic_replace
 
 CACHE = pathlib.Path.home() / ".cache" / "filmkit" / "pw"
 
@@ -9,8 +10,18 @@ def kit():
 def _ok(p):
     return bool(p) and (pathlib.Path(p) / "package.json").is_file()
 
+def clean_env(extra=None):
+    """Environment for child processes with the API key removed (other settings, PATH and proxy vars kept)."""
+    e = {k: v for k, v in os.environ.items() if k != "GEN_API_KEY"}
+    if extra: e.update(extra)
+    return e
+
+def ff(*a):
+    """Run ffmpeg on args (str() each): errors only, overwrite, never reads stdin, key-free env; raises on failure."""
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], check=True, env=clean_env())
+
 def _sh(*cmd):
-    try: return subprocess.run(cmd, capture_output=True, text=True, timeout=60).stdout.strip()
+    try: return subprocess.run(cmd, capture_output=True, text=True, timeout=60, env=clean_env()).stdout.strip()
     except (OSError, subprocess.SubprocessError): return ""
 
 def playwright():
@@ -27,7 +38,8 @@ def playwright():
         hits = sorted(found.splitlines(), key=lambda p: "backups" in p)
     pw = next((h for h in hits if _ok(h)), None)
     if pw and pw != cached:
-        CACHE.parent.mkdir(parents=True, exist_ok=True); CACHE.write_text(pw)
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        with atomic_replace(CACHE) as tmp: tmp.write_text(pw)
     return pathlib.Path(pw) if pw else None
 
 def doctor():
@@ -45,7 +57,7 @@ def doctor():
 
 def env():
     py = os.pathsep.join(filter(None, [str(kit()), os.environ.get("PYTHONPATH")]))
-    e = {k: v for k, v in os.environ.items() if k != "GEN_API_KEY"}
+    e = clean_env()
     e.update(FILMKIT_HOME=str(kit()), PYTHONPATH=py)
     pw = playwright()
     if pw: e["PW"] = str(pw)

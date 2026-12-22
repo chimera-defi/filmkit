@@ -3,6 +3,7 @@
 Newest first. One entry per landing on main; details in `git log --merges`.
 
 ## Unreleased
+- Inception City helper: `filmkit/helpers/inception.js` ports the MIT fold algebra of [msavastano/Inception-City](https://github.com/msavastano/Inception-City) and draws a procedural folding city in 2D canvas (`FK.inception.city`, plus `foldPoint`/`sortFolds`); example `examples/inception_city` (10 s, 1280x720, 100 % code), test `tests/inception.test.js`, licence in `NOTICE.md`.
 - `FK.sheet` now labels each tile with the time of the video frame it renders.
 - Example `whale_cloud` v2: a control panel on the live page (time of day dawn to night, cloud cover, wind, light direction, Orbit/Fly, `ui.js` + `tokens/whale.css`), a bright night look (glowing whale, moon, stars, aurora), and the exit splash as a low collar so no cloud column rides up the tail; `render.js` serves `.css`.
 - Fast loop: `render.js --jobs N` is a worker pool (one browser, N pages pulling 30-frame chunks; `--x264` and `--grade` encode the final in the worker), `render.sh` runs it under bun else node, tools_v2 `build.sh` is one fused pass with uv script headers: `build.sh both` 988.6 s to 309.2 s, same frames (SSIM 0.98 against the old build, grain differs), -16.1 LUFS.

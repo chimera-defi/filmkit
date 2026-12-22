@@ -13,20 +13,22 @@ import json, math, sys, pathlib
 def load(path):
     with open(path) as f: return json.load(f)
 
-def validate(t, base="."):
+def is_num(x):
+    if not isinstance(x, (int, float)) or isinstance(x, bool): return False
+    try: return math.isfinite(x)
+    except OverflowError: return False
+
+def validate(t, base=".", allow_missing_audio=False):
     """Return a list of error strings (empty = valid). Malformed structures are reported, never raised."""
     e = []; base = pathlib.Path(base); base_root = base.resolve()
     if not isinstance(t, dict): return ["timeline must be a JSON object"]
-    def num(x):
-        if not isinstance(x, (int, float)) or isinstance(x, bool): return False
-        try: return math.isfinite(x)
-        except OverflowError: return False
+    num = is_num
     for k in ("fps", "w", "h", "shots"):
         if k not in t: e.append(f"missing '{k}'")
     if e: return e
     for k, want_int in (("fps", False), ("w", True), ("h", True)):
         v = t[k]
-        if not num(v) or v <= 0 or (want_int and not isinstance(v, int)):
+        if not num(v) or v <= 0 or (want_int and not float(v).is_integer()):
             e.append(f"'{k}' must be a positive {'integer' if want_int else 'number'}")
     if e: return e
     shots = t["shots"]
@@ -49,11 +51,14 @@ def validate(t, base="."):
             q = pathlib.PurePosixPath(f) if isinstance(f, str) else None
             if not q or q.is_absolute() or ".." in q.parts or "\\" in f:
                 e.append(f"{p}: path must be inside the film: {f}")
-            elif not (base / f).exists(): e.append(f"{p}: file not found: {f}")
             else:
-                rp = (base / f).resolve()
-                if rp != base_root and base_root not in rp.parents:
-                    e.append(f"{p}: path must be inside the film: {f}")
+                try: exists = (base / f).exists()
+                except OSError: exists = False
+                if not exists: e.append(f"{p}: file not found: {f}")
+                else:
+                    try: rp = (base / f).resolve()
+                    except (OSError, RuntimeError): rp = None
+                    if rp is None or (rp != base_root and base_root not in rp.parents): e.append(f"{p}: path must be inside the film: {f}")
         m = s.get("move")
         if m is not None and (not isinstance(m, (list, tuple)) or len(m) != 6 or not all(num(x) for x in m)): e.append(f"{p}: move needs 6 numbers")
         tr = s.get("in", {})
@@ -61,12 +66,32 @@ def validate(t, base="."):
             if not isinstance(tr, dict) or tr.get("type", "cut") not in ("cut", "fade", "dissolve"): e.append(f"{p}: bad transition type")
             elif "dur" in tr and not (num(tr["dur"]) and tr["dur"] >= 0): e.append(f"{p}: transition dur must be a non-negative number")
     d = t.get("duration", prev)
-    if not num(d): e.append(f"duration must be a number"); d = None
+    if not num(d): e.append("duration must be a number"); d = None
     elif d is not None and start_ok(shots) and abs(d - prev) > 0.05: e.append(f"duration {d} != last shot end {prev}")
+    aud = t.get("audio")
+    if aud is not None:
+        q = pathlib.PurePosixPath(aud) if isinstance(aud, str) else None
+        if not q or q.is_absolute() or ".." in q.parts or "\\" in aud:
+            e.append(f"path must be inside the film: {aud}")
+        else:
+            try:
+                exists = (base / aud).is_file()
+                present = (base / aud).exists()
+            except OSError:
+                exists = present = False
+            try: rp = (base / aud).resolve(strict=True)
+            except FileNotFoundError:
+                try: rp = (base / aud).resolve()
+                except (OSError, RuntimeError): rp = None
+            except (OSError, RuntimeError): rp = None
+            if not exists and not (allow_missing_audio and not present):
+                e.append(f"file not found: {aud}")
+            if rp is None or rp == base_root or base_root not in rp.parents:
+                e.append(f"path must be inside the film: {aud}")
     ef = t.get("end_fade")
-    if ef is not None:
-        if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and (not num(ef.get("start")) or ef["start"] < 0)):
-            e.append("end_fade needs a positive numeric dur (and start >= 0, if given)")
+    if ef is not None and ef != {}:
+        if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):
+            e.append("end_fade needs a positive numeric dur (and numeric start, if given)")
         elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
     cues = t.get("cues", {})
     if cues is None: cues = {}
@@ -89,11 +114,11 @@ def cue(t, name, shot_id=None):
     return c - next(s["start"] for s in t["shots"] if s["id"] == shot_id)
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2: sys.exit("usage: python -m filmkit.timeline TIMELINE.json")
+    if len(sys.argv) < 2: sys.exit("usage: python -m filmkit.timeline TIMELINE.json")
     p = sys.argv[1]
     try: t = load(p)
     except OSError as e: sys.exit(f"timeline: cannot read {p}: {e.strerror or e}")
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+    except (ValueError, RecursionError) as e:
         sys.exit(f"timeline: invalid JSON in {p}: {e}")
     errs = validate(t, pathlib.Path(p).parent)
     print("\n".join(errs) or "timeline ok"); sys.exit(1 if errs else 0)

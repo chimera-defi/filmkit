@@ -5,7 +5,7 @@ The film is the same scene as the live page: `index.html` + `scene.js` (`?film=1
 film clock and installs `window.drawAt(t, 'jpeg'|'png')` and `window.report()`), `clouds.js`
 (volumetric cloud sea + bank + silver lining), `whale.js` (procedural humpback), `render.js`
 (serves the scene, drives headless Chromium via Playwright, writes frames with `drawAt`, encodes
-with ffmpeg). `render.js` film mode is hard-wired to 14 s at 24 fps (336 frames); `audio.py` writes
+with ffmpeg). `render.js` film mode is hard-wired to 14 s; frames default to 24 fps (336 frames); `audio.py` writes
 the 18 s soundtrack (14 s film + 4 s end card). `render.js` defaults to 1920x1080, 24 fps, spp 8,
 2 workers, nice 10, 90-min timeout; `--dir` caches validated frames by sha256 so a stopped render
 resumes.

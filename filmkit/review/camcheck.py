@@ -4,13 +4,15 @@ Usage: python -m filmkit.review.camcheck in.mp4 timeline.json out.jpg
 Needs ffmpeg and Pillow. Shots come from timeline["shots"] (id, start, end or dur)."""
 import sys, json, subprocess, tempfile, os
 from PIL import Image, ImageDraw
+from .. import env
+from ..safeio import atomic_replace
 
 W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
 
 def _frame(video, t, path):
     subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
-                    "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True)
+                    "-vf", f"scale={W}:-2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True, env=env.clean_env())
     with Image.open(path) as im:
         return im.copy()
 
@@ -30,8 +32,14 @@ def camcheck(video, timeline, out):
     sheet = Image.new("RGB", (2 * (2 * W + PAD) + PAD, H * half))
     for i, r in enumerate(rows):
         sheet.paste(r, ((i // half) * (2 * W + 2 * PAD), (i % half) * H))
-    sheet.save(out, quality=86)
+    with atomic_replace(out) as tmp: sheet.save(tmp, quality=86)
+
+def main(argv=None):
+    a = sys.argv[1:] if argv is None else list(argv)
+    if len(a) != 3: sys.exit(__doc__)
+    try: camcheck(*a); return 0
+    except (OSError, ValueError, KeyError, TypeError, IndexError, RecursionError, subprocess.CalledProcessError) as e:
+        print(f"camcheck: {e}", file=sys.stderr); return 2
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4: sys.exit(__doc__)
-    camcheck(*sys.argv[1:])
+    sys.exit(main())

@@ -2,27 +2,29 @@
 python -m filmkit.cut.cells sheet.png outdir name --cols 4 --rows 2 [--key ff00ff] [--tol 70] [--spill 40] [--ref walk_0.png]
 Writes outdir/name_0.png .. name_N-1.png (same size, same registration, union-trimmed), ground line removed, and prints
 a manifest 'cycles' entry: {"frames": [...], "fx": .., "fy": .., "stride": px per full cycle (front-paw to rear-paw travel x2)}."""
-import sys, json, pathlib
+import os, sys, json, pathlib, tempfile
 import numpy as np
 from PIL import Image
 from . import key as K
+from ..safeio import atomic_replace
 
 def _longest(m):                                   # longest unbroken True run of each row of a bool array
-    out = []
-    for r in m:
-        d = np.diff(np.concatenate(([0], r.astype(np.int8), [0]))); st, en = np.where(d == 1)[0], np.where(d == -1)[0]
-        out.append(int((en - st).max()) if len(st) else 0)
-    return np.array(out)
+    m = np.asarray(m, dtype=bool); h, w = m.shape; out = np.zeros(h, np.int64)
+    if not h or not w: return out
+    p = np.zeros((h, w + 2), np.int8); p[:, 1:-1] = m; d = np.diff(p, axis=1)
+    st, en = np.argwhere(d == 1), np.argwhere(d == -1)
+    if len(st): np.maximum.at(out, st[:, 0], en[:, 1] - st[:, 1])
+    return out
 
 def ground_rows(m):
     """Rows of the thin ground line the model likes to draw under the feet (dark or light; feet are separate blobs): in the bottom
     6 % of the figure, rows whose longest run is > max(.35 cell width, 1.25 x the widest run above that band), so a wide hem or
     cape survives and a line sticking out past the figure goes."""
-    ys = np.where(m.any(1))[0]
+    m = np.asarray(m, dtype=bool); ys = np.where(m.any(1))[0]
     if not len(ys): return []
-    y0, y1 = ys[0], ys[-1] + 1; b = int(y1 - 0.06 * (y1 - y0)); L = _longest(m[y0:y1]); above = L[:max(0, b - y0)]
-    lim = max(.35 * m.shape[1], 1.25 * (above.max() if len(above) else 0))
-    return [y for y in range(b, y1) if L[y - y0] > lim]
+    y0, y1 = int(ys[0]), int(ys[-1]) + 1; b = int(y1 - 0.06 * (y1 - y0)); L = _longest(m[y0:y1]); above = L[:max(0, b - y0)]
+    lim = max(.35 * m.shape[1], 1.25 * (above.max() if len(above) else 0)); lo = max(0, b - y0)
+    return (np.nonzero(L[lo:] > lim)[0] + y0 + lo).tolist()
 
 def _ground(im):
     a = im.getchannel("A"); m = np.array(a) > 20; rows = ground_rows(m)
@@ -33,8 +35,8 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
     a = im.getchannel("A"); box = a.point(lambda v: 255 if v > 128 else 0).getbbox()
     if box is None: return 0, im.width
     h0 = int(box[3] - (box[3] - box[1]) * frac)
-    xs = [x for y in range(h0, box[3]) for x in range(im.width) if a.getpixel((x, y)) > 128]
-    return min(xs), max(xs)
+    cols = np.flatnonzero((np.asarray(a)[h0:box[3]] > 128).any(0))
+    return int(cols[0]), int(cols[-1])
 
 def contacts(im, frac=0.08, gap=6):
     """x centres (px) of the foot contact patches: runs of opaque columns in the bottom `frac` of the sprite, left to right."""
@@ -67,7 +69,9 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     x1 = max(rw, max(b[2] + ox + dxs[i] for i, b in enumerate(bs))); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
     for i, c in enumerate(cells):
         cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox + dxs[i] - x0, oy - y0), c)
-        f = pathlib.Path(outdir) / f"{name}_{i}.png"; cv.save(f); files.append(str(f))
+        f = pathlib.Path(outdir) / f"{name}_{i}.png"
+        with atomic_replace(f) as tmp: cv.save(tmp, format="PNG")
+        files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     return {"frames": files, "fx": (rw / 2 - x0) / (x1 - x0), "fy": (rh - y0) / (y1 - y0), "w": x1 - x0, "scale": sc, "align_dx": dxs}
 
@@ -77,11 +81,12 @@ def _runs(v, gap):   # widths of the True runs of a 1-D bool array after merging
     cuts = np.where(np.diff(idx) > gap)[0]; starts, ends = np.r_[idx[0], idx[cuts + 1]], np.r_[idx[cuts], idx[-1]]
     return [int(e - s + 1) for s, e in zip(starts, ends) if e - s + 1 >= max(2, .01 * len(v))]
 
-def grid_mismatch(sheet, cols=4, rows=2, tol=70):
-    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
-    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
-    than requested, an axis with no key-colour gutter, or noise never refuse."""
-    fm = np.sqrt(((np.array(K.flat(sheet), float) - [255, 0, 255]) ** 2).sum(2)) > tol; H, W = fm.shape; cw, ch = W // cols, H // rows
+def _off_key(a, tol, key=(255, 0, 255)):           # distance from the key colour, exact integer squares up to the sqrt
+    return np.sqrt(((a - np.array(key, np.int32)) ** 2).sum(2)) > tol
+
+def _mismatch(fm, cols, rows):
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
+    fm = np.array(fm, dtype=bool, copy=True); H, W = fm.shape; cw, ch = W // cols, H // rows
     for r in range(rows):
         for c in range(cols): sub = fm[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]; sub[ground_rows(sub)] = False   # ground lines are not figures
     wc, wr = _runs(fm.any(0), .03 * W), _runs(fm.any(1), .03 * H); why = []
@@ -94,12 +99,19 @@ def grid_mismatch(sheet, cols=4, rows=2, tol=70):
     if (dc, dr) in ((cols, rows), ("?", "?")): return f"a figure crosses a {cols}x{rows} cut line ({'; '.join(why)})"   # nothing says the grid is wrong
     return f"sheet looks {dc}x{dr}, sliced as {cols}x{rows} ({'; '.join(why)})"
 
+def grid_mismatch(sheet, cols=4, rows=2, tol=70):
+    """'' when the requested grid fits the sheet, else why not. Refused only on evidence: a requested cut line crosses a figure (a 2x2 sheet
+    sliced 4x1 cuts figures in half), or the gutters show a whole multiple (>= 2x) of similar-sized runs (a 4x2 sheet sliced 4x1). Fewer runs
+    than requested, an axis with no key-colour gutter, or noise never refuse."""
+    return _mismatch(_off_key(np.asarray(K.flat(sheet), np.int32), tol), cols, rows)
+
 def grid_ok(sheet, cols=4, rows=2, tol=70):
     """Problems of a pose sheet (empty list = fine): a keyed figure touching its cell's left or right edge (cut by the grid), an
     empty cell, or figure heights more than 25 % off the median (one pose drawn at another scale)."""
-    im = np.array(K.flat(sheet), float); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
-    if (g := grid_mismatch(sheet, cols, rows, tol)): out.append(g)
-    fig = np.sqrt(((im - [255, 0, 255]) ** 2).sum(2)) > tol
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
+    im = np.asarray(K.flat(sheet), np.int32); cw, ch = im.shape[1] // cols, im.shape[0] // rows; out, hs = [], []
+    fig = _off_key(im, tol)
+    if (g := _mismatch(fig, cols, rows)): out.append(g)
     for r in range(rows):
         for c in range(cols):
             m = fig[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw].copy(); n = f"cell {r * cols + c}"; m[ground_rows(m)] = False   # the line goes first
@@ -113,13 +125,21 @@ def grid_ok(sheet, cols=4, rows=2, tol=70):
 
 def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None, scale=None, align=None, alignfx=0.5,
           spill=0, check=True):
+    from ..gen.collect import out_name
+    if not isinstance(cols, int) or not isinstance(rows, int) or cols < 1 or rows < 1: raise ValueError("cols and rows must be positive integers")
+    name = out_name(name)
     if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
+    pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
     for r in range(rows):
         for c in range(cols):
-            t = pathlib.Path(outdir) / "_c.png"; pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
-            sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill, require=0)
-            cells.append(_ground(Image.open(t).convert("RGBA")))
+            fd, tmpname = tempfile.mkstemp(prefix="._c.", suffix=".png", dir=outdir); os.close(fd)
+            t = pathlib.Path(tmpname)
+            try:
+                sh.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).save(t); K.key(t, t, keyhex, tol, pad=0, trim=False, spill=spill, require=0)
+                cells.append(_ground(Image.open(t).convert("RGBA")))
+            finally:
+                t.unlink(missing_ok=True)
     if ref:
         return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale,
                        Image.open(align).convert("RGBA") if align else None, alignfx)
@@ -129,14 +149,21 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
         box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
     files = []
     for i, im in enumerate(cells):
-        f = pathlib.Path(outdir) / f"{name}_{i}.png"; im.crop(box).save(f); files.append(str(f))
+        f = pathlib.Path(outdir) / f"{name}_{i}.png"
+        with atomic_replace(f) as tmp: im.crop(box).save(tmp, format="PNG")
+        files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
     fr = [feet(Image.open(f)) for f in files]
     spread = max(b for a, b in fr) - min(a for a, b in fr)     # planted front paw to planted rear paw; stride = 2 x that
     return {"frames": files, "fx": 0.5, "fy": 1.0, "stride": 2 * spread, "w": box[2] - box[0]}
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
-    print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
-                           float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
-                           align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))
+    a = sys.argv[1:]
+    if len(a) < 3 or a[0].startswith("-"):
+        sys.exit("usage: python -m filmkit.cut.cells sheet.png outdir name [--cols 4 --rows 2 ...]")
+    try:
+        kw = {k[2:]: v for k, v in zip(a[3::2], a[4::2])}
+        print(json.dumps(build(a[0], a[1], a[2], int(kw.get("cols", 4)), int(kw.get("rows", 2)), kw.get("key", "ff00ff"),
+                               float(kw.get("tol", 70)), ref=kw.get("ref"), scale=float(kw["scale"]) if "scale" in kw else None,
+                               align=kw.get("align"), alignfx=float(kw.get("alignfx", 0.5)), spill=int(kw.get("spill", 0)), check=bool(int(kw.get("check", 1)))), indent=1))
+    except (OSError, ValueError, TypeError, KeyError, IndexError) as e: sys.exit(f"cells: {e}")

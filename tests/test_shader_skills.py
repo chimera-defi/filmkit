@@ -71,6 +71,29 @@ def test_bundle_host_notice_and_only_selected_code(project):
     assert sorted(p.name for p in (film / "glsl").iterdir()) == ["NOTICE.md", "test.glsl", "test.scene.glsl"]
 
 
+def test_bundle_writes_do_not_follow_symlinks(project, tmp_path):
+    film, _ = project
+    victim = tmp_path / "victim.txt"
+    victim.write_text("KEEP")
+    os.symlink(victim, film / "glsl/test.glsl")
+    os.symlink(victim, film / "glsl/NOTICE.md")
+    build(project)
+    assert victim.read_text() == "KEEP"
+    assert not (film / "glsl/test.glsl").is_symlink()
+    assert not (film / "glsl/NOTICE.md").is_symlink()
+    assert "mainImage" in (film / "glsl/test.glsl").read_text()
+
+
+def test_bundle_refuses_symlinked_glsl_dir(project, tmp_path):
+    film, _ = project
+    (film / "glsl/test.scene.glsl").unlink(); (film / "glsl").rmdir()
+    outside = tmp_path / "outside"; outside.mkdir()
+    (film / "glsl").symlink_to(outside)
+    with pytest.raises(ValueError, match="symlinked glsl dir"):
+        build(project)
+    assert list(outside.iterdir()) == []
+
+
 @pytest.mark.parametrize("funcs,modules,error", [(["unknown"], [], "unknown function"),
                           (["fixtureBias"], ["missing"], "unknown modules"),
                           (["fixtureBias"], ["common"], "outside --modules")])

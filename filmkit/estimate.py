@@ -80,7 +80,7 @@ def external_art_lines(f, p, shots=None):
 def char_ref(f, p, tag):
     """Reference PNG paths for a job tag: character sheet(s) (ALL `cast` sheets for cast clips; one sheet for subj/char prop)
     plus any external `shot.refs` on plate/cast keyframes."""
-    sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if x["id"] == sid), None)
+    sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if str(x["id"]) == sid), None)
     if s is None: return []
     refs = []
     char_ids = {k for k, _, _ in chars(p)}
@@ -131,7 +131,12 @@ def pending(f, p, shots=None, redo=False):
     art, mk = f / "art", _make(); jobs = key_jobs(p, shots)
     d = {t: v for _, v, t in chars(p)}
     jobs[:0] = [(t, f"{d[t]}, full body, side view", "1:1", None) for t in needs_chars(p, shots)]
-    mpath = f / "manifest.json"; m = json.loads(mpath.read_text()) if mpath.exists() else {}
+    mpath = f / "manifest.json"
+    if mpath.exists():
+        try: m = json.loads(mpath.read_text())
+        except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e: raise RuntimeError(f"{mpath}: cannot read manifest: {e}")
+        if not isinstance(m, dict): raise RuntimeError(f"{mpath}: manifest must be a JSON object")
+    else: m = {}
     jobs += gait_jobs(p, m, shots)
     def need(j):
         png = art / f"{j[0]}.png"

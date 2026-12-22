@@ -84,6 +84,16 @@ class Plan(unittest.TestCase):
         self.assertTrue(p["style"].endswith("; palette: blue night, one warm light; avoid: 3D shading")); self.assertEqual(make.check_plan(p), [])
         p = make.parse_brief("seconds: 20\n- (0:00-0:05) a hill\n- a river\n- a bridge")            # untimed beats share the rest
         self.assertEqual([s["seconds"] for s in p["shots"]], [5.0, 7.5, 7.5]); self.assertEqual(make.check_plan(p), [])
+        for q in ("seconds: 12.75\n- a\n- b", "seconds: 8.25\n- a"):   # quarter seconds: the last shot keeps the remainder, so the plan still adds up
+            p = make.parse_brief(q); self.assertEqual(make.check_plan(p), []); self.assertAlmostEqual(sum(s["seconds"] for s in p["shots"]), p["seconds"], places=6)
+        for sec, n in ((5, 11), (5.05, 11), (1, 9), (3, 7), (20, 3)):   # many beats in a short film: no 0 s (or sliver) last shot, and the plan still adds up
+            p = make.parse_brief(f"seconds: {sec}\n" + "\n".join(f"- beat {i}" for i in range(n))); secs = [s["seconds"] for s in p["shots"]]
+            self.assertEqual(len(secs), n); self.assertGreaterEqual(min(secs), max(secs) / 2, secs); self.assertEqual(make.check_plan(p), [])
+            self.assertAlmostEqual(sum(secs), sec, places=6)
+        self.assertEqual([s["seconds"] for s in make.parse_brief("seconds: 20\n- a\n- b\n- c")["shots"]], [6.7, 6.7, 6.6])   # an ordinary split is unchanged
+        with self.assertRaises(ValueError): make.parse_brief("seconds: 0.05\n" + "\n".join(f"- b{i}" for i in range(11)))   # under 0.01 s a shot: refused, not a 0 s plan
+        p = make.parse_brief("seconds: 2\n- a\n- b"); p["shots"][1]["seconds"] = 0.0; p["shots"][0]["seconds"] = 2.0
+        self.assertIn("s2: seconds must be > 0", make.check_plan(p))
         self.assertIsNotNone(make.parse_brief("- a fox (clip: the fox walks 0:01-0:02)")["shots"][0]["clip"])   # a range in a clip is the clip's
         self.assertEqual(make.parse_brief("seconds: 6\n- the score reads 1:30 - 2:45\n- b")["seconds"], 6.0)  # prose clock times are not ranges
         p = make.parse_brief("seconds: 10\n- a\n- b\n- c\n- (0:00-0:03) d"); self.assertEqual(p["shots"][3]["seconds"], 3.0)
@@ -129,6 +139,17 @@ class Plan(unittest.TestCase):
             (d / "plan.json").write_text(json.dumps(P)); FakeGen.calls.clear(); out = io.StringIO()
             with redirect_stdout(out): rc = make.main([str(d), "--only", "keys"])
             self.assertEqual(rc, 1); self.assertIn("[plan] FAIL", out.getvalue()); self.assertEqual(FakeGen.calls, [])
+
+    def test_null_plate_is_reported_as_a_plan_error(self):
+        P = make.parse_brief("title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+        P["shots"][0]["plate"] = None
+        self.assertTrue(any("plate must be a string" in e for e in make.check_plan(P)), make.check_plan(P))
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp, "title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+            p = json.loads((d / "plan.json").read_text()); p["shots"][0]["plate"] = None
+            (d / "plan.json").write_text(json.dumps(p)); out = io.StringIO()
+            with redirect_stdout(out): rc = make.main([str(d), "--only", "plan"])
+            self.assertEqual(rc, 1); self.assertIn("plate must be a string", out.getvalue()); self.assertNotIn("TypeError", out.getvalue())
 
     def test_gait_detection_and_plan_checks(self):
         def sh(beat):
@@ -670,6 +691,10 @@ class OpenFaults(unittest.TestCase):
     def test_dawn_word_not_a_character_id_and_beat_beats_style(self):
         sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\ncharacter: dawn = a girl in a red coat\ncharacter: tom = a man\n- Wide: a hill.\n- Medium: Dawn walks along the path. (who: dawn)\n")["shots"]
         self.assertEqual(sh[1]["light"], "dusk")      # the style line says night; "Dawn" is a name, not a time
+        self.assertNotIn("lighting", sh[1]); self.assertIn("same place and light as: a hill", sh[1]["plate"])   # nor a lighting override
+        sh = make.parse_brief("title: T\nseconds: 10\ncharacter: dawn = a girl in a red coat\ncharacter: tom = a man\n- Wide: a hill at noon.\n- Medium: Dawn walks along the path at noon. (who: dawn)\n")["shots"]
+        self.assertEqual(sh[1]["light"], "day"); self.assertNotIn("lighting", sh[1])
+        self.assertIn("along the path at noon; same place and light as: a hill at noon", sh[1]["plate"])
         sh = make.parse_brief("title: T\nseconds: 10\nstyle: night colours\n- Wide: A hill at sunrise.\n")["shots"]; self.assertEqual(sh[0]["light"], "dawn")
     def test_no_character_id_in_any_empty_plate(self):
         beats = ["Mira walks along the quay past the boats.", "Mira's lantern swings on the quay as Tom waves from the boat.", "mira and tom and pip sit on the pier.",
