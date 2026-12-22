@@ -61,17 +61,18 @@ const SCENES = {
   finale: (g, P, T) => { for (const t of T) { P.gull(g, 900, 300, t, { wingPhase: t }); P.canalWater(g, 0, 1920, 900, 400, t); P.canalWater(g, 0, 1920, 900, 400, t, { warm: true, sunX: 900 }); } },
 };
 const BASELINE = {
-  sky: '6ed6ed685b1ade60', town: '143539b8dc1e829c', street: '1908367aa486978f',
-  weather: '5c6e660cd9f66724', boats: '771a4f0570c8ff16', child: '591681e95a587717',
-  bike: '5ac9b13d63ff661b', splash: 'b55f1eb6af4bdac1', patter: 'bd3d42abefaea74a',
-  hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
-  finale: '36e8d55a9261b648',
+  sky: '157a683a84dffbb8', town: '393dd04dfa30b9fb', street: 'd55dccd8b1fb4dfd',
+  weather: '7ac95621f1726881', boats: 'f3317da7a86fc9e4', child: 'd733522698849553',
+  bike: '5e4e87110a3d6ffd', splash: 'fb4eb558f3e34032', patter: '56e2bf0d6c24bc5a',
+  hand: 'db9b6d55e7de6391', insert: '294e108ea15861d7', finish: '2d803da3c9fafc1c',
+  finale: 'ef4662bd14a4356f',
 };
 const EXPECTED = {
   ...BASELINE,
-  boats: '38497e70569505e5', insert: '01f21d64de86cdc3', finish: 'e6348054033097f2',
-  negDrips: '63715a07a5d245d1',
+  boats: '21992d05af9d3578', insert: '552b49f05f7bfece', finish: '795a8056055472f5',
+  negDrips: 'f78d5a6e910e178f',
 };
+// Numbers are rounded before hashing: Math results differ in the last bits between Node versions.
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
   draw(g, P, T);
@@ -84,7 +85,7 @@ const record = (P, draw) => {
     assert.ok(typeof v !== 'number' || Number.isFinite(v), 'non-finite canvas arg: ' + JSON.stringify(c));
     assert.ok(typeof v !== 'string' || !/NaN|Infinity|undefined/.test(v), 'bad canvas arg: ' + JSON.stringify(c));
   }
-  return { hash: crypto.createHash('sha256').update(JSON.stringify(calls)).digest('hex').slice(0, 16), calls };
+  return { hash: crypto.createHash('sha256').update(JSON.stringify(calls, (k, v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))).digest('hex').slice(0, 16), calls };
 };
 
 test('every scene keeps its canvas-call hash', () => {
