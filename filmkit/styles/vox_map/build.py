@@ -144,21 +144,39 @@ def resolve(story, words, src="model"):
     """every cue string -> integer frame; missing `end` -> start of the next beat after `at`"""
     c = Cues(words, story.get("fps", 30)); r = json.loads(json.dumps(story)); r["fps"] = c.fps; r["frames"] = c.frames
     if "pace" in story and "tail" in story and src == "model": c.frames = c.fr(words[-1]["t1"]) + math.ceil(story["tail"] * c.fps); r["frames"] = c.frames   # story "tail" (s) replaces TAIL
+    def label(e, i):
+        t = e.get("type")
+        return f"element {i}" + (f" ({t})" if isinstance(t, str) else "")
+    def cue(e, f, where):
+        if f not in e: raise ValueError(f"{where}: missing field {f!r}")
+        try: return c(e[f])
+        except (KeyError, TypeError, ValueError) as err: raise ValueError(f"{where} field {f!r}: {err}") from None
+    if not isinstance(r.get("map"), dict): raise ValueError('story: field "map" must be an object')
+    if not isinstance(r.get("elements"), list): raise ValueError('story: field "elements" must be a list')
+    if not isinstance(r.get("camera", []), list): raise ValueError('story: field "camera" must be a list')
     earth(r["map"])
-    for k in r.get("camera", []): k["at"] = c(k["at"])
+    for i, k in enumerate(r.get("camera", [])):
+        if not isinstance(k, dict): raise ValueError(f"camera {i}: not an object")
+        k["at"] = cue(k, "at", f"camera {i}")
     for i, e in enumerate(r["elements"]):
-        for f in ("at", "end", "swap_sad"):
-            if f in e: e[f] = c(e[f])
+        if not isinstance(e, dict): raise ValueError(f"element {i}: not an object")
+        where = label(e, i)
+        e["at"] = cue(e, "at", where)
+        for f in ("end", "swap_sad"):
+            if f in e: e[f] = cue(e, f, where)
         e.setdefault("end", c.next_beat(e["at"]))
-        if e["end"] <= e["at"]: raise ValueError(f"element {i} ({e['type']}): end {e['end']} is not after at {e['at']}")
+        if e["end"] <= e["at"]: raise ValueError(f"{where}: end {e['end']} is not after at {e['at']}")
     bad = [k for k in story.get("cue_fields", []) if k in ("at", "end", "swap_sad")]
     if bad: raise ValueError(f"cue_fields: {bad[0]!r} is already a cue field")
     for key_ in story.get("cue_fields", []):      # extra cue-valued element fields: "word#2", ["cue", ...], or [["cue", ...], ...]
-        for e in r["elements"]:
+        for i, e in enumerate(r["elements"]):
             v = e.get(key_)
-            if isinstance(v, list) and v and isinstance(v[0], list): e[key_] = [[c(x[0]), *x[1:]] for x in v]
-            elif isinstance(v, list) and v: e[key_] = [c(v[0]), *v[1:]]
-            elif isinstance(v, (str, int, float)): e[key_] = c(v)
+            try:
+                if isinstance(v, list) and v and isinstance(v[0], list): e[key_] = [[c(x[0]), *x[1:]] for x in v]
+                elif isinstance(v, list) and v: e[key_] = [c(v[0]), *v[1:]]
+                elif isinstance(v, (str, int, float)): e[key_] = c(v)
+            except (IndexError, KeyError, TypeError, ValueError) as err:
+                raise ValueError(f"{label(e, i)} field {key_!r}: {err}") from None
     r["beats"] = c.beats
     return r
 

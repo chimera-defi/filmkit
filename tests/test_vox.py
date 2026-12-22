@@ -77,6 +77,12 @@ class Earth(unittest.TestCase):
     def test_unknown_featured_suggests(self):
         with self.assertRaisesRegex(ValueError, "Spain"): B.earth({"bounds": [-10, 30, 10, 50], "featured": ["Spian"]})
 
+    def test_plain_region_name_when_the_biggest_ring_is_out_of_bounds(self):
+        m = {"bounds": [8.5, 41.5, 9.6, 43], "featured": ["France"]}; B.earth(m)   # Corsica; the mainland ring is outside
+        self.assertIn("France", [l["name"] for l in m["land"]])
+        m = {"bounds": [-180, -90, 180, -60], "natural_earth": True}; B.earth(m)   # south of the pole: only Antarctica is in
+        self.assertIn("land", [l["name"] for l in m["land"] if min(p[1] for p in l["pts"]) < -89])
+
 class Resolve(unittest.TestCase):
     def test_short_scripts_build(self):
         for sc in (["One sentence only."], ["One.", "Two sentences."]):
@@ -106,6 +112,17 @@ class Resolve(unittest.TestCase):
     def test_unknown_word(self):
         s = example(SCRIPT); s["elements"][0]["at"] = "Zanzibar"
         with self.assertRaisesRegex(ValueError, "Zanzibar"): B.resolve(s, B.model_timing(SCRIPT))
+
+    def test_malformed_events_name_the_event_and_field(self):
+        w = B.model_timing(SCRIPT)
+        cases = [({"elements": [{"type": "x"}]}, r"element 0 \(x\): missing field 'at'"),
+                 ({"elements": [{"type": "x", "at": ""}]}, r"element 0 \(x\) field 'at': cue"),
+                 ({"elements": [{"type": "x", "at": "beat:0", "end": "Zanzibar"}]}, r"element 0 \(x\) field 'end': cue"),
+                 ({"elements": [3]}, r"element 0: not an object"),
+                 ({"camera": [{"lon": 0}]}, r"camera 0: missing field 'at'"),
+                 ({"cue_fields": ["sink"], "elements": [{"type": "x", "at": "beat:0", "sink": [[]]}]}, r"element 0 \(x\) field 'sink'")]
+        for over, msg in cases:
+            with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, msg): B.resolve({**example(SCRIPT), **over}, w)
 
 class Sfx(unittest.TestCase):
     def test_merge_within_3_frames(self):
