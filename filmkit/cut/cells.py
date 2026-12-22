@@ -130,7 +130,9 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
     name = out_name(name)
     if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); cw, ch = sh.width // cols, sh.height // rows; cells = []
-    pathlib.Path(outdir).mkdir(parents=True, exist_ok=True)
+    outdir = pathlib.Path(outdir)
+    if outdir.is_symlink(): raise ValueError(f"refusing a symlinked outdir: {outdir}")
+    outdir.mkdir(parents=True, exist_ok=True)
     for r in range(rows):
         for c in range(cols):
             fd, tmpname = tempfile.mkstemp(prefix="._c.", suffix=".png", dir=outdir); os.close(fd)

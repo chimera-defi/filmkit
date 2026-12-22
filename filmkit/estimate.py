@@ -3,6 +3,7 @@ The table-before-spend and --shot pilot idea is from makevoid/claude-make-an-ani
 import json, pathlib, sys
 from . import stale
 from .gen import route
+from .gen.gen import read_marker
 
 def _make(): from . import make; return make        # make imports this module: resolve it late
 
@@ -164,8 +165,7 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     from .gen.gen import total_cost, video_cost
     pend, caps = pending(f, p, shots, redo), p["caps"]; log = f / "cost.log"
     def paid(mark):   # only a marker holding a task id is an already-paid resume; an empty/unreadable marker is not
-        try: return mark.exists() and bool(mark.read_text().split())
-        except (OSError, UnicodeDecodeError): return False
+        return bool(read_marker(mark).split())
     pend["clips"] = [s for s in pend["clips"] if not paid(f / "art" / f"{s['id']}_clip.mp4.inflight")]
     if clips_only: pend["images"] = []
     ip_of = lambda tag: route.image_price(image_model(p, tag))

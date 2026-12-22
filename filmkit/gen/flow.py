@@ -120,6 +120,7 @@ def parse_log(log):
 
 def collect_mp4(src, out_dir, name):
     """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
+    if pathlib.Path(out_dir).is_symlink(): raise ValueError(f"refusing a symlinked out dir: {out_dir}")
     dest = pathlib.Path(out_dir) / f"{name}.mp4"
     with atomic_replace(dest) as tmp:
         shutil.copy2(src, tmp)
@@ -138,6 +139,7 @@ def main(argv=None):
     except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"flow: {e}")
     if not a.dry and not INBOX:
         sys.exit("set FLOW_INBOX (directory where downloaded Flow .mp4 clips land); see recipes/google-flow.md")
+    if not a.dry and pathlib.Path(a.out).is_symlink(): sys.exit(f"flow: refusing a symlinked out dir: {a.out}")
     b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
     if a.dry:
         print(b); return 0

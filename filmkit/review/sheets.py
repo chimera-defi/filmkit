@@ -25,6 +25,7 @@ def make_sheet(video, out_dir=None, width=390):
     if not vp.is_file():
         raise FileNotFoundError(f"video not found: {vp}")
     out = pathlib.Path(out_dir) if out_dir else vp.parent
+    if out.is_symlink(): raise ValueError(f"refusing a symlinked out dir: {out}")
     out.mkdir(parents=True, exist_ok=True)
     first3, all_png = out / "first3.png", out / "all.png"
     dur = _probe_duration(vp)
