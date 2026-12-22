@@ -40,7 +40,10 @@ audio, and writes per-film history to `out/renders.log` (or `out/draft/renders.l
   `render-<film>-<stamp>.md` in the swarm queue (the swarm directory is `FILMKIT_SWARM_DIR`,
   default `~/.filmkit/swarm`) with `lane: devin`, `where: sandbox`, `paths:` (git
   pathspecs: film plus kit code, excluding mp4/video/audio, `out/` and large art so the
-  gzipped tarball stays under 3 MB), `run:` (installs Playwright into `/tmp/pw`, exports
+  gzipped tarball stays under 3 MB), `run:` (when `ffprobe` is missing, installs ffmpeg via
+  apt-get non-interactively with stdin from `/dev/null` and a timeout per apt step, logging to
+  `/tmp/filmkit-ffmpeg-install.log` and printing that log if `ffprobe` is still missing;
+  installs Playwright into `/tmp/pw`, exports
   `PW` and `CHROME` from `command -v google-chrome`, falls back to
   `npx playwright install --with-deps chromium`, then runs
   `filmkit render <film> --preset <p> [--res <r>] --where host` plus `--jobs`/`--engine` inside the
