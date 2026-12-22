@@ -10,7 +10,7 @@
         const x = new XMLHttpRequest(); x.open('GET', '/manifest.json', false); x.send();
         man = JSON.parse(x.responseText);
       }
-      catch (e) { man = {}; }
+      catch { man = {}; }
     }
     return man;
   };
@@ -70,11 +70,12 @@
     FK.shot({ id: spec.id, assets, draw(g, t, u) {
       const W = FK.W, H = FK.H, e = FK.ease.inOut3(FK.clamp(u)), [ox, oy, zoom] = mv(e, a);
       const [px, py] = (MAXPAN[c.move] || [0, 0]).map(v => v * a), cx = W / 2 + ox, cy = H / 2 + oy;
-      const gs = spec.subject, gd = (gs && gs.dir) || 1; let dist = () => 0, kk = 1;
+      const gs = spec.subject, gd = (gs && gs.dir) || 1; let dist, kk = 1;
       if (gait) { // world px walked after tt s: pace cycles/s x stride, in screen px (k scales the cycle art)
         const fr = cyc && FK.A[gid].frames[0]; kk = fr ? (gs.h * H) / fr.naturalHeight : 1;
         const st = cyc ? cyc.stride : gs.h * H * 0.9; // wide shots: the walker stays in frame (<= .45 W), cadence follows distance so the feet stay planted
-        const pc = trk ? gs.pace : Math.min(gs.pace, 0.45 * W / (spec.seconds * st * kk)); dist = tt => pc * tt * st * kk;
+        const sec = spec.seconds > 0 ? spec.seconds : 0;
+        const pc = trk ? gs.pace : Math.min(gs.pace, 0.45 * W / Math.max(sec * st * kk, 1e-9)); dist = tt => pc * tt * st * kk;
       }
       // track = the anime walk: the walker holds its place on screen (feet below the frame edge, make sets y > 1), the camera
       // pans 160 px x amount in the walking direction and the plate slides by parallax. Following the true walking distance
@@ -121,7 +122,7 @@
             const el = FK.img(spec.id + '_subj').el, k = (s.h * H) / el.naturalHeight;
             const br = s.motion === 'breathe' ? FK.rig.breath(t) : 0;
             if (FK.verbs && FK.verbs.names.includes(s.motion)) { // ride | hold | wave | look: procedural, no cells
-              FK.verbs.draw(g, spec.id + '_subj', x, y, t, { motion: s.motion, k, dir: s.dir || 1, u, W, wheels: s.wheels, form: FK.LIGHT[light],
+              FK.verbs.draw(g, spec.id + '_subj', x, y, t, { motion: s.motion, k, dir: s.dir || 1, u: FK.clamp(u), W, wheels: s.wheels, form: FK.LIGHT[light],
                 shadow: { w: el.naturalWidth * k * 0.9, h: 26, a: 0.4 } });
             } else FK.sprite(g, spec.id + '_subj', x, y, { sx: k, sy: k * (1 + br), form: FK.LIGHT[light],
               shadow: { w: el.naturalWidth * k * 0.9, h: 26, a: 0.4 } });

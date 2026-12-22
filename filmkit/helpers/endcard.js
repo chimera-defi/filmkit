@@ -4,20 +4,26 @@
 (() => {
   const FK = window.FK;
   FK.endcard = (g, T, o = {}) => {
-    const W = FK.W, H = FK.H, D = FK.timelineDuration(FK.TL), n = Math.min(o.seconds ?? 4, D * 0.4), a = FK.clamp((T - (D - n)) / 0.25); if (a <= 0) return;
-    const portrait = H > W, x = (portrait ? 56 : 84) * 1.4, maxW = W - x - (portrait ? 56 : 84), y0 = H * (portrait ? 0.34 : 0.26);
+    const W = FK.W, H = FK.H, D = FK.timelineDuration(FK.TL), n = Math.min(o.seconds ?? 4, Math.max(0, D) * 0.4);
+    if (!(n > 0)) return;
+    const a = FK.clamp((T - (D - n)) / 0.25); if (a <= 0) return;
+    g.save();
+    const portrait = H > W, margin = portrait ? 56 : 84, x = margin * 1.4, maxW = W - x - margin, y0 = H * (portrait ? 0.34 : 0.26);
     const font = (px, bold) => { g.font = `${bold ? 900 : 700} ${px}px Inter, sans-serif`; };
     const wide = (s, px, bold) => { font(px, bold); return g.measureText(s).width; };
-    const wrap = (s, sz) => { const out = []; let cur = ''; for (const w of s.split(' ')) { if (cur && wide(cur + ' ' + w, sz) > maxW) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } return [...out, cur]; };
+    const blank = s => !s || !String(s).trim();
+    const wrap = (s, sz) => { if (blank(s)) return []; const out = []; let cur = ''; for (const w of s.split(' ')) { if (cur && wide(cur + ' ' + w, sz) > maxW) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } return [...out, cur]; };
     // rows [text, px, colour, bold, gap-after]; shrink the whole card until it ends above 90% of the frame (long credit lists)
-    const rows = sz => { const r = [[o.title ?? 'FilmKit', sz * 2.3, '#ff5a1f', true, sz * 0.4]];
+    const rows = sz => { const r = [], title = o.title ?? 'FilmKit'; if (!blank(title)) r.push([title, sz * 2.3, '#ff5a1f', true, sz * 0.4]);
       for (const l of o.lines || []) for (const p of wrap(l, sz)) r.push([p, sz, '#f4f1ea', false, 0]);
-      r[r.length - 1][4] += sz * 0.8; r.push([o.org ?? 'Chimeric Labs', sz * 1.1, '#ff5a1f', true, sz * 0.45], [o.site ?? 'chimericlabs.xyz', sz * 1.9, '#f4f1ea', true, sz * 0.15], [o.repo ?? 'github.com/chimera-defi/filmkit', sz * 1.35, '#f4f1ea', true, 0]); return r; };
+      if (r.length) r[r.length - 1][4] += sz * 0.8;
+      for (const q of [[o.org ?? 'Chimeric Labs', sz * 1.1, '#ff5a1f', true, sz * 0.45], [o.site ?? 'chimericlabs.xyz', sz * 1.9, '#f4f1ea', true, sz * 0.15], [o.repo ?? 'github.com/chimera-defi/filmkit', sz * 1.35, '#f4f1ea', true, 0]]) if (!blank(q[0])) r.push(q);
+      return r; };
     const height = r => r.reduce((h, q) => h + q[1] * 1.3 + q[4], 0);
     let sz = portrait ? W * 0.062 : W * 0.0285, r = rows(sz); for (let i = 0; i < 12 && y0 + height(r) > H * 0.92; i++) { sz *= 0.92; r = rows(sz); }
-    g.save(); g.globalAlpha = a * 0.9; g.fillStyle = '#08080a'; g.fillRect(0, 0, W, H); g.globalAlpha = a;
+    g.globalAlpha = a * 0.9; g.fillStyle = '#08080a'; g.fillRect(0, 0, W, H); g.globalAlpha = a;
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = y0;
-    for (const [t, px0, col, bold, gap] of r) { let px = px0; const w = wide(t, px, bold); if (w > maxW) px *= maxW / w; font(px, bold); g.fillStyle = col; g.fillText(t, x, y); y += px0 * 1.3 + gap; }
+    for (const [t, px0, col, bold, gap] of r) { const w = wide(t, px0, bold), px = w > maxW ? px0 * (maxW / w) : px0; font(px, bold); g.fillStyle = col; g.fillText(t, x, y); y += px0 * 1.3 + gap; }
     g.restore();
   };
 })();
