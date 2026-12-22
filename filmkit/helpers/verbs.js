@@ -5,7 +5,7 @@
   const FK = window.FK, TAU = Math.PI * 2, CRANK = 1.4;   // CRANK: pedal turns per second
   const ease = x => { x = FK.clamp(x); return x * x * (3 - 2 * x); };
   const POSE = {
-    ride: (t, o) => ({ dx: o.dir * (o.u - 0.5) * 0.3 * o.W, dy: -0.012 * o.h * (0.5 - 0.5 * Math.cos(2 * TAU * CRANK * t)), // two bobs per crank turn
+    ride: (t, o) => ({ dx: o.dir * (FK.clamp(o.u ?? 0.5) - 0.5) * 0.3 * o.W, dy: -0.012 * o.h * (0.5 - 0.5 * Math.cos(2 * TAU * CRANK * t)), // two bobs per crank turn
       rot: o.dir * 0.012 * Math.sin(TAU * CRANK * t), wheel: TAU * 1.9 * CRANK * FK.onTwos(t, 24), bell: FK.rig.flick(t, 3, { every: 1.7, dur: 0.4, p: 1 }) }),
     hold: (t, o) => { const e = ease(t / 0.9); return { dx: 0, dy: -0.03 * o.h * e + 0.002 * o.h * Math.sin(TAU * 0.5 * t), rot: -o.dir * 0.03 * e, sy: 1 + 0.02 * e }; },
     wave: t => ({ dx: 0, dy: 0, rot: 0.006 * Math.sin(TAU * 1.1 * t), arm: -0.045 + 0.04 * Math.sin(TAU * 2.2 * t) }),   // |rot| < 0.09 (rig.cut)
@@ -19,7 +19,7 @@
     if (p.arm != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.58, 0.18, 1, 0.5]), pivot: [0.62 * w, 0.3 * h], rot: p.arm }]);
     else if (p.head != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.25, 0, 0.75, 0.24]), pivot: [0.5 * w, 0.22 * h], rot: p.head }]);
     else FK.sprite(g, id, X, Y, base);
-    if (o.motion === 'ride' && o.wheels) { // spokes on the wheels and a bell ping; wheels = [[fx, fy, r]..] in sprite fractions (plan subject.wheels; none, none drawn)
+    if (o.motion === 'ride' && o.wheels?.length) { // spokes on the wheels and a bell ping; wheels = [[fx, fy, r]..] in sprite fractions (plan subject.wheels; none, none drawn)
       const at = (fx, fy) => [X + o.dir * (fx - 0.5) * w * k, Y - (1 - fy) * h * k];
       g.save(); g.strokeStyle = 'rgba(70,55,45,.55)'; g.lineWidth = 1.4;
       for (const [fx, fy, fr] of o.wheels) {
