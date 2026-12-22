@@ -1,7 +1,20 @@
 // Optional attachment for Chimeric Labs' whale_cloud example. World units, +X nose, +Y deck normal.
 // Add the returned deck to wScene. With an authored rig, constrain both boots to the named sockets.
-export function makeHoverboard(THREE, whale, pointAt) {
+// Surface frame on the deforming whale: +X along the spine, +Y out of the back, +Z across it.
+export function surfaceFrame(THREE, whale, pointAt, time, u, phi) {
   const V = THREE.Vector3, Q = THREE.Quaternion
+  const at = (tm,uu,pp) => new V().fromArray(pointAt(tm,whale.surfacePoint(uu,pp)))
+  const surface = at(time,u,phi)
+  const front = at(time,u+.012,phi).sub(at(time,u-.012,phi)).normalize()
+  const side = at(time,u,phi+.04).sub(at(time,u,phi-.04))
+  const normal = front.clone().cross(side).normalize()
+  if (normal.y < 0) normal.negate()
+  const cross = front.clone().cross(normal).normalize()
+  const tilt = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(front,normal,cross))
+  return { surface, front, normal, cross, tilt }
+}
+
+export function makeHoverboard(THREE, whale, pointAt) {
   const deck = new THREE.Group()
   deck.name = 'hoverboard'
   const clamp = v => Math.min(1, Math.max(0, v))
@@ -41,20 +54,13 @@ export function makeHoverboard(THREE, whale, pointAt) {
     deck.add(socket)
     return socket
   })
-  const at = (time,u,phi) => new V().fromArray(pointAt(time,whale.surfacePoint(u,phi)))
   // No accumulated velocity. Jumping to a frame reproduces the same pose every run.
   function update(sceneTime, seconds) {
     if (!Number.isFinite(sceneTime) || !Number.isFinite(seconds)) throw Error('Pass scene time and clip seconds')
     const t = Math.max(0,Math.min(6,seconds))
     const u = .485 + .072*ease((t-1.5)/4.5)
     const phi = Math.PI*.5 - .08*Math.sin(t*1.25)
-    const surface = at(sceneTime,u,phi)
-    const front = at(sceneTime,u+.012,phi).sub(at(sceneTime,u-.012,phi)).normalize()
-    const side = at(sceneTime,u,phi+.04).sub(at(sceneTime,u,phi-.04))
-    const normal = front.clone().cross(side).normalize()
-    if (normal.y < 0) normal.negate()
-    const cross = front.clone().cross(normal).normalize()
-    const tilt = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(front,normal,cross))
+    const { surface, front, normal, cross, tilt } = surfaceFrame(THREE, whale, pointAt, sceneTime, u, phi)
     const coast = ease((t-.55)/3.25)
     const air = 1 - coast
     const bank = .23*Math.sin(2.6*t)*air
