@@ -38,7 +38,7 @@ def finish(img, seed=0, strength=1.0, **opt):
 def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1 -> same, clipped
     if a.shape[0] == 0 or a.shape[1] == 0: return np.clip(a, 0, 1).copy()
     alpha = a[..., 3:] if a.shape[-1] == 4 else None; x = a[..., :3].copy(); h, w, _ = x.shape; k = w / 2048
-    o = {n: opt.get(n, 1) * strength for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
+    o = {n: min(opt.get(n, 1) * strength, 1) for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
     if o["halation"] > 0:                                                                # 1 halation: warm bloom off highlights
         m = np.clip((x @ LUM - .72) / .28, 0, 1)[..., None]; hi = x * m; g = sum(wt * gblur(hi, s * k) for s, wt in ((6.5, .5), (24, .35), (72, .3)))
         x = 1 - (1 - x) * (1 - np.clip(g * np.array([1, .86, .62], np.float32) * .55 * o["halation"], 0, 1))
@@ -48,7 +48,7 @@ def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1
         x = x * (1 - .22 * o["ca"] * r2 ** 1.3)[..., None]
     if o["tone"] > 0:                                                                    # 3 black lift + C1 tanh shoulder
         lift = .02 * o["tone"]; x = lift * np.array([.9, 1, 1.25], np.float32) + (1 - lift) * x; kn, ce = .80, .965
-        x = x + o["tone"] * (np.where(x > kn, kn + (ce - kn) * np.tanh((x - kn) / (ce - kn)), x) - x)
+        x = x + min(o["tone"], 1) * (np.where(x > kn, kn + (ce - kn) * np.tanh((x - kn) / (ce - kn)), x) - x)
     if o["grain"] > 0:                                                                   # 4 clumped grain, strongest in shadows
         n = gblur(rng.standard_normal((h, w)).astype(np.float32), .7); sd = n.std(); n = n / (sd + 1e-6) if sd > 0 else np.zeros_like(n); lum = np.clip(x @ LUM, 0, 1)
         env = np.clip(1.12 - .95 * lum ** 1.55, .12, 1.12); x = x + (n * env * .017 * o["grain"])[..., None] * np.array([1, 1, 1.1], np.float32)
@@ -57,8 +57,8 @@ def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1
         q[..., 0] = _hblur(q[..., 0], .4 * k + .05); q[..., 1:] = np.stack([_hblur(q[..., i], 1.4 * k + .1) for i in (1, 2)], -1)
         x = x + o["yiq"] * ((q @ np.linalg.inv(M).T) - x)
     if o["tape"] > 0:                                                                    # 6 sub-pixel row jitter + scanline hint
-        s = np.clip(np.convolve(rng.standard_normal(h + 8), np.ones(5) / 5, "same")[4:-4] * .35, -.35, .35) * o["tape"]
+        s = np.clip(np.convolve(rng.standard_normal(h + 8), np.ones(5) / 5, "same")[4:-4] * .35, -.35, .35) * min(o["tape"], 1)
         left, right = np.roll(x, 1, 1), np.roll(x, -1, 1); left[:, 0], right[:, -1] = x[:, 0], x[:, -1]
         x = np.where((s > 0)[:, None, None], x + (left - x) * np.abs(s)[:, None, None], x + (right - x) * np.abs(s)[:, None, None])
-        x = x * (1 - .008 * o["tape"] * (np.arange(h) % 2))[:, None, None]
+        x = x * (1 - .008 * min(o["tape"], 1) * (np.arange(h) % 2))[:, None, None]
     x = np.clip(x, 0, 1); return x if alpha is None else np.concatenate([x, alpha], -1)
