@@ -1,5 +1,5 @@
 """35mm optics plus a faint tape-transfer patina for ANY image. finish(img, seed, strength, halation=1, ca=1, tone=1, grain=1,
-yiq=1, tape=1): each step takes a 0..1+ multiplier on top of `strength` (0 = off). PIL images and float arrays (0..1) in, same type out."""
+yiq=1, tape=1): each step takes a 0..1 multiplier on top of `strength` (0 = off); the product is capped at 1. PIL images and float arrays (0..1) in, same type out."""
 import numpy as np
 from PIL import Image
 from .texture import gblur
