@@ -87,6 +87,12 @@ test('ransom measures and centres by code point, not UTF-16 unit', () => {
   const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);
   assert.ok(Math.abs((r.x1 - r.x0) - 2 * w) < 1e-9, 'two glyphs wide'); assert.ok(Math.abs((r.x0 + r.x1) / 2 - 100) < 1e-9, 'centred');
 });
+test('a long sheet line and word shrink to stay on the sheet', () => {
+  const C = FK.vox_.collage(tokens, 1920, 1080), fonts = [];
+  const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 2040 }) : k === 'font' ? o.font : () => q), set: (o, k, v) => { if (k === 'font') fonts.push(v); o[k] = v; return true; } });
+  const r = C.sheet(q, { line: 'L', word: 'A'.repeat(18) }, 200, 0);
+  assert.ok(r.x0 >= 960 - 530 && r.x1 <= 960 + 530, `word ${r.x0}..${r.x1}`); assert.ok(fonts.some(x => x.startsWith('bold 26px')), 'line at half size');
+});
 test('extras on: element hook, pieceFx, registered mover, flip, label, cross, captions, standing label', () => {
   const r = run({ extras: true }, 20);
   assert.deepStrictEqual(r.seen.el[0], ['blob', 20, 'function', 'number']); assert.ok(r.seen.fx >= 2, 'pieceFx for the piece and the mover'); assert.ok(r.seen.slab >= 1, 'registered kind drawn');
