@@ -7,6 +7,7 @@ from filmkit import clean
 
 
 def junk(film):
+    (film / "timeline.json").write_text('{"fps": 30, "w": 160, "h": 90, "duration": 1, "shots": []}')
     (film / ".fk_cache" / "clip_a").mkdir(parents=True)
     (film / ".fk_cache" / "clip_a" / "f.jpg").write_bytes(b"x" * 1000)
     (film / "art" / "rejected").mkdir(parents=True)
@@ -71,6 +72,17 @@ class Clean(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertTrue((self.film / ".fk_cache").exists())
         self.assertTrue((self.film / "review" / "reader").exists())
+
+    def test_apply_refuses_a_directory_that_is_not_a_film(self):
+        other = pathlib.Path(self.tmp.name) / "art-project"
+        (other / "art" / "rejected").mkdir(parents=True)
+        (other / "art" / "rejected" / "keep.png").write_bytes(b"x" * 10)
+        (other / "out" / "draft").mkdir(parents=True)
+        (other / "out" / "draft" / "d.mp4").write_bytes(b"x" * 10)
+        self.assertEqual(clean.main([str(other)]), 0)          # dry run still shows what it would delete
+        self.assertEqual(clean.main([str(other), "--apply"]), 2)
+        self.assertTrue((other / "art" / "rejected" / "keep.png").is_file())
+        self.assertTrue((other / "out" / "draft" / "d.mp4").is_file())
 
     def test_missing_film_is_an_error(self):
         rc = clean.main([str(self.tmp.name) + "/nope"])
