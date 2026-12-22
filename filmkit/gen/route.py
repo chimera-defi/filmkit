@@ -1,5 +1,5 @@
 """Model routing: pick the cheapest bench model that passes a quality floor."""
-import json, pathlib
+import json, os, pathlib
 _DB = json.loads(pathlib.Path(__file__).with_name("models.json").read_text())
 
 def _num(x):
@@ -20,13 +20,26 @@ def _motion(m):
     d = m.get("detail")
     return d.get("motion") if isinstance(d, dict) else None
 
+def _provider_default_image():
+    """The `default_image` the selected provider would use when Gen.image gets no model, without building it."""
+    raw = (os.environ.get("GEN_PROVIDER") or "apimart").strip()
+    if ":" in raw:
+        mod, cls = raw.split(":", 1)
+        try:
+            import importlib
+            return getattr(getattr(importlib.import_module(mod), cls), "default_image", None) or None
+        except (ImportError, AttributeError):
+            return None
+    return "gemini-3.1-flash-image" if raw.lower() == "gemini" else None
+
 def image_price(model=None, min_quality=4.5):
-    """Per-image USD cost of `model` from models.json, else the routed default image model."""
-    if model:
-        m = next((x for x in _DB["image"] if x["model"] == model), None)
-        if m and _num(m.get("cost")):
-            return m["cost"]
-    return pick("image", min_quality)["cost"]
+    """Per-image USD cost of `model` from models.json; with no model, the provider's default image model or the routed default.
+    An unknown named model raises LookupError instead of being priced as a cheaper model."""
+    model = model or _provider_default_image()
+    if not model: return pick("image", min_quality)["cost"]
+    m = next((x for x in _DB["image"] if x["model"] == model), None)
+    if not (m and _num(m.get("cost"))): raise LookupError(f"no price for image model: {model}")
+    return m["cost"]
 
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
@@ -79,8 +92,9 @@ def next_image(old, min_quality=3.5):
     ok = [m["model"] for m in _DB["image"] if m.get("quality") is not None and m["quality"] >= min_quality and _num(m.get("cost"))]
     ok = [x for x in ok if x != old]
     if not ok: raise LookupError(f"no image model other than {old} with quality >= {min_quality}")
-    i = [m["model"] for m in _DB["image"]].index(old) if old in [m["model"] for m in _DB["image"]] else -1
-    after = [m["model"] for m in _DB["image"][i + 1:]] + [m["model"] for m in _DB["image"][:i + 1]]
+    names = [m["model"] for m in _DB["image"]]
+    i = names.index(old) if old in names else -1
+    after = names[i + 1:] + names[:i + 1]
     return next(x for x in after if x in ok)
 
 def clip_plan(shot, plan=None, min_motion=None):
