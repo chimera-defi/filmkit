@@ -1,7 +1,7 @@
 # Mirage: a 5-minute short made with an agent running the video model
 
 A dark 21:9 wizard-crime short, 5:18, made in 15 days with Seedance video on Higgsfield, with Claude Code running the
-generations. Read from [PJ Ace's thread](https://x.com/PJaccetturo/status/2134308495185121597) and the published
+generations. "Wizard", the running time, the spend and the gold cuff come from the thread; the rest is in both. Read from [PJ Ace's thread](https://x.com/PJaccetturo/status/2134308495185121597) and the published
 method file [MIRAGE.md](https://gist.github.com/theatlas-hub/7dfc0edc36405b846cd354634ed803a8). The figures below are the
 authors'. We have not reproduced any of them.
 
@@ -23,7 +23,7 @@ authors'. We have not reproduced any of them.
    (their CLI defaulted to standard and printed soft).
 6. **Direction is written every time.** "He is always on the left" goes into every cut, or the model turns people round.
 7. **Read what actually ran.** A script that split prompts dropped the sound design from four versions.
-8. **Name the odd details.** A deliberate gold cuff kept being "fixed" until every session was told it was meant.
+8. **Name the odd details.** A deliberate gold cuff (thread, note 8) kept being "fixed" until every session was told it was meant.
 9. **Checking.** The agent pulls frames and rejects wrong faces, wrong facing, missing lines and unwanted music. Sound,
    acting and timing are judged by the director.
 10. **Restyles and blocking.** A finished stretch can be re-styled in chunks (the output came back about 7 frames
