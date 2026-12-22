@@ -82,7 +82,7 @@ def dots(photo, out, rows=48):
         try:
             lattice = json.loads((src / 'assets/lattice.json').read_text())
             px, py = float(lattice['px']), float(lattice['py'])
-        except (OSError, ValueError, KeyError, TypeError) as e:
+        except (OSError, ValueError, OverflowError, KeyError, TypeError) as e:
             raise ValueError('ascii-art: invalid lattice.json') from e
         if not (math.isfinite(px) and math.isfinite(py) and px > 0 and py > 0):
             raise ValueError('ascii-art: invalid lattice.json')
@@ -94,7 +94,7 @@ def dots(photo, out, rows=48):
         if not (math.isfinite(target_h) and math.isfinite(target_w)):
             raise ValueError(f'{photo.name}: rows too large for the image')
         rw, rh = int(target_w), int(target_h)
-        if rw < 1 or rh < 1 or int(target_w / px) < 1:
+        if rw < 1 or rh < 1 or target_w < px:
             raise ValueError(f'{photo.name}: image is too narrow for {rows} rows')
         if rw * rh > (Image.MAX_IMAGE_PIXELS or 89_478_485):
             raise ValueError(f'{photo.name}: {rw}x{rh} dot grid is too large')

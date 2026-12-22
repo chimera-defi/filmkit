@@ -61,7 +61,7 @@ def stills(case_dir, out_dir, every=1):
         w, h = cfg['work']['size']
         K = np.asarray(cfg['front']['K'], dtype=float)
         center = np.asarray(cfg['front']['center'], dtype=float)
-    except (ValueError, KeyError, TypeError, AttributeError) as e:
+    except (ValueError, OverflowError, KeyError, TypeError, AttributeError) as e:
         raise ValueError(f'invalid case.json: {e}') from e
     limit = Image.MAX_IMAGE_PIXELS or 89_478_485
     if (type(w) is not int or type(h) is not int or not 1 <= w <= MAX_DIM or not 1 <= h <= MAX_DIM

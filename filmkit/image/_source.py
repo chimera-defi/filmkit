@@ -7,11 +7,13 @@ from .. import env, safeio
 
 
 def output_path(path):
-    p = pathlib.Path(path).expanduser().resolve()
+    p = pathlib.Path(path).expanduser()
+    resolved = p.resolve()
+    entry = pathlib.Path(os.path.normpath(p.parent.resolve() / p.name))
     downloads = (pathlib.Path.home() / 'Downloads').resolve()
-    if p == downloads or downloads in p.parents:
+    if any(q == downloads or downloads in q.parents for q in (resolved, entry)):
         raise ValueError('choose an output outside Downloads')
-    return p
+    return resolved
 
 
 @dataclass
