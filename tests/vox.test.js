@@ -82,6 +82,10 @@ test('a reveal of an empty region sends no NaN to canvas', () => {
   const bad = drawStory(story, 30).flatMap(([k, a]) => a.filter(v => typeof v === 'number' && !Number.isFinite(v)).map(() => [k, a]));
   assert.deepStrictEqual(bad, []);
 });
+test('an empty border is skipped, not a crash', () => {
+  const story = { ...base, map: { ...base.map, borders: [[]] } };
+  assert.doesNotThrow(() => drawStory(story, 30));
+});
 test('ransom measures and centres by code point, not UTF-16 unit', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), { q } = rec(), w = 96 * 0.9 + 9;
   const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);
