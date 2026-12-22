@@ -89,6 +89,28 @@ class MatchCut(unittest.TestCase):
             f = mean_at(0.3)
             self.assertLess(f[:4, :4].mean(), 8)  # corners painted black by the mask
 
+    def test_dissolve_blends_across_the_cut(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            for i, name in ((0, "a.png"), (2, "c.png")):
+                _, size, circ, col = CASES[i]
+                make(t / name, size, circ, col, i)
+            (t / "d.json").write_text(json.dumps([
+                {"file": "a.png", "source_url": "u"}, {"file": "c.png", "source_url": "u"}]))
+            out = t / "d.mp4"
+            subprocess.run([sys.executable, matchcut.__file__, "render", "--manifest", str(t / "d.json"),
+                            "--out", str(out), "--seconds", "1.5", "--size", "216x270", "--dissolve", "0.25"],
+                           check=True, capture_output=True)
+            def frame_at(ts):
+                png = t / f"d{ts}.png"
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(ts), "-i", str(out), "-frames:v", "1", str(png)], check=True)
+                return np.asarray(Image.open(png).convert("RGB"), np.float32)
+            a, early, mid, b = frame_at(0.1), frame_at(0.45), frame_at(0.65), frame_at(0.95)
+            self.assertLess(np.abs(early - a).mean(), 3)      # before the 0.25 s dissolve starts at 0.5 s
+            self.assertGreater(np.abs(a - b).mean(), 10)
+            self.assertGreater(np.abs(mid - a).mean(), 4)     # mid-dissolve is a real blend
+            self.assertGreater(np.abs(mid - b).mean(), 4)
+
     def test_mask_outside_only_outside(self):
         im = Image.new("RGB", (100, 100), (200, 200, 200))
         m = np.asarray(matchcut.mask_outside(im, (100, 100), 50, 50, 20, 1.2))
