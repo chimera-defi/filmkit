@@ -231,6 +231,25 @@ class SpecResolution(unittest.TestCase):
         self.assertFalse((film / "out" / "final.mp4").exists())
 
 
+    def test_sandbox_without_runner_fails_fast_and_writes_no_queue(self):
+        film = make_film(self.d)
+        home = self.d / "home"
+        home.mkdir()
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"HOME": str(home), "FILMKIT_SWARM_TIMEOUT": "1"},
+                             clear=True), \
+             mock.patch.object(render.time, "sleep", side_effect=AssertionError("must not poll")), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            os.environ.pop("FILMKIT_SWARM_DIR", None)
+            rc = render.main([str(film), "--where", "sandbox", "--preset", "draft"])
+        self.assertNotEqual(rc, 0)
+        self.assertIn("FILMKIT_SWARM_DIR", err.getvalue())
+        self.assertIn("--where host", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertFalse((home / ".filmkit").exists())
+        self.assertNotIn("sandbox job:", out.getvalue())
+
+
 class Preflight(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

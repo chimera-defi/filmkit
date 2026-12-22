@@ -871,6 +871,14 @@ def _sandbox_run_cmd(spec, film_arg, res):
 def write_queue(spec, res, swarm=None, stamp=None):
     """Write the sandbox brief; returns (job_id, queue_path, cwd, rel)."""
     swarm = pathlib.Path(swarm) if swarm is not None else _swarm_dir()
+    if not swarm.exists():
+        raise RenderError(
+            f"no sandbox runner at {swarm}: FILMKIT_SWARM_DIR has neither STATUS.tsv nor queue/; "
+            f"render locally with `filmkit render {spec.film} --where host`")
+    if swarm.is_dir() and not (swarm / "STATUS.tsv").exists() and not (swarm / "queue").exists():
+        raise RenderError(
+            f"no sandbox runner at {swarm}: FILMKIT_SWARM_DIR has neither STATUS.tsv nor queue/; "
+            f"render locally with `filmkit render {spec.film} --where host`")
     queue = swarm / "queue"
     try:
         queue.mkdir(parents=True, exist_ok=True)
