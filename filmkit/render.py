@@ -9,7 +9,7 @@ import argparse, dataclasses, json, math, os, pathlib, re, shlex, shutil, subpro
 
 from . import check, env, styles, timeline
 from .cut import loud
-from .safeio import atomic_replace, append_text
+from .safeio import atomic_replace, append_text, render_lock
 
 RES_HEIGHTS = {"960x540": 540, "1080p": 1080}
 MAX_DIM = 65535
@@ -116,6 +116,11 @@ def _res_height(res):
     return RES_HEIGHTS[key]
 
 
+def _default_jobs():
+    """Canvas pool jobs by default: capped at the CPU count, never more than the old 3."""
+    return min(3, max(1, os.cpu_count() or 1))
+
+
 def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine="auto"):
     """Resolve a film directory into a RenderSpec, validating arguments, timeline basics and paths."""
     if preset not in ("draft", "final"):
@@ -125,7 +130,7 @@ def resolve_spec(film, preset="final", where="host", res=None, jobs=None, engine
     if engine not in ("auto", "canvas", "script"):
         raise RenderError(f"unsupported --engine {engine!r}: use auto, canvas or script")
     if jobs is None:
-        jobs = 3
+        jobs = _default_jobs()
     if isinstance(jobs, bool) or not isinstance(jobs, int) or jobs < 1 or jobs > MAX_JOBS:
         raise RenderError(f"jobs must be a positive integer up to {MAX_JOBS}, got {jobs!r}")
 
@@ -380,6 +385,8 @@ def render_picture(spec):
                    "--x264", spec.x264]
         else:
             cmd = ["bash", str(rs), str(tmp), str(spec.jobs), _scale_str(spec.scale)]
+            if shutil.which("nice"):
+                cmd = ["nice", "-n", "10", *cmd]
         r = subprocess.run([str(c) for c in cmd], cwd=spec.film, env=env.env(), capture_output=True, text=True)
         if r.returncode:
             detail = ((r.stderr or "") + "\n" + (r.stdout or "")).strip()[-600:]
@@ -1052,7 +1059,7 @@ def main(argv=None):
     ap.add_argument("--preset", choices=["draft", "final"], default="final")
     ap.add_argument("--where", choices=["host", "sandbox"], default="host")
     ap.add_argument("--res", help="target resolution: 960x540 or 1080p")
-    ap.add_argument("--jobs", type=int, help="canvas pool jobs (default 3)")
+    ap.add_argument("--jobs", type=int, help="canvas pool jobs (default: capped at the CPU count, at most 3)")
     ap.add_argument("--engine", choices=["auto", "canvas", "script"], default="auto")
     o = ap.parse_args(argv)
     if o.where == "sandbox":
@@ -1088,17 +1095,26 @@ def main(argv=None):
           f"{spec.frames} frames -> {_rel(spec.out, spec.film)}", flush=True)
     timings = {}
     start = time.time()
+    prev_held = os.environ.get("FK_RENDER_LOCK_HELD")
     try:
-        t = time.time(); prep(spec); timings["prep"] = time.time() - t
-        t = time.time(); render_picture(spec); timings["render"] = time.time() - t
-        t = time.time(); synthesize_audio(spec); timings["audio"] = time.time() - t
-        t = time.time(); finish_film(spec, spec.raw); timings["finish"] = time.time() - t
-        t = time.time(); checks = check_film(spec, spec.out); timings["checks"] = time.time() - t
-        timings["total"] = time.time() - start
-        write_report(spec, checks, timings)
-    except RenderError as e:
-        print(f"filmkit render: {e}", file=sys.stderr)
-        return 1
+        with render_lock():
+            os.environ["FK_RENDER_LOCK_HELD"] = "1"
+            try:
+                t = time.time(); prep(spec); timings["prep"] = time.time() - t
+                t = time.time(); render_picture(spec); timings["render"] = time.time() - t
+                t = time.time(); synthesize_audio(spec); timings["audio"] = time.time() - t
+                t = time.time(); finish_film(spec, spec.raw); timings["finish"] = time.time() - t
+                t = time.time(); checks = check_film(spec, spec.out); timings["checks"] = time.time() - t
+                timings["total"] = time.time() - start
+                write_report(spec, checks, timings)
+            except RenderError as e:
+                print(f"filmkit render: {e}", file=sys.stderr)
+                return 1
+    finally:
+        if prev_held is None:
+            os.environ.pop("FK_RENDER_LOCK_HELD", None)
+        else:
+            os.environ["FK_RENDER_LOCK_HELD"] = prev_held
     for n, ok, d in checks:
         tag = "INFO" if ok is None else "PASS" if ok else "FAIL"
         print(f"[{tag}] {n}: {d}")
