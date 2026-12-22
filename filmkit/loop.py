@@ -255,7 +255,10 @@ def _flat(film, p):
     im = Image.open(p)
     if im.mode in ("P", "LA"): im = im.convert("RGBA")
     if im.mode != "RGBA": return p
-    out = film / "review" / "reader" / p.name; out.parent.mkdir(parents=True, exist_ok=True)
+    out_dir = film / "review" / "reader"
+    if (film / "review").is_symlink() or out_dir.is_symlink():
+        raise ValueError(f"refusing symlinked review dir: {out_dir}")
+    out = out_dir / p.name; out.parent.mkdir(parents=True, exist_ok=True)
     bg = Image.new("RGBA", im.size, (128, 128, 128, 255)); bg.alpha_composite(im)
     with atomic_replace(out) as tmp: bg.convert("RGB").save(tmp, format="PNG")
     return out
@@ -402,7 +405,10 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     cand = film / "out/final.mp4" if (film / "out/final.mp4").exists() else film / "out/film.mp4"
     if not ref or not pathlib.Path(ref).exists() or not cand.exists():
         log_ledger(film, "gate", 0.0, 0, f"fail: {'missing --ref' if not ref or not pathlib.Path(ref).exists() else 'missing rendered video'}"); return False
-    gdir = film / "review/gate"; gdir.mkdir(parents=True, exist_ok=True)
+    gdir = film / "review/gate"
+    if (film / "review").is_symlink() or gdir.is_symlink():
+        raise ValueError(f"refusing symlinked review dir: {gdir}")
+    gdir.mkdir(parents=True, exist_ok=True)
     with atomic_replace(gdir / "rule.txt") as tmp: tmp.write_text(GATE_RULE)
     twin = gdir / "ref_twin.mp4"
     if not twin.exists() or twin.is_symlink(): _make_twin(ref, twin)
@@ -412,7 +418,13 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     blind.main([str(gdir / "spec.json"), "--out", str(gdir), "--reviewers", ",".join(revs), "--seed", "11"])
     key, jfn = json.loads((gdir / "KEY.json").read_text()), gate_judge or _default_gate_judge
     for rv in key:
-        rvd = gdir / rv; ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
+        rvd = gdir / rv
+        if not isinstance(rv, str) or not rv or rv in (".", "..") or rv.startswith(".") or any(c in rv for c in "/\\\0"):
+            raise ValueError(f"refusing unsafe reviewer dir name: {rv!r}")
+        if rvd.is_symlink(): raise ValueError(f"refusing symlinked review dir: {rvd}")
+        ev = "\n".join(str(p) for p in sorted(rvd.iterdir()) if p.name != "ans.txt")
+        for p in rvd.iterdir():
+            if p.is_symlink(): raise ValueError(f"refusing symlinked review file: {p}")
         prompt = ("Independent film reviewer (Read-only; images only, motion sheets are 30 fps image tiles). Score A, B, C (1-10) on continuity, motion, fidelity, polish.\n"
                   f"Files:\n{ev}\n\nReply:\nSCORES (criterion: A B C):\ncontinuity: n n n\nmotion: n n n\nfidelity: n n n\npolish: n n n\nREASONS: up to 6 short lines.\nVERDICT: <A|B|C>")
         with atomic_replace(rvd / "ans.txt") as tmp: tmp.write_text(str(jfn(rv, rvd, prompt)))
@@ -436,6 +448,13 @@ def run_loop(film, stage=None, ref=None, dry=False, reader=None, gate_judge=None
                 print(f"[dry] error: {type(e).__name__}: {e}"); return 1
         for st in stages: print(f"[{st}] would run")
         return 1 if errs or over else 0
+    if stage is not None and stage != "plan":
+        errs = make.check_plan(plan)
+        if errs:
+            msg = "plan.json: " + "; ".join(errs) + ". Fix plan.json and re-run."
+            print(f"[plan] FAIL: {msg}", flush=True)
+            log_ledger(film, "plan", 0.0, 1, f"fail: {msg}")
+            return 1
     for st in stages:
         try:
             if st == "plan": ok, plan = _stage_plan(film, plan)

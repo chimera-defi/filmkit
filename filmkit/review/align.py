@@ -150,6 +150,7 @@ def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
                         mean=round(float(m.mean()), 3), over=[i for i in range(len(m)) if m[i] > tol],
                         slip=[round(float(v), 3) for v in slip]))
         if strips:
+            if os.path.islink(strips): raise ValueError(f"refusing a symlinked strips dir: {strips}")
             os.makedirs(strips, exist_ok=True)
             strip(fr, times, c, os.path.join(strips, name + ".jpg"))
     return res

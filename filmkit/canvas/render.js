@@ -37,13 +37,19 @@ const replaceFile = (file, data) => {
   try { fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); }
   finally { fs.rmSync(tmp, { force: true }); }
 };
+const refuseSymlinkDir = p => {
+  let st; try { st = fs.lstatSync(p); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
+  if (st.isSymbolicLink()) throw new Error('refusing symlinked directory: ' + p);
+};
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
   const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
     clips = {};
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
+  refuseSymlinkDir(DIR + '/.fk_cache');
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
   for (const [id, file, r, vf, from, to] of todo) { // from/to: seconds of the take kept (cut A..B)
     const d = `${DIR}/.fk_cache/clip_${id.replace(/\W/g, '_')}`, mp4 = filmFile(file), st = fs.statSync(mp4);
+    refuseSymlinkDir(d);
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
     const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : '');
@@ -63,6 +69,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
     for (const sg of Array.isArray(im.blur) ? im.blur : []) {
       const src = filmFile(im.file), st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
       const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
+      refuseSymlinkDir(path.dirname(out));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
         const vf = 'gblur=sigma=' + sg, tmp = tempName(out);

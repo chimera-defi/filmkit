@@ -8,7 +8,7 @@ from .lint import lint
 from .cut import loud
 from .cut.key import feather, key, on_key
 from .gen import pick, route
-from .gen.gen import Gen, total_cost, video_cost
+from .gen.gen import Gen, read_marker, total_cost, video_cost
 from .review import continuity, pops
 from .safeio import atomic_replace, append_text
 
@@ -102,7 +102,7 @@ def _symlink_dir(f, *names):
 def W(p, o):  # only touch the file when the content changes: a re-run must not make the film look out of date
     t = json.dumps(o, indent=1) + "\n"
     p = P(p)
-    if p.is_symlink() or not p.exists() or p.read_text() != t: _write_text(p, t)
+    if p.is_symlink() or not p.exists() or p.stat().st_nlink > 1 or p.read_text() != t: _write_text(p, t)
 def run(cmd, f): return subprocess.run([str(c) for c in cmd], cwd=f, env=env.env(), capture_output=True, text=True)
 def probe(path, what, *x):
     return run(["ffprobe", "-v", "error", *x, "-select_streams", "v:0", "-show_entries", what, "-of", "csv=p=0", path],
@@ -829,8 +829,7 @@ def s_clips(f, p, o):
         if not dest.exists():
             if not plate.exists(): return False, f"{s['id']}: no {plate.stem.split('_')[1]} image yet; run `make --only keys` first"
             mk = dest.with_name(dest.name + ".inflight")      # a marker holding a task id is paid: resume it, no cap gate
-            try: paid = mk.exists() and bool(mk.read_text().split())
-            except (OSError, UnicodeDecodeError): paid = False
+            paid = bool(read_marker(mk).split())
             if not paid and video_cost(f / "cost.log") + usd > p["caps"]["video"] + 1e-9:
                 return False, f"{s['id']}: refused, video spend would pass caps.video; raise it in plan.json"
             gen.video(tag, s["clip"]["prompt"] + (CAST if s["clip"].get("cast") else ""), image=plate, model=model["model"], seconds=secs, est=usd); n += 1
@@ -859,9 +858,11 @@ def s_render(f, p, o):
     bad = _symlink_dir(f, "out")
     if bad: return False, f"refusing a symlinked out dir: {bad}"
     mp4, log = f / "out/film.mp4", f / "out/renders.log"; (f / "out").mkdir(exist_ok=True)
-    if mp4.exists() and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
+    if mp4.is_symlink(): return False, "refusing a symlinked out/film.mp4"
+    if log.is_symlink(): return False, "refusing a symlinked out/renders.log"
+    if mp4.exists() and mp4.stat().st_nlink == 1 and mp4.stat().st_mtime >= newest(f, ["shots", "lib", "art", "timeline.json", "manifest.json"]):
         return True, "out/film.mp4 is newer than its sources; skipped"
-    used = len(log.read_text().splitlines()) if log.exists() and not log.is_symlink() else 0
+    used = len(log.read_text().splitlines()) if log.exists() else 0
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
     rs = [f / "render.sh"] if (f / "render.sh").is_file() else [env.kit() / "filmkit/canvas/render.sh", f]
@@ -875,7 +876,7 @@ def s_audio(f, p, o):
     bad = _symlink_dir(f, "audio", "out")
     if bad: return False, f"refusing a symlinked {bad.name} dir: {bad}"
     fin = f / "out/final.mp4"
-    if fin.exists() and fin.stat().st_mtime >= newest(f, ["out/film.mp4", "plan.json"]):
+    if fin.exists() and not fin.is_symlink() and fin.stat().st_nlink == 1 and fin.stat().st_mtime >= newest(f, ["out/film.mp4", "plan.json"]):
         return True, "out/final.mp4 is up to date; skipped"
     cues, snd = timeline.load(f / "timeline.json")["cues"], p["sound"]
     ev = [{"cue": "start", "kind": snd["bed"], "dur": p["seconds"], "gain": 0.5}] if snd["bed"] != "none" else []
@@ -883,14 +884,21 @@ def s_audio(f, p, o):
     if not snd["cues"]: ev += [{"cue": c, "kind": "chime", "gain": 0.2} for c in cues if re.fullmatch(r"d\d+", c)]
     (f / "audio").mkdir(exist_ok=True); W(f / "audio/events.json", ev)
     ff = ["ffmpeg", "-y", "-loglevel", "error"]
-    for c in (["python3", "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", "out/track.wav"],
-              ["bash", env.kit() / "filmkit/cut/finish.sh", "out/film.mp4", "out/track.wav", "out/final.mp4", look_of(p)["grade"]],
-              ff + ["-i", "out/final.mp4", "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", 22, "-c:a", "copy",
-                    "out/final_720p.mp4"],
-              ff + ["-ss", p["seconds"] * 0.4, "-i", "out/final.mp4", "-frames:v", 1, "-q:v", 2, "out/poster.jpg"]):
-        r = run(c, f)
-        if r.returncode: return False, f"{c[0]} {c[-1]}: {r.stderr[-300:]}"
-        if c[-1] == "out/track.wav": loud.normalise(f / "out/track.wav")   # -16 LUFS; a silent track is left alone
+    r = run(["python3", "-m", "filmkit.cut.audio", "timeline.json", "audio/events.json", "out/track.wav"], f)
+    if r.returncode: return False, f"python3 out/track.wav: {r.stderr[-300:]}"
+    loud.normalise(f / "out/track.wav")   # -16 LUFS; a silent track is left alone
+    steps = (
+        (f / "out/final.mp4", ["bash", env.kit() / "filmkit/cut/finish.sh", "out/film.mp4", "out/track.wav", None, look_of(p)["grade"]]),
+        (f / "out/final_720p.mp4", ff + ["-i", "out/final.mp4", "-vf", "scale=-2:720", "-c:v", "libx264", "-crf", 22, "-c:a", "copy", None]),
+        (f / "out/poster.jpg", ff + ["-ss", p["seconds"] * 0.4, "-i", "out/final.mp4", "-frames:v", "1", "-q:v", 2, None]),
+    )
+    try:
+        for dest, c in steps:
+            with atomic_replace(dest) as tmp:
+                r = run([str(tmp) if x is None else x for x in c], f)
+                if r.returncode: raise RuntimeError(f"{c[0]} {dest.name}: {r.stderr[-300:]}")
+    except RuntimeError as e:
+        return False, str(e)
     return True, "out/final.mp4, final_720p.mp4, poster.jpg written"
 
 def spend(f):
@@ -902,6 +910,9 @@ def s_review(f, p, o):
     if bad: return False, f"refusing a symlinked review dir: {bad}"
     film, fin = f / "out/film.mp4", f / "out/final.mp4"; v = fin if fin.exists() else film
     fps, sec = p["fps"], p["seconds"]
+    for name in ("review/strip.jpg", "review/compare.jpg"):
+        q = f / name
+        if q.is_symlink() or (q.exists() and q.stat().st_nlink > 1): q.unlink(missing_ok=True)
     r = run(["bash", f / "review/strip.sh", v] + ([P(o.ref).resolve()] if o.ref else []), f)
     if r.returncode: return False, r.stderr[-300:]
     tl = timeline.load(f / "timeline.json"); n = probe(film, "stream=nb_read_frames", "-count_frames")
