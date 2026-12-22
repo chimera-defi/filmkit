@@ -1,0 +1,117 @@
+// node --test: character helpers (face, puppet, rigid): edge cases and canvas-state balance (no browser)
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
+const FK = require('../filmkit/canvas/core.js');
+global.window = { FK };
+let canvases = [];
+const newCtx = canvas => ({
+  canvas, calls: [], fills: 0, fillRects: [], translates: [], ellipses: [], quads: [],
+  save() { this.calls.push(['save']); }, restore() { this.calls.push(['restore']); },
+  beginPath() { this.calls.push(['beginPath']); },
+  moveTo(x, y) { this.calls.push(['moveTo', x, y]); },
+  lineTo(x, y) { this.calls.push(['lineTo', x, y]); },
+  closePath() { this.calls.push(['closePath']); },
+  fill() { this.calls.push(['fill']); this.fills++; },
+  stroke() { this.calls.push(['stroke']); }, clip() { this.calls.push(['clip']); },
+  translate(x, y) { this.calls.push(['translate', x, y]); this.translates.push([x, y]); },
+  rotate(a) { this.calls.push(['rotate', a]); }, scale(x, y) { this.calls.push(['scale', x, y]); },
+  drawImage(...a) { this.calls.push(['drawImage', ...a]); },
+  setTransform(...a) { this.calls.push(['setTransform', ...a]); },
+  clearRect(...a) { this.calls.push(['clearRect', ...a]); },
+  getTransform() { return { transformPoint: ({ x, y }) => [x, y] }; },
+  ellipse(x, y, rx, ry, rot, a, b) { this.calls.push(['ellipse', x, y, rx, ry, rot, a, b]); this.ellipses.push([x, y, rx, ry]); },
+  arc(...a) { this.calls.push(['arc', ...a]); },
+  quadraticCurveTo(...a) { this.calls.push(['quadraticCurveTo', ...a]); this.quads.push(a); },
+  fillRect(x, y, w, h) { this.calls.push(['fillRect', x, y, w, h]); this.fillRects.push([x, y, w, h]); },
+  createRadialGradient() { return { addColorStop() {} }; },
+  createLinearGradient() { return { addColorStop() {} }; },
+});
+const mk = (w, h) => {
+  const canvas = { width: w, height: h };
+  canvas._ctx = newCtx(canvas); canvas.getContext = () => canvas._ctx;
+  canvases.push(canvas); return canvas;
+};
+FK.mk = mk;
+FK.place = (g, x, y, o = {}) => { g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1); };
+FK.tinted = (k, el) => el;
+FK.A = {}; FK.need = id => FK.A[id]; FK.sprite = () => {};
+for (const h of ['face', 'puppet', 'rigid']) new Function(fs.readFileSync(`filmkit/helpers/${h}.js`, 'utf8'))();
+const balances = g => g.calls.filter(c => c[0] === 'save').length === g.calls.filter(c => c[0] === 'restore').length;
+
+test('puppet.lid: skin defaults like FK.rig.lid when omitted', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  assert.doesNotThrow(() => FK.puppet.lid(g, { x: 50, y: 50, rx: 10, ry: 10, k: 0.5 }));
+  assert.strictEqual(g.fillStyle, '#e8b894');
+  assert.ok(balances(g));
+});
+test('puppet.lid: at a half blink the lid fill ends at the lash line', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  FK.puppet.lid(g, { x: 50, y: 50, rx: 10, ry: 10, k: 0.5, skin: '#fff' });
+  const rect = g.fillRects.at(-1), lashY = g.quads.at(-1)[3];
+  assert.ok(rect[1] + rect[3] <= lashY + 2, `fill bottom ${rect[1] + rect[3]} runs past lash ${lashY}`);
+  assert.ok(balances(g));
+});
+test('puppet.part: anchor defaults to bottom centre and honours manifest ax/ay', () => {
+  const im = { naturalWidth: 40, naturalHeight: 60 };
+  FK.A.pa0 = { el: im, m: {} }; FK.A.pa1 = { el: im, m: { ax: 7, ay: 9 } };
+  const g0 = newCtx({ width: 100, height: 100 });
+  FK.puppet.part(g0, 'pa0', 50, 60, { key: 'pa0' }, []);
+  assert.deepStrictEqual(g0.translates[1], [-20, -60]);
+  const g1 = newCtx({ width: 100, height: 100 });
+  FK.puppet.part(g1, 'pa1', 50, 60, { key: 'pa1' }, []);
+  assert.deepStrictEqual(g1.translates[1], [-7, -9]);
+  assert.ok(balances(g0) && balances(g1));
+});
+test('puppet.part: an ancestor cut erases grandchildren too', () => {
+  FK.A.pc0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
+  const parts = [
+    { poly: [[5, 5], [35, 5], [35, 35], [5, 35]] },
+    { poly: [[8, 8], [20, 8], [20, 20], [8, 20]], of: 0 },
+    { poly: [[10, 10], [15, 10], [15, 15], [10, 15]], of: 1 },
+  ];
+  canvases = [];
+  const g = newCtx({ width: 100, height: 100 });
+  FK.puppet.part(g, 'pc0', 50, 50, { key: 'pc0' }, parts);
+  assert.strictEqual(canvases.length, 4);
+  assert.strictEqual(canvases[1]._ctx.fills, 2);
+  assert.ok(balances(g));
+});
+test('puppet.blink: keeps blinking after the first 200 cached times', () => {
+  let hit = 0;
+  for (let t = 1000; t < 1010; t += 1 / 60) if (FK.puppet.blink(t, { seed: 3, every: 4 }) > 0) hit++;
+  assert.ok(hit > 0, 'blink is silent after the cached times run out');
+});
+test('face.wet: sag 0 is honoured, not replaced by the default 5', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  FK.face.wet(g, [50, 50], 10, 10, 1, 0, [0, 20, 20, 22], { sag: 0 });
+  assert.strictEqual(g.quads[0][1], 22);
+  assert.ok(balances(g));
+});
+test('face.tear: the bead sits at fraction p along the path', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  FK.face.tear(g, [[0, 0], [10, 0], [20, 0], [30, 0], [40, 0]], 0.25, 4);
+  assert.strictEqual(g.ellipses.at(-1)[0], 10);
+  assert.ok(balances(g));
+});
+test('face.stroke: frac .25 draws a quarter of the 28-step path', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  FK.face.stroke(g, [[0, 0], [10, 0], [20, 0], [30, 0], [40, 0]], 4, [0, 0, 0], 1, 0.25);
+  assert.strictEqual(g.calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').length, 16);
+  assert.ok(balances(g));
+});
+test('face.stroke and tear: a one-point path does not crash', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  assert.doesNotThrow(() => FK.face.stroke(g, [[5, 5]], 4, [0, 0, 0]));
+  assert.doesNotThrow(() => FK.face.tear(g, [[5, 5]], 0.5, 4));
+  assert.ok(balances(g));
+});
+test('rigid.draw: a degenerate camera draws nothing rather than non-finite rects', () => {
+  FK.A.train0 = { el: { naturalWidth: 100, naturalHeight: 80 }, m: {} };
+  canvases = [];
+  const R = FK.rigid({ f: 1000, cx: 640, cy: 300, vpx: 900, rails: [100, 100, 620] },
+    { id: 'train0', F0: 20, FC: 40, gap: [60, 80], rows: () => ({ belt: 20, bb: 50, rail: 70 }) });
+  const g = newCtx({ width: 640, height: 360 });
+  assert.doesNotThrow(() => R.draw(g, 20, {}));
+  const all = [g, ...canvases.map(c => c._ctx)];
+  assert.strictEqual(all.some(ctx => ctx.calls.some(c => c.slice(1).some(v => typeof v === 'number' && !Number.isFinite(v)))), false);
+  assert.ok(balances(g));
+});

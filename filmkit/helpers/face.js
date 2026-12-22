@@ -4,11 +4,12 @@
 (() => {
   const FK = window.FK, cx = new WeakMap(), rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const data = (el, x, y, w, h) => {
-    if (!cx.has(el)) {
+    let c = cx.get(el);
+    if (!c) {
       const k = FK.mk(el.naturalWidth || el.width, el.naturalHeight || el.height);
-      cx.set(el, k.getContext('2d', { willReadFrequently: true })); cx.get(el).drawImage(el, 0, 0);
+      c = k.getContext('2d', { willReadFrequently: true }); c.drawImage(el, 0, 0); cx.set(el, c);
     }
-    return cx.get(el).getImageData(x | 0, y | 0, w, h).data;
+    return c.getImageData(x | 0, y | 0, w, h).data;
   };
   const skin = (el, x, y, r = 3) => { // mean colour of a small box
     const d = data(el, x - r, y - r, 2 * r + 1, 2 * r + 1), s = [0, 0, 0]; let n = 0; // alpha-weighted
@@ -24,13 +25,15 @@
     return o;
   };
   const curve = (P, n) => { // Catmull-Rom path resampled to n + 1 points
+    if (P.length < 2) return Array.from({ length: n + 1 }, () => [P[0][0], P[0][1]]);
     const K = P.map((p, j) => [j, p[0], p[1]]);
     return Array.from({ length: n + 1 }, (_, i) => FK.spline(K, (i / n) * (P.length - 1)));
   };
   const path = (g, P) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
   const stroke = (g, P, w, col, a = 1, frac = 1, taper = 0.35) => { // tapered pen line along a Catmull-Rom path
+    if (!P.length) return;
     const S = curve(P, 28);
-    const m = Math.max(2, Math.round(S.length * frac)), A = [], B = [];
+    const m = Math.max(2, Math.round((S.length - 1) * frac) + 1), A = [], B = [];
     for (let i = 0; i < m; i++) {
       const p = S[i], q = S[Math.min(28, i + 1)], r = S[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1];
       const d = Math.hypot(dx, dy) || 1, k = Math.min(1, i / 28 / taper, (1 - i / 28) / taper);
@@ -54,8 +57,8 @@
     stroke(g, P, o.w || 4.5, o.col || [30, 20, 18], o.a ?? 1, 1, 0.3);
   };
   const tear = (g, P, p, r = 7) => { // bead running down along P; p 0..1; the trail fades toward its start
-    if (p <= 0) return;
-    const S = curve(P, 40), m = Math.max(1, Math.round(S.length * Math.min(1, p) - 1)), h = S[m];
+    if (p <= 0 || !P.length) return;
+    const S = curve(P, 40), m = Math.max(1, Math.round((S.length - 1) * Math.min(1, p))), h = S[m];
     g.save(); g.lineCap = 'round';
     for (const [lw, st] of [[r * 0.9, 'rgba(120,150,195,.28)'], [r * 0.55, 'rgba(205,230,250,.55)']]) {
       g.strokeStyle = st; g.lineWidth = lw; path(g, S.slice(0, m + 1)); g.stroke();
@@ -73,7 +76,7 @@
   // centre, rx/ry its radii, k 0..1, t seconds (highlight twinkles), film = [x0, y0, x1, y1] lid corners, o.sag (5) px
   const wet = (g, c, rx, ry, k, t, film, o = {}) => {
     if (k <= 0) return;
-    const [x0, y0, x1, y1] = film, sag = (o.sag || 5) * k, mx = (x0 + x1) / 2, my = Math.max(y0, y1) + sag;
+    const [x0, y0, x1, y1] = film, sag = (o.sag ?? 5) * k, mx = (x0 + x1) / 2, my = Math.max(y0, y1) + sag;
     const dot = (a, x, y, w, h, r) => {
       g.fillStyle = `rgba(255,255,255,${a * k})`; g.beginPath(); g.ellipse(x, y, w, h, r, 0, 7); g.fill();
     };
