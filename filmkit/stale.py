@@ -1,6 +1,7 @@
 """Stale-art keys: a sidecar `<art>.key` holds a hash of what made an image, so an edited prompt or reference is noticed
 instead of silently kept (idea from makevoid/claude-make-an-anime, MIT). Nothing here ever pays; a redo archives the old art."""
-import datetime, errno, hashlib, json, os, pathlib, tempfile
+import datetime, hashlib, json, os, pathlib, tempfile
+from .safeio import append_text
 
 def input_key(prompt, refs, size, model=None):
     """The exact final prompt, the size and the bytes of each ref in order, plus the model when the plan names one (a changed model is a changed input)."""
@@ -54,14 +55,4 @@ def archive(dest, reason, extra=()):
         if p.exists():
             q = free(p); p.rename(q)
             if side(p).exists(): side(p).rename(side(q))
-    log = rej / "rejected.log"
-    for _ in range(2):
-        try:
-            fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o644)
-            break
-        except OSError as e:
-            if e.errno == errno.ELOOP: log.unlink(missing_ok=True); continue
-            raise
-    else:
-        raise OSError(f"cannot open {log}")
-    with os.fdopen(fd, "a") as f: f.write(f"{datetime.datetime.now().isoformat(timespec='seconds')}\t{dest.stem}\t{reason}\n")
+    append_text(rej / "rejected.log", f"{datetime.datetime.now().isoformat(timespec='seconds')}\t{dest.stem}\t{reason}\n")

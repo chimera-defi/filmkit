@@ -78,6 +78,7 @@ def stills(case_dir, out_dir, every=1):
     if selected[-1] != len(steps) - 1:
         selected.append(len(steps) - 1)
     turn = out / 'turntable'
+    if turn.is_symlink(): raise ValueError('refusing a symlinked turntable dir')
     turn.mkdir(parents=True, exist_ok=True)
 
     def draw(V, F, normals, cam, path):

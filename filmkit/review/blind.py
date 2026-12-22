@@ -39,6 +39,7 @@ def main(argv=None):
     p.add_argument("--reviewers", required=True); p.add_argument("--seed", type=int, default=11)
     o = p.parse_args(argv)
     try:
+        if os.path.islink(o.out): raise ValueError(f"refusing a symlinked out dir: {o.out}")
         with open(o.spec, encoding="utf-8") as fh: spec = json.load(fh)
         if not isinstance(spec, dict) or not isinstance(spec.get("cuts"), dict):
             raise ValueError("spec must be a JSON object with a cuts object")
@@ -60,7 +61,9 @@ def main(argv=None):
                 rng.shuffle(perm)
                 if tuple(perm) not in used or len(used) >= math.factorial(len(names)): break
             used.add(tuple(perm)); labels = {chr(65 + i): n for i, n in enumerate(perm)}; key[rv] = labels
-            d = os.path.join(o.out, rv); os.makedirs(d, exist_ok=True); files = []
+            d = os.path.join(o.out, rv)
+            if os.path.islink(d): raise ValueError(f"refusing a symlinked reviewer dir: {d}")
+            os.makedirs(d, exist_ok=True); files = []
             for lb, n in labels.items():
                 c = spec["cuts"][n]; v = c["video"]; dur = probe(v)[2]
                 for beat, (t0, t1) in c.get("beats", {}).items():
