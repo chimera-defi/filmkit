@@ -29,22 +29,24 @@ def gmap(l, stops):
 def vgrad(like, c1, c2): t = (_yx(like)[0] / like.shape[0])[..., None]; return _c(*c1) * (1 - t) + _c(*c2) * t
 def blur(a, s):
     if s <= 0: return a
-    ch = [np.asarray(Image.fromarray(_u8(a[..., i])).filter(ImageFilter.GaussianBlur(s)), F) / 255 for i in range(a.shape[-1])] if a.ndim == 3 else None
-    return np.stack(ch, -1) if ch else np.asarray(Image.fromarray(_u8(a)).filter(ImageFilter.GaussianBlur(s)), F) / 255
+    if a.ndim == 2: return np.asarray(Image.fromarray(_u8(a)).filter(ImageFilter.GaussianBlur(s)), F) / 255
+    ch = [np.asarray(Image.fromarray(_u8(a[..., i])).filter(ImageFilter.GaussianBlur(s)), F) / 255 for i in range(a.shape[-1])]
+    return np.stack(ch, -1)
 def vignette(a, k=.5, p=2.0):
     y, x = _yx(a); h, w = a.shape[:2]
     r = np.sqrt(((x - w / 2) / (w / 2)) ** 2 + ((y - h / 2) / (h / 2)) ** 2)
     return a * (1 - k * np.clip(r / 1.3, 0, 1) ** p)[..., None]
 def remap(a, mx, my):
-    h, w = a.shape[:2]; mx = np.clip(mx, 0, w - 1.001); my = np.clip(my, 0, h - 1.001)
+    h, w = a.shape[:2]; mx = np.clip(mx, 0, max(0, w - 1.001)); my = np.clip(my, 0, max(0, h - 1.001))
     x0 = mx.astype(np.int32); y0 = my.astype(np.int32); fx = (mx - x0)[..., None]; fy = (my - y0)[..., None]
-    return a[y0, x0] * (1 - fx) * (1 - fy) + a[y0, x0 + 1] * fx * (1 - fy) + a[y0 + 1, x0] * (1 - fx) * fy + a[y0 + 1, x0 + 1] * fx * fy
+    x1 = np.minimum(x0 + 1, w - 1); y1 = np.minimum(y0 + 1, h - 1)
+    return a[y0, x0] * (1 - fx) * (1 - fy) + a[y0, x1] * fx * (1 - fy) + a[y1, x0] * (1 - fx) * fy + a[y1, x1] * fx * fy
 def shift_ch(a, dx, dy=0):
     o = a.copy(); o[..., 0] = np.roll(a[..., 0], (int(dy), int(dx)), (0, 1)); o[..., 2] = np.roll(a[..., 2], (-int(dy), -int(dx)), (0, 1)); return o
 def nz(like, scale, seed, ox=0, oy=0):
     """seeded periodic value noise 0..1 (bicubic over a random grid), scrolled by ox,oy px"""
     h, w = like.shape[:2]; sc = max(2, int(scale * h / 720)); gw, gh = max(2, w // sc), max(2, h // sc)
-    g = np.pad(np.random.RandomState(seed).rand(gh, gw).astype(F), ((1, 3), (1, 3)), "wrap")
+    g = np.pad(np.random.RandomState(seed % (2 ** 32)).rand(gh, gw).astype(F), ((1, 3), (1, 3)), "wrap")
     n = np.asarray(Image.fromarray(g, "F").resize(((gw + 4) * sc, (gh + 4) * sc), Image.BICUBIC))[sc:sc + h, sc:sc + w]
     n = np.pad(n, ((0, max(0, h - n.shape[0])), (0, max(0, w - n.shape[1]))), "edge")
     return np.roll(n, (int(oy * _k(like)) % h, int(ox * _k(like)) % w), (0, 1))
@@ -104,7 +106,11 @@ def ascii(rgb, al, t=0.0, seed=0):
     for g in RAMP:
         im = Image.new("L", (cw, ch), 0); ImageDraw.Draw(im).text((cw / 2, ch / 2), g, font=fnt, fill=255, anchor="mm"); atlas.append(np.asarray(im, F) / 255)
     atlas = np.stack(atlas)
-    pad = lambda x: x[:R * ch, :C * cw]
+    def pad(x):
+        y = x[:R * ch, :C * cw]
+        if y.shape[:2] != (R * ch, C * cw):
+            y = np.pad(y, ((0, R * ch - y.shape[0]), (0, C * cw - y.shape[1])) + ((0, 0),) * (x.ndim - 2), "edge")
+        return y
     al_, rgb_ = pad(al), pad(rgb)
     a = al_.reshape(R, ch, C, cw).mean((1, 3)); col = (rgb_ * al_[..., None]).reshape(R, ch, C, cw, 3).mean((1, 3)) / (a[..., None] + 1e-4)
     l = np.clip(lum(col) ** .4 * 1.9, 0, 1) + .12 * (nz(al, 16, 5, t * 40, t * 25)[:R, :C] - .5)
@@ -112,8 +118,8 @@ def ascii(rgb, al, t=0.0, seed=0):
     m = atlas[idx].transpose(0, 2, 1, 3).reshape(R * ch, C * cw)
     cc = np.clip(col * 1.35, 0, 1) * .45 + _c(.15, 1, .45) * .55 * np.clip(l[..., None] * 1.5 + .3, 0, 1)
     cc = np.repeat(np.repeat(cc, ch, 0), cw, 1)
-    f = np.ones((h, w, 3), F) * _c(0, .03, .012); sub = f[:min(h, R * ch), :min(w, C * cw)]
-    mm = m[:sub.shape[0], :sub.shape[1], None]; f[:sub.shape[0], :sub.shape[1]] = sub * (1 - mm) + cc[:sub.shape[0], :sub.shape[1]] * mm
+    f = np.ones((h, w, 3), F) * _c(0, .03, .012); hh, ww = min(h, R * ch), min(w, C * cw)
+    f[:hh, :ww] = over(f[:hh, :ww], cc[:hh, :ww], m[:hh, :ww])
     return f
 
 def pixel8(rgb, al, t=0.0, seed=0):
@@ -157,7 +163,7 @@ def noir(rgb, al, t=0.0, seed=0):
     n = fbm(al, t, 101 + seed, 12)
     bg = np.clip(np.ones((h, w, 3), F) * .02 + np.exp(-((xx - w * .5 - 150 * k * math.sin(t)) ** 2) / (2 * (220 * k) ** 2))[..., None] * n[..., None] * .45, 0, 1)
     f = over(bg * np.where(band, 1, .25)[..., None], sub, al)
-    return np.clip(vignette(f + (_rng(seed, int(t * 24)).rand(h, w, 1).astype(F) - .5) * .12, .6), 0, 1)
+    return np.clip(vignette(f + (_rng(seed, int(t * 24)).rand(h, w, 1).astype(F) - .5) * .12, .6), 0, 1).astype(F)
 
 def found(rgb, al, t=0.0, seed=0):
     """night-vision green, spotlight beam falloff, breathing focus blur, grain, near-black field"""
@@ -173,14 +179,14 @@ def holo(rgb, al, t=0.0, seed=0):
     bg = np.ones((h, w, 3), F) * _c(0, .02, .05) + (np.sin(xx * .05 / k) * np.sin(yy * .05 / k) > .97)[..., None] * _c(0, .4, .6)
     x = (l * 1.5 + yy / (500 * k) - t * .5)[..., None] + np.array([0, 1 / 3., 2 / 3.], F)
     iri = (.5 + .5 * np.cos(6.2832 * x)).astype(F)
-    gy, gx = np.gradient(l); e = np.hypot(gx, gy)
+    gy = np.gradient(l, axis=0) if h > 1 else np.zeros_like(l); gx = np.gradient(l, axis=1) if w > 1 else np.zeros_like(l); e = np.hypot(gx, gy)
     c = np.clip(iri * (.4 + l[..., None]) + e[..., None] * .02 * _c(0, 1, 1), 0, 1)
     a = al * (.78 + .15 * math.sin(t * 40) + (r.rand() > .9) * -.4); out = np.dstack([c, a])
     for _ in range(6):
         bh = max(1, int(r.randint(8, 50) * k)); y = r.randint(0, max(1, h - bh)); out[y:y + bh] = np.roll(out[y:y + bh], int(r.randn() * 45 * k), 1)
     f = over(bg, out[..., :3], np.clip(out[..., 3], 0, 1))
     f = f * (.7 + .3 * (yy % max(2, 3 * k) < max(1, 1.5 * k)))[..., None]
-    return np.clip(screen(f, blur(f, 6 * k) * .6), 0, 1)
+    return np.clip(screen(f, blur(f, 6 * k) * .6), 0, 1).astype(F)
 
 def vaporwave(rgb, al, t=0.0, seed=0):
     """purple-to-pink sky, striped yellow-magenta sun, cyan perspective grid floor, channel split and scanlines"""
@@ -193,7 +199,7 @@ def vaporwave(rgb, al, t=0.0, seed=0):
     line = np.maximum(np.abs((gx % 1) - .5) < .02 * z, np.abs((gz % 1) - .5) < .03 * np.minimum(z, 5) * .4)
     fl = vgrad(al, (.15, 0, .3), (.4, 0, .5)) + line[..., None] * _c(0, .9, 1) * np.clip(1.2 / z ** .35, 0, 1)[..., None]
     f = over(np.where((yy >= hz)[..., None], fl, bg), rgb, al)
-    return np.clip(shift_ch(f, max(1, int(5 * k))) * (.9 + .1 * (yy % max(2, 3 * k) < max(1, 2 * k)))[..., None], 0, 1)
+    return np.clip(shift_ch(f, max(1, int(5 * k))) * (.9 + .1 * (yy % max(2, 3 * k) < max(1, 2 * k)))[..., None], 0, 1).astype(F)
 
 def deepfried(rgb, al, t=0.0, seed=0):
     """orange sunburst rays, contrast x2.2, saturation x2.4, posterize 7, JPEG quality 6"""
@@ -209,7 +215,7 @@ def claymation(rgb, al, t=0.0, seed=0):
     melt = (38 * k) * (yy / h) ** 2.2 * min(1.0, t / 3) + 3 * k * np.sin(xx * .03 / k + n)
     rgba = remap(np.dstack([rgb, al]), xx - jx, yy - jy - melt)
     thumb = (nz(al, 8, 11 + seed, n * 3, n * 5) - .5) * .12
-    return np.clip(over(bg, np.clip(rgba[..., :3] + thumb[..., None], 0, 1), rgba[..., 3]), 0, 1)
+    return np.clip(over(bg, np.clip(rgba[..., :3] + thumb[..., None], 0, 1), rgba[..., 3]), 0, 1).astype(F)
 
 def impressionist(rgb, al, t=0.0, seed=0):
     """blue-lilac-gold haze with soft colour blotches, 14 px jitter warp, light blur and bloom"""
@@ -232,7 +238,7 @@ def futurist(rgb, al, t=0.0, seed=0):
         tr = remap(base, xx + (i * 46 + 12 * math.sin(t * 6 + i)) * k, yy + 4 * i * k * math.sin(t * 8))
         tr = _box1d(tr, max(1, int(30 * k))) if i else tr
         a = tr[..., 3] * (1 - i * .1); f = over(f, hue(tr[..., :3], i * .35), a)
-    return np.clip(f, 0, 1)
+    return np.clip(f, 0, 1).astype(F)
 
 LOOKS = {f.__name__: f for f in (halftone, dither, ascii, pixel8, pixeldoom, vhs, noir, found, holo, vaporwave, deepfried, claymation, impressionist, futurist)}
 

@@ -13,3 +13,34 @@ def test_every_look_is_valid_and_deterministic():
             assert a.shape == (64, 96, 3) and a.dtype == np.float32, name
             assert np.isfinite(a).all() and a.min() >= 0 and a.max() <= 1, name
             assert np.array_equal(a, b), name
+
+
+def _sample(h, w):
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    rgb = np.dstack([xx / max(1, w - 1), yy / max(1, h - 1), ((xx * 3 + yy * 5) % 17) / 16]).astype(np.float32)
+    al = (((xx - w / 2) / (w / 2 + 1e-6)) ** 2 + ((yy - h / 2) / (h / 2 + 1e-6)) ** 2 < 1).astype(np.float32)
+    return rgb, al
+
+
+def test_every_look_handles_tiny_and_odd_sizes():
+    for h, w in ((1, 1), (1, 8), (8, 1), (2, 2), (3, 5), (5, 3), (4, 7), (17, 23)):
+        rgb, al = _sample(h, w)
+        for name in LOOKS:
+            a = apply(name, rgb, al, 0.3, 1)
+            assert a.shape == (h, w, 3) and a.dtype == np.float32, (name, h, w)
+            assert np.isfinite(a).all() and a.min() >= 0 and a.max() <= 1, (name, h, w)
+
+
+def test_direct_looks_return_float32():
+    rgb, al = _sample(32, 48)
+    for name, fn in LOOKS.items():
+        a = fn(rgb, al, 0.7, 1)
+        assert a.shape == (32, 48, 3) and a.dtype == np.float32, name
+
+
+def test_out_of_range_seeds_are_deterministic():
+    rgb, al = _sample(8, 8)
+    for seed in (-1, -200, 2 ** 32, 10 ** 12):
+        for name in LOOKS:
+            a, b = apply(name, rgb, al, 0.5, seed), apply(name, rgb, al, 0.5, seed)
+            assert np.isfinite(a).all() and np.array_equal(a, b), (name, seed)
