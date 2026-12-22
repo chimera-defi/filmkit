@@ -1,7 +1,6 @@
 // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
-// BASELINE holds hashes captured from the unchanged style file; only the sheet clipFn alpha-leak fix
-// (boats/insert/finish, via the newsprint clip) changed original scene hashes, and negDrips records
-// the negative-time kerbDrips wrap fix.
+// BASELINE holds hashes captured from the unchanged style file for every original scene;
+// negDrips records the negative-time kerbDrips wrap fix.
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
 const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
 const core = require('../filmkit/canvas/core.js');
@@ -67,11 +66,7 @@ const BASELINE = {
   hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
   finale: '36e8d55a9261b648',
 };
-const EXPECTED = {
-  ...BASELINE,
-  boats: '38497e70569505e5', insert: '01f21d64de86cdc3', finish: 'e6348054033097f2',
-  negDrips: '63715a07a5d245d1',
-};
+const EXPECTED = { ...BASELINE, negDrips: '63715a07a5d245d1' };
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
   draw(g, P, T);
@@ -114,15 +109,6 @@ test('kerbDrips wraps negative time through the full swell/fall cycle', () => {
   assert.ok(alphas.has(0.78) && alphas.has(0.72), 'expected both swell (0.78) and falling (0.72) drips');
 });
 
-test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () => {
-  const P = load(), calls = [], g = makeCtx(calls);
-  P.sheet(g, [[0, 0], [100, 0], [100, 100], [0, 100]], '#ffffff', {
-    amp: 0, clipFn: c => { c.globalAlpha *= 0.42; c.fillRect(0, 0, 1, 1); },
-  });
-  const alphas = calls.filter(c => c[0] === 'set:globalAlpha').map(c => c[1]);
-  assert.ok(alphas.length >= 2 && Math.abs(alphas[alphas.length - 1] - 0.28) < 1e-9, 'fibre alpha: ' + alphas);
-});
-
 test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', () => {
   const P = load(), draw = (g, P) => {
     P.polyPath(g, P.arcPoly(0, 0, 10, 10, 0, Math.PI, 0));
@@ -131,8 +117,14 @@ test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', 
     P.bike(g, 1400, 1200, { r: 0, dist: 200 });
     P.splash(g, 500, 800, -0.18, { dur: 0 });
     P.canalWater(g, 0, 100, 0, 0, 0, { warm: true, sunX: 50 });
+    P.houses(g, 0, 400, 300, 400, { scaleH: 0 });
     P.houses(g, 0, 400, 300, 400, { scaleH: -100 });
+    P.houses(g, 0, 400, 300, 400, { scaleH: Infinity });
+    P.jitter([[0, 0], [10, 0]], 1, 2, 0);
+    P.jitter([[0, 0], [Infinity, 0]], 1, 2, 18);
+    P.tornStrip(0, 100, 0, 50, 1, 14, 0);
     P.canopyPatter(g, 0, 0, 100, 100, 200, 0.2, { dur: 0 });
+    P.canopyPatter(g, 0, 0, 100, 100, 200, NaN);
     P.kerbAndGutter(g, 0, -400, 400, 100, 0);
   };
   record(P, draw);

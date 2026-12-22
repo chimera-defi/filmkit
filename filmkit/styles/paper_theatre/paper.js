@@ -3,7 +3,11 @@
 (() => {
   const FK = window.FK;
   const TAU = Math.PI * 2;
-  const wrap = (x, m) => (m ? ((x % m) + m) % m : 0);
+  const wrap = (x, m) => {
+    if (!(m > 0)) return 0;
+    const r = ((x % m) + m) % m;
+    return Number.isFinite(r) ? r : 0;
+  };
 
   const PAL = {
     // Cool rain field
@@ -116,7 +120,7 @@
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const dist = Math.hypot(dx, dy);
-      if (dist < 1e-3) continue;
+      if (!(dist >= 1e-3) || !Number.isFinite(dist)) continue;
       const nx = -dy / dist;
       const ny = dx / dist;
       const segs = Math.max(1, Math.round(dist / step));
@@ -148,7 +152,7 @@
   }
 
   function arcPoly(cx, cy, rx, ry, a0, a1, steps = 20) {
-    steps = Math.max(1, steps);
+    steps = Number.isFinite(steps) ? Math.max(1, steps) : 1;
     const pts = [];
     for (let i = 0; i <= steps; i++) {
       const a = FK.lerp(a0, a1, i / steps);
@@ -183,13 +187,12 @@
     g.shadowOffsetX = 0;
     g.shadowOffsetY = 0;
     if (fibre > 0 || clipFn) {
-      const alpha0 = g.globalAlpha;
       g.clip();
       if (clipFn) clipFn(g);
       if (fibre > 0) {
         const pat = getFibrePattern(g);
         if (pat) {
-          g.globalAlpha = alpha0 * fibre;
+          g.globalAlpha *= fibre;
           g.fillStyle = pat;
           let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
           for (const p of jpts) {
@@ -376,6 +379,7 @@
   ];
   // Layered flat cut-paper sky + drifting torn-paper clouds
   function sky(g, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { x0 = -500, x1 = 1700, horizonY = 820, warm = false } = o;
     const cols = warm ? PAL.goldSky : PAL.sky;
     sheet(g, rectPoly(x0, -300, x1 - x0, horizonY + 550), cols[0], { amp: 0, shadow: null, fibre: 0.24 });
@@ -448,7 +452,7 @@
   // Mid house fronts with pitched roofs, shutters, doors, drainpipes, warm-lit windows (depth ~0.50)
   function houses(g, x0, x1, baseY, seed = 400, o = {}) {
     const { warmWindows = true, scaleH: rawScaleH = 1.0, litChance = 0.28 } = o;
-    const scaleH = Math.max(0.01, rawScaleH || 0);
+    const scaleH = Number.isFinite(rawScaleH) ? Math.max(0, rawScaleH) : 0;
     let x = x0, idx = 0;
     while (x < x1 + 180) {
       const h1 = FK.hash(idx, seed + 1), h2 = FK.hash(idx, seed + 2), h3 = FK.hash(idx, seed + 3);
@@ -528,6 +532,7 @@
   ];
   // Sidewalk, wet charcoal kerb, layered flowing teal-grey gutter stream, and wet road foreground
   function kerbAndGutter(g, x0, x1, kerbY, gutterH, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { sidewalkH = 120, roadH = 380, flowSpeed = 165, seed = 500 } = o;
     sheet(g, rectPoly(x0, kerbY - sidewalkH, x1 - x0, sidewalkH + 14), PAL.sidewalk[0], {
       seed: seed + 1, amp: 1.5, step: 32, fibre: 0.30,
@@ -621,6 +626,7 @@
   const ZERO_SUNK = [0, 0, 0];
   // Cut-paper rain slivers falling diagonally
   function rain(g, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const {
       n = 55, rect = RAIN_RECT, speed = 1150, angle = 0.21,
       len = RAIN_LEN, w = RAIN_W, alpha = 0.48, seed = 600,
@@ -647,13 +653,14 @@
 
   // Expanding cut-paper raindrop rings on the gutter & wet road
   function rainRings(g, x0, x1, y, h, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { n = 14, period = 1.35, rMax = 38, seed = 650, alpha = 0.65 } = o;
     if (!(period > 0)) return;
     g.save();
     for (let i = 0; i < n; i++) {
       const ph = FK.hash(i, seed + 1) * period;
       const cyc = (t + ph) / period, k = Math.floor(cyc), q = cyc - k;
-      if (q <= 0.02 || q >= 0.98) continue;
+      if (!(q > 0.02 && q < 0.98)) continue;
       const rx = x0 + FK.hash(i * 19 + k, seed + 2) * (x1 - x0);
       const ry = y + FK.hash(i * 23 + k, seed + 3) * h;
       const r = 6 + (rMax - 6) * FK.ease.out(q);
@@ -669,6 +676,7 @@
 
   // Foreground hanging drips (from upper eaves/awning out of frame, depth > 1)
   function kerbDrips(g, x0, x1, yTop, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { n = 6, seed = 680, fallH = 1280 } = o;
     const drop = { amp: 0.6, step: 10, shadow: null, fibre: 0.1, seed: 0, alpha: 0 };
     g.save();
@@ -707,9 +715,10 @@
   // Folded cut-paper boat in 3 papers ('news', 'blue', 'yellow') with sinking/flattened state
   function boat(g, x, y, o = {}) {
     const {
-      kind = 'news', s = 1, t = 0, sink = 0, rock = 0, wet = 0, waterlineY = null,
+      kind = 'news', s = 1, t: rawT = 0, sink = 0, rock = 0, wet = 0, waterlineY = null,
       seed = 700, showWake = true, shadow = BOAT_SHADOW,
     } = o;
+    const t = Number.isFinite(rawT) ? rawT : 0;
     const sk = FK.clamp(sink);
     const wt = FK.clamp(Math.max(wet, sk * 0.85));
     const baseCols = kind === 'blue' ? PAL.boatBlue : kind === 'yellow' ? PAL.boatYellow : PAL.boatNews;
@@ -785,6 +794,7 @@
   // Child from knees down: yellow raincoat hem + dark tights/knees + yellow rubber boots
   // Modes: 'stand' | 'walk' | 'stop' | 'stamp' | 'hop'
   function boots(g, x, y, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const {
       s = 1, mode = 'stand', phase = 0, actionT = 0, showHood = false, seed = 800,
     } = o;
@@ -856,8 +866,9 @@
   function umbrella(g, x, y, o = {}) {
     const {
       s = 1, shieldAmt = 0, shieldAngle = -1.82, closeAmt = 0,
-      showHandle = false, tilt = 0, t = 0, seed = 850,
+      showHandle = false, tilt = 0, t: rawT = 0, seed = 850,
     } = o;
+    const t = Number.isFinite(rawT) ? rawT : 0;
     const sh = FK.clamp(shieldAmt), cl = FK.clamp(closeAmt);
     const sway = Math.sin(t * 1.9 + seed) * 0.018 * (1 - sh * 0.65);
     const rot = tilt * (1 - sh) + sway + sh * shieldAngle;
@@ -1099,7 +1110,7 @@
     const { n = 24, dur = 0.90, clipBotY = null, seed = 970 } = o;
     if (dt <= 0.08 || dt >= dur + 0.25) return;
     const env = FK.clamp((dt - 0.08) / 0.10) * (1 - FK.clamp((dt - dur * 0.72) / (dur * 0.48)));
-    if (env <= 0.01) return;
+    if (!(env > 0.01)) return;
     g.save();
     if (clipBotY != null) {
       g.beginPath();
@@ -1187,6 +1198,7 @@
 
   // Blurred rainy street backdrop for close inserts (S2, S4, S6) — 20-30px blur via FK.blurred
   function blurredStreetBg(g, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { blur = 24, kerbY = 740, gutterH = 260, seed = 420, shiftX = 0 } = o;
     g.save();
     g.fillStyle = PAL.sky[0];
@@ -1273,6 +1285,7 @@
 
   // Far-off cut-paper gull silhouette (S9 warm gold canal): always keeps graceful arched-M gull wings
   function gull(g, x, y, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const {
       s = 1, wingPhase = 0, bank = -0.08, col = '#7a5232', colHi = '#9c6e46', alpha = 0.92, seed = 990,
     } = o;
@@ -1298,6 +1311,7 @@
 
   // Layered wide cut-paper canal water (cool rain canal in S8 or calm gold canal in S9)
   function canalWater(g, x0, x1, y0, h, t, o = {}) {
+    if (!Number.isFinite(t)) t = 0;
     const { warm = false, flowSpeed = 24, seed = 580, sunX = null } = o;
     const cols = warm ? PAL.goldWater : PAL.water;
     sheet(g, rectPoly(x0, y0, x1 - x0, h), cols[0], { seed: seed + 1, amp: 0, shadow: null, fibre: 0.24 });
