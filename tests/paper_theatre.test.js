@@ -1,6 +1,7 @@
 // node --test: paper-theatre draws the same canvas calls every run, in any scene order.
-// BASELINE holds hashes captured from the unchanged style file for every original scene;
-// negDrips records the negative-time kerbDrips wrap fix.
+// BASELINE holds hashes captured from the unchanged style file; only the sheet clipFn alpha-leak
+// fix (boats/insert/finish) changes original scene hashes, and negDrips records the negative-time
+// kerbDrips wrap fix.
 const test = require('node:test'), assert = require('node:assert'), crypto = require('crypto'), fs = require('fs');
 const SRC = fs.readFileSync('filmkit/styles/paper_theatre/paper.js', 'utf8');
 const core = require('../filmkit/canvas/core.js');
@@ -66,7 +67,11 @@ const BASELINE = {
   hand: '62ee8487ebd733a7', insert: '503adf878a30145e', finish: '32eb9e62617832db',
   finale: '36e8d55a9261b648',
 };
-const EXPECTED = { ...BASELINE, negDrips: '63715a07a5d245d1' };
+const EXPECTED = {
+  ...BASELINE,
+  boats: '38497e70569505e5', insert: '01f21d64de86cdc3', finish: 'e6348054033097f2',
+  negDrips: '63715a07a5d245d1',
+};
 const record = (P, draw) => {
   const calls = [], g = makeCtx(calls);
   draw(g, P, T);
@@ -109,23 +114,51 @@ test('kerbDrips wraps negative time through the full swell/fall cycle', () => {
   assert.ok(alphas.has(0.78) && alphas.has(0.72), 'expected both swell (0.78) and falling (0.72) drips');
 });
 
+test('a clipping detail cannot leak its globalAlpha into the fibre overlay', () => {
+  const P = load(), calls = [], g = makeCtx(calls);
+  P.sheet(g, [[0, 0], [100, 0], [100, 100], [0, 100]], '#ffffff', {
+    amp: 0, clipFn: c => { c.globalAlpha *= 0.42; c.fillRect(0, 0, 1, 1); },
+  });
+  const alphas = calls.filter(c => c[0] === 'set:globalAlpha').map(c => c[1]);
+  assert.ok(alphas.length >= 2 && Math.abs(alphas[alphas.length - 1] - 0.28) < 1e-9, 'fibre alpha: ' + alphas);
+});
+
 test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', () => {
   const P = load(), draw = (g, P) => {
     P.polyPath(g, P.arcPoly(0, 0, 10, 10, 0, Math.PI, 0));
     P.rain(g, 0, { rect: [0, 0, 0, 0] });
-    P.rainRings(g, 0, 100, 100, 50, 0, { period: 0 });
+    P.rain(g, NaN, { rect: [NaN, 0, 0, NaN] });
+    P.rainRings(g, 0, 100, 100, NaN, 0, { period: 0 });
+    P.rainRings(g, 0, 100, 100, 50, NaN, { period: 1.35 });
     P.bike(g, 1400, 1200, { r: 0, dist: 200 });
+    P.bike(g, 1400, 1200, { r: NaN, dist: NaN });
     P.splash(g, 500, 800, -0.18, { dur: 0 });
+    P.splash(g, 500, 800, 0, { shield: true, shieldOffset: [NaN, NaN], clipBotY: NaN });
     P.canalWater(g, 0, 100, 0, 0, 0, { warm: true, sunX: 50 });
+    P.canalWater(g, 0, 100, 0, NaN, NaN, { warm: true, sunX: NaN });
     P.houses(g, 0, 400, 300, 400, { scaleH: 0 });
     P.houses(g, 0, 400, 300, 400, { scaleH: -100 });
     P.houses(g, 0, 400, 300, 400, { scaleH: Infinity });
+    P.houses(g, 0, 400, NaN, 400, { scaleH: NaN });
+    P.sky(g, NaN, { x0: NaN, x1: Infinity, horizonY: NaN });
     P.jitter([[0, 0], [10, 0]], 1, 2, 0);
     P.jitter([[0, 0], [Infinity, 0]], 1, 2, 18);
+    P.jitter([[0, 0], [10, 0]], 1, NaN, 18);
     P.tornStrip(0, 100, 0, 50, 1, 14, 0);
+    P.tornStrip(0, 100, 0, 50, 1, NaN, NaN);
     P.canopyPatter(g, 0, 0, 100, 100, 200, 0.2, { dur: 0 });
     P.canopyPatter(g, 0, 0, 100, 100, 200, NaN);
+    P.canopyPatter(g, NaN, NaN, NaN, NaN, NaN, 0.5, { clipBotY: NaN });
     P.kerbAndGutter(g, 0, -400, 400, 100, 0);
+    P.kerbAndGutter(g, NaN, 400, 400, NaN, NaN);
+    P.boat(g, 500, 800, { s: NaN, sink: NaN, wet: NaN, waterlineY: NaN, t: NaN });
+    P.boots(g, 500, 900, NaN, { mode: 'walk', phase: NaN });
+    P.boots(g, 500, 900, 0, { mode: 'stamp', actionT: NaN });
+    P.umbrella(g, 500, 800, { s: NaN, shieldAmt: NaN, closeAmt: NaN, tilt: NaN, t: NaN });
+    P.hand(g, NaN, NaN, { rot: NaN, open: NaN, s: NaN });
+    P.counter(g, { alpha: NaN, x: NaN, y: NaN, gap: NaN, sunk: [NaN, undefined, Infinity] });
+    P.gull(g, NaN, NaN, NaN, { s: NaN, wingPhase: NaN, alpha: NaN });
+    P.mixHex('#fff', '#000', NaN);
   };
   record(P, draw);
 });
