@@ -79,9 +79,6 @@ def extras(src):  # uniforms beyond uResolution, as the study declares them
 
 
 def studies(d, coll=None):
-    if coll is not None and coll not in STANDALONE:
-        sys.exit(f"{coll}: not a standalone collection ({', '.join(STANDALONE)}); "
-                 "module collections need assembling by hand, see docs/GLSL_STUDIES.md")
     for c in [coll] if coll else STANDALONE:
         for f in sorted((d / c / "lib").glob("[0-9]*.glsl")):
             if f.is_file():
@@ -90,6 +87,9 @@ def studies(d, coll=None):
 
 def find(d, study):
     coll, _, key = study.partition("/")
+    if coll not in STANDALONE:
+        sys.exit(f"{coll}: not a standalone collection ({', '.join(STANDALONE)}); "
+                 "module collections need assembling by hand, see docs/GLSL_STUDIES.md")
     hits = [f for _, f in studies(d, coll) if f.stem == key or f.stem.split("_")[0] == key.zfill(2)]
     if len(hits) != 1:
         sys.exit(f"{study}: {len(hits)} matches; try `filmkit glsl list {coll}`")

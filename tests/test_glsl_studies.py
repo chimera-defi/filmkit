@@ -1,5 +1,6 @@
 """filmkit glsl list/add on a fake glsl-studies tree (no network), and the "glsl" helper in the browser."""
 import json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+from unittest import mock
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
@@ -39,6 +40,10 @@ class Cli(unittest.TestCase):
     def test_list_shows_standalone_with_uniforms(self):
         r = self.run_cli("list"); self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("print/07_fake_wash\tuOpen uTime", r.stdout); self.assertNotIn("sculpt", r.stdout)
+
+    def test_list_accepts_a_module_collection(self):  # only add needs the standalone check
+        r = self.run_cli("list", "sculpt"); self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sculpt/01_module\t-", r.stdout)
 
     def test_add_copies_shader_and_notice_with_pinned_links(self):
         r = self.run_cli("add", self.film, "print/7"); self.assertEqual(r.returncode, 0, r.stderr)
@@ -109,6 +114,41 @@ class Cli(unittest.TestCase):
             else: os.environ["FILMKIT_GLSL_STUDIES"] = oldenv
         self.assertIn("modified inputs", str(cm.exception.code))
         self.assertFalse((self.film / "glsl").exists())
+
+
+class Fetch(unittest.TestCase):  # the guards run before any git command can touch the network
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory(); self.cache = pathlib.Path(self.t.name) / "cache"
+        self.env = mock.patch.dict(os.environ, {"FILMKIT_GLSL_STUDIES": str(self.cache)}); self.env.start()
+    def tearDown(self):
+        self.env.stop(); self.t.cleanup()
+
+    def test_fetch_refuses_a_non_checkout_directory(self):
+        self.cache.mkdir(); (self.cache / "keep.txt").write_text("x")
+        run = mock.Mock()
+        with mock.patch.object(G.subprocess, "run", run):
+            with self.assertRaises(SystemExit) as cm:
+                G.fetch()
+        self.assertIn("not a cache checkout", str(cm.exception.code))
+        run.assert_not_called()
+        self.assertEqual((self.cache / "keep.txt").read_text(), "x")
+
+    def test_fetch_refuses_a_path_that_is_not_a_directory(self):
+        self.cache.write_text("x")
+        with self.assertRaises(SystemExit) as cm:
+            G.fetch()
+        self.assertIn("not a directory", str(cm.exception.code))
+
+    def test_fetch_clones_the_pin_into_an_empty_directory(self):
+        self.cache.mkdir()
+        calls = []
+        def fake_run(cmd, **kw):
+            calls.append(cmd[3:]); return subprocess.CompletedProcess(cmd, 0, "", "")
+        with mock.patch.object(G.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(G, "head", return_value=G.SHA):
+            self.assertEqual(G.fetch(), self.cache)
+        self.assertEqual([c[0] for c in calls], ["init", "remote", "fetch", "checkout"])
+        self.assertEqual(calls[2], ["fetch", "-q", "--depth", "1", "origin", G.SHA])
 
 
 class Helper(unittest.TestCase):  # FK.glsl draws a shader into the frame, passes uniforms, and fails loudly
