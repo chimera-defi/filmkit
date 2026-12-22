@@ -1,10 +1,11 @@
 """filmkit.estimate: the pre-spend table, the cap refusal before any paid call, --shot pilots. Offline, no key."""
-import io, json, os, pathlib, sys, tempfile, unittest
+import io, json, os, pathlib, sys, tempfile, types, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tests"))
 from filmkit import env, estimate, make, stale
+from filmkit.gen import route
 from test_make import film, FakeGen
 
 class Estimate(unittest.TestCase):
@@ -134,6 +135,59 @@ class Estimate(unittest.TestCase):
         p["shots"][0]["clip"]["model"] = "veo3.1-fast"
         t2 = estimate.table(d, p, clips_only=True)
         self.assertEqual(t2["clip_plans"], [("s1", "veo3.1-fast", 8, 0.6)])
+
+    def test_empty_or_unreadable_inflight_clip_marker_is_not_a_paid_resume(self):
+        b = "title: Clip\nseconds: 8\ncaps: total 4, video 3\n- Wide: a hill (clip: clouds move)\n"
+        d, p = self.plan(b); art = d / "art"; art.mkdir(exist_ok=True)
+        mark = art / "s1_clip.mp4.inflight"
+        for raw in (b"", b" \n", b"\xff\xfe"):
+            mark.write_bytes(raw)
+            t = estimate.table(d, p, clips_only=True)
+            self.assertEqual(t["clips"], 1, raw)
+            self.assertEqual(t["clip_plans"][0][0], "s1")
+            self.assertGreater(t["clip_usd"], 0)
+        mark.write_text("task123")
+        t = estimate.table(d, p, clips_only=True)
+        self.assertEqual((t["clips"], t["clip_usd"], t["clip_plans"]), (0, 0.0, []))
+
+    def test_manifest_cycles_must_be_an_object_and_incomplete_cycles_still_need_a_sheet(self):
+        b = ("title: Walk\nseconds: 8\ncharacter: a small girl\n"
+             "- Wide: a valley\n- The girl walks along the bridge\n")
+        d, p = self.plan(b); art = d / "art"; art.mkdir(exist_ok=True)
+        tags = lambda redo=False: [j[0] for j in estimate.pending(d, p, redo=redo)["images"] if j[0].startswith("gait_")]
+        for cyc in (None, [], ["gait_walk"], "x"):
+            (d / "manifest.json").write_text(json.dumps({"cycles": cyc}))
+            with self.subTest(cyc=cyc), self.assertRaisesRegex(RuntimeError, "cycles"):
+                estimate.pending(d, p)
+        self.assertIn("gait_walk_sheet", [j[0] for j in estimate.gait_jobs(p, {"cycles": None})])
+        for cyc in ({"gait_walk": {}}, {"gait_walk": {"frames": []}}, {"gait_walk": {"frames": ["art/missing.png"]}}, {"gait_walk": "bad"}):
+            (d / "manifest.json").write_text(json.dumps({"cycles": cyc}))
+            self.assertIn("gait_walk_sheet", tags(), cyc)
+        (art / "gait_walk_0.png").write_bytes(b"frame")
+        (d / "manifest.json").write_text(json.dumps({"cycles": {"gait_walk": {"frames": ["art/gait_walk_0.png"]}}}))
+        self.assertNotIn("gait_walk_sheet", tags())
+        (art / "char.png").write_bytes(b"char"); (art / "gait_walk_sheet.png").write_bytes(b"sheet")
+        stale.stamp(art / "gait_walk_sheet.png", "old-key", "old-model")
+        self.assertIn("gait_walk_sheet", tags(redo=True))
+
+    def test_estimate_prices_the_provider_default_image_model(self):
+        d, p = self.plan()
+        with mock.patch.dict(os.environ, {"GEN_PROVIDER": "gemini"}):
+            self.assertEqual(route.image_price(None), 0.04)
+            t = estimate.table(d, p)
+        self.assertAlmostEqual(t["image_price"], 0.04)
+        self.assertAlmostEqual(t["image_usd"], t["images"] * 0.04)
+        mod = types.ModuleType("fk_est_default")
+        mod.Prov = type("Prov", (), {"default_image": "gpt-image-2.6-flare"})
+        with mock.patch.dict(sys.modules, {"fk_est_default": mod}), mock.patch.dict(os.environ, {"GEN_PROVIDER": "fk_est_default:Prov"}):
+            self.assertEqual(route.image_price(None), 0.0265)
+
+    def test_unknown_image_model_fails_closed_instead_of_being_priced_as_the_default(self):
+        with self.assertRaises(LookupError):
+            route.image_price("not-a-real-image-model")
+        d, p = self.plan(); p["keys"] = {"model": "not-a-real-image-model"}
+        with self.assertRaises(LookupError):
+            estimate.table(d, p)
 
 if __name__ == "__main__": unittest.main()
 
