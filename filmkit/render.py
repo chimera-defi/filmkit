@@ -854,7 +854,7 @@ def _sandbox_run_cmd(spec, film_arg, res):
     res_opt = f" --res {shlex.quote(str(res))}" if res else ""
     return (
         "set -o pipefail; "
-        "command -v ffprobe >/dev/null || { set +e; "
+        "command -v ffprobe >/dev/null || { "
         "S=$([ \"$(id -u)\" = 0 ] || echo 'sudo -n'); "
         "aptlog=/tmp/filmkit-ffmpeg-install.log; : >\"$aptlog\"; "
         "$S env DEBIAN_FRONTEND=noninteractive timeout 300 apt-get update </dev/null >>\"$aptlog\" 2>&1; "

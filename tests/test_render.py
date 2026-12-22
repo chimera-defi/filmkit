@@ -194,7 +194,7 @@ class SpecResolution(unittest.TestCase):
         self.assertIn("</dev/null", run)
         self.assertIn("timeout 300 apt-get update", run)
         self.assertIn("timeout 300 apt-get install -y ffmpeg", run)
-        self.assertIn("set +e", run)
+        self.assertNotIn("set +e", run)  # would switch errexit off for the whole run line
         self.assertIn("filmkit-ffmpeg-install.log", run)
         self.assertIn("PW=/tmp/pw/node_modules/playwright", run)
         self.assertIn("command -v google-chrome", run)
