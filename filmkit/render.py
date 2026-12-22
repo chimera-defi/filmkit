@@ -876,6 +876,8 @@ def write_queue(spec, res, swarm=None, stamp=None):
     """Write the sandbox brief; returns (job_id, queue_path, cwd, rel)."""
     swarm = pathlib.Path(swarm) if swarm is not None else _swarm_dir()
     queue = swarm / "queue"
+    if queue.is_symlink():
+        raise RenderError(f"refusing symlinked sandbox queue {queue}")
     try:
         queue.mkdir(parents=True, exist_ok=True)
     except OSError as e:

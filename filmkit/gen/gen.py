@@ -5,7 +5,7 @@ A Provider maps filmkit's neutral calls onto one HTTP API. Shipped: `ApiMart` (a
 GEN_PROVIDER=module:Class; no kit edit needed (docs/EXTEND.md).
 Key: env GEN_API_KEY, else file ~/secrets/<provider>_api_key. Never printed or logged.
 """
-import os, re, time, json, math, base64, pathlib, threading
+import os, re, stat, time, json, math, base64, pathlib, threading
 import requests
 from ..safeio import atomic_replace, append_text
 from .collect import out_name
@@ -78,8 +78,19 @@ def check_download_url(url):
             ip = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(host)))
         except (OSError, ValueError):
             ip = None
-    if ip is not None and not ip.is_global:
-        raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
+    if ip is not None:
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped: ip = ip.ipv4_mapped
+        if not ip.is_global:
+            raise RuntimeError(f"refusing download URL on a non-public address: {shown()}")
+    else:
+        try: infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        except (OSError, UnicodeError): infos = []
+        for info in infos:
+            try: addr = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+            except (IndexError, TypeError, ValueError): continue
+            if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped: addr = addr.ipv4_mapped
+            if not addr.is_global:
+                raise RuntimeError(f"refusing download URL resolving to a non-public address: {shown()}")
     return url
 
 REDIRECTS = (301, 302, 303, 307, 308)
@@ -101,6 +112,23 @@ def open_download(url, timeout, headers=None):
             raise RuntimeError(f"refusing download redirect without Location: {cur[:120]}")
         cur = check_download_url(urljoin(cur, loc))
     raise RuntimeError(f"refusing download with too many redirects: {url[:120]}")
+
+def _marker_read(path):
+    """(bytes or None, lstat) for a regular, singly-linked marker file opened without following symlinks."""
+    try: st = os.lstat(path)
+    except OSError: return None, None
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1: return None, st
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as fh: return fh.read(1 << 20), st
+    except OSError: return None, st
+
+def read_marker(path):
+    """Text of a regular, singly-linked marker file; '' when missing, unsafe or unreadable."""
+    raw, _ = _marker_read(path)
+    if raw is None: return ""
+    try: return raw.decode("utf-8")
+    except UnicodeDecodeError: return ""
 
 def media_task_of(line):
     """Task id from a media.log line (`task=...`), or None."""
@@ -219,7 +247,9 @@ class Gen:
     def __init__(self, provider=None, out="out", log=None, cap=None, cap_video=None):
         self.cap, self.cap_video = cap, cap_video
         self._explicit_p = provider; self._providers = {}
-        self.out = pathlib.Path(out); self.out.mkdir(parents=True, exist_ok=True)
+        self.out = pathlib.Path(out)
+        if self.out.is_symlink(): raise ValueError(f"refusing a symlinked out dir: {self.out}")
+        self.out.mkdir(parents=True, exist_ok=True)
         # default: cost.log next to the film (the parent of an `art` dir), else inside `out`
         self.log = pathlib.Path(log) if log else (self.out.parent if self.out.name == "art" else self.out) / "cost.log"
         self.log = pathlib.Path(self.log); self._lock = threading.Lock(); self._res = [0.0, 0.0, 0]
@@ -250,12 +280,21 @@ class Gen:
         for _ in range(2):
             try: os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY)); return mark, None, False
             except FileExistsError:
-                try: parts = mark.read_text().split(); age = time.time() - mark.stat().st_mtime
-                except FileNotFoundError: continue          # unlinked under us: claim again
-                except (OSError, UnicodeDecodeError):       # undecodable marker: treat as empty (no task id) until stale
-                    try: age = time.time() - mark.stat().st_mtime
+                raw, st = _marker_read(mark)
+                if st is None: continue                     # unlinked under us: claim again
+                if stat.S_ISLNK(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_nlink != 1):
+                    try: mark.unlink()                      # planted symlink or extra hardlink: drop only the link
+                    except FileNotFoundError: pass
+                    continue
+                if not stat.S_ISREG(st.st_mode): raise RuntimeError(f"{dest.name}: marker is not a regular file")
+                if raw is None:                             # undecodable marker: treat as empty (no task id) until stale
+                    try: age = time.time() - os.lstat(mark).st_mtime
                     except FileNotFoundError: continue
                     parts = []
+                else:
+                    try: parts = raw.decode("utf-8").split()
+                    except UnicodeDecodeError: parts = []
+                    age = time.time() - st.st_mtime
                 if parts: return mark, parts[0], "recorded" in parts[1:]
                 if age < timeout: raise RuntimeError(f"{dest.name}: already in flight")
                 mark.unlink(missing_ok=True)            # stale marker from a dead run
@@ -272,12 +311,19 @@ class Gen:
             try: fd = os.open(pl, os.O_CREAT | os.O_EXCL | os.O_WRONLY); os.write(fd, str(os.getpid()).encode()); os.close(fd); return pl
             except FileExistsError:
                 try:
-                    pid = int(pl.read_text().strip() or 0)
+                    st = os.lstat(pl)
+                    if stat.S_ISLNK(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_nlink != 1):
+                        pl.unlink(missing_ok=True); continue
+                    if not stat.S_ISREG(st.st_mode): break
+                    fd = os.open(pl, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                    with os.fdopen(fd, "rb") as fh: raw = fh.read(4096)
+                    pid = int(raw.decode("utf-8").strip() or 0)
                     if pid <= 0:                                          # empty lock: its owner may sit between create and write, so only an old one is stale; never kill(0/-1)
-                        if time.time() - pl.stat().st_mtime < 30: break
+                        if time.time() - st.st_mtime < 30: break
                         raise ProcessLookupError
                     os.kill(pid, 0)
-                except (ProcessLookupError, ValueError, OverflowError, FileNotFoundError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
+                except FileNotFoundError: continue
+                except (ProcessLookupError, ValueError, OverflowError, UnicodeDecodeError): pl.unlink(missing_ok=True); continue    # owner is dead
                 except PermissionError: pass
                 break
         raise RuntimeError(f"{mark.name[:-9]}: already being polled by a live run")
