@@ -103,6 +103,13 @@ test('extras on: end card and credit come after the frame', () => {
   const r = run({ extras: true }, 220);
   for (const t of ['CARDA', 'CARDB']) assert.ok(r.text.includes(t), t); assert.ok(r.text.some(x => x && 'CRED'.startsWith(x)), 'credit typed');
 });
+test('extras on: a tall end card scales down and re-centres to stay inside the frame', () => {
+  const lines = Array.from({ length: 12 }, (_, i) => 'LINE' + i);
+  const log = drawStory({ ...base, beats: [0], frames: 240, elements: [], endcard: { lines, frames: 60 } }, 239, { extras: true });
+  const ri = log.map(l => l[0]).lastIndexOf('fillRect'), before = log.slice(0, ri);
+  const ty = before.filter(l => l[0] === 'translate').pop()[1][1], sc = before.filter(l => l[0] === 'scale').pop()[1][0], [, ry, , rh] = log[ri][1];
+  assert.ok(ty + sc * ry >= 0 && ty + sc * (ry + rh) <= 1080, `card ${ty + sc * ry}..${ty + sc * (ry + rh)}`);
+});
 test('bare FK.vox() ignores every extra', () => {
   const r = run(undefined, 20);
   assert.strictEqual(r.seen.el.length, 0); assert.strictEqual(r.seen.fx, 0); assert.ok(!r.text.includes('LBL') && !r.text.includes('LATE'));

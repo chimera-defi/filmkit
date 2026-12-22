@@ -113,9 +113,10 @@
       g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, -w / 2 + pad[0] * kk / 2, 3 * kk); g.restore();
       return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
     };
-    const card = (g, lines, k) => { // a bold first line, then plain lines, shrunk to fit
-      const q = XT.endcard, w = q.w * sw, st = q.step * kk, h = (130 + lines.length * q.step) * kk, sc = A.slap[Math.min(2, k >> 1)], m2 = 130 * kk;
-      g.save(); g.translate(W / 2, q.y * kk); g.rotate(-0.008); g.scale(sc, sc);
+    const card = (g, lines, k) => { // a bold first line, then plain lines, shrunk to fit; a tall card (a full credit list) scales down and re-centres inside the frame
+      const q = XT.endcard, w = q.w * sw, st = q.step * kk, h = (130 + lines.length * q.step) * kk, m2 = 130 * kk, m = 24 * kk, cy = q.y * kk;
+      const sc = Math.min(A.slap[Math.min(2, k >> 1)], (W - 2 * m) / w, (H - 2 * m) / h), y = Math.min(Math.max(cy, (h * sc) / 2 + m), H - m - (h * sc) / 2);
+      g.save(); g.translate(W / 2, y); g.rotate(-0.008); g.scale(sc, sc);
       g.shadowColor = 'rgba(29,28,32,0.32)'; g.shadowOffsetX = 5 * kk; g.shadowOffsetY = 7 * kk; g.shadowBlur = 6 * kk; g.fillStyle = C.sheet; g.fillRect(-w / 2, -h / 2, w, h); g.shadowColor = 'transparent';
       g.strokeStyle = C.ink; g.lineWidth = 2 * kk; g.strokeRect(-w / 2 + 14 * kk, -h / 2 + 14 * kk, w - 28 * kk, h - 28 * kk); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       lines.forEach((l, i) => { const z0 = q.sizes[i ? 1 : 0] * kk, fn = z => `${i ? '' : 'bold '}${z}px "${fonts.serif}"`; g.font = fn(z0); const m = g.measureText(l).width; if (m > w - m2) g.font = fn(Math.floor((z0 * (w - m2)) / m)); g.fillText(l, 0, -h / 2 + 118 * kk + i * st); });
