@@ -2,7 +2,7 @@
 Usage: python3 -m filmkit.review.same A.mp4 B.mp4 --times 1.0,2.5
 [--map "20.4:20.0,30:29.6"] [--tol 2.0] [--w 640] [--out j.json]
 Exit 1 when any diff > tol. Also holds probe() and frame(), reused by the other review tools."""
-import sys, io, json, argparse, subprocess
+import sys, io, json, argparse, subprocess, math
 import numpy as np
 from PIL import Image
 from .. import env
@@ -23,15 +23,14 @@ def probe(video):
     s = streams[0]
     fmt = j.get("format")
     fmt = fmt if isinstance(fmt, dict) else {}
-    def _num(v):
-        try: return float(str(v).strip().rstrip(","))
-        except (TypeError, ValueError): return 0.0
-    def _whole(v):
-        try: return int(str(v).strip().rstrip(","))
-        except (TypeError, ValueError): return 0
-    dur = _num(fmt.get("duration")) or _num(s.get("duration"))
-    if dur <= 0: raise ValueError(f"no readable duration for {video}")
-    return _whole(s.get("width")), _whole(s.get("height")), dur
+    def _val(v, cast):
+        try: return cast(str(v).strip().rstrip(","))
+        except (TypeError, ValueError): return cast(0)
+    dur = _val(fmt.get("duration"), float) or _val(s.get("duration"), float)
+    if not (math.isfinite(dur) and dur > 0): raise ValueError(f"no readable duration for {video}")
+    w, h = _val(s.get("width"), int), _val(s.get("height"), int)
+    if w <= 0 or h <= 0: raise ValueError(f"no readable size for {video}")
+    return w, h, dur
 
 def frame(video, t=0.0, w=None, crop=None):
     """RGB uint8 array of the frame at t (an image file is loaded as is), scaled to width w, cropped (x,y,w,h) first."""
@@ -64,6 +63,8 @@ def main(argv=None):
         pairs = [tuple(map(float, s.split(":"))) for s in o.map.split(",") if s]
         if any(len(x) != 2 for x in pairs): raise ValueError("--map needs comma-separated tA:tB pairs")
         pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
+        if not math.isfinite(o.tol): raise ValueError("--tol must be finite")
+        if not all(math.isfinite(t) for p in pairs for t in p): raise ValueError("times must be finite")
     except ValueError as e:
         print(f"same: {e}", file=sys.stderr); return 2
     if not pairs: p.error("give --times or --map")
