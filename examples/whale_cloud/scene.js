@@ -93,6 +93,7 @@ const DECK = 1.1, tA = firstT(t => tail(t)[1] > DECK, 0, TM, 1), tHit = firstT(t
 const xA = tail(tA)[0], xB = nose(tHit)[0];
 
 const whale = makeWhale(uni), wScene = new THREE.Scene(); wScene.add(whale.root);
+const calf = makeWhale(uni); wScene.add(calf.root);
 function poseParams(t) {
   const p = path(t), a = Math.abs(p.tau), hang = 1 - clamp(a * 1.4);
   const kappa = -(.5 + .75 * hang * hang) + .08 * Math.sin(t * 2.1);
@@ -104,6 +105,14 @@ function poseParams(t) {
 function poseAt(t) {
   const { p, q, yaw } = poseParams(t);
   whale.pose(q);
+  calf.root.visible = P.cam !== 'ride';
+  if (calf.root.visible) {
+    const cq = poseParams(Math.max(0, t - .9)), cp = cq.p;
+    calf.pose(cq.q);
+    calf.root.position.set(cp.x + .35, cp.y - .62, cp.z + .55);
+    calf.root.rotation.set(0, cq.yaw, cp.heading, 'ZYX');
+    calf.root.scale.setScalar(L * .42);
+  }
   const g = whale.root; g.position.set(p.x, p.y, p.z); g.rotation.set(0, yaw, p.heading, 'ZYX');
   g.scale.setScalar(L); uni.objScale.value = L; g.updateMatrixWorld(true);
 }
