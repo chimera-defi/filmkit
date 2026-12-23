@@ -62,7 +62,8 @@ audio, and writes per-film history to `out/renders.log` (or `out/draft/renders.l
   It then polls `STATUS.tsv` for the job id until `ok` or `fail` and copies
   `out/<id>.files/` into `<film>/out/`. A sandbox failure never falls back to the host:
   the driver prints the log path and exits nonzero. `FILMKIT_SWARM_DIR` selects the fake
-  or real swarm directory.
+  or real swarm directory. A swarm directory with neither `STATUS.tsv` nor `queue/` has
+  no runner: the command stops at once, writes no brief and names `--where host`.
 
 ## Film file layout
 

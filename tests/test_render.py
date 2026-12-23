@@ -237,6 +237,24 @@ class SpecResolution(unittest.TestCase):
         self.assertIn(str(log), out.getvalue() + err.getvalue())
         self.assertFalse((film / "out" / "final.mp4").exists())
 
+    def test_sandbox_without_runner_fails_fast_and_writes_no_queue(self):
+        film = make_film(self.d)
+        empty = self.d / "empty-swarm"
+        empty.mkdir()
+        not_a_dir = self.d / "swarm-file"
+        not_a_dir.write_text("x")
+        for swarm in (self.d / "no-such-swarm", empty, not_a_dir):
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.dict(os.environ, {"FILMKIT_SWARM_DIR": str(swarm), "FILMKIT_SWARM_TIMEOUT": "1"}), \
+                 mock.patch.object(render.time, "sleep", side_effect=AssertionError("must not poll")), \
+                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                rc = render.main([str(film), "--where", "sandbox", "--preset", "draft"])
+            self.assertEqual(rc, 1)
+            self.assertIn("FILMKIT_SWARM_DIR", err.getvalue())
+            self.assertIn("--where host", err.getvalue())
+            self.assertNotIn("sandbox job:", out.getvalue())
+            self.assertFalse((swarm / "queue").exists())
+
 
 class Preflight(unittest.TestCase):
     def setUp(self):

@@ -1030,6 +1030,11 @@ def collect_results(swarm, job_id, film):
 def run_sandbox(spec, res):
     """Queue the render in a sandbox, wait for STATUS.tsv, and collect its files. Never runs on the host."""
     swarm = _swarm_dir()
+    # Without a runner nothing ever writes STATUS.tsv, so the poll would sit out the whole timeout.
+    if not any(os.path.exists(swarm / n) for n in ("STATUS.tsv", "queue")):
+        raise RenderError(
+            f"no sandbox runner at {swarm} (no STATUS.tsv or queue/): set FILMKIT_SWARM_DIR to the runner's "
+            f"directory, or render locally with `filmkit render {spec.film} --where host`")
     job_id, qpath, cwd, rel = write_queue(spec, res, swarm=swarm)
     print(f"sandbox job: {job_id}", flush=True)
     print(f"queue: {qpath}", flush=True)
