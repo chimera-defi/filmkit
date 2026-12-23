@@ -748,7 +748,7 @@ def _slug(name):
 
 def _git(top, *args):
     try:
-        r = subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True)
+        r = subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, env=env.clean_env())
     except OSError:
         return None
     return r.stdout if r.returncode == 0 else None
