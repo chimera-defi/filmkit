@@ -55,6 +55,7 @@ class CollectEdges(unittest.TestCase):
             inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
             for n in ("a.mp4", "b.mp4"): (inbox / n).write_bytes(b"x")
             with self.assertRaises(M.Refused): M.collect(out, inbox, n=-1)
+            with self.assertRaises(M.Refused): M.collect(out, inbox, n=True)
 
 
 class EndFadeStartOptional(unittest.TestCase):
