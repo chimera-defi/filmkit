@@ -304,10 +304,6 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         # either sees our task still in flight or sees it settled, never a stale pending row after release.
         with _dir_lock(out): _release(tid)
 
-def _inbox_name_ok(name):
-    try: out_name(name); return True
-    except ValueError: return False
-
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
     FlowDrop links a file into place only after its sha256 matches, so a visible file is complete."""
