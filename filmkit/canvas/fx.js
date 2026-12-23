@@ -18,14 +18,14 @@
   };
   let tmp; // draw anything blurred (a sprite group, a clipped shape): fn(ctx) draws under g's transform; px in layer px
   FK.blurred = (g, px, fn) => {
-    if (px < 0.4) { g.save(); fn(g); g.restore(); return; }
+    if (px < 0.4) { g.save(); try { fn(g); } finally { g.restore(); } return; }
     const { width: cw, height: ch } = g.canvas;
     if (!tmp || tmp.width !== cw || tmp.height !== ch) tmp = FK.mk(cw, ch);
     const x = tmp.getContext('2d'), m = g.getTransform();
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, tmp.width, tmp.height); x.setTransform(m);
-    x.save(); fn(x); x.restore(); // no state leaks to the next call or frame
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${px * Math.hypot(m.a, m.b)}px)`;
-    g.drawImage(tmp, 0, 0); g.restore();
+    x.save(); try { fn(x); } finally { x.restore(); } // no state leaks to the next call or frame
+    g.save(); try { g.setTransform(1, 0, 0, 1, 0, 0); g.filter = `blur(${px * Math.hypot(m.a, m.b)}px)`;
+      g.drawImage(tmp, 0, 0); } finally { g.restore(); }
   };
   // cast shadow from a sprite's own alpha silhouette: FK.castShadow(g, id, x, y, {s, rot, flip, frame, squash .3, skew 0, blur 4, a .45, c})
   // (x, y) = where the sprite's anchor touches the ground; the silhouette is flattened onto the ground (squash), sheared (skew = sun

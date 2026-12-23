@@ -59,13 +59,15 @@
     const bx = base.getContext('2d');
     bx.drawImage(el, 0, 0); bx.globalCompositeOperation = 'destination-out'; bx.fillStyle = '#000';
     parts.forEach(p => { poly(bx, p.erase || p.poly); bx.fill(); });
+    // each part's ancestors as drawn: only an earlier index is a parent (see cut), so the walk strictly descends and ends
+    const under = parts.map((p, i) => { const a = []; for (let c = i, q = p.of; Number.isInteger(q) && q >= 0 && q < c; c = q, q = parts[q].of) a.push(q); return a; });
     const cuts = parts.map((p, i) => {
       const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]), x0 = Math.max(0, Math.floor(Math.min(...xs)));
       const y0 = Math.max(0, Math.floor(Math.min(...ys))), x1 = Math.min(w, Math.ceil(Math.max(...xs)));
       const y1 = Math.min(h, Math.ceil(Math.max(...ys))), c = FK.mk(x1 - x0, y1 - y0), x = c.getContext('2d');
       x.translate(-x0, -y0); x.save(); poly(x, p.poly); x.clip(); x.drawImage(el, 0, 0); x.restore();
       x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
-      parts.forEach((q, j) => { if (q.of === i && i < j) { poly(x, q.erase || q.poly); x.fill(); } }); // valid (earlier) children draw separately
+      parts.forEach((q, j) => { if (under[j].includes(i)) { poly(x, q.erase || q.poly); x.fill(); } }); // valid (earlier) descendants draw separately
       return { c, x0, y0 };
     });
     return { base, cuts };

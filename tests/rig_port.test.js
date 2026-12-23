@@ -73,3 +73,19 @@ test('rig.follow: share, dead zone without a jump, cap, lag', () => {
   assert.strictEqual(at(10).specs, 3); assert.strictEqual(at(-10).specs, -3);
   const r = FK.rig.follow(t => t * 4, 1, P); assert.ok(Math.abs(r.hat - 1.5) < 1e-9); assert.ok(Math.abs(r.specs - 3) < 1e-9);
 });
+test('rig.cut: a part cut erases every earlier descendant, not only direct children', () => {
+  const parts = [
+    { poly: [[0, 0], [60, 0], [60, 60]], pivot: [5, 5] },
+    { poly: [[0, 0], [30, 0], [30, 30]], of: 0 },
+    { poly: [[0, 0], [15, 0], [15, 15]], of: 1 },
+  ];
+  const fills = () => { calls.length = 0; FK.rig.cut(g, 's', 5, 6, { fx: 0.5, fy: 1, key: 'desc-' + fills.n++ }, parts); return calls.filter(c => c[0] === 'fill').length; };
+  fills.n = 0;
+  assert.strictEqual(fills(), 6); // base 3, cut0 erases child + grandchild, cut1 erases the grandchild
+});
+test('rig.cut: the ancestor walk stops at a forward parent, as drawing does', () => {
+  const tri = [[0, 0], [15, 0], [15, 15]];
+  const parts = [{ poly: tri, of: 1 }, { poly: tri }, { poly: tri, of: 0 }]; // part 0 draws at the root, so 1 is no ancestor of 2
+  calls.length = 0; FK.rig.cut(g, 's', 5, 6, { fx: 0.5, fy: 1, key: 'fwd-chain' }, parts);
+  assert.strictEqual(calls.filter(c => c[0] === 'fill').length, 4); // base 3, cut0 erases part 2
+});

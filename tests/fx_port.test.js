@@ -18,3 +18,17 @@ test('fx.blurred: the unblurred (px < 0.4) path restores the caller ctx state', 
   assert.strictEqual(drawn, 1);
   assert.deepStrictEqual([g.globalAlpha, g.globalCompositeOperation, g.filter, g.fillStyle, g.lineWidth], [0.7, 'screen', 'blur(1px)', '#123456', 5]);
 });
+test('fx.blurred: a throwing fn still restores the caller ctx state and the save stack', () => {
+  const g = ctx(); Object.assign(g, { globalAlpha: 0.7, globalCompositeOperation: 'screen', filter: 'blur(1px)', fillStyle: '#123456', lineWidth: 5 });
+  g.canvas = { width: 40, height: 30 }; g.getTransform = () => ({ a: 2, b: 0 }); g.drawImage = () => {}; g.setTransform = () => {}; g.clearRect = () => {};
+  const stack = [], origSave = g.save, origRestore = g.restore;
+  g.save = () => { stack.push(1); origSave.call(g); }; g.restore = () => { stack.pop(); origRestore.call(g); };
+  const state = () => [g.globalAlpha, g.globalCompositeOperation, g.filter, g.fillStyle, g.lineWidth], want = state();
+  const origMk = FK.mk; FK.mk = () => ({ getContext: () => g });
+  try {
+    assert.throws(() => FK.blurred(g, 0.2, c => { c.globalAlpha = 0.2; throw new Error('boom'); }));
+    assert.deepStrictEqual(state(), want); assert.strictEqual(stack.length, 0);
+    assert.throws(() => FK.blurred(g, 4, c => { c.globalAlpha = 0.3; c.filter = 'blur(3px)'; throw new Error('boom'); }));
+    assert.deepStrictEqual(state(), want); assert.strictEqual(stack.length, 0);
+  } finally { FK.mk = origMk; }
+});
