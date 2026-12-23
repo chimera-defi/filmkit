@@ -1,6 +1,6 @@
 # Landing report — film-kit (worktree land-film-kit-12231132)
 
-Run: 2026-12-23. Repo: /home/agents/workspace/film-kit (origin github.com/chimera-defi/filmkit).
+Run: 2026-12-23. Repo: the film-kit checkout (origin github.com/chimera-defi/filmkit).
 Base when the run started: main = 10f6c06.
 
 ## Merged branch and sha (per line)
@@ -13,7 +13,7 @@ Base when the run started: main = 10f6c06.
   - live check: reports/LANDING_LEDGER_1223.tsv present on origin/main, also visible from the film-kit-live checkout's origin
   - worktree: none exists for this job (nothing to remove)
   - archived: git cherry main lane/sweepland-film-kit-1223-swarm printed no line; refs/archive/lane/sweepland-film-kit-1223-swarm = efc4afc; refs/heads/lane/sweepland-film-kit-1223-swarm deleted
-  - local checkout /home/agents/workspace/film-kit pulled to 6920c18
+  - local checkout the film-kit checkout pulled to 6920c18
 
 ## Dropped with reason
 
@@ -30,7 +30,7 @@ Base when the run started: main = 10f6c06.
 
 # Landing report — film-kit (worktree land-film-kit-12231503)
 
-Run: 2026-12-23. Repo: /home/agents/workspace/film-kit (origin github.com/chimera-defi/filmkit).
+Run: 2026-12-23. Repo: the film-kit checkout (origin github.com/chimera-defi/filmkit).
 Base when the run started: main = 6920c18.
 
 ## Merged branch and sha (per line)
@@ -43,7 +43,7 @@ Base when the run started: main = 6920c18.
   - live check: film-kit-live worktree updated to 4bccbde; `import filmkit.gen.media` loads from it and `_inbox_name_ok` is absent
   - worktree: none exists for this job (nothing to remove)
   - archived: `git cherry main lane/pass-deslop-film-kit-live-1217-again-swarm` printed no line; refs/archive/lane/pass-deslop-film-kit-live-1217-again-swarm = e25540d; refs/heads/lane/pass-deslop-film-kit-live-1217-again-swarm deleted
-  - local checkout /home/agents/workspace/film-kit pulled 6920c18..4bccbde
+  - local checkout the film-kit checkout pulled 6920c18..4bccbde
 
 ## Dropped with reason
 
@@ -57,6 +57,6 @@ Base when the run started: main = 6920c18.
 
 - sweeph-film-kit-1223 (90a49fd): waits for its review. No review existed (`swarm status rv-sweeph-film-kit-1223`
   had no row), so rv-sweeph-film-kit-1223 was queued with `swarm add` (brief /tmp/opencode/rv-sweeph-film-kit-1223.md,
-  repo /home/agents/workspace/film-kit, commit 90a49fd). It is a landing-ledger branch that merges four lane
+  repo the film-kit checkout, commit 90a49fd). It is a landing-ledger branch that merges four lane
   branches and is based on an old main; the rv must decide whether anything is still wanted and whether merging
   would revert newer main work. Branch left in place; nothing merged.
