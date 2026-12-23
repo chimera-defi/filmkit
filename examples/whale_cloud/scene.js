@@ -105,12 +105,14 @@ function poseParams(t) {
 function poseAt(t) {
   const { p, q, yaw } = poseParams(t);
   whale.pose(q);
-  const cq = poseParams(Math.max(0, t - .9)), cp = cq.p;
-  calf.pose(cq.q);
-  calf.root.position.set(cp.x + .35, cp.y - .62, cp.z + .55);
-  calf.root.rotation.set(0, cq.yaw, cp.heading, 'ZYX');
-  calf.root.scale.setScalar(L * .42);
   calf.root.visible = P.cam !== 'ride';
+  if (calf.root.visible) {
+    const cq = poseParams(Math.max(0, t - .9)), cp = cq.p;
+    calf.pose(cq.q);
+    calf.root.position.set(cp.x + .35, cp.y - .62, cp.z + .55);
+    calf.root.rotation.set(0, cq.yaw, cp.heading, 'ZYX');
+    calf.root.scale.setScalar(L * .42);
+  }
   const g = whale.root; g.position.set(p.x, p.y, p.z); g.rotation.set(0, yaw, p.heading, 'ZYX');
   g.scale.setScalar(L); uni.objScale.value = L; g.updateMatrixWorld(true);
 }
