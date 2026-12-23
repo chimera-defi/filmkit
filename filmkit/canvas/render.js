@@ -5,6 +5,20 @@
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
+const VF_FILTERS = new Set(['scale', 'unsharp', 'format', 'fps', 'crop', 'pad', 'eq', 'hflip', 'vflip', 'transpose', 'hue', 'lut', 'colorbalance', 'noise', 'vignette', 'blend', 'split', 'gblur']);
+const num = v => typeof v === 'number' || (typeof v === 'string' && /^-?(\d+\.?\d*|\.\d+)$/.test(v.trim()));
+const vfOk = s => {
+  if (typeof s !== 'string') return false;
+  const segs = s.split(',').filter(x => x.trim());
+  if (!segs.length) return true;
+  for (const seg of segs) {
+    const t = seg.trim();
+    const m = t.match(/^([A-Za-z0-9_]+)([=:].*)?$/);
+    if (!m || !VF_FILTERS.has(m[1].toLowerCase())) return false;
+    if (m[2] && !/^[A-Za-z0-9_.,:/*+\-=]*$/.test(m[2].slice(1))) return false;
+  }
+  return true;
+};
 const A = {};
 for (let i = 2; i < process.argv.length; i++) {
   const nx = process.argv[i + 1], k = process.argv[i].slice(2);
@@ -14,6 +28,7 @@ const ROOT = path.resolve(__dirname, '../..'), DIR = path.resolve(A.project || '
 const timeline = fs.readFileSync(DIR + '/timeline.json'), TL = JSON.parse(timeline);
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
+if (!num(fps)) throw new Error('refusing unsafe timeline fps: ' + JSON.stringify(fps));
 const duration = timelineDuration(TL);
 const total = Math.max(duration > 0 ? 1 : 0, ~~(duration * fps + 0.5));
 // A shot-local preview can refer to a script outside the film.
@@ -43,8 +58,13 @@ const refuseSymlinkDir = p => {
   if (st.isSymbolicLink()) throw new Error('refusing symlinked directory: ' + p);
 };
 function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips.json tells the page how many
-  const todo = Object.entries(MAN.clips || {}).map(([id, c]) => [id, c.file, c.fps, c.vf || '', c.from, c.to]),
-    clips = {};
+  const todo = [], clips = {};
+  for (const [id, c] of Object.entries(MAN.clips || {})) {
+    if (typeof c !== 'object' || c === null || typeof c.file !== 'string' || !num(c.fps) || !vfOk(c.vf || '')
+        || (c.from != null && !num(c.from)) || (c.to != null && !num(c.to)))
+      throw new Error(`refusing unsafe manifest clip ${id}`);
+    todo.push([id, c.file, String(c.fps), c.vf || '', c.from, c.to]);
+  }
   for (const s of TL.shots) if (s.clip) todo.push(['s:' + s.id, s.clip, fps, '']);
   refuseSymlinkDir(DIR + '/.fk_cache');
   fs.mkdirSync(DIR + '/.fk_cache', { recursive: true });
@@ -68,6 +88,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
   }
   for (const [id, im] of Object.entries(MAN.images || {})) { // FK.plate blur copies; an object blur is used as is
     for (const sg of Array.isArray(im.blur) ? im.blur : []) {
+      if (!num(sg) || /-/.test(String(sg).trim())) throw new Error(`refusing unsafe manifest blur sigma ${id}: ${JSON.stringify(sg)}`);
       const src = filmFile(im.file), st = fs.statSync(src), stamp = `${st.size}:${st.mtimeMs}:${sg}`;
       const out = `${DIR}/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${sg}.jpg`;
       refuseSymlinkDir(path.dirname(out));
