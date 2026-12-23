@@ -1,0 +1,4 @@
+branch	sha	class	evidence
+# No lane/* or land/* branches exist in this worktree. Only refs/heads/main (4e94e59) and
+# refs/heads/lane/sweepland-film-kit-1223-swarm (803e2f7, this work branch) are present;
+# there is no remote. Nothing to classify, so no rows. Nothing was deleted, moved, merged or pushed.
