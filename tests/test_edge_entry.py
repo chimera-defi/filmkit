@@ -662,3 +662,18 @@ class StandaloneCliErrorEdges(unittest.TestCase):
                     self.assertNotEqual(r.returncode, 0)
                     self.assertNotIn("Traceback", r.stderr)
                     self.assertTrue(r.stderr.strip())
+
+    def test_audio_corrupt_wav_event_reports_clean_error(self):
+        import subprocess, sys
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "tl.json").write_text(json.dumps({
+                "fps": 30, "w": 64, "h": 36, "duration": 0.1, "cues": {"a": 0.05},
+                "shots": [{"id": "a", "start": 0, "end": 0.1, "draw": "a.js"}]}))
+            (d / "bad.wav").write_bytes(b"not a wav")
+            (d / "events.json").write_text(json.dumps([{"cue": "a", "kind": "wav", "file": "bad.wav"}]))
+            r = subprocess.run([sys.executable, "-m", "filmkit.cut.audio", str(d / "tl.json"), str(d / "events.json"),
+                                str(d / "o.wav")], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertIn("audio:", r.stderr)
