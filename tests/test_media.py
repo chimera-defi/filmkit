@@ -129,6 +129,24 @@ class MediaTests(unittest.TestCase):
                 M.make("still", "x", out, name="a")
             self.assertFalse(mark.exists())
 
+    def test_resume_keeps_a_marker_that_guards_another_submit(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=100 calls=9")
+            with mock.patch.object(M, "_post", return_value="t_old"), mock.patch.object(M, "_wait", side_effect=TimeoutError):
+                with self.assertRaises(TimeoutError): M.make("still", "old prompt", out, name="x")
+            with mock.patch.object(M, "_post", side_effect=RuntimeError("submit may have been accepted: HTTP 502")):
+                with self.assertRaises(RuntimeError): M.make("still", "new prompt", out, name="x")
+            mark = out / "x.png.inflight"; held = mark.read_text()
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not post")), \
+                 mock.patch.object(M, "_wait", return_value=("http://ok", 0.01)), \
+                 mock.patch.object(M.requests, "get") as get:
+                get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
+                get.return_value.__enter__.return_value.raise_for_status = lambda: None
+                M.make("still", "old prompt", out, name="x")
+            self.assertEqual(mark.read_text(), held)      # the other call may have been accepted: its marker stays
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not retry")), self.assertRaises(M.Refused):
+                M.make("still", "new prompt", out, name="x")
+
     def test_make_resumes_pending_task_id_without_reposting(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=0.01 calls=1")

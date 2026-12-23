@@ -254,11 +254,9 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
     with _dir_lock(out):
         if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-        tid = None if fresh else _pending_task(out, key)
+        tid = None if fresh else _pending_task(out, key)   # a marker is never removed here: it may guard another submit (same dest, other key)
         mark = dest.with_name(dest.name + ".inflight")
-        if tid is not None:
-            mark.unlink(missing_ok=True)                 # SUBMITTED already records this task: resume it
-        else:
+        if tid is None:
             _budget(out, kind, model, p)
             try:
                 with os.fdopen(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY), "w") as fh: fh.write(key)
