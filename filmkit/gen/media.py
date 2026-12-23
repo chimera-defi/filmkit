@@ -362,8 +362,9 @@ def main(argv=None):
     if not a.prompt: p.error("prompt required")
     secs = a.seconds if a.seconds is not None else (10 if a.kind == "music" else 3)
     try: print(make(a.kind, a.prompt, a.out, a.name, a.model, size=a.size, seconds=secs, res=a.res, image=a.image, bpm=a.bpm, fresh=a.fresh))
-    except (Refused, OSError) as e: print("REFUSED:", e, file=sys.stderr); return 2
+    except Refused as e: print("REFUSED:", e, file=sys.stderr); return 2
     except (RuntimeError, requests.RequestException, TimeoutError) as e: print("ERROR:", e, file=sys.stderr); return 1
+    except OSError as e: print("REFUSED:", e, file=sys.stderr); return 2
     return 0
 
 if __name__ == "__main__": sys.exit(main())

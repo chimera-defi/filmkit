@@ -355,6 +355,17 @@ class MediaBranches(unittest.TestCase):
                 self.assertEqual(M.main(["still", "a boat", "--out", str(out)]), 2)
             self.assertIn("REFUSED: over budget", err.getvalue())
 
+    def test_main_reports_a_poll_timeout_as_error_not_refusal(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            err = io.StringIO()
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t1"), \
+                 mock.patch.object(M, "_wait", side_effect=TimeoutError("task t1 still pending")), \
+                 contextlib.redirect_stderr(err):
+                self.assertEqual(M.main(["still", "x", "--out", str(out)]), 1)
+            self.assertIn("ERROR:", err.getvalue()); self.assertNotIn("REFUSED:", err.getvalue())
+
 
 if __name__ == "__main__": unittest.main()
 
