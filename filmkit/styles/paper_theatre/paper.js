@@ -9,6 +9,13 @@
     return Number.isFinite(r) ? r : 0;
   };
   const finite = (v, d = 0) => (Number.isFinite(v) ? v : d);
+  const opt = o => (o && typeof o === 'object' ? o : {});
+  const rgb3 = c => {
+    const hex = typeof c === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}(?:[0-9a-f]{2})?)$/i.test(c);
+    if (!hex && !Array.isArray(c)) return [0, 0, 0];
+    const v = FK.rgb(c);
+    return Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]) ? v : [0, 0, 0];
+  };
 
   const PAL = {
     // Cool rain field
@@ -111,7 +118,7 @@
 
   // Deterministic edge jitter (fixed per sheet via seed, never boils per frame)
   function jitter(pts, seed = 1, amp = 1.6, step = 18, closed = true) {
-    if (!Number.isFinite(amp) || amp <= 0.01 || pts.length < 2) return pts;
+    if (!Array.isArray(pts) || !Number.isFinite(amp) || amp <= 0.01 || pts.length < 2) return pts || [];
     if (!(step > 0)) step = 18;
     seed = finite(seed, 1);
     const out = [];
@@ -142,7 +149,7 @@
   }
 
   function polyPath(g, pts, closed = true) {
-    if (!pts.length) return;
+    if (!Array.isArray(pts) || !pts.length) return;
     g.beginPath();
     g.moveTo(finite(pts[0][0]), finite(pts[0][1]));
     for (let i = 1; i < pts.length; i++) g.lineTo(finite(pts[i][0]), finite(pts[i][1]));
@@ -173,20 +180,22 @@
   const FOLD_SH = { dx: 8, dy: 14, blur: 18, c: 'rgba(10,18,30,0.38)' };
   const FOLD_SH_SOFT = { dx: 4, dy: 7, blur: 11, c: 'rgba(10,18,30,0.26)' };
   function sheet(g, pts, fill, o = {}) {
-    const { seed = 1, amp = 1.6, step = 20, shadow = DEF_SHADOW, fibre = 0.28, clipFn = null, alpha = 1 } = o;
+    const { seed = 1, amp = 1.6, step = 20, shadow = DEF_SHADOW, fibre = 0.28, clipFn = null, alpha = 1 } = opt(o);
+    if (!Array.isArray(pts) || !pts.length) return []; // no outline: fill() would repaint whatever path was current
     const fibreAmt = finite(fibre), alphaAmt = finite(alpha, 1);
     const jpts = Number.isFinite(amp) && amp > 0.01 ? jitter(pts, seed, amp, step, true) : pts;
     const sc = FK.scale || 1;
+    const paint = typeof fill === 'string' || (fill && typeof fill === 'object') ? fill : '#000';
     g.save();
     if (alphaAmt < 1) g.globalAlpha *= alphaAmt;
     if (shadow) {
-      g.shadowColor = shadow.c || DEF_SHADOW.c;
+      g.shadowColor = typeof shadow.c === 'string' && shadow.c ? shadow.c : DEF_SHADOW.c;
       g.shadowOffsetX = finite((shadow.dx ?? 6) * sc);
       g.shadowOffsetY = finite((shadow.dy ?? 9) * sc);
       g.shadowBlur = finite((shadow.blur ?? 14) * sc);
     }
     polyPath(g, jpts, true);
-    g.fillStyle = fill;
+    g.fillStyle = paint;
     g.fill();
     // Disable shadow before clipped overlays (fibre texture + optional clipped details)
     g.shadowColor = 'transparent';
@@ -390,7 +399,7 @@
   // Layered flat cut-paper sky + drifting torn-paper clouds
   function sky(g, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
-    let { x0 = -500, x1 = 1700, horizonY = 820, warm = false } = o;
+    let { x0 = -500, x1 = 1700, horizonY = 820, warm = false } = opt(o);
     x0 = finite(x0, -500); x1 = finite(x1, 1700); horizonY = finite(horizonY, 820);
     const cols = warm ? PAL.goldSky : PAL.sky;
     sheet(g, rectPoly(x0, -300, x1 - x0, horizonY + 550), cols[0], { amp: 0, shadow: null, fibre: 0.24 });
@@ -463,7 +472,7 @@
 
   // Mid house fronts with pitched roofs, shutters, doors, drainpipes, warm-lit windows (depth ~0.50)
   function houses(g, x0, x1, baseY, seed = 400, o = {}) {
-    let { warmWindows = true, scaleH: rawScaleH = 1.0, litChance = 0.28 } = o;
+    let { warmWindows = true, scaleH: rawScaleH = 1.0, litChance = 0.28 } = opt(o);
     x0 = finite(x0); x1 = finite(x1); baseY = finite(baseY); seed = finite(seed, 400); litChance = finite(litChance, 0.28);
     const scaleH = Number.isFinite(rawScaleH) ? Math.max(0, rawScaleH) : 0;
     let x = x0, idx = 0;
@@ -547,7 +556,7 @@
   function kerbAndGutter(g, x0, x1, kerbY, gutterH, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
     x0 = finite(x0); x1 = finite(x1); kerbY = finite(kerbY); gutterH = finite(gutterH);
-    let { sidewalkH = 120, roadH = 380, flowSpeed = 165, seed = 500 } = o;
+    let { sidewalkH = 120, roadH = 380, flowSpeed = 165, seed = 500 } = opt(o);
     sidewalkH = finite(sidewalkH, 120); roadH = finite(roadH, 380); flowSpeed = finite(flowSpeed, 165); seed = finite(seed, 500);
     sheet(g, rectPoly(x0, kerbY - sidewalkH, x1 - x0, sidewalkH + 14), PAL.sidewalk[0], {
       seed: seed + 1, amp: 1.5, step: 32, fibre: 0.30,
@@ -646,18 +655,22 @@
     let {
       n = 55, rect = RAIN_RECT, speed = 1150, angle = 0.21,
       len = RAIN_LEN, w = RAIN_W, alpha = 0.48, seed = 600,
-    } = o;
+    } = opt(o);
     n = finite(n, 55); speed = finite(speed, 1150); angle = finite(angle, 0.21); alpha = finite(alpha, 0.48); seed = finite(seed, 600);
-    rect = Array.isArray(rect) ? (rect === RAIN_RECT ? rect : rect.map(v => finite(v))) : RAIN_RECT;
-    len = Array.isArray(len) ? (len === RAIN_LEN ? len : len.map(v => finite(v))) : RAIN_LEN; w = Array.isArray(w) ? (w === RAIN_W ? w : w.map(v => finite(v))) : RAIN_W;
-    const [rx, ry, rw, rh] = rect, sinA = Math.sin(angle), cosA = Math.cos(angle);
+    const rectA = Array.isArray(rect) ? rect : RAIN_RECT;
+    const rx = finite(rectA[0], RAIN_RECT[0]), ry = finite(rectA[1], RAIN_RECT[1]);
+    const rw = finite(rectA[2], RAIN_RECT[2]), rh = finite(rectA[3], RAIN_RECT[3]);
+    const lenA = Array.isArray(len) ? len : RAIN_LEN, wA = Array.isArray(w) ? w : RAIN_W;
+    const l0 = finite(lenA[0], RAIN_LEN[0]), l1 = finite(lenA[1], RAIN_LEN[1]);
+    const w0 = finite(wA[0], RAIN_W[0]), w1 = finite(wA[1], RAIN_W[1]);
+    const sinA = Math.sin(angle), cosA = Math.cos(angle);
     g.save();
     for (let i = 0; i < n; i++) {
       const h1 = FK.hash(i, seed + 1), h2 = FK.hash(i, seed + 2), h3 = FK.hash(i, seed + 3);
       const sp = speed * (0.78 + h3 * 0.44);
       const lx = rx + wrap(h1 * rw - t * sp * sinA, rw);
       const ly = ry + wrap(h2 * rh + t * sp * cosA, rh);
-      const sl = FK.lerp(len[0], len[1], h3), sw = FK.lerp(w[0], w[1], h1);
+      const sl = FK.lerp(l0, l1, h3), sw = FK.lerp(w0, w1, h1);
       g.fillStyle = PAL.rain[i % PAL.rain.length];
       g.globalAlpha = alpha * (0.55 + 0.45 * h2);
       polyPath(g, [
@@ -674,7 +687,7 @@
   function rainRings(g, x0, x1, y, h, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
     x0 = finite(x0); x1 = finite(x1); y = finite(y); h = finite(h);
-    let { n = 14, period = 1.35, rMax = 38, seed = 650, alpha = 0.65 } = o;
+    let { n = 14, period = 1.35, rMax = 38, seed = 650, alpha = 0.65 } = opt(o);
     n = finite(n, 14); rMax = finite(rMax, 38); seed = finite(seed, 650); alpha = finite(alpha, 0.65);
     if (!(period > 0) || !Number.isFinite(period)) return;
     g.save();
@@ -684,7 +697,7 @@
       if (!(q > 0.02 && q < 0.98)) continue;
       const rx = x0 + FK.hash(i * 19 + k, seed + 2) * (x1 - x0);
       const ry = y + FK.hash(i * 23 + k, seed + 3) * h;
-      const r = 6 + (rMax - 6) * FK.ease.out(q);
+      const r = Math.max(0, 6 + (rMax - 6) * FK.ease.out(q));
       g.globalAlpha = Math.pow(1 - q, 1.4) * alpha;
       g.strokeStyle = PAL.waterFoam[1];
       g.lineWidth = Math.max(1.2, 3.6 * (1 - q));
@@ -699,7 +712,7 @@
   function kerbDrips(g, x0, x1, yTop, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
     x0 = finite(x0); x1 = finite(x1); yTop = finite(yTop);
-    let { n = 6, seed = 680, fallH = 1280 } = o;
+    let { n = 6, seed = 680, fallH = 1280 } = opt(o);
     n = finite(n, 6); seed = finite(seed, 680); fallH = finite(fallH, 1280);
     const drop = { ...DROP_OPTS };
     g.save();
@@ -731,8 +744,7 @@
 
   // Helper to blend hex colours (for wetting/greying boats & counter icons)
   function mixHex(c1, c2, t) {
-    const a = FK.rgb(typeof c1 === 'string' ? c1 : '#000'), b = FK.rgb(typeof c2 === 'string' ? c2 : '#000');
-    const k = FK.clamp(finite(t));
+    const a = rgb3(c1), b = rgb3(c2), k = FK.clamp(finite(t));
     return `rgb(${Math.round(FK.lerp(a[0], b[0], k))},${Math.round(FK.lerp(a[1], b[1], k))},${Math.round(FK.lerp(a[2], b[2], k))})`;
   }
 
@@ -741,9 +753,10 @@
     let {
       kind = 'news', s = 1, t: rawT = 0, sink = 0, rock = 0, wet = 0, waterlineY = null,
       seed = 700, showWake = true, shadow = BOAT_SHADOW,
-    } = o;
+    } = opt(o);
     const t = finite(rawT, 0);
     x = finite(x); y = finite(y); s = finite(s, 1); rock = finite(rock);
+    const as = Math.abs(s);
     sink = finite(sink); wet = finite(wet); seed = finite(seed, 700); waterlineY = Number.isFinite(waterlineY) ? waterlineY : null;
     const sk = FK.clamp(sink);
     const wt = FK.clamp(Math.max(wet, sk * 0.85));
@@ -770,7 +783,7 @@
       for (let i = 0; i < 3; i++) {
         const q = FK.clamp((sk * 1.25) - i * 0.22);
         if (q <= 0 || q >= 1) continue;
-        const r = (45 + 115 * FK.ease.out(q)) * s;
+        const r = (45 + 115 * FK.ease.out(q)) * as;
         g.globalAlpha = (1 - q) * 0.65;
         g.strokeStyle = PAL.waterFoam[1];
         g.lineWidth = Math.max(1.5, 4 * (1 - q));
@@ -811,7 +824,7 @@
       g.globalAlpha = 0.32 * (1 - sk * 0.5);
       g.fillStyle = '#182b38';
       g.beginPath();
-      g.ellipse(bx, (waterlineY ?? (y + 11 * s)) + 3 * s, 76 * s * spreadX, 8 * s, 0, 0, TAU);
+      g.ellipse(bx, (waterlineY ?? (y + 11 * s)) + 3 * s, 76 * as * spreadX, 8 * as, 0, 0, TAU);
       g.fill();
       g.restore();
     }
@@ -823,7 +836,7 @@
     if (!Number.isFinite(t)) t = 0;
     let {
       s = 1, mode = 'stand', phase = 0, actionT = 0, showHood = false, seed = 800,
-    } = o;
+    } = opt(o);
     x = finite(x); y = finite(y); s = finite(s, 1); phase = finite(phase); actionT = finite(actionT); seed = finite(seed, 800);
     let b1 = { dx: -24, dy: 0, rot: 0 }, b2 = { dx: 26, dy: 0, rot: 0 };
     let bodyDy = 0, bodyTilt = 0;
@@ -894,7 +907,7 @@
     let {
       s = 1, shieldAmt = 0, shieldAngle = -1.82, closeAmt = 0,
       showHandle = false, tilt = 0, t: rawT = 0, seed = 850,
-    } = o;
+    } = opt(o);
     const t = finite(rawT, 0);
     x = finite(x); y = finite(y); s = finite(s, 1); shieldAmt = finite(shieldAmt);
     shieldAngle = finite(shieldAngle, -1.82); closeAmt = finite(closeAmt); tilt = finite(tilt); seed = finite(seed, 850);
@@ -955,7 +968,7 @@
 
   // Rigid bicycle: spoked wheels turning by distance, mudguards, dark navy frame, crank/pedal, green trouser leg
   function bike(g, xFront, groundY, o = {}) {
-    let { r = 350, wheelbase = 960, dist = 0, seed = 900 } = o;
+    let { r = 350, wheelbase = 960, dist = 0, seed = 900 } = opt(o);
     xFront = finite(xFront); groundY = finite(groundY); r = finite(r, 350); wheelbase = finite(wheelbase, 960); dist = finite(dist); seed = finite(seed, 900);
     const hubY = groundY - r, xRear = xFront - wheelbase, wheelAng = r ? dist / r : 0;
     const crankX = xRear + wheelbase * 0.44, crankY = hubY + r * 0.14, crankAng = r ? dist / (r * 0.62) : 0;
@@ -1014,9 +1027,9 @@
   function splash(g, x, y, dt, o = {}) {
     let {
       s = 1, dur = 0.48, clipBotY = null, shield = false, shieldOffset = SHIELD_OFFSET, seed = 950,
-    } = o;
+    } = opt(o);
     x = finite(x); y = finite(y); s = finite(s, 1); seed = finite(seed, 950);
-    shieldOffset = Array.isArray(shieldOffset) ? (shieldOffset === SHIELD_OFFSET ? shieldOffset : shieldOffset.map(v => finite(v))) : [0, 0];
+    if (shieldOffset !== SHIELD_OFFSET) shieldOffset = Array.isArray(shieldOffset) ? [finite(shieldOffset[0]), finite(shieldOffset[1])] : [0, 0];
     const clipFinite = Number.isFinite(clipBotY);
     const tStart = -0.18;
     const u = (dt - tStart) / dur;
@@ -1140,7 +1153,7 @@
 
   // Crisp cut-paper drops pattering off the tilted umbrella canopy rim down into the gutter (S7 aftermath)
   function canopyPatter(g, x0, y0, x1, y1, gutterY, dt, o = {}) {
-    let { n = 24, dur = 0.90, clipBotY = null, seed = 970 } = o;
+    let { n = 24, dur = 0.90, clipBotY = null, seed = 970 } = opt(o);
     x0 = finite(x0); y0 = finite(y0); x1 = finite(x1); y1 = finite(y1); gutterY = finite(gutterY);
     n = finite(n, 24); dur = finite(dur, 0.90); seed = finite(seed, 970);
     if (dt <= 0.08 || dt >= dur + 0.25) return;
@@ -1200,7 +1213,7 @@
   // Child's cut-paper hand + yellow raincoat cuff & sleeve (for close inserts S2, S4, S6)
   // Anchor (x, y) is the fingertip grip point so hands align cleanly to boats/paper.
   function hand(g, x, y, o = {}) {
-    let { side = 'right', s = 1, rot = 0, open = 0, seed = 880 } = o;
+    let { side = 'right', s = 1, rot = 0, open = 0, seed = 880 } = opt(o);
     x = finite(x); y = finite(y); s = finite(s, 1); rot = finite(rot); open = finite(open); seed = finite(seed, 880);
     const flip = side === 'left' ? -1 : 1, op = FK.clamp(open);
     g.save();
@@ -1233,7 +1246,7 @@
   // Blurred rainy street backdrop for close inserts (S2, S4, S6) — 20-30px blur via FK.blurred
   function blurredStreetBg(g, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
-    let { blur = 24, kerbY = 740, gutterH = 260, seed = 420, shiftX = 0 } = o;
+    let { blur = 24, kerbY = 740, gutterH = 260, seed = 420, shiftX = 0 } = opt(o);
     blur = finite(blur, 24); kerbY = finite(kerbY, 740); gutterH = finite(gutterH, 260); seed = finite(seed, 420); shiftX = finite(shiftX);
     g.save();
     g.fillStyle = PAL.sky[0];
@@ -1255,7 +1268,7 @@
 
   // Top-left counter icons: 3 tiny paper boats (>= 64 px wide at 1080), tipping & greying when sunk
   function counter(g, o = {}) {
-    let { sunk = ZERO_SUNK, alpha = 1, x = 84, y = 78, gap = 92 } = o;
+    let { sunk = ZERO_SUNK, alpha = 1, x = 84, y = 78, gap = 92 } = opt(o);
     alpha = finite(alpha, 1); x = finite(x, 84); y = finite(y, 78); gap = finite(gap, 92);
     if (!Array.isArray(sunk)) sunk = ZERO_SUNK;
     if (alpha <= 0.01) return;
@@ -1278,7 +1291,7 @@
 
   // Subtle papercut diorama finish grade (keeps flat matte sheets crisp; gentle vignette)
   function grade(g, o = {}) {
-    let { warm = false, vig = 0.26 } = o; vig = finite(vig, 0.26);
+    let { warm = false, vig = 0.26 } = opt(o); vig = finite(vig, 0.26);
     if (warm) FK.grade(g, [{ mode: 'soft-light', c: '#ffd998', a: 0.14 }]);
     else FK.grade(g, [{ mode: 'multiply', c: '#d8e4f0', a: 0.08 }]);
     FK.vignette(g, vig, 0.58);
@@ -1286,7 +1299,7 @@
 
   // Origami folding stages for close inserts S4 (blue) & S6 (yellow): 'sheet' | 'half' | 'triangle' | 'boat'
   function foldPaper(g, x, y, o = {}) {
-    let { kind = 'blue', stage = 'sheet', s = 1, settle = 0, rot = 0, seed = 760 } = o;
+    let { kind = 'blue', stage = 'sheet', s = 1, settle = 0, rot = 0, seed = 760 } = opt(o);
     x = finite(x); y = finite(y); s = finite(s, 1); settle = finite(settle); rot = finite(rot); seed = finite(seed, 760);
     const cols = kind === 'yellow' ? PAL.boatYellow : kind === 'news' ? PAL.boatNews : PAL.boatBlue;
     const [cLight, cMid, cDark] = cols;
@@ -1325,7 +1338,7 @@
     if (!Number.isFinite(t)) t = 0;
     let {
       s = 1, wingPhase = 0, bank = -0.08, col = '#7a5232', colHi = '#9c6e46', alpha = 0.92, seed = 990,
-    } = o;
+    } = opt(o);
     x = finite(x); y = finite(y); s = finite(s, 1); wingPhase = finite(wingPhase); bank = finite(bank, -0.08); alpha = finite(alpha, 0.92); seed = finite(seed, 990);
     const flap = Math.sin(t * 2.2 + wingPhase), midY = -20 + flap * 5, tipY = -12 + flap * 11;
     g.save();
@@ -1351,7 +1364,7 @@
   function canalWater(g, x0, x1, y0, h, t, o = {}) {
     if (!Number.isFinite(t)) t = 0;
     x0 = finite(x0); x1 = finite(x1); y0 = finite(y0); h = finite(h);
-    let { warm = false, flowSpeed = 24, seed = 580, sunX = null } = o;
+    let { warm = false, flowSpeed = 24, seed = 580, sunX = null } = opt(o);
     flowSpeed = finite(flowSpeed, 24); seed = finite(seed, 580); const sun = Number.isFinite(sunX) ? sunX : null;
     const cols = warm ? PAL.goldWater : PAL.water;
     sheet(g, rectPoly(x0, y0, x1 - x0, h), cols[0], { seed: seed + 1, amp: 0, shadow: null, fibre: 0.24 });
