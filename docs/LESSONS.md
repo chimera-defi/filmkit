@@ -197,7 +197,7 @@ From [examples/showcase/v101](../examples/showcase/v101/README.md): 68.5 s cut t
 - **Frame 0 was my pick, reviewed against my own story.** A cursed mug hook went first because STORY.md said so, and two
   reviews checked the cut against that story. The operator had liked v1, which opened on the FILMKIT title, and he did not
   know why a mug came first. Fix: first frame = the brand or title sticker; the mug stays in the looks burst. Before a recut,
-  diff against the version he praised ([BOOT_DETAIL.md](../BOOT_DETAIL.md), "Recut ratchet").
+  diff against the version he praised ([HOST.md](../HOST.md), "Ship gate for a recut").
 - **Section hand-offs were too fast.** A 33 s cut with 0.26 s stickers read as a blur between sections and agents got
   almost no time. Fix: outside tools about 0.6 s, a beat of 0.7-0.8 s at every section change, agents 1 s each, about 44 s total,
   with the speed-up kept inside sections and in the mug burst.

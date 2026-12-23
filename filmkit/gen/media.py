@@ -254,9 +254,11 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
     with _dir_lock(out):
         if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-        tid = None if fresh else _pending_task(out, key)   # a marker is never removed here: it may guard another submit (same dest, other key)
+        tid = None if fresh else _pending_task(out, key)
         mark = dest.with_name(dest.name + ".inflight")
-        if tid is None:
+        if tid is not None:
+            mark.unlink(missing_ok=True)                 # SUBMITTED already records this task: resume it
+        else:
             _budget(out, kind, model, p)
             load_key("apimart")                         # a missing or insecure key is local: fail before the marker claims an ambiguous submit
             try:
@@ -311,7 +313,7 @@ def _inbox_name_ok(name):
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
     FlowDrop links a file into place only after its sha256 matches, so a visible file is complete."""
-    if not isinstance(n, int) or isinstance(n, bool) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
+    if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
     inbox = pathlib.Path(inbox)
     if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
     out = pathlib.Path(out)

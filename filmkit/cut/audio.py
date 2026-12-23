@@ -87,4 +87,4 @@ if __name__ == "__main__":  # python -m filmkit.cut.audio timeline.json events.j
         sys.exit("usage: python -m filmkit.cut.audio timeline.json events.json out.wav")
     import json
     try: write(mix(timeline.load(sys.argv[1]), json.load(open(sys.argv[2]))), sys.argv[3])
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, MemoryError, wave.Error, EOFError, struct.error) as e: sys.exit(f"audio: {e}")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, MemoryError) as e: sys.exit(f"audio: {e}")

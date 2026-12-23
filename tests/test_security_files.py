@@ -88,8 +88,7 @@ class OutputNames(unittest.TestCase):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
         get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
         resp.iter_content = lambda n: iter([b"png"]); resp.raise_for_status = lambda: None
-        with mock.patch.object(media, "load_key", return_value="k"), \
-             mock.patch.object(media, "_post", return_value="t1"), \
+        with mock.patch.object(media, "_post", return_value="t1"), \
              mock.patch.object(media, "_wait", return_value=("http://x", 0.01)), \
              mock.patch.object(media.requests, "get", get):
             line = media.make("still", "x", out, name="ok")
@@ -708,8 +707,7 @@ class AppendAndWriteSymlinks(unittest.TestCase):
             (out / "BUDGET").write_text("dollars=1 calls=9"); (out / "media.cache").symlink_to(victim)
             get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
             resp.iter_content = lambda n: iter([b"png"]); resp.raise_for_status = lambda: None
-            with mock.patch.object(media, "load_key", return_value="k"), \
-                 mock.patch.object(media, "_post", return_value="t1"), \
+            with mock.patch.object(media, "_post", return_value="t1"), \
                  mock.patch.object(media, "_wait", return_value=("http://x", 0.01)), \
                  mock.patch.object(media.requests, "get", get):
                 media.make("still", "x", out, name="ok")
@@ -811,8 +809,7 @@ class DownloadUrlValidation(unittest.TestCase):
                     "http://[::1]/a.png", "http://10.0.0.1/a.png"):
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as d:
                 out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
-                with mock.patch.object(media, "load_key", return_value="k"), \
-                     mock.patch.object(media, "_post", return_value="t1"), \
+                with mock.patch.object(media, "_post", return_value="t1"), \
                      mock.patch.object(media, "_wait", return_value=(bad, 0.01)), \
                      mock.patch.object(media.requests, "get", side_effect=AssertionError("must not fetch")):
                     with self.assertRaises(RuntimeError):
@@ -851,8 +848,7 @@ class DownloadUrlValidation(unittest.TestCase):
                     get = mock.patch.object(media.requests, "get", return_value=R())
                     call = lambda: media.make("still", "x", out, name="ok")
                 with get as g, mock.patch.object(media, "_post", return_value="t1") if target == "media" else mock.MagicMock(), \
-                     mock.patch.object(media, "_wait", return_value=("https://example.com/a.png", 0.01)) if target == "media" else mock.MagicMock(), \
-                     mock.patch.object(media, "load_key", return_value="k") if target == "media" else mock.MagicMock():
+                     mock.patch.object(media, "_wait", return_value=("https://example.com/a.png", 0.01)) if target == "media" else mock.MagicMock():
                     with self.assertRaises(RuntimeError): call()
                     self.assertEqual(g.call_count, 1)
                 self.assertEqual(list(out.glob("*.png")), [])

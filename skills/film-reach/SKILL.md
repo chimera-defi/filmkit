@@ -74,7 +74,7 @@ second account (inauthentic engagement; never).
 - Upload the file natively. A link to the site posts as a card that doesn't autoplay.
   [observed: link-card posts got 40 and 161 views, n = 2; that X shows the video rather than the card
   when both are present is third-party, cited by Grok]
-- Run the catchy pass on the final file (`BOOT_DETAIL.md`, The Catchy Pass + Sound-On Pass): a contact sheet of the first 3 s at 390 wide, muted,
+- Run the catchy pass on the final file (the director's `HOST.md`): a contact sheet of the first 3 s at 390 wide, muted,
   scored against rules 1-9 above. Then check the cut out of the cold open and a few captions by eye.
 - To recut an existing 16:9 film to 4:5, crop the centre of the master
   (`ffmpeg -i in.mp4 -vf "scale=-2:1350,crop=1080:1350" out.mp4`; the plates are made 16:9) and check that nothing
