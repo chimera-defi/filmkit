@@ -671,10 +671,19 @@ class StandaloneCliErrorEdges(unittest.TestCase):
             (d / "tl.json").write_text(json.dumps({
                 "fps": 30, "w": 64, "h": 36, "duration": 0.1, "cues": {"a": 0.05},
                 "shots": [{"id": "a", "start": 0, "end": 0.1, "draw": "a.js"}]}))
-            (d / "bad.wav").write_bytes(b"not a wav")
             (d / "events.json").write_text(json.dumps([{"cue": "a", "kind": "wav", "file": "bad.wav"}]))
-            r = subprocess.run([sys.executable, "-m", "filmkit.cut.audio", str(d / "tl.json"), str(d / "events.json"),
-                                str(d / "o.wav")], capture_output=True, text=True)
-            self.assertNotEqual(r.returncode, 0)
-            self.assertNotIn("Traceback", r.stderr)
-            self.assertIn("audio:", r.stderr)
+            import wave
+            with wave.open(str(d / "good.wav"), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(b"\1\0" * 100)
+            good = (d / "good.wav").read_bytes()
+            root = pathlib.Path(__file__).resolve().parents[1]
+            for bad in (b"not a wav", b"", good[:-1]):      # wrong header, empty, cut mid-sample
+                with self.subTest(size=len(bad)):
+                    (d / "bad.wav").write_bytes(bad)
+                    # event files are relative to the working directory: run inside the film so the wav is really opened
+                    r = subprocess.run([sys.executable, "-m", "filmkit.cut.audio", "tl.json", "events.json", "o.wav"],
+                                       capture_output=True, text=True, cwd=d, env=dict(os.environ, PYTHONPATH=str(root)))
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertNotIn("Traceback", r.stderr)
+                    self.assertTrue(r.stderr.startswith("audio:"), r.stderr)
+                    self.assertNotIn("No such file", r.stderr)
