@@ -149,8 +149,8 @@
   }
 
   function polyPath(g, pts, closed = true) {
-    if (!Array.isArray(pts) || !pts.length) return;
     g.beginPath();
+    if (!Array.isArray(pts) || !pts.length) return;
     g.moveTo(finite(pts[0][0]), finite(pts[0][1]));
     for (let i = 1; i < pts.length; i++) g.lineTo(finite(pts[i][0]), finite(pts[i][1]));
     if (closed) g.closePath();

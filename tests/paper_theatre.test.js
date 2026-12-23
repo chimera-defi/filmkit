@@ -190,3 +190,10 @@ test('a sheet with no outline paints nothing, so it cannot refill the previous p
   for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });
   assert.deepStrictEqual(calls, []);
 });
+
+test('an empty jittered sheet starts a path before it fills or clips', () => {
+  const calls = [], P = load(), g = makeCtx(calls);
+  P.sheet(g, [[0, 0], [0, 0]], '#ffffff');
+  const first = calls.findIndex(c => c[0] === 'fill' || c[0] === 'clip');
+  assert.ok(first > 0 && calls.slice(0, first).some(c => c[0] === 'beginPath'), 'no beginPath before ' + calls[first][0]);
+});
