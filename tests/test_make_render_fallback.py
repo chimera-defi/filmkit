@@ -1,5 +1,5 @@
 """make's render stage: a film with its own render.sh uses it; without one it calls the kit's canvas renderer."""
-import argparse, pathlib, sys, tempfile, unittest
+import argparse, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -19,11 +19,13 @@ class RenderStage(unittest.TestCase):
 
     def test_own_script(self):
         f, cmd = self._cmd(True)
-        self.assertEqual(cmd, ["bash", f / "render.sh", f / "out/film.mp4", 3])
+        rj = min(3, max(1, os.cpu_count() or 1))
+        self.assertEqual(cmd, ["bash", f / "render.sh", f / "out/film.mp4", rj])
 
     def test_no_script(self):
         f, cmd = self._cmd(False)
-        self.assertEqual(cmd, ["bash", env.kit() / "filmkit/canvas/render.sh", f, f / "out/film.mp4", 3])
+        rj = min(3, max(1, os.cpu_count() or 1))
+        self.assertEqual(cmd, ["bash", env.kit() / "filmkit/canvas/render.sh", f, f / "out/film.mp4", rj])
 
 
 if __name__ == "__main__":

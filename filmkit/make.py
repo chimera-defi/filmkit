@@ -784,8 +784,9 @@ def s_keys(f, p, o):
         stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
-    print(f"  [keys] {todo} of {len(jobs)} images to make, 4 at a time, about 30 s each", flush=True)
-    with ThreadPoolExecutor(4) as ex: futs = [ex.submit(one, *j) for j in jobs]
+    k4 = min(4, os.cpu_count() or 1)
+    print(f"  [keys] {todo} of {len(jobs)} images to make, {k4} at a time, about 30 s each", flush=True)
+    with ThreadPoolExecutor(k4) as ex: futs = [ex.submit(one, *j) for j in jobs]
     errs = gerrs + [str(x.exception()) for x in futs if x.exception()]
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
@@ -866,7 +867,8 @@ def s_render(f, p, o):
     if used >= p["caps"]["renders"] and not o.force_render:
         return False, f"{used} renders used, caps.renders {p['caps']['renders']}; raise it or pass --force-render"
     rs = [f / "render.sh"] if (f / "render.sh").is_file() else [env.kit() / "filmkit/canvas/render.sh", f]
-    t0 = time.time(); r = run(["bash", *rs, mp4, 3], f)
+    rj = min(3, max(1, os.cpu_count() or 1))   # render jobs capped at the CPU count, never more than the old 3
+    t0 = time.time(); r = run(["bash", *rs, mp4, rj], f)
     if r.returncode: return False, (r.stdout + r.stderr)[-500:]
     dt = time.time() - t0
     append_text(log, f"{time.strftime('%F %T')}\t{dt:.0f}s\t{nframes(p)} frames\n")
