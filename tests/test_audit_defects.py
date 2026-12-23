@@ -175,7 +175,7 @@ class MediaConcurrency(unittest.TestCase):
             def run(name):
                 try: media.make("still", "prompt", out, name=name, model="gpt-image-2")
                 except Exception as e: errs.append(type(e).__name__)
-            with mock.patch.object(media, "_post", fake_post), mock.patch.object(media, "_wait", fake_wait):
+            with mock.patch.object(media, "load_key", return_value="k"), mock.patch.object(media, "_post", fake_post), mock.patch.object(media, "_wait", fake_wait):
                 ts = [threading.Thread(target=run, args=(n,)) for n in ("a", "b")]
                 for t in ts: t.start()
                 for t in ts: t.join()

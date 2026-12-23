@@ -59,7 +59,8 @@ class MediaTests(unittest.TestCase):
                 (out / "BUDGET").write_text("dollars=0.01 calls=1")
                 with self.assertRaises(M.Refused): M.make("clip", "a boat", out, seconds=3, res="720p")  # ~$0.168 > $0.01
                 with self.assertRaises(M.Refused): M.make("still", "a boat", out, model="no-such-model")  # unknown price
-            with mock.patch.object(M, "_post", return_value="t1") as post, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t1") as post, \
                  mock.patch.object(M, "_wait", return_value=("http://x", 0.0085)), \
                  mock.patch.object(M.requests, "get") as get:
                 get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
@@ -70,7 +71,8 @@ class MediaTests(unittest.TestCase):
                 with self.assertRaises(M.Refused): M.make("still", "a boat", out, name="c", fresh=True)  # calls=1 used up
 
     def _paid(self, out, **kw):
-        with mock.patch.object(M, "_post", return_value="t1") as post, mock.patch.object(M, "_wait", return_value=("http://x", 0.0085)), \
+        with mock.patch.object(M, "load_key", return_value="k"), \
+             mock.patch.object(M, "_post", return_value="t1") as post, mock.patch.object(M, "_wait", return_value=("http://x", 0.0085)), \
              mock.patch.object(M.requests, "get") as get:
             get.return_value.__enter__.return_value.iter_content = lambda n: iter([kw.pop("body", b"png")])
             get.return_value.__enter__.return_value.raise_for_status = lambda: None
@@ -140,13 +142,15 @@ class MediaTests(unittest.TestCase):
     def test_make_resumes_pending_task_id_without_reposting(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=0.01 calls=1")
-            with mock.patch.object(M, "_post", return_value="t_resume") as post, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t_resume") as post, \
                  mock.patch.object(M, "_wait", side_effect=TimeoutError("poll aborted")):
                 with self.assertRaises(TimeoutError):
                     M.make("still", "a lighthouse", out, name="lh")
                 self.assertEqual(post.call_count, 1)
             # Re-run: must resume t_resume without calling _post again or tripping calls=1 budget
-            with mock.patch.object(M, "_post", side_effect=AssertionError("must not resubmit")) as post2, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", side_effect=AssertionError("must not resubmit")) as post2, \
                  mock.patch.object(M, "_wait", return_value=("http://ok", 0.0085)) as wait2, \
                  mock.patch.object(M.requests, "get") as get:
                 get.return_value.__enter__.return_value.iter_content = lambda n: iter([b"png"])
@@ -235,7 +239,8 @@ class MediaBranches(unittest.TestCase):
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
             img = out / "ref.png"; img.write_bytes(b"img")
             up = mock.Mock(); up.raise_for_status = lambda: None; up.json.return_value = {"url": "http://up/x.png"}
-            with mock.patch.object(M.requests, "post", return_value=up) as post, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M.requests, "post", return_value=up) as post, \
                  mock.patch.object(M, "_post", return_value="tc") as p, \
                  mock.patch.object(M, "_wait", return_value=("http://x/clip", 0.02)), \
                  mock.patch.object(M.requests, "get", self._download()), \
@@ -247,7 +252,8 @@ class MediaBranches(unittest.TestCase):
                 self.assertEqual(p.call_args[0][0], "/v1/videos/generations")
                 self.assertEqual(p.call_args[0][1]["image_urls"], ["http://up/x.png"])
                 self.assertEqual((p.call_args[0][1]["duration"], p.call_args[0][1]["resolution"]), (5, "720p"))
-            with mock.patch.object(M, "_post", return_value="tm") as p, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="tm") as p, \
                  mock.patch.object(M, "_wait", return_value=("http://x/song", 0.06)), \
                  mock.patch.object(M.requests, "get", self._download()):
                 line = M.make("music", "a song", out, name="song", seconds=12, bpm=120)
@@ -368,7 +374,8 @@ class MediaOverlapPoll(unittest.TestCase):
                 except Exception as e: results[key] = ("err", e)
             resp = mock.MagicMock(); resp.iter_content.return_value = iter([b"png"]); resp.raise_for_status.return_value = None
             get = mock.MagicMock(); get.return_value.__enter__.return_value = resp
-            with mock.patch.object(M, "_post", return_value="t_overlap") as post, \
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t_overlap") as post, \
                  mock.patch.object(M, "_wait", side_effect=fake_wait) as wait, \
                  mock.patch.object(M.requests, "get", get):
                 first = threading.Thread(target=run, args=("first",))
