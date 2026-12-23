@@ -149,6 +149,27 @@ class MediaTests(unittest.TestCase):
             with mock.patch.object(M, "_post", side_effect=AssertionError("must not retry")), self.assertRaises(M.Refused):
                 M.make("still", "new prompt", out, name="x")
 
+    def test_resume_clears_its_own_marker_so_a_later_call_is_not_wedged(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(M, "load_key", return_value="k"):
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=100 calls=9")
+            key = M._key("still", "old prompt", "gpt-image-2", M._norm("still", "x", {}), None)
+            dest = out / "x.png"; mark = dest.with_name(dest.name + ".inflight")
+            (out / "media.log").write_text(f"SUBMITTED t still gpt-image-2 key={key} task=t_old est=0.0087 {dest}\n")
+            mark.write_text(key)                          # a submit that crashed after logging SUBMITTED, before clearing its marker
+            def download():                               # a fresh response per call
+                resp = mock.MagicMock(); resp.iter_content.return_value = iter([b"png"]); resp.raise_for_status.return_value = None
+                get = mock.MagicMock(); get.return_value.__enter__.return_value = resp
+                return get
+            with mock.patch.object(M, "_post", side_effect=AssertionError("must not resubmit")), \
+                 mock.patch.object(M, "_wait", return_value=("http://ok", 0.0085)), \
+                 mock.patch.object(M.requests, "get", download()):
+                self.assertTrue(M.make("still", "old prompt", out, name="x").startswith("DELIVERED"))
+            self.assertFalse(mark.exists())               # its own settled marker is gone, not left to wedge the name
+            with mock.patch.object(M, "_post", return_value="t_new"), \
+                 mock.patch.object(M, "_wait", return_value=("http://ok", 0.0085)), \
+                 mock.patch.object(M.requests, "get", download()):
+                self.assertTrue(M.make("still", "new prompt", out, name="x").startswith("DELIVERED"))
+
     def test_missing_key_fails_before_inflight_marker(self):
         with tempfile.TemporaryDirectory() as d:
             out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
@@ -354,6 +375,17 @@ class MediaBranches(unittest.TestCase):
                  contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(M.main(["still", "a boat", "--out", str(out)]), 2)
             self.assertIn("REFUSED: over budget", err.getvalue())
+
+    def test_main_reports_a_poll_timeout_as_error_not_refusal(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            err = io.StringIO()
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t1"), \
+                 mock.patch.object(M, "_wait", side_effect=TimeoutError("task t1 still pending")), \
+                 contextlib.redirect_stderr(err):
+                self.assertEqual(M.main(["still", "x", "--out", str(out)]), 1)
+            self.assertIn("ERROR:", err.getvalue()); self.assertNotIn("REFUSED:", err.getvalue())
 
 
 if __name__ == "__main__": unittest.main()
