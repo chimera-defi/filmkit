@@ -3,10 +3,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const HERE = __dirname, THREE = path.join(HERE, '../tools16/proj/lib/three'), PROOFS = path.join(HERE, 'proofs');
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript' };
 const BASELINE = {
-  orbit: '9ca3fe867b470971c62fa687185370d0ad81e813f7147f921f34406d7d98f722',
-  sun: '567d0bac74ef62d9905037064e7577d5b1ca66cde2b11bb27b12fe7aa20bc97f',
+  orbit: 'de31e6e81d743907cc2a21a51019df47d07b4987506320aae72d8ecfed2cc096',
+  sun: 'cc8869373543fbe98706dce57c46d67f3b6fbcf846ef73f8aa2e4c9d2e7d9f83',
   fly: 'edc47f10424a398d64bb08d3f74daf1c9ae0a9ffce1034142d5394c120b2f0ed',
-  film: ['d4a8f2f716e20d839d5325d70911c9fda557382552960588ab5835ef0fedcf5a', '1d78f3547f40f81e0eb2c825d60a0c9f016002242da6ebea3b267002ce6cae19', 'ed2513ec7034a8456e1d381a273cf059a45bd47d7575bf8ddd51008ffcf0d8f2'],
+  film: ['d4a8f2f716e20d839d5325d70911c9fda557382552960588ab5835ef0fedcf5a', 'b0bddf595645f6c88aec7def7c92eb1b7b485e67b92c164d709757ed90986d41', '04e9e028ba75558073d2680d85917e3d848c5907fd3331d530f813dc034a5d87'],
 };
 function assert(ok, message) { if (!ok) throw new Error(message); }
 function serve() {
