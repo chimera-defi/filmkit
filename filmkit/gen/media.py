@@ -313,7 +313,7 @@ def _inbox_name_ok(name):
 def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     """Copy up to n finished files that arrived in the FlowDrop inbox after `since` (epoch), oldest first, waiting up to `wait` s.
     FlowDrop links a file into place only after its sha256 matches, so a visible file is complete."""
-    if not isinstance(n, int) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1: raise Refused(f"collect needs n >= 1, got {n!r}")
     inbox = pathlib.Path(inbox)
     if not inbox.is_dir(): raise Refused(f"inbox is not a directory: {inbox}")
     out = pathlib.Path(out)
