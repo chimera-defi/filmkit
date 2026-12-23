@@ -8,7 +8,7 @@ LOCKF="${TMPDIR:-/tmp}/filmkit-render-$(id -u 2>/dev/null || echo 0).lock"
 if [ -z "${FK_RENDER_LOCK_HELD:-}" ] && [ "${FK_RENDER_LOCK:-on}" != "off" ] && command -v flock >/dev/null 2>&1; then
   flock -n "$LOCKF" true 2>/dev/null || echo "waiting for render lock (pid $$)"
   SELF=$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")
-  exec flock "$LOCKF" env FK_RENDER_LOCK_HELD=1 bash "$SELF" "$@"
+  exec flock -o "$LOCKF" env FK_RENDER_LOCK_HELD=1 bash "$SELF" "$@"
 fi
 if [ -z "${PW:-}" ]; then PW=$(PYTHONPATH="$HERE/../.." python3 -m filmkit pw 2>/dev/null || true); export PW; fi   # Playwright not on node's path
 RT=${FK_JS:-$(command -v bun || command -v node)}

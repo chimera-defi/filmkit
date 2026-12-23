@@ -1,5 +1,5 @@
 """Host-wide render lock: two processes queue behind one flock, and the opt-outs skip it."""
-import os, pathlib, subprocess, sys, tempfile, time, unittest
+import os, pathlib, shutil, subprocess, sys, tempfile, time, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOLD = f"""
@@ -62,6 +62,43 @@ class RenderLock(unittest.TestCase):
             self.assertNotIn("waiting", r.stdout + r.stderr)
         finally:
             a.wait(timeout=60)
+
+
+@unittest.skipUnless(shutil.which("flock"), "flock(1) not available")
+class ShellRenderLock(unittest.TestCase):
+    """render.sh must not leak its lock fd into render children: an orphaned child can otherwise hold the
+    host-wide lock forever after a crashed render and block every later render."""
+
+    def test_render_children_do_not_inherit_the_lock(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = pathlib.Path(tmp.name)
+        for d in ("canvas", "tmp", "proj"):
+            (base / d).mkdir()
+        shutil.copy(ROOT / "filmkit" / "canvas" / "render.sh", base / "canvas" / "render.sh")
+        pidfile = base / "pids"
+        stub = base / "stub.sh"
+        stub.write_text('#!/usr/bin/env bash\nsleep 30 </dev/null >/dev/null 2>&1 &\n'
+                        'echo $! >> "$PIDFILE"\nexit 0\n')
+        stub.chmod(0o755)
+        env = dict(CLEAN_ENV, PIDFILE=str(pidfile), TMPDIR=str(base / "tmp"), PW="/none", FK_JS=str(stub))
+        r = subprocess.run(["bash", str(base / "canvas" / "render.sh"), str(base / "proj"),
+                            str(base / "out.mp4"), "1"],
+                           capture_output=True, text=True, env=env, timeout=120)
+        pids = [int(x) for x in pidfile.read_text().split()] if pidfile.exists() else []
+
+        def stop():
+            for p in pids:
+                try:
+                    os.kill(p, 9)
+                except OSError:
+                    pass
+        self.addCleanup(stop)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(pids, "the stub renderer never ran")
+        lock = base / "tmp" / f"filmkit-render-{os.getuid()}.lock"
+        probe = subprocess.run(["flock", "-n", str(lock), "true"], capture_output=True)
+        self.assertEqual(probe.returncode, 0, "a render child still holds the render lock after render.sh exited")
 
 
 if __name__ == "__main__":

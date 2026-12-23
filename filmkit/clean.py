@@ -84,6 +84,11 @@ def candidates(film):
     return rows
 
 
+def _is_film(film):
+    """A film dir carries at least one of these; without one, --apply must not trust film-shaped names."""
+    return any((film / n).is_file() for n in ("timeline.json", "manifest.json", "plan.json"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="filmkit clean", description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
@@ -93,6 +98,10 @@ def main(argv=None):
     film = pathlib.Path(o.film).resolve()
     if not film.is_dir():
         print(f"filmkit clean: film directory not found: {film}", file=sys.stderr)
+        return 2
+    if o.apply and not _is_film(film):
+        print(f"filmkit clean: not a film directory (no timeline.json, manifest.json or plan.json): "
+              f"{film}", file=sys.stderr)
         return 2
     rows = candidates(film)
     paths = [film / rel for _, rel in rows]
