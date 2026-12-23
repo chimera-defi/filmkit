@@ -44,6 +44,7 @@ const SCENES = {
   street: (g, P, T) => { for (const t of T) P.kerbAndGutter(g, -200, 1600, 740, 260, t); },
   weather: (g, P, T) => { for (const t of T) { P.rain(g, t); P.rainRings(g, 0, 1600, 800, 260, t); P.kerbDrips(g, -100, 1700, 100, t); } },
   negDrips: (g, P) => { for (const t of [-2.2, -0.7, -0.05]) P.kerbDrips(g, -100, 1700, 100, t); },
+  weatherBig: (g, P) => { for (const t of [123.4, 1000.7]) { P.rain(g, t); P.rainRings(g, 0, 1600, 800, 260, t); P.kerbDrips(g, -100, 1700, 100, t); } },
   boats: (g, P, T) => { for (const kind of ['news', 'blue', 'yellow']) for (const t of T) P.boat(g, 500, 800, { kind, t, sink: t / 8, wet: t / 4 }); },
   child: (g, P, T) => {
     for (const mode of ['stand', 'walk', 'stop', 'stamp', 'hop']) for (const t of T) P.boots(g, 500, 900, t, { mode, phase: t * 2, actionT: t % 1, showHood: t > 1 });
@@ -70,7 +71,7 @@ const BASELINE = {
 const EXPECTED = {
   ...BASELINE,
   boats: '21992d05af9d3578', insert: '552b49f05f7bfece', finish: '795a8056055472f5',
-  negDrips: 'f78d5a6e910e178f',
+  negDrips: 'f78d5a6e910e178f', weatherBig: 'c7d1c835820ff3b8',
 };
 // Numbers are rounded before hashing: Math results differ in the last bits between Node versions.
 const record = (P, draw) => {
@@ -160,6 +161,32 @@ test('degenerate inputs stay finite and balanced (no NaN reaching the canvas)', 
     P.counter(g, { alpha: NaN, x: NaN, y: NaN, gap: NaN, sunk: [NaN, undefined, Infinity] });
     P.gull(g, NaN, NaN, NaN, { s: NaN, wingPhase: NaN, alpha: NaN });
     P.mixHex('#fff', '#000', NaN);
+    P.rain(g, 0, { rect: [], len: [], w: [], speed: NaN });
+    P.rainRings(g, 0, 100, 100, 50, 0, { rMax: -10 });
+    P.splash(g, 500, 800, 0.1, { shield: true, shieldOffset: [] });
+    P.splash(g, 500, 800, 0.1, { shield: true, shieldOffset: [NaN, 5] });
+    P.boat(g, 500, 800, null);
+    P.boat(g, 500, 800, { kind: 'news', s: -1, sink: 0.5, wet: 0.4, waterlineY: 600 });
+    P.boat(g, 500, 800, { kind: 'news', sink: 1, wet: 1, shadow: { c: Infinity, dx: NaN } });
+    P.gull(g, 100, 100, 0, { col: Infinity, colHi: NaN, s: -1 });
+    P.mixHex('#zz', '#fff', 0);
+    P.mixHex('#fff', '#zz', 0);
+    P.jitter(null, 1, 2, 18);
+    P.polyPath(g, null);
+    P.sky(g, 0, null);
+    P.sheet(g, null, Infinity, { shadow: { c: Infinity } });
   };
   record(P, draw);
+});
+
+test('mixHex reads 3, 6 and 8 digit hex and falls back to black', () => {
+  const P = load();
+  for (const c of ['#f80', '#ff8800', '#ff8800ff']) assert.strictEqual(P.mixHex(c, '#000', 0), 'rgb(255,136,0)', String(c));
+  assert.strictEqual(P.mixHex('#zz', '#fff', 0), 'rgb(0,0,0)');
+});
+
+test('a sheet with no outline paints nothing, so it cannot refill the previous path', () => {
+  const calls = [], P = load(), g = makeCtx(calls);
+  for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });
+  assert.deepStrictEqual(calls, []);
 });
