@@ -10,7 +10,7 @@ Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies
 (the inbox is left alone). Recipe: recipes/media-route.md."""
 import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
 import requests
-from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download, never_sent
+from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download, never_sent, read_marker
 from .collect import out_name
 from .. import safeio
 
@@ -254,9 +254,13 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
     with _dir_lock(out):
         if not fresh and (hit := _cached(out, key, dest, kind, model)): return hit
-        tid = None if fresh else _pending_task(out, key)   # a marker is never removed here: it may guard another submit (same dest, other key)
+        tid = None if fresh else _pending_task(out, key)
         mark = dest.with_name(dest.name + ".inflight")
-        if tid is None:
+        if tid is not None:
+            # Our own marker (a submit that crashed after logging SUBMITTED) is redundant once the row
+            # records the task; a marker holding another key may guard that submit, so keep it.
+            if read_marker(mark) == key: mark.unlink(missing_ok=True)
+        else:
             _budget(out, kind, model, p)
             load_key("apimart")                         # a missing or insecure key is local: fail before the marker claims an ambiguous submit
             try:
