@@ -31,6 +31,10 @@ class Paint(unittest.TestCase):
         self.assertTrue((o[..., 3][d == 0] == 0).all()); self.assertTrue((o[..., 3] > .5).any())
         behind = c.plane_h((0, -20, 0), (4, 0, 0), (0, -5, 0), 40, 10); self.assertEqual(cam.warp(np.ones((10, 40, 4), np.float32), behind, 640, 360)[0][..., 3].max(), 0)
         self.assertIsNone(c.clip_seg((0, -9, 1), (0, -8, 1)))
+    def test_tiny_far_panel_warps(self):
+        c = cam.Camera((0, 0, 0), (0, 1, 0), 55, 640, 360); H = c.plane_h((0, 200, 0), (.5, 0, 0), (0, 0, .5), 64, 64)
+        o, d = cam.warp(np.ones((64, 64, 4), np.float32), H, 640, 360, c.fl)
+        self.assertGreater((o[..., 3] > .5).sum(), 0); self.assertGreater((d > 0).sum(), 0)
     def test_finish_types(self):
         rgb = Image.new("RGB", (80, 60), (200, 120, 90)); rgba = Image.new("RGBA", (80, 60), (200, 120, 90, 77))
         self.assertIs(finish.finish(rgb, 1, 0), rgb)
