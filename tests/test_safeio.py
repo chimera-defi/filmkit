@@ -1,7 +1,8 @@
 """atomic_replace (filmkit/safeio.py): the destination changes only when the block succeeds."""
 import os, pathlib, stat, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from filmkit.safeio import append_text, atomic_replace
+from filmkit.safeio import append_text, atomic_replace, render_lock
 
 _APPEND_WORKER = """
 import sys, time
@@ -92,6 +93,55 @@ class AtomicReplace(unittest.TestCase):
         self.assertEqual(len(rows), 800)
         self.assertEqual(len(set(rows)), 800)
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["cost.log"])
+
+
+class LockHardening(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(); self.dir = pathlib.Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+        self.patch = mock.patch("tempfile.gettempdir", return_value=str(self.dir))
+        self.patch.start(); self.addCleanup(self.patch.stop)
+        env = mock.patch.dict(os.environ); env.start(); self.addCleanup(env.stop)  # restores what is popped below
+        for k in ("FK_RENDER_LOCK", "FK_RENDER_LOCK_HELD"):
+            os.environ.pop(k, None)
+
+    def test_append_refuses_world_writable_lock_dir(self):
+        dest = self.dir / "cost.log"; dest.write_text("a")
+        root = self.dir / f"filmkit-locks-{os.getuid()}"; root.mkdir(); root.chmod(0o777)
+        with self.assertRaises(PermissionError):
+            append_text(dest, "b\n")
+        self.assertEqual(dest.read_text(), "a")
+
+    def test_append_refuses_symlinked_lock_dir(self):
+        dest = self.dir / "cost.log"; dest.write_text("a")
+        elsewhere = self.dir / "elsewhere"; elsewhere.mkdir()
+        root = self.dir / f"filmkit-locks-{os.getuid()}"; root.symlink_to(elsewhere)
+        with self.assertRaises(OSError):
+            append_text(dest, "b\n")
+        self.assertEqual(dest.read_text(), "a"); self.assertEqual(sorted(p.name for p in elsewhere.iterdir()), [])
+
+    def test_append_refuses_symlinked_lock_file(self):
+        dest = self.dir / "cost.log"; dest.write_text("a")
+        victim = self.dir / "victim.lock"; victim.write_text("KEEP")
+        from filmkit import safeio
+        lock = safeio._lock_file(dest); lock.unlink(missing_ok=True); lock.symlink_to(victim)
+        with self.assertRaises(OSError):
+            append_text(dest, "b\n")
+        self.assertEqual(victim.read_text(), "KEEP"); self.assertEqual(dest.read_text(), "a")
+
+    def test_render_lock_refuses_symlinked_lock_file(self):
+        victim = self.dir / "victim.lock"; victim.write_text("KEEP")
+        lock = self.dir / f"filmkit-render-{os.getuid()}.lock"; lock.symlink_to(victim)
+        with self.assertRaises(OSError):
+            with render_lock():
+                pass
+        self.assertEqual(victim.read_text(), "KEEP")
+
+    def test_render_lock_tightens_group_and_other_bits(self):
+        lock = self.dir / f"filmkit-render-{os.getuid()}.lock"; lock.write_text(""); lock.chmod(0o666)
+        with render_lock():
+            pass
+        self.assertEqual(stat.S_IMODE(lock.stat().st_mode), 0o600)
 
 if __name__ == "__main__":
     unittest.main()

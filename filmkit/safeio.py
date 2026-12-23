@@ -1,5 +1,7 @@
 """Write a file through an unpredictable temp file in the same directory, then replace the destination."""
-import contextlib, fcntl, os, pathlib, stat, tempfile
+import contextlib, fcntl, os, pathlib, stat, tempfile, threading
+
+_UMASK_LOCK = threading.Lock()
 
 
 def _default_mode():
@@ -8,10 +10,11 @@ def _default_mode():
             for line in f:
                 if line.startswith("Umask:"):
                     return 0o666 & ~int(line.split()[1], 8)
-    except OSError:
+    except (OSError, ValueError, IndexError):
         pass
-    mask = os.umask(0)
-    os.umask(mask)
+    with _UMASK_LOCK:
+        mask = os.umask(0)
+        os.umask(mask)
     return 0o666 & ~mask
 
 
@@ -52,8 +55,16 @@ def _lock_file(dest):
         st = os.stat(dest.parent)
     except OSError:
         return None
-    root = pathlib.Path(tempfile.gettempdir()) / f"filmkit-locks-{os.getuid()}"
+    uid = os.getuid()
+    root = pathlib.Path(tempfile.gettempdir()) / f"filmkit-locks-{uid}"
     root.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        rst = os.fstat(fd)
+        if rst.st_uid != uid or stat.S_IMODE(rst.st_mode) & 0o077:
+            raise PermissionError(f"unsafe lock directory: {root}")
+    finally:
+        os.close(fd)
     return root / f"{os.name}-{st.st_dev}-{st.st_ino}.lock"
 
 
@@ -73,8 +84,17 @@ def render_lock():
     if os.environ.get("FK_RENDER_LOCK") == "off" or os.environ.get("FK_RENDER_LOCK_HELD") == "1":
         yield
         return
-    fd = os.open(render_lock_path(), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    path = render_lock_path()
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
+        rst = os.fstat(fd)
+        if rst.st_uid != os.getuid():
+            raise OSError(f"filmkit: unsafe render lock file {path}")
+        if stat.S_IMODE(rst.st_mode) & 0o077:
+            try:
+                os.fchmod(fd, 0o600)
+            except OSError:
+                pass
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -97,7 +117,7 @@ def append_text(dest, text, encoding="utf-8"):
     """
     dest = pathlib.Path(dest)
     lock = _lock_file(dest)
-    lock_fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600) if lock else None
+    lock_fd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600) if lock else None
     try:
         if lock_fd is not None:
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
