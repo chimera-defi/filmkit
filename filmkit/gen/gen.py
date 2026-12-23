@@ -450,7 +450,7 @@ class Gen:
             extra = p.note(tid) if hasattr(p, "note") else ""
             note = f"{st} {tid}" + (f" {extra}" if extra else "")
             if not recorded and not self._logged(tid):      # cost row first (task id in the note), then the marker
-                self._record(tag, model, cost, note)
+                self._record(tag, model, cost if cost is not None else (0.0 if st != "done" else "?"), note)
             if not recorded: self._mark(mark, f"{tid} recorded")
             if st != "done": done = True; raise RuntimeError(f"{tag}: {model} {st}")
             if isinstance(url, str) and url.startswith("data:"):
