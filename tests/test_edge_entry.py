@@ -466,7 +466,7 @@ class ConcurrentEdges(unittest.TestCase):
             def go(p):
                 try: res.append(M.make("still", p, out, name=p))
                 except M.Refused as e: res.append(e)
-            with mock.patch.object(M, "_post", side_effect=post), mock.patch.object(M, "_wait", return_value=("http://x", 0.01)), \
+            with mock.patch.object(M, "load_key", return_value="k"), mock.patch.object(M, "_post", side_effect=post), mock.patch.object(M, "_wait", return_value=("http://x", 0.01)), \
                  mock.patch.object(M.requests, "get", get):
                 ts = [threading.Thread(target=go, args=(p,)) for p in ("one", "two")]
                 for t in ts: t.start()

@@ -175,7 +175,7 @@ class MediaConcurrency(unittest.TestCase):
             def run(name):
                 try: media.make("still", "prompt", out, name=name, model="gpt-image-2")
                 except Exception as e: errs.append(type(e).__name__)
-            with mock.patch.object(media, "_post", fake_post), mock.patch.object(media, "_wait", fake_wait):
+            with mock.patch.object(media, "load_key", return_value="k"), mock.patch.object(media, "_post", fake_post), mock.patch.object(media, "_wait", fake_wait):
                 ts = [threading.Thread(target=run, args=(n,)) for n in ("a", "b")]
                 for t in ts: t.start()
                 for t in ts: t.join()
@@ -206,9 +206,25 @@ class GenUnknownCostFailsClosed(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             prov = P(); g = gen.Gen(provider=prov, out=d, cap=0.02)
             g.image("a", "prompt", model="gpt-image-2", est=0.005)
-            self.assertIn("\tNone\t", (pathlib.Path(d) / "cost.log").read_text())
+            self.assertIn("\t?\t", (pathlib.Path(d) / "cost.log").read_text())
             with self.assertRaises(gen.CapRefused): g.image("b", "prompt", model="gpt-image-2", est=0.005)
             self.assertEqual(prov.submits, 1)
+
+    def test_failed_task_records_zero_not_none_so_capped_calls_continue(self):
+        import base64
+        class P:
+            sync = True
+            def __init__(self): self.submits = 0
+            def submit_image(self, *a): self.submits += 1; return f"t{self.submits}"
+            def poll(self, tid):
+                if tid == "t1": return "failed", None, None
+                return "done", "data:image/png;base64," + base64.b64encode(b"png").decode(), 0.005
+        with tempfile.TemporaryDirectory() as d:
+            prov = P(); g = gen.Gen(provider=prov, out=d, cap=0.02)
+            with self.assertRaises(RuntimeError): g.image("a", "prompt", model="gpt-image-2", est=0.01)
+            self.assertIn("\t0.0\t", (pathlib.Path(d) / "cost.log").read_text())
+            self.assertTrue(g.image("b", "prompt", model="gpt-image-2", est=0.01).exists())
+            self.assertEqual(prov.submits, 2)
 
     def test_nan_negative_or_malformed_cost_rows_block_the_next_capped_call(self):
         for raw in ("nan", "-1", "junk"):

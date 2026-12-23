@@ -258,6 +258,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         mark = dest.with_name(dest.name + ".inflight")
         if tid is None:
             _budget(out, kind, model, p)
+            load_key("apimart")                         # a missing or insecure key is local: fail before the marker claims an ambiguous submit
             try:
                 with os.fdopen(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY), "w") as fh: fh.write(key)
             except FileExistsError:
