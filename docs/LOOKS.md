@@ -114,7 +114,7 @@ Their recipes live with the film that made them:
 | style | where it is defined |
 |---|---|
 | Painted storybook, Flat cartoon, Painted anime, Action anime, Live shaders, Photoreal, Clay sculpt, Shape cuts, Dot lattice | `examples/showcase/README.md` (the lantern thief in five styles); `skills/match-cut/SKILL.md`; `examples/showcase/endmark` |
-| Sci-fi trailer | `examples/clean_sweep/BRIEF.md`; the prompt rule is in HOST.md (real camera and stock, not "Unreal Engine") |
+| Sci-fi trailer | `examples/clean_sweep/BRIEF.md`; the prompt rule is in [BOOT_DETAIL.md](../BOOT_DETAIL.md) "Mistakes already paid for" (real camera and stock, not "Unreal Engine") |
 | Engraved map | `filmkit/styles/vox_map`, `docs/styles/vox-map/` |
 | Paper boat | `filmkit/styles/paper_theatre`, `docs/styles/paper-theatre/README.md`, and `paper-theatre` in `looks.json` |
 | Storybook anime (spirit train) | `examples/astra62/` |
