@@ -49,9 +49,20 @@ def warp(panel, H, w, h, fl=None, levels=5):
     ok = (q > 0) & (1 / np.where(q > 0, q, 1) > .05); out = np.zeros((h, w, 4), np.float32); dist = np.zeros((h, w), np.float32)
     cz = np.where(cq[2] == 0, 1, cq[2]); cu, cv = cq[0] / cz, cq[1] / cz; cok = cq[2] > 0; ph, pw = panel.shape[:2]
     hit = cok & (cu > -st * 4) & (cu < pw + st * 4) & (cv > -st * 4) & (cv < ph + st * 4)       # panel inside the screen
-    if not hit.any(): return out, dist
-    gy, gx = np.nonzero(hit); x0, x1 = max(0, int(xs[gx.min()]) - 2 * st), min(w, int(xs[gx.max()]) + 2 * st)
-    y0, y1 = max(0, int(ys[gy.min()]) - 2 * st), min(h, int(ys[gy.max()]) + 2 * st); bw, bh = x1 - x0, y1 - y0
+    Xf = (np.arange(w) + .5)[None]; Yf = (np.arange(h) + .5)[:, None]; qz = np.where(q == 0, 1., q)
+    uf = (Hi[0, 0] * Xf + Hi[0, 1] * Yf + Hi[0, 2]) / qz; vf = (Hi[1, 0] * Xf + Hi[1, 1] * Yf + Hi[1, 2]) / qz
+    vis = ok & (uf > -st * 4) & (uf < pw + st * 4) & (vf > -st * 4) & (vf < ph + st * 4)       # full-res panel margin
+    if not (hit.any() or vis.any()): return out, dist
+    if hit.any():
+        gy, gx = np.nonzero(hit); x0, x1 = max(0, int(xs[gx.min()]) - 2 * st), min(w, int(xs[gx.max()]) + 2 * st)
+        y0, y1 = max(0, int(ys[gy.min()]) - 2 * st), min(h, int(ys[gy.max()]) + 2 * st)
+    if vis.any():
+        vy, vx = np.nonzero(vis)
+        xa, xb = max(0, int(vx.min()) - 2 * st), min(w, int(vx.max()) + 2 * st)
+        ya, yb = max(0, int(vy.min()) - 2 * st), min(h, int(vy.max()) + 2 * st)
+        if hit.any(): x0, x1, y0, y1 = min(x0, xa), max(x1, xb), min(y0, ya), max(y1, yb)
+        else: x0, x1, y0, y1 = xa, xb, ya, yb
+    bw, bh = x1 - x0, y1 - y0
     d = lambda a, ax: np.gradient(a, axis=ax) / st
     ax = np.hypot(d(cu, 1), d(cv, 1)); ay = np.hypot(d(cu, 0), d(cv, 0))
     m = np.sqrt(ax * ay) * (np.maximum(ax, ay) / np.maximum(np.minimum(ax, ay), 1e-6)) ** .25
