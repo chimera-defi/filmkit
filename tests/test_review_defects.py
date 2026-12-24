@@ -41,6 +41,9 @@ class Defects(unittest.TestCase):
         d = film(self.tmp.name)
         with self.assertRaises(SystemExit) as c, redirect_stdout(io.StringIO()): make.main([str(d), "--shot", "zz9", "--dry"])
         self.assertIn("zz9", str(c.exception)); self.assertIn("s1", str(c.exception))
+        with mock.patch.object(make.env, "doctor", return_value=[("ffmpeg", False, "missing"), ("playwright", False, "missing")]), \
+             redirect_stdout(io.StringIO()):
+            self.assertEqual(make.main([str(d), "--dry"]), 0)
         p = make.load_plan(d); p["shots"][0]["clip"] = {"prompt": "it moves", "seconds": 4}; p["caps"]["total"] = 0.0001; FakeGen.calls.clear()
         with mock.patch.object(make, "Gen", FakeGen), redirect_stdout(io.StringIO()):
             ok, msg = make.s_clips(d, p, mock.Mock(shots=None, redo=False))
