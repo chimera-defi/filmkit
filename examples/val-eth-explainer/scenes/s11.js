@@ -20,7 +20,7 @@
       },
       {
         n: '3', label: 'Plan 0x01 → 0x02 for January',
-        detail: '0x02 enables compounding and meets the draft EIP-8483 requirement.',
+        detail: '0x02 enables compounding. 0x01 can also register a PQ key.',
         detail2: 'The switch costs gas and cannot be undone.',
         col: C.green,
       },
@@ -36,7 +36,7 @@
     });
     const fp = e3(cl((t - 1.6) / 0.4));
     K.note(g, 427, 367, 760, 44, C.orange, { a: fp, border: 4 });
-    K.txt(g, 'The EF targets Hegotá on mainnet in Q1 2027. The transition fork has no date.', 427, 372, 15, C.dark, { a: fp, w: 720 });
+    K.txt(g, 'The EF targets Hegotá on mainnet in Q1 2027. Izar has no set date.', 427, 372, 15, C.dark, { a: fp, w: 720 });
     K.txt(g, 'Sources: Ethereum Staking Launchpad · EIP-8483 · EF Dec 8', 427, 408, 14, '#c8cde0', { a: fp * 0.7 });
   };
 })();

@@ -15,12 +15,12 @@
       {
         x: 427, y: 210, w: 260, h: 160,
         col: C.mustard, label: 'EIP-8530 (draft)',
-        lines: ['BLS → leanXMSS', 'Izar fork (after Hegotá)', 'No fork date'],
+        lines: ['BLS → leanXMSS', 'Izar fork (after Hegotá)', 'Izar has no set date'],
       },
       {
         x: 706, y: 210, w: 260, h: 160,
-        col: C.cobalt, label: 'PQ-Orbit',
-        lines: ['6,144 finality validators', 'STARK proofs aggregate', 'Replaces BLS aggregation', 'Under development'],
+        col: C.cobalt, label: 'PQ-Orbit (EIP-8558)',
+        lines: ['Caps voters per epoch', '6,144 core + 2,048 random', 'Drops STARK proofs', 'Blocks carry signatures directly'],
       },
     ];
     cards.forEach((c, i) => {
@@ -33,6 +33,6 @@
       });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
-    K.txt(g, 'Source: pq.ethereum.org · EIP-8530 · consensus-specs #5975', 427, 392, 15, C.ink, { a: fp * 0.7 });
+    K.txt(g, 'Source: pq.ethereum.org · EIP-8530 · consensus-specs #5975', 427, 352, 15, C.ink, { a: fp * 0.7 });
   };
 })();

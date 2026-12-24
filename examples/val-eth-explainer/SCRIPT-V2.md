@@ -8,9 +8,9 @@
 
 1. **BN254 / "AI and encryption" angle**: The operator's "AI and encryption standards" concern was likely about the EF's Dec 6 BN254 classical-attack warning (Justin Drake @drakefjustin + Antonio Sanso). BN254 is used for ZK proofs — NOT for validator signing (BLS12-381) or wallets (secp256k1). Film must clarify: different curves, different jobs, different risk levels.
 
-2. **Signature explosion = network health angle**: jchaskin22 (@jchaskin22): with PQ, BLS aggregation gone, 900k validators × 3 KB each = impossible blocks. Consolidation reduces validator count — this is a network-health gift, not just personal prep.
+2. **Signature volume = network health angle**: with PQ, BLS aggregation is lost; if all ~715k validators voted, each slot carries ~22k signatures of ~2.2 KB ≈ 49 MB. Merging is not required, but merging 64 leaves ~2.8× fewer signature bytes.
 
-3. **PQ-Orbit proposal**: Justin Drake proposed capping finality to 6,144 validators (up to 8,192 ETH each). Controversial — smaller validators excluded from finality votes.
+3. **PQ-Orbit proposal (EIP-8558)**: caps voters at 6,144 core seats plus 2,048 drawn at random, raises the proposed maximum to 8,192 ETH, and drops EIP-8530's attestation STARK proofs. Blocks carry signatures directly.
 
 4. **Credits**: All named contributors credited with handles.
 
@@ -25,12 +25,12 @@
 | s03 | 7s | "Three curves. Three jobs. \| BN254 ≠ BLS12-381 ≠ secp256k1" | DIFFERENT CURVES for different things |
 | s04 | 7s | "0x00 / 0x01 / 0x02 are \| WITHDRAWAL PREFIXES — not keys, not curves" | What they really are |
 | s05 | 7s | "0x00 → 0x01: one message, \| no exit required" | BLSToExecutionChange |
-| s06 | 7s | "0x01 → 0x02: compounding rewards \| AND prerequisite for PQ keys (EIP-8483)" | Migration + PQ prereq (no pause for switch) |
+| s06 | 7s | "0x01 can register a PQ key too. \| Switching one validator does not pause rewards." | Migration + PQ registration |
 | s07 | 7s | "Drake Dec 3: AI-found classical attack. \| BN254 worst. BLS12-381 exposed. No CRQC yet." | The critical distinction |
-| s08 | 7s | "With PQ: 900k validators × 3 KB = \| impossible blocks. Fewer validators = network health." | Signature explosion |
-| s09 | 7s | "ETH PQ plan: leanXMSS + EIP-8530. \| PQ-Orbit: 6,144 finality validators (draft)." | PQ roadmap |
-| s10 | 7s | "Not 0x00 is the firm PQ rule. \| 0x01 or 0x02 → register PQ key (EIP-8483 / #5975)." | The ladder (in flux) |
-| s11 | 7s | "No emergency. No fork date. \| Check, migrate, done." | CTA |
+| s08 | 7s | "~22k attestations × ~2.2 KB ≈ 49 MB per slot." | Signature volume |
+| s09 | 7s | "ETH PQ plan: leanXMSS + EIP-8530. \| PQ Orbit caps voters, drops STARK proofs." | PQ roadmap |
+| s10 | 7s | "EIP-8483 takes 0x01 and 0x02; 0x01 carry-over is open. \| EF target Hegotá Q1 2027; Izar has no set date." | PQ registration and dates |
+| s11 | 7s | "Check, migrate, done. \| EF targets Q1 2027 for Hegotá; Izar has no set date." | CTA |
 
 ---
 
@@ -76,12 +76,12 @@
 
 ---
 
-### SCENE 6 (35–42s) — 0x01 → 0x02: compounding AND PQ prereq
-**Visual:** Flow: 0x01 → Consolidation → 0x02. PQ call-out: "PREREQUISITE for PQ key registration (EIP-8483 draft)."
-**Caption:** "0x01 → 0x02: compounding rewards | AND prerequisite for PQ keys (EIP-8483)"
+### SCENE 6 (35–42s) — 0x01 → 0x02: compounding and PQ registration
+**Visual:** Flow: 0x01 → Consolidation → 0x02. PQ call-out: "Draft EIP-8483 accepts 0x01 and 0x02."
+**Caption:** "0x01 can register a PQ key too. | Switching one validator does not pause rewards."
 **Key fact:** Self-consolidation (switch to compounding, source == target): **NO EXIT. NO REWARD PAUSE.** A merge (source ≠ target) exits the source and pauses that source's rewards for ~256 epochs — that's what Preston means by "paused briefly."
 **Quote (primary — full text read Dec 13):** "I think the incentives weren't there... It costs time and there was a short outage where the ETH was not earning rewards during the consolidation. Now the incentive is PQ threat." — Preston Van Loon @preston_vanloon, Dec 12 2026
-**#5975 note:** EIP-8483 text says 0x02 only; specs PR #5975 also accepts 0x01 (merged Dec 8). In flux — the firm rule is "not 0x00."
+**#5975 note:** 0x01 was added on Dec 8 via specs PR #5975; EIP-8483 followed on Dec 14. It accepts 0x01 and 0x02; 0x00 cannot register. Whether 0x01 registrants carry over at the fork is open.
 
 ---
 
@@ -98,41 +98,42 @@
 
 ---
 
-### SCENE 8 (49–56s) — Signature explosion = network health (NEW ANGLE)
-**Visual:** Two columns: BLS (96 bytes, any N validators) vs PQ/XMSS (3,112 bytes × 900,000 = ~2.7 GB, no aggregation).
-**Caption:** "With PQ: 900k validators × 3 KB = | impossible blocks. Fewer validators = network health."
+### SCENE 8 (49–56s) — Signature volume = network health (NEW ANGLE)
+**Visual:** Two columns: BLS (~715k validators → 96 bytes per committee) vs PQ/XMSS (~22k attestations × ~2.2 KB ≈ 49 MB per slot, no aggregation).
+**Caption:** "~22k attestations × ~2.2 KB ≈ 49 MB per slot."
 **Key facts:**
 - BLS aggregation: N validators → 96 bytes. The magic that makes beacon blocks small.
-- leanXMSS: ~3,112 bytes per validator, NO native aggregation. STARK proofs replace it at 128–377 KB each.
-- 900k validators × 3 KB = ~2.7 GB per slot. Home nodes crushed.
-- **Consolidation reduces validator count → makes PQ physically feasible for everyone.**
+- leanXMSS has NO native aggregation. About 22k attest per slot at ~2.2 KB each = roughly 49 MB per slot (2.2 KB is 23 × 96 bytes; EIP-8558 gives 1,894 bytes, about 20×).
+- PQ Orbit (EIP-8558) drops the STARK proofs and caps voters; leanVM proofs under EIP-8530 are not ready.
+- **Merging is not required.** Merging 23 breaks even; merging 64 leaves ~2.8× fewer signature bytes.
 - @jchaskin22 (Ethereum researcher), Dec 12: "large stakers should accelerate consolidations ... hundreds of thousands of redundant validator signatures become a real problem for people running a node at home."
 - @donnoh_eth Dec 12: "0x02 stake just passed 0x01 in active stake with only 28k validators vs 687k"
-**Sources:** leanXMSS paper; HackMD @goatresearch; @jchaskin22 X Dec 12; @donnoh_eth X Dec 12
+**Sources:** pq.ethereum.org; EIP-8530, EIP-8558 (drafts); @jchaskin22 X Dec 12; @donnoh_eth X Dec 12
 
 ---
 
 ### SCENE 9 (56–63s) — ETH PQ roadmap
-**Visual:** Three cards: leanXMSS, EIP-8530 (Izar fork, no fork date), PQ-Orbit (6,144 finality validators, under development).
-**Caption:** "ETH PQ plan: leanXMSS + EIP-8530. | PQ-Orbit: 6,144 finality validators (draft)."
+**Visual:** Three cards: leanXMSS, EIP-8530 (Izar fork, no set date), PQ-Orbit (EIP-8558, caps voters, drops STARK proofs).
+**Caption:** "ETH PQ plan: leanXMSS + EIP-8530. | PQ Orbit caps voters, drops STARK proofs."
 **Key facts:**
 - EF PQ team: Jan 2026, led by Thomas Coratger
-- Hegotá: EIP-8365 and EIP-8483 scheduled for inclusion (ACD Dec 10 2026). No fork date.
-- Izar fork: EIP-8530 (BLS → XMSS + STARKs), no fork date
-- PQ-Orbit: Justin Drake's proposal to cap finality to 6,144 validators (up to 8,192 ETH each); controversial
+- Hegotá: EF target Q1 2027; EIP-8365 and EIP-8483 scheduled. Izar has no set date.
+- Izar fork: EIP-8530 (BLS → leanXMSS; leanVM proofs not ready), no set date
+- PQ-Orbit (EIP-8558): caps voters at 6,144 core seats plus 2,048 drawn at random; drops the STARK proofs; proposes an 8,192 ETH maximum; chosen as Izar headliner on Dec 22
 - Validators on 0x00 at the PQ fork: no withdrawal address set → funds may be locked (EIP-8530)
 
 ---
 
-### SCENE 10 (63–70s) — The PQ prerequisite ladder (in flux)
-**Visual:** Four-step ladder. 0x00 (blocked) → 0x01 or 0x02 → Register PQ key (EIP-8483 / specs #5975) → PQ fork (EIP-8530). Key fact box: "0x00 at the PQ fork = exited + funds LOCKED. 0x01/0x02 unregistered = exited but withdrawable."
-**Caption:** "Not 0x00 is the firm PQ rule. | 0x01 or 0x02 → register PQ key (EIP-8483 / #5975)."
+### SCENE 10 (63–70s) — Who can register a PQ key (in flux)
+**Visual:** Two panels: 0x00 cannot register; 0x01 and 0x02 can register under draft EIP-8483. Key fact box: "0x00 at the PQ fork = exited + funds LOCKED. 0x01/0x02 unregistered = exited but withdrawable."
+**Caption:** "EIP-8483 takes 0x01 and 0x02; 0x01 carry-over is open. | EF target Hegotá Q1 2027; Izar has no set date."
 **Key facts:**
 - 0x00 cannot register PQ keys; at PQ fork = exited + LOCKED
-- EIP-8483 (text): 0x02 only; specs PR #5975 (Dec 8): also accepts 0x01; in flux
+- Draft EIP-8483 accepts 0x01 and 0x02 (0x01 added Dec 8 via specs PR #5975; EIP-8483 followed Dec 14)
+- Whether 0x01 registrants carry over at the fork is open
 - 0x01/0x02 unregistered at PQ fork: exited but WITHDRAWABLE (not locked)
-- Registered validators: continue with XMSS key, no exit
-- No fork date; no emergency in days
+- Registered validators: continue with their PQ key, no exit
+- EF target for Hegotá: Q1 2027; Izar has no set date; no emergency in days
 - consensus-specs #5987 (open, Dec 11): combined registration + consolidation in one request
 
 ---
@@ -142,8 +143,8 @@
 1. Check prefix (beaconcha.in, read-only)
 2. If 0x00: BLSToExecutionChange (no exit, use launchpad)
 3. If 0x01: consolidate to 0x02 (recommended before PQ fork, whenever it comes)
-**Footer:** "No emergency. No fork date. No keys deprecated today."
-**Caption:** "No emergency. No fork date. | Check, migrate, done."
+**Footer:** "EF targets Q1 2027 for Hegotá; Izar has no set date. No keys deprecated today."
+**Caption:** "Check, migrate, done. | EF targets Q1 2027 for Hegotá; Izar has no set date."
 
 ---
 
@@ -168,17 +169,17 @@
 | BLS12-381: ~123 bits classical security | ✅ | chainscorelabs.com; arxiv 2509.10051 | — |
 | secp256k1: ~128 bits classical security | ✅ | Anza cryptography tracker | — |
 | BN254 used for ZK proofs / NOT for validator or wallet signing | ✅ | ethereum.org; @P3b7_ noted this explicitly | — |
-| leanXMSS signature: ~3,112 bytes vs BLS 96 bytes (~32×) | ✅ | LambdaClass blog; HackMD @goatresearch | — |
-| STARK aggregation proof: 128–377 KB | ✅ | HackMD @goatresearch | — |
+| leanXMSS signature: ~2.2 KB per attestation (23 × 96 bytes); ~22k attestations per slot ≈ 49 MB | ✅ | pq.ethereum.org; jchaskin22 Dec 12 | — |
+| PQ Orbit (EIP-8558) drops STARK proofs and caps voters at 6,144 core + 2,048 random | ✅ | pq.ethereum.org; EIP-8558 (DRAFT) | 2026-12-22 |
 | jchaskin22: "23×" signature explosion claim | ✅ opener read | primary Dec 13 (opener); Ethlabs/pq-orbit paper; ~32× from leanXMSS paper at different parameters | 2026-12-12 |
 | donnoh_eth: 0x02 (28k validators) passed 0x01 (687k) in active stake | ✅ primary | primary Dec 13 | 2026-12-12 |
 | Preston Van Loon: "Now the incentive is PQ threat" (full text) | ✅ primary | primary Dec 13 | 2026-12-12 |
-| PQ-Orbit: cap finality to 6,144 validators, raise max balance to 8,192 ETH | ✅ web-corroborated | tokenpost.com; cryptoslate; magicians.org | 2026-12-10 |
-| EIP-8483: 0x01 or 0x02 can register PQ keys; 0x00 cannot (specs #5975 also accepts 0x01) | ✅ | EIP-8483 (DRAFT); consensus-specs #5975 | 2026-11-02 |
-| EIP-8530: BLS → XMSS + STARKs, 0x00 funds locked at fork | ✅ | EIP-8530 (DRAFT) | 2026-12-03 |
+| PQ-Orbit (EIP-8558): caps voters at 6,144 core + 2,048 random, proposes 8,192 ETH max, drops STARK proofs | ✅ | pq.ethereum.org; EIP-8558 (DRAFT) | 2026-12-22 |
+| EIP-8483: 0x01 or 0x02 can register PQ keys; 0x00 cannot; 0x01 carry-over at fork is open | ✅ | EIP-8483 (DRAFT); consensus-specs #5975; pq.ethereum.org | 2026-12-14 |
+| EIP-8530: BLS → leanXMSS; leanVM proofs not ready; 0x00 funds locked at fork | ✅ | EIP-8530 (DRAFT); pq.ethereum.org | 2026-12-03 |
 | EIP-8365: new 0x00 deposits blocked; ~9,200 validators remain | ✅ | EIP-8365 (DRAFT) | 2026-07-18 |
 | No CRQC exists today | ✅ | ethereum.org/quantum-resistance | — |
-| No PQ migration fork date | ✅ | EIP-8530 says "hard fork, no date" | — |
+| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan; EIP-8081 | — |
 
 **Verified (primary source, operator's Chrome Dec 13):**
 - @drakefjustin Dec 3 post: "Do not panic. Do not rush." AI-found improved classical attack on EC DL. Under $10M: no action needed. 8–12 weeks = Drake's personal advocacy. Speculative figures.

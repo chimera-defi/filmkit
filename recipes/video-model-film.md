@@ -16,6 +16,9 @@ or about $0.25 a clip in Google Flow plan credits.
 Model data: `filmkit/gen/models.json`; full table `python3 -c "from filmkit.gen import route; print(route.table('video'))"`.
 Video bench: 15 image-to-video models compared, in the README's pages table.
 
+Defaults: stay on `veo3.1-fast` for the cheap first try. Use `seedance-2.5` at 720p for face or hand shots,
+or when `veo` fails. This comes from `research/video-model-bench` and is a small sample.
+
 ## Steps
 1. **Stills first.** Make every opening frame as a still (`filmkit image gen PROMPT OUT --route flare` for photoreal
    faces, or `skills/chatgpt-images` at $0) and look at all of them before paying for any clip.
