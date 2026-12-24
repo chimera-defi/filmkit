@@ -179,7 +179,7 @@
 | EIP-8530: BLS → leanXMSS; leanVM proofs not ready; 0x00 funds locked at fork | ✅ | EIP-8530 (DRAFT); pq.ethereum.org | 2026-12-03 |
 | EIP-8365: new 0x00 deposits blocked; ~9,200 validators remain | ✅ | EIP-8365 (DRAFT) | 2026-07-18 |
 | No CRQC exists today | ✅ | ethereum.org/quantum-resistance | — |
-| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan; EIP-8081 | — |
+| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan | — |
 
 **Verified (primary source, operator's Chrome Dec 13):**
 - @drakefjustin Dec 3 post: "Do not panic. Do not rush." AI-found improved classical attack on EC DL. Under $10M: no action needed. 8–12 weeks = Drake's personal advocacy. Speculative figures.

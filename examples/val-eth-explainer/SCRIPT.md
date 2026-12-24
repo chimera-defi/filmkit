@@ -168,7 +168,7 @@
 | EIP-8365: new 0x00 deposits blocked | ✅ | EIP-8365 (DRAFT) | 2026-07-18 |
 | ~9,200 mainnet 0x00 validators (Aug 2026 snapshot) | ✅ | EIP-8365 reference | Aug 2026 |
 | No deprecation date for BLS12-381 or secp256k1 | ✅ | No EIP sets one | — |
-| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan; EIP-8081 | — |
+| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan | — |
 
 **EIPs 8365, 8483, 8530 and 8558 are DRAFTS. The EF targets Hegotá for Q1 2027; Izar has no set date.**
 
