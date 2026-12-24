@@ -28,7 +28,7 @@
     K.txt(g, '0x01', 724, 218, 40, C.ink, { a: p2, w: 900 });
     K.txt(g, 'ETH address set', 724, 258, 18, C.ink, { a: p2 });
     // Notes
-    K.txt(g, 'Validator stays active throughout — no exit, no queue', 427, 318, 22, C.green, { a: p3, w: 700 });
+    K.txt(g, 'Validator stays active throughout — no exit', 427, 318, 22, C.green, { a: p3, w: 700 });
     K.txt(g, 'One-way. Cannot be undone.', 427, 343, 18, C.orange, { a: p3 });
     K.txt(g, 'Source: ethereum.org/withdrawals-faq', 427, 364, 14, C.ink, { a: p3 * 0.7 });
     // "No exit" badge — center y=393, h=28 → spans y=379-407, within 412px clip
