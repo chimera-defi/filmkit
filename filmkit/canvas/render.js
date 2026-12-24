@@ -38,15 +38,12 @@ const inside = (f, root) => {
   const r = path.relative(root, f);
   return r && !r.startsWith('..') && !path.isAbsolute(r);
 };
-// make.py links build/{lib,shots,scenes,assets} back into the film's own folder: those targets count as the film.
+// make.py links build/<name> to the folder of that name beside build/: exactly those targets count as the film.
 const filmRoots = () => {
-  const root = fs.realpathSync(DIR), roots = [root];
-  for (const e of fs.readdirSync(root, { withFileTypes: true })) {
-    if (!e.isSymbolicLink()) continue;
-    let real; try { real = fs.realpathSync(path.join(root, e.name)); } catch { continue; }
-    if (inside(real, path.dirname(root))) roots.push(real);
-  }
-  return roots;
+  const root = fs.realpathSync(DIR);
+  return [root, ...['lib', 'shots', 'scenes', 'assets'].map(n => [path.join(root, n), path.join(path.dirname(root), n)])
+    .filter(([link, own]) => { try { return fs.lstatSync(link).isSymbolicLink() && fs.realpathSync(link) === own; } catch { return false; } })
+    .map(([, own]) => own)];
 };
 function filmFile(rel) { // a manifest/timeline asset must resolve inside the film (no ../ or symlink escape)
   if (typeof rel !== 'string' || !rel) throw new Error('bad asset path: ' + rel);
