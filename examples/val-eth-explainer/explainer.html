@@ -196,8 +196,8 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <li><strong>0x00 / 0x01 / 0x02</strong> are withdrawal credential prefixes, not keys and not curves. They say where your rewards go.</li>
     <li><strong>No exit needed</strong> to migrate. 0x00→0x01 = one message. 0x01→0x02 = one consolidation request.</li>
     <li><strong>Two threats, two timescales:</strong> (1) Drake's Dec 3 claim — AI-found improved classical attack on EC discrete log, speculative, no paper yet; "significant hit, not necessarily existential." (2) Shor's quantum attack — no CRQC exists. Drake: "Do not panic. Do not rush." Under $10M: no action now.</li>
-    <li><strong>Verdict: rotate within weeks, not panic.</strong> 0x00→0x01 by early January (free, no downtime). 0x01→0x02 in January, after Dec 17 and Dec 22 core-dev calls. Register PQ keys when EIP-8483 contract is live. Firm rule: <em>not 0x00</em>. EIP text requires 0x02; specs PR #5975 also accepts 0x01 — in flux.</li>
-    <li><strong>Big new reason to consolidate: signature count</strong>. With PQ crypto, BLS aggregation is gone. 1M validators × 3 KB each = impossible blocks. Consolidating helps the whole network, not just you.</li>
+    <li><strong>Verdict: rotate within weeks, not panic.</strong> 0x00→0x01 by early January (free, no downtime). 0x01→0x02 in January, after Dec 17 and Dec 22 core-dev calls. Register PQ keys when the EIP-8483 contract is live. Draft EIP-8483 accepts 0x01 and 0x02; whether 0x01 registrants carry over at the fork is open.</li>
+    <li><strong>Signature count</strong>. With PQ crypto, BLS aggregation is gone. If all ~715k validators voted, each slot would carry ~22k signatures of ~2.2 KB ≈ 49 MB. Merging is not required, but it puts more stake behind finality.</li>
   </ul>
 </div>
 
@@ -208,14 +208,14 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="myth-x">✗</span>
     <div>
       <div class="myth-text"><strong>"All validators must EXIT and ROTATE keys because of AI and encryption issues."</strong></div>
-      <div class="myth-truth">Wrong on every word. No exit needed. Keys don't rotate yet. EIPs 8365/8483 are scheduled for Hegotá (ACD Dec 10); 8530 is DRAFT. No fork date set.</div>
+      <div class="myth-truth">Wrong on every word. No exit needed. Keys don't rotate yet. EIPs 8365/8483 are scheduled for Hegotá (ACD Dec 10); 8530 is DRAFT. The EF targets Q1 2027 for Hegotá; Izar has no set date.</div>
     </div>
   </div>
   <div class="myth-item">
     <span class="myth-x">✗</span>
     <div>
       <div class="myth-text"><strong>"0x02 is quantum-safe."</strong></div>
-      <div class="myth-truth">No. 0x02 validators use the same BLS12-381 signing key as 0x01 and 0x00. 0x02 is the PREREQUISITE to register a future PQ key (EIP-8483 draft). It doesn't fix quantum on its own.</div>
+      <div class="myth-truth">No. 0x02 validators use the same BLS12-381 signing key as 0x01 and 0x00. Draft EIP-8483 accepts 0x01 and 0x02 for PQ key registration; 0x00 cannot. 0x02 doesn't fix quantum on its own.</div>
     </div>
   </div>
   <div class="myth-item">
@@ -229,7 +229,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="myth-x">✗</span>
     <div>
       <div class="myth-text"><strong>"There's an emergency right now — act today or lose funds."</strong></div>
-      <div class="myth-truth">No CRQC (cryptographically relevant quantum computer) exists. The PQ migration fork has no date. 0x00→0x01→0x02 is the right direction, but there is no drop-dead deadline in days or weeks.</div>
+      <div class="myth-truth">No CRQC (cryptographically relevant quantum computer) exists. The EF targets Q1 2027 for Hegotá; Izar has no set date. 0x00→0x01→0x02 is the right direction, but there is no drop-dead deadline in days or weeks.</div>
     </div>
   </div>
 </div>
@@ -251,7 +251,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <h3 style="color:#80a0ff; margin-top:.4rem">ETH execution address</h3>
     <p>An Ethereum address controls withdrawals. Rewards above 32 ETH are auto-swept. Standard since Shapella.</p>
     <p><strong>~687k validators</strong> as of Dec 2026.</p>
-    <p>Perfectly fine for most use cases. All you need for quantum PQ prep is to consolidate to 0x02.</p>
+    <p>Perfectly fine for most use cases. You can register a PQ key on 0x01 or 0x02; consolidating to 0x02 is optional.</p>
     <small>Source: ethereum.org/withdrawal-credentials; donnoh_eth X 2026-12-12</small>
   </div>
   <div class="card" style="border-color:var(--green)">
@@ -259,7 +259,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <h3 style="color:var(--green); margin-top:.4rem">Compounding (Pectra)</h3>
     <p>EIP-7251. Rewards compound in-place. Max effective balance: <strong>2,048 ETH</strong>. Fewer validators, more ETH each.</p>
     <p><strong>~28k validators</strong> but <strong>more active stake than 0x01</strong> as of Dec 2026 — concentration is the story.</p>
-    <p><span class="tag tag-draft">DRAFT EIP-8483</span> Only 0x02 validators can register PQ key material before the migration fork.</p>
+    <p><span class="tag tag-draft">DRAFT EIP-8483</span> Lets 0x01 and 0x02 validators register a post-quantum key. 0x00 cannot. Whether 0x01 registrants carry over at the fork is open.</p>
     <small>Source: EIP-7251; EIP-8483 (draft); donnoh_eth X 2026-12-12</small>
   </div>
 </div>
@@ -331,7 +331,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
 
 <p>Ethereum validators use <strong>BLS12-381</strong> for signing (blocks, attestations). Wallets use <strong>secp256k1</strong> (ECDSA). Both rest on the same mathematical hardness.</p>
 
-<p><strong>BLS has a superpower:</strong> aggregation. No matter how many validators sign the same message, all their signatures collapse to a single <strong>96-byte</strong> signature. This is why a beacon block today is manageable even with 900k+ validators.</p>
+<p><strong>BLS has a superpower:</strong> aggregation. No matter how many validators sign the same message, all their signatures collapse to a single <strong>96-byte</strong> signature. This is why a beacon block today is manageable even with ~715k validators.</p>
 
 <!-- Section 3: Quantum threat -->
 <h2>3. What would a quantum computer do?</h2>
@@ -442,7 +442,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
   <text x="165" y="35" font-size="13" fill="#2fb36d" text-anchor="middle" font-weight="700">TODAY: BLS (aggregated)</text>
 
   <!-- many validators -->
-  <text x="30" y="58" font-size="10" fill="#aaa">validator ×900,000</text>
+  <text x="30" y="58" font-size="10" fill="#aaa">validator ×~715k</text>
   <!-- many small circles -->
   <g opacity="0.7">
     <circle cx="30" cy="80" r="4" fill="#4a6edd"/>
@@ -467,9 +467,9 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
 
   <!-- XMSS side -->
   <rect x="360" y="10" width="310" height="190" rx="12" fill="#200a0a" stroke="#ff5a1f" stroke-width="1.5"/>
-  <text x="515" y="35" font-size="13" fill="#ff5a1f" text-anchor="middle" font-weight="700">PQ: XMSS (no aggregation)</text>
+  <text x="515" y="35" font-size="13" fill="#ff5a1f" text-anchor="middle" font-weight="700">PQ: leanXMSS (no aggregation)</text>
 
-  <text x="380" y="58" font-size="10" fill="#aaa">validator ×900,000</text>
+  <text x="380" y="58" font-size="10" fill="#aaa">attest ~22,000 per slot</text>
   <g opacity="0.7">
     <circle cx="380" cy="80" r="4" fill="#ff5a1f"/>
     <circle cx="395" cy="80" r="4" fill="#ff5a1f"/>
@@ -483,26 +483,26 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
 
   <text x="515" y="98" font-size="10" fill="#ff5a1f" text-anchor="middle">NO aggregation → each stands alone</text>
   <rect x="380" y="102" width="270" height="40" rx="8" fill="#2a0a0a" stroke="#ff5a1f" stroke-width="1.5"/>
-  <text x="515" y="126" font-size="13" fill="#ff5a1f" font-weight="700" text-anchor="middle">3,112 bytes × 900,000 ≈ 2.7 GB</text>
+  <text x="515" y="126" font-size="13" fill="#ff5a1f" font-weight="700" text-anchor="middle">~22,000 × 2.2 KB ≈ 49 MB</text>
 
-  <text x="515" y="160" font-size="11" fill="#e09090" text-anchor="middle">beacon block: impossible</text>
-  <text x="515" y="176" font-size="11" fill="#e09090" text-anchor="middle">home node: crushed</text>
-  <text x="515" y="195" font-size="10" fill="#888" text-anchor="middle">Source: leanXMSS paper; jchaskin22 X 2026-12-12</text>
+  <text x="515" y="160" font-size="11" fill="#e09090" text-anchor="middle">beacon block: impractical</text>
+  <text x="515" y="176" font-size="11" fill="#e09090" text-anchor="middle">home node: heavy</text>
+  <text x="515" y="195" font-size="10" fill="#888" text-anchor="middle">Source: pq.ethereum.org; jchaskin22 X 2026-12-12</text>
 </svg>
 </div>
 
 <p>This is the new critical angle. <strong>BLS aggregation is the backbone of Ethereum's scalability today.</strong> No matter how many validators attest in a slot, their signatures aggregate to 96 bytes.</p>
 
-<p>Post-quantum signature schemes like leanXMSS have <strong>no native aggregation</strong>. One leanXMSS signature is ~3,112 bytes (~32× a BLS sig). EIP-8530 proposes replacing aggregated BLS with XMSS + STARK proofs for aggregation, but:</p>
+<p>Post-quantum signature schemes like leanXMSS have <strong>no native aggregation</strong>. If all ~715k validators voted, each slot would carry about 22,000 signatures of 2.2 KB each — roughly 49 MB per slot. The 2.2 KB is 23 × 96 bytes; EIP-8558 gives 1,894 bytes, about 20 times. PQ Orbit (EIP-8558) drops EIP-8530's attestation STARK proofs and caps voters at 6,144 core seats plus 2,048 drawn at random; blocks carry the signatures directly.</p>
 
 <ul style="color:#ccc; padding-left:1.5rem; margin-bottom:.75rem">
-  <li>STARK aggregation proofs are 128–377 KB each — far larger than today's signature data</li>
-  <li>With 900k validators, blocks become physically impossible to propagate</li>
-  <li>Justin Drake's estimate: ~32,000 signatures per slot from ~1M validators → 64 MB blocks if unbundled</li>
+  <li>PQ Orbit drops the STARK proofs; EIP-8530's leanVM proofs are not ready</li>
+  <li>~22k attestations × ~2.2 KB ≈ 49 MB per slot if all validators voted</li>
+  <li>PQ Orbit caps voters at 6,144 core seats plus 2,048 drawn at random</li>
 </ul>
 
 <div class="callout">
-  <strong>The network-health case for consolidation:</strong> Every time a staker consolidates many 32-ETH validators into one 2,048-ETH validator, the total validator count drops. With fewer validators, PQ signatures (even without aggregation) are physically feasible. <strong>Consolidation is a gift to every node operator, not just a personal upgrade.</strong>
+  <strong>Merging is not required.</strong> It does put more ETH behind finality for everyone, so researchers are asking large stakers to merge. At 23 times the size, merging 23 validators into one breaks even; merging 64 leaves 2.8 times fewer signature bytes (64 ÷ 23).
 </div>
 
 <blockquote>
@@ -564,7 +564,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
   <!-- PQ future box -->
   <rect x="580" y="30" width="90" height="70" rx="10" fill="#16102a" stroke="#6a3fd0" stroke-width="1.5" stroke-dasharray="5,3"/>
   <text x="625" y="62" font-size="11" fill="#c0a0ff" text-anchor="middle" font-weight="700">PQ key</text>
-  <text x="625" y="78" font-size="9" fill="#888" text-anchor="middle">XMSS/STARK</text>
+  <text x="625" y="78" font-size="9" fill="#888" text-anchor="middle">leanXMSS/leanVM</text>
   <text x="625" y="93" font-size="9" fill="#888" text-anchor="middle">no date yet</text>
 </svg>
 </div>
@@ -573,11 +573,11 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
 
 <p><strong>0x01 → 0x02 (self-consolidation / switch to compounding):</strong> Send a switch request from the withdrawal address to the EIP-7251 contract. <strong>No exit. No reward pause.</strong> (Preston's "brief pause" refers to merging separate validators, where the source exits — not to a switch.) Max effective balance rises to 2,048 ETH. Small EL gas fee.</p>
 
-<p><strong>0x01 or 0x02 → PQ key registration:</strong> <span class="tag tag-draft">IN FLUX</span></p>
+<p><strong>0x01 or 0x02 → PQ key registration:</strong> <span class="tag tag-draft">DRAFT EIP-8483</span></p>
 <ul style="color:#ccc; padding-left:1.5rem; margin-bottom:.75rem">
-  <li><strong>EIP-8483 text</strong> (and earlier specs PR #5809, merged Dec 1): 0x02 only</li>
-  <li><strong>consensus-specs PR #5975</strong> (jtraglia, merged Dec 8): also accepts 0x01 — "accepts requests from validators with 0x01 withdrawal credentials again"</li>
-  <li><strong>Bottom line</strong>: the firm requirement is <em>not 0x00</em>. The EIP text and the specs are in conflict as of Dec 13. This may be resolved before Hegotá activates.</li>
+  <li><strong>Draft EIP-8483</strong> accepts 0x01 and 0x02; 0x00 cannot register.</li>
+  <li><strong>0x01 was added Dec 8</strong> via consensus-specs PR #5975; EIP-8483 followed on Dec 14.</li>
+  <li><strong>Open question:</strong> whether the fork carries over validators still on 0x01 (a 0x01 registration may not count).</li>
 </ul>
 <p><span class="tag" style="background:#3d1a16;color:var(--coral);border-color:var(--coral)">0x00 at any point</span> Cannot register PQ keys at all until BLSToExecutionChange is done.</p>
 
@@ -604,8 +604,8 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <p>You <strong>already control your withdrawal key</strong>. Main action: check your prefix on beaconcha.in.</p>
     <ul style="color:#ccc; padding-left:1.5rem">
       <li>If 0x00: sign BLSToExecutionChange — keep your withdrawal key offline and safe</li>
-      <li>If 0x01: consolidation to 0x02 is optional but recommended for PQ readiness</li>
-      <li>If only 32 ETH, consolidation merges into one 2,048-max validator — but you still benefit from 0x02 for PQ key registration later</li>
+      <li>If 0x01: consolidation to 0x02 is optional; 0x01 can also register a PQ key</li>
+      <li>If only 32 ETH, consolidation merges into one 2,048-max validator — 0x02 adds compounding; it is not a PQ prerequisite</li>
     </ul>
     <small>Signing key never changes in any of these steps.</small>
   </div>
@@ -647,16 +647,16 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="fact-src"><span class="tag tag-draft">Scheduled for Hegotá</span> ACD Dec 10; EIP page still shows DRAFT</span>
   </div>
   <div class="fact-row">
-    <span class="fact-val"><strong>EIP-8483</strong> — PQ material registration, 0x02 required (created 2026-11-02). EIP text: 0x02 only; specs PR #5975 (Dec 8) also accepts 0x01 — in flux.</span>
-    <span class="fact-src"><span class="tag tag-draft">Scheduled for Hegotá</span> ACD Dec 10; EIP page still shows DRAFT; no fork date</span>
+    <span class="fact-val"><strong>EIP-8483</strong> — PQ key registration: accepts 0x01 and 0x02; 0x00 cannot. Whether 0x01 registrants carry over at the fork is open.</span>
+    <span class="fact-src"><span class="tag tag-draft">Scheduled for Hegotá</span> EF target Q1 2027</span>
   </div>
   <div class="fact-row">
     <span class="fact-val"><strong>EIP-8433</strong> — Retire remaining 0x00 validators before Izar fork. BLSToExecutionChange becomes insecure once BLS12-381 is broken (the message reveals the BLS withdrawal pubkey). Slated for Izar fork.</span>
     <span class="fact-src"><span class="tag tag-draft">DRAFT</span> Izar fork, no date</span>
   </div>
   <div class="fact-row">
-    <span class="fact-val"><strong>EIP-8530</strong> — BLS → XMSS + STARKs, needs hard fork (created 2026-12-03). At fork: 0x00 = exited + funds <strong>LOCKED</strong>; 0x01/0x02 unregistered = exited but <strong>withdrawable</strong>; registered = keep going with XMSS key.</span>
-    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> no fork date</span>
+    <span class="fact-val"><strong>EIP-8530</strong> — BLS → leanXMSS, needs hard fork (created 2026-12-03); leanVM proofs are not ready. At fork: 0x00 = exited + funds <strong>LOCKED</strong>; 0x01/0x02 unregistered = exited but <strong>withdrawable</strong>; registered = keep going with their PQ key.</span>
+    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> Izar fork; no set date</span>
   </div>
   <div class="fact-row">
     <span class="fact-val"><strong>Companion to 8365</strong> — planned EIP to exit remaining 0x00 at capped rate</span>
@@ -667,16 +667,16 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="fact-src">source: ACD Dec 10 [P via Fable]; EF blog Q1 2027 target [P]</span>
   </div>
   <div class="fact-row">
-    <span class="fact-val"><strong>I* fork</strong> — Full PQ upgrade (XMSS + STARKs, leanXMSS), targeting ~mid-2028</span>
-    <span class="fact-src">rough target, no date</span>
+    <span class="fact-val"><strong>Izar fork</strong> — BLS signing keys switch off; unregistered validators removed; 0x00 funds lock. EF target Q1–Q2 2027, no date set.</span>
+    <span class="fact-src">no set date</span>
   </div>
   <div class="fact-row">
     <span class="fact-val"><strong>EIP-8502</strong> (Elowsson, created 2026-11-18) — per-epoch consolidation incentive deducted from every validator below 2,048 ETH, rising while validator count exceeds a falling target (2^19 to 2^17 over ~1.5 years). Makes slow consolidators pay progressively more.</span>
     <span class="fact-src"><span class="tag tag-draft">DRAFT</span> FORK_EPOCH TBD</span>
   </div>
   <div class="fact-row">
-    <span class="fact-val"><strong>PQ-Orbit proposal</strong> (Dec 10, 2026) — cap finality votes to 6,144 validators ranked by stake; raise max balance to 8,192 ETH; orbit of 2,048 random validators also attest but don't decide finality. <em>Controversial</em> — concentrates voting power among largest stakers.</span>
-    <span class="fact-src"><span class="tag tag-draft">PROPOSAL</span> not adopted; dev nets only</span>
+    <span class="fact-val"><strong>PQ-Orbit (EIP-8558)</strong> — caps voters at 6,144 core seats plus 2,048 drawn at random; drops EIP-8530's STARK proofs; blocks carry signatures directly; proposes an 8,192 ETH maximum. Chosen as Izar headliner on December 22.</span>
+    <span class="fact-src"><span class="tag tag-draft">DRAFT</span> EIP-8558</span>
   </div>
   <div class="fact-row">
     <span class="fact-val"><strong>Glamsterdam</strong> — mainnet target Jan 26, 2027 (Hoodi testnet Dec 15, ACDC Dec 10)</span>
@@ -687,7 +687,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="fact-src">source: pq.ethereum.org [P]; crypto.news [S]</span>
   </div>
   <div class="fact-row">
-    <span class="fact-val"><strong>consensus-specs #5975</strong> (jtraglia, merged Dec 8) — relaxes PQ registration to accept 0x01 validators; conflicts with EIP-8483 text</span>
+    <span class="fact-val"><strong>consensus-specs #5975</strong> (jtraglia, merged Dec 8) — opens PQ registration to 0x01 validators; EIP-8483 followed on December 14</span>
     <span class="fact-src"><a href="https://github.com/ethereum/consensus-specs/pull/5975">PR #5975</a></span>
   </div>
   <div class="fact-row">
@@ -696,7 +696,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
   </div>
 </div>
 
-<p>The post-quantum roadmap is real and moving faster than expected. Justin Drake pulled the target forward to ~end of 2028. But as of today <strong>no migration fork has a date</strong>. All the PQ EIPs are drafts.</p>
+<p>The post-quantum roadmap is real and moving faster than expected. The EF targets Q1 2027 for Hegotá; Izar has no set date. All the PQ EIPs are drafts.</p>
 
 <!-- Section 8: Risks of 0x02 -->
 <h2>8. Risks and nuances of 0x02 consolidation</h2>
@@ -750,16 +750,16 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="check-num">3</span>
     <div>
       <strong>If 0x01 (or after completing step 2): consolidate to 0x02</strong><br>
-      <span style="color:#aaa">Recommended for compounding and PQ readiness. <strong>No exit. No reward pause</strong> (switch to compounding only; a merge of separate validators does pause the source). EIP text requires 0x02; specs PR #5975 also accepts 0x01 — in flux.</span><br>
+      <span style="color:#aaa">Recommended for compounding. <strong>No exit. No reward pause</strong> (switch to compounding only; a merge of separate validators does pause the source). Draft EIP-8483 accepts 0x01 and 0x02; 0x01 carry-over at the fork is open.</span><br>
       <small>Signed from the withdrawal address. Use launchpad.ethereum.org or your client's staking tool.</small>
     </div>
   </li>
   <li>
     <span class="check-num">4</span>
     <div>
-      <strong>Wait for EIP-8483 activation (no date yet)</strong><br>
-      <span style="color:#aaa">Once EIP-8483 activates in a future fork, 0x02 validators will be able to register post-quantum key material. Only then does the actual PQ signing key register.</span><br>
-      <small style="color:var(--green)">No action needed today beyond getting to 0x02. No emergency.</small>
+      <strong>Wait for EIP-8483 activation (EF target Q1 2027 for Hegotá)</strong><br>
+      <span style="color:#aaa">Once the EIP-8483 contract is live, 0x01 and 0x02 validators can register a post-quantum key. Only then does the actual PQ signing key register.</span><br>
+      <small style="color:var(--green)">No action needed today beyond 0x00→0x01. 0x02 is optional. No emergency.</small>
     </div>
   </li>
 </ul>
@@ -776,14 +776,14 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
 <h2>10. The network-health angle (the new reason everyone should consolidate)</h2>
 
 <div class="card" style="border-color:var(--violet)">
-  <p>The Ethereum PQ upgrade (EIP-8530) replaces BLS with XMSS + STARKs. The STARK aggregation proof for PQ is 128–377 KB — vastly larger than today's 96-byte aggregate sig. With ~900k validators, this is physically unworkable.</p>
-  <p><strong>The fix is fewer validators.</strong> Justin Drake has proposed a two-tier validator system: 4,000–8,000 validators at 2,048 ETH each for the core attesting set. Lido alone is consolidating ~265k validators into ~4k. As of Dec 2026, 0x02 validators (28k) hold <em>more active stake</em> than 0x01 (687k) — consolidation is working.</p>
+  <p>EIP-8530 replaces BLS signing with leanXMSS; its leanVM proof system is not ready. PQ Orbit (EIP-8558) drops the STARK proofs and caps voters at 6,144 core seats plus 2,048 drawn at random; blocks carry the signatures directly. If all ~715k validators voted, each slot would carry ~22k signatures of ~2.2 KB ≈ 49 MB.</p>
+  <p><strong>Merging is not required.</strong> It puts more ETH behind finality for everyone, so researchers ask large stakers to merge. Merging 23 breaks even; merging 64 leaves ~2.8× fewer signature bytes. As of Dec 2026, 0x02 validators (28k) hold <em>more active stake</em> than 0x01 (687k).</p>
   <p>When you consolidate, you:</p>
   <ul style="color:#ccc; padding-left:1.5rem">
     <li>Reduce the validator signature count the network must handle</li>
     <li>Make PQ designs (EIP-8530) more feasible to ship</li>
     <li>Speed up fast-finality designs that also depend on a smaller validator set</li>
-    <li>Help every home node operator who would be crushed by 900k × 3 KB/sig</li>
+    <li>Keep blocks small: ~22k × ~2.2 KB ≈ 49 MB per slot if all validators voted</li>
   </ul>
   <blockquote style="margin-top:.8rem">"I think the incentives weren't there... It costs time and there was a short outage where the ETH was not earning rewards during the consolidation. Now the incentive is PQ threat."<cite>— Preston Van Loon (Prysm team lead), X, 2026-12-12 (primary read)</cite></blockquote>
 </div>
@@ -812,7 +812,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
     <span class="fact-src"></span>
   </div>
   <div style="padding:.3rem 0 .3rem 1.2rem; border-bottom:1px solid var(--border); font-size:.88rem; color:#ccc">
-    • <a href="https://github.com/ethereum/consensus-specs/pull/5975">consensus-specs PR #5975</a> (merged Dec 8, 2026): relaxed PQ key registration requirement to also accept 0x01 validators, not 0x02 only as EIP-8483 text states.
+    • <a href="https://github.com/ethereum/consensus-specs/pull/5975">consensus-specs PR #5975</a> (merged Dec 8, 2026): opened PQ key registration to 0x01 validators; EIP-8483 followed on December 14.
   </div>
 
   <div class="fact-row" style="margin-top:.5rem">
@@ -909,7 +909,7 @@ blockquote cite { display: block; font-style: normal; font-size: .78rem; color: 
   <small style="display:block; margin-top:.75rem; color:var(--grey)">
     Posts read at primary source (operator's Chrome, Dec 13 2026): Drake Dec 3 (full); Preston Van Loon Dec 12 (full); donnoh_eth Dec 12; jchaskin22 Dec 12 (opener); EF BN254 Dec 6 (opener); Vitalik Dec 6 (opener); Guillemet Dec 6 (opener). Thread tails for Vitalik, Guillemet, jchaskin22 not read (truncated).
     jtraglia (consensus-specs #5975 Dec 8): 0x01 also accepted for PQ registration. potuz (consensus-specs #5987 Dec 11): combined registration+consolidation, open.
-    EIPs 8365 and 8483: Scheduled for Hegotá inclusion (ACD Dec 10 2026); EIP pages still show DRAFT. EIP-8530: DRAFT. No PQ migration fork date is set.
+    EIPs 8365 and 8483: scheduled for Hegotá inclusion (ACD Dec 10 2026); EIP pages still show DRAFT. EIP-8530 and EIP-8558: DRAFT. EF target for Hegotá: Q1 2027; Izar has no set date.
   </small>
 </div>
 

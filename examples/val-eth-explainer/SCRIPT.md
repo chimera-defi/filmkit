@@ -59,15 +59,15 @@
 
 ---
 
-### SCENE 6 (35–42 s) — 0x01 → 0x02: compounding AND PQ prerequisite
-**Visual:** Flow diagram: 0x01 → Consolidation Request (brief reward pause) → 0x02. PQ prerequisite call-out box.
-**Caption:** "0x01 → 0x02: compounding rewards | AND prerequisite for PQ keys (EIP-8483)"
+### SCENE 6 (35–42 s) — 0x01 → 0x02: compounding and PQ registration
+**Visual:** Flow diagram: 0x01 → Consolidation Request (no exit, no reward pause) → 0x02. PQ registration call-out box.
+**Caption:** "0x01 can register a PQ key too. | Switching one validator does not pause rewards."
 **Key facts:**
-- No exit required
-- Brief reward pause during consolidation (not a loss, rewards resume)
+- No exit required; switching one validator has no reward pause
+- A merge (source ≠ target) exits the source and pauses that source's rewards (~27 hours)
 - Max effective balance rises from 32 ETH to 2048 ETH
-- **EIP-8483 (draft, created 2026-11-02):** Only 0x02 validators can register post-quantum key material before the migration fork. 0x00 must do BLSToExecutionChange first; 0x01 must consolidate to 0x02.
-- 0x02 is NOT itself quantum-safe — it is the PREREQUISITE for PQ registration
+- **EIP-8483 (draft):** Accepts 0x01 and 0x02 validators for PQ key registration; 0x00 cannot register. 0x01 was added via consensus-specs #5975 (Dec 8); EIP-8483 followed Dec 14. Whether 0x01 registrants carry over at the fork is open.
+- 0x02 is NOT itself quantum-safe — the signing key stays BLS12-381 until Izar; 0x02 adds compounding, not a PQ prerequisite.
 **Source:** EIP-7251; EIP-8483 (draft); Preston Van Loon, X, 2026-12-12
 
 ---
@@ -86,11 +86,11 @@
 
 ### SCENE 8 (49–56 s) — ETH post-quantum plan
 **Visual:** Timeline: 2026 (EF PQ team formed) → 2027 (devnets) → 2028 (prototype) → 2029 (target: hash-based sigs).
-**Caption:** "ETH post-quantum plan: | leanXMSS + EIP-8530 (drafts, ~2029)"
+**Caption:** "ETH post-quantum plan: | leanXMSS + EIP-8530 (drafts)"
 **Key facts:**
 - EF Post-Quantum team formed January 2026 (pq.ethereum.org)
 - Plan: replace BLS with leanXMSS (hash-based signatures) for consensus
-- EIP-8530 (draft, created 2026-12-03): BLS replaced by XMSS + STARKs; needs hard fork
+- EIP-8530 (draft, created 2026-12-03): BLS replaced by leanXMSS with leanVM proofs; needs hard fork
 - Validators still on 0x00 at the PQ fork: "no withdrawal address" → funds may be locked
 - Unregistered validators exit at fork and face a long withdrawal queue
 - Target ~2029 (planning target, may shift)
@@ -99,22 +99,22 @@
 
 ---
 
-### SCENE 9 (56–63 s) — 0x02 is the prerequisite, not the fix
-**Visual:** Four-step ladder: 0x01 → 0x02 → Register PQ key (EIP-8483) → PQ fork (EIP-8530). Key fact box: 0x00 at the PQ fork = withdrawal address not set, funds may be locked.
-**Caption:** "0x02 = prerequisite for PQ registration, | not a fix by itself"
+### SCENE 9 (56–63 s) — ETH's PQ plan and PQ Orbit
+**Visual:** Three cards: leanXMSS, EIP-8530 (draft), PQ-Orbit (EIP-8558). PQ Orbit caps voters at 6,144 core plus 2,048 random and drops the STARK proofs.
+**Caption:** "ETH PQ plan: leanXMSS + EIP-8530. | PQ Orbit caps voters, drops STARK proofs."
 **Key facts:**
 - 0x02 uses the SAME BLS12-381 signing key as 0x01 and 0x00
-- Switching to 0x02 does not make you quantum-safe today
-- But EIP-8483 requires 0x02 to register PQ key material before the migration fork
-- 0x00 validators at the PQ fork: withdrawal address not set → funds may be locked
-- **No fork date yet.** No emergency in days. These are drafts.
-**Source:** EIP-8483; EIP-8530 (both drafts, eips.ethereum.org)
+- Draft EIP-8483 accepts 0x01 and 0x02 for PQ registration; whether 0x01 registrants carry over at the fork is open
+- 0x00 validators cannot register; at the PQ fork their funds lock
+- PQ Orbit (EIP-8558) drops EIP-8530's attestation STARK proofs, caps voters at 6,144 core seats plus 2,048 drawn at random, and carries signatures directly in blocks
+- **EF target for Hegotá: Q1 2027. Izar has no set date.** No emergency in days; these are drafts.
+**Source:** EIP-8483; EIP-8530; EIP-8558 (drafts, eips.ethereum.org); pq.ethereum.org
 
 ---
 
 ### SCENE 10 (63–70 s) — What to do (read-only first)
 **Visual:** Three-step action list with number badges.
-**Caption:** "No emergency. No fork date. | Check, migrate, done."
+**Caption:** "Check, migrate, done. | EF targets Q1 2027 for Hegotá; Izar has no set date."
 
 **Step 1 — Check your prefix (read-only)**
 - beaconcha.in → validator index → Deposits tab → see "withdrawal_credentials"
@@ -126,10 +126,10 @@
 - Signed by the BLS withdrawal key
 - Do NOT sign anything until you have verified the message on-screen matches your validator
 
-**Step 3 — If 0x01: consolidate to 0x02 (optional but recommended)**
-- Brief reward pause; no exit; no loss of stake
+**Step 3 — If 0x01: consolidate to 0x02 (optional)**
+- No exit, no reward pause; switching one validator keeps earning
 - Use launchpad.ethereum.org or staking tool for your client
-- Needed as prerequisite for PQ key registration when EIP-8483 activates
+- 0x01 can also register a PQ key under draft EIP-8483; 0x02 adds compounding
 - Preston Van Loon (Prysm, 2026-12-12): "now the incentive is PQ threat"
 
 **What NOT to do:**
@@ -137,7 +137,7 @@
 - Do NOT confuse withdrawal credentials with signing keys
 - Do NOT treat 0x02 as a quantum fix — it isn't
 
-**No keys deprecated today. No fork date. No emergency in days.**
+**No keys deprecated today. EF target for Hegotá: Q1 2027; Izar has no set date. No emergency in days.**
 
 ---
 
@@ -156,21 +156,21 @@
 | 0x01 = ETH execution address, auto-sweep >32 ETH | ✅ | ethereum.org | — |
 | 0x02 = compounding, max 2048 ETH (EIP-7251), Pectra | ✅ | ethereum.org, EIP-7251 | — |
 | 0x00→0x01 via BLSToExecutionChange, no exit | ✅ | ethereum.org/withdrawals-faq | — |
-| 0x01→0x02 via consolidation request, no exit, brief reward pause | ✅ | EIP-7251, beaconcha.in docs | — |
+| 0x01→0x02 via consolidation request, no exit, no reward pause for a switch (a merge pauses the source) | ✅ | EIP-7251, pq.ethereum.org | — |
 | BLS12-381 (validators), secp256k1 (wallets) | ✅ | consensus-specs, yellow paper | — |
 | Shor's algorithm breaks both curves | ✅ | ethereum.org/quantum-resistance | — |
 | Classical AI does not threaten either curve | ✅ | ethereum.org/quantum-resistance | — |
 | No CRQC exists today | ✅ | ethereum.org, arxiv 2606.14484 | 2026 |
 | EF PQ team formed Jan 2026, pq.ethereum.org | ✅ | pq.ethereum.org | 2026 |
 | leanXMSS / hash-based sigs target ~2029 | ✅ | pq.ethereum.org, Quantum Insider | 2026-11-27 |
-| EIP-8483: 0x02 required for PQ key registration | ✅ | EIP-8483 (DRAFT) | 2026-11-02 |
-| EIP-8530: BLS → XMSS + STARKs, 0x00 funds locked at fork | ✅ | EIP-8530 (DRAFT) | 2026-12-03 |
+| EIP-8483: accepts 0x01 and 0x02 for PQ key registration; 0x01 carry-over at fork open | ✅ | EIP-8483 (DRAFT); consensus-specs #5975; pq.ethereum.org | 2026-12-14 |
+| EIP-8530: BLS → leanXMSS, 0x00 funds locked at fork; EIP-8558 PQ Orbit drops STARK proofs and caps voters | ✅ | EIP-8530, EIP-8558 (DRAFTS) | 2026-12-03 |
 | EIP-8365: new 0x00 deposits blocked | ✅ | EIP-8365 (DRAFT) | 2026-07-18 |
 | ~9,200 mainnet 0x00 validators (Aug 2026 snapshot) | ✅ | EIP-8365 reference | Aug 2026 |
 | No deprecation date for BLS12-381 or secp256k1 | ✅ | No EIP sets one | — |
-| No PQ migration fork date | ✅ | EIP-8530 says "hard fork, no date" | — |
+| EF target for Hegotá Q1 2027; Izar has no set date | ✅ | pq.ethereum.org plan; EIP-8081 | — |
 
-**All three EIPs (8365, 8483, 8530) are DRAFTS. None names a fork or activation date.**
+**EIPs 8365, 8483, 8530 and 8558 are DRAFTS. The EF targets Hegotá for Q1 2027; Izar has no set date.**
 
 ---
 

@@ -17,14 +17,15 @@
     // 0x02 and the spec’s 0x01 provision
     const ep = e3(cl((t - 0.6) / 0.5));
     K.note(g, 644, 230, 350, 220, C.green, { a: ep * 0.45, border: 5 });
-    K.txt(g, '0x02', 644, 152, 32, C.dark, { a: ep, w: 900 });
-    K.txt(g, 'Draft EIP-8483 requires 0x02', 644, 192, 20, C.dark, { a: ep });
-    K.txt(g, 'Spec #5975 also accepts 0x01.', 644, 215, 17, C.ink, { a: ep });
-    K.txt(g, '0x01 registrations may not migrate.', 644, 238, 17, C.ink, { a: ep });
-    K.txt(g, 'Register when the contract goes live.', 644, 268, 15, C.ink, { a: ep });
-    K.txt(g, 'EF target for Hegotá: Q1 2027', 644, 290, 15, C.ink, { a: ep });
+    K.txt(g, '0x01 and 0x02', 644, 152, 30, C.dark, { a: ep, w: 900 });
+    K.txt(g, 'Can register a PQ key', 644, 186, 19, C.dark, { a: ep });
+    K.txt(g, 'Draft EIP-8483 accepts both.', 644, 209, 16, C.ink, { a: ep });
+    K.txt(g, '0x01 carry-over at the fork is open.', 644, 232, 16, C.ink, { a: ep });
+    K.txt(g, 'Register when the contract goes live.', 644, 256, 15, C.ink, { a: ep });
+    K.txt(g, 'EF target for Hegotá: Q1 2027', 644, 278, 15, C.ink, { a: ep });
+    K.txt(g, 'Izar has no set date', 644, 299, 15, C.ink, { a: ep });
     // Footer
     const fp = e3(cl((t - 1.5) / 0.4));
-    K.txt(g, 'Source: EIP-8483, EIP-8530 (drafts) · consensus-specs #5975', 427, 392, 15, C.ink, { a: fp * 0.7 });
+    K.txt(g, 'Source: EIP-8483, EIP-8530 (drafts) · consensus-specs #5975', 427, 364, 14, C.ink, { a: fp * 0.7 });
   };
 })();
