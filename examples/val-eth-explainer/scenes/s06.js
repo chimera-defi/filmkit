@@ -30,8 +30,8 @@
     K.txt(g, 'Max effective: 2048 ETH', 700, 233, 14, C.mustard, { a: p2 });
     // Self-consolidation note — drawn after boxes so it is not covered
     const p1b = e3(cl((t - 0.9) / 0.4));
-    K.txt(g, 'Self-consolidation: no exit, no queue, no reward pause.', 427, 266, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
-    K.txt(g, 'In-block processing, up to 2 requests per block.', 427, 284, 15, '#c8cde0', { a: p1b * 0.75, w: 550 });
+    K.txt(g, 'Self-consolidation: no exit, no reward pause.', 427, 266, 16, '#c8cde0', { a: p1b * 0.85, w: 550 });
+    K.txt(g, 'Requests wait their turn: up to 2 per block.', 427, 284, 15, '#c8cde0', { a: p1b * 0.75, w: 550 });
     // PQ registration call-out
     K.note(g, 427, 330, 760, 64, C.orange, { a: p3, border: 5 });
     K.txt(g, 'Draft EIP-8483 accepts 0x01 and 0x02 for PQ keys.', 427, 318, 17, C.dark, { a: p3, w: 700 });

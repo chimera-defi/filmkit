@@ -21,8 +21,11 @@
     g.drawImage(K.bg(), 0, 0);
     if (F.end < F.dur - 1e-6 && T >= F.end - 1e-9) return;
     const punch = i === 0 ? 1 : 1 + .018 * (1 - e3(cl(w / .22)));
+    // scenes are drawn for 412 px; shrink them to end above the caption (two lines start higher)
+    const fit = window.FK_NO_CAPTION ? 1 : (sh.cap.includes('|') ? 372 : 396) / (H - 68);
     g.save();
-    g.beginPath(); g.rect(0, 0, W, H - 68); g.clip();
+    g.beginPath(); g.rect(0, 0, W, (H - 68) * fit); g.clip();
+    g.translate(W / 2, 0); g.scale(fit, fit); g.translate(-W / 2, 0);
     g.translate(W / 2, (H - 68) / 2); g.scale(punch, punch); g.translate(-W / 2, -(H - 68) / 2);
     const sc = window.SCENES[sh.id];
     if (sc) sc(g, w, K, sh.e - sh.s);

@@ -38,10 +38,17 @@ const inside = (f, root) => {
   const r = path.relative(root, f);
   return r && !r.startsWith('..') && !path.isAbsolute(r);
 };
-function filmFile(rel) { // a manifest/timeline asset must resolve inside the film dir (no ../ or symlink escape)
+// make.py links build/<name> to the folder of that name beside build/: exactly those targets count as the film.
+const filmRoots = () => {
+  const root = fs.realpathSync(DIR);
+  return [root, ...['lib', 'shots', 'scenes', 'assets'].map(n => [path.join(root, n), path.join(path.dirname(root), n)])
+    .filter(([link, own]) => { try { return fs.lstatSync(link).isSymbolicLink() && fs.realpathSync(link) === own; } catch { return false; } })
+    .map(([, own]) => own)];
+};
+function filmFile(rel) { // a manifest/timeline asset must resolve inside the film (no ../ or symlink escape)
   if (typeof rel !== 'string' || !rel) throw new Error('bad asset path: ' + rel);
-  const real = fs.realpathSync(path.resolve(DIR, rel)), root = fs.realpathSync(DIR);
-  if (!inside(real, root)) throw new Error('asset path escapes the film: ' + rel);
+  const real = fs.realpathSync(path.resolve(DIR, rel));
+  if (!filmRoots().some(r => real === r || inside(real, r))) throw new Error('asset path escapes the film: ' + rel);
   return real;
 }
 const tempName = file => {
@@ -105,13 +112,13 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
   replaceFile(DIR + '/.fk_cache/clips.json', JSON.stringify(clips));
 }
 const server = () => {
-  const realDir = fs.realpathSync(DIR), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
+  const roots = filmRoots(), realKit = fs.realpathSync(path.join(ROOT, 'filmkit'));
   return http.createServer((req, res) => {
     let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
     if (u === '/timeline.json') return res.end(timeline); // every worker reads the same snapshot as Node
     const f = path.join(u.startsWith('/filmkit/') ? ROOT : DIR, u);
     let real; try { real = fs.realpathSync(f); } catch { res.writeHead(404); return res.end(); }
-    const ok = inside(real, realKit) || inside(real, realDir);
+    const ok = inside(real, realKit) || roots.some(r => inside(real, r));
     if (!ok || fs.statSync(real).isDirectory()) {
       res.writeHead(404); return res.end();
     }

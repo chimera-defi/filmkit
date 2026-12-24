@@ -35,8 +35,8 @@
       K.txt(g, s.detail2, 130, y + 24, 15, C.ink, { a: sp * 0.85, al: 'left', w: 600 });
     });
     const fp = e3(cl((t - 1.6) / 0.4));
-    K.note(g, 427, 367, 760, 44, C.orange, { a: fp, border: 4 });
-    K.txt(g, 'The EF targets Hegotá on mainnet in Q1 2027. Izar has no set date.', 427, 372, 15, C.dark, { a: fp, w: 720 });
-    K.txt(g, 'Sources: Ethereum Staking Launchpad · EIP-8483 · EF Dec 8', 427, 408, 14, '#c8cde0', { a: fp * 0.7 });
+    K.note(g, 427, 361, 760, 36, C.orange, { a: fp, border: 4 });
+    K.txt(g, 'The EF targets Hegotá on mainnet in Q1 2027. Izar has no set date.', 427, 366, 15, C.dark, { a: fp, w: 720 });
+    K.txt(g, 'Sources: Ethereum Staking Launchpad · EIP-8483 · EF Dec 8', 427, 394, 13, '#c8cde0', { a: fp * 0.7 });
   };
 })();
