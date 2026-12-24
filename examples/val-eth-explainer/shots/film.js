@@ -31,6 +31,7 @@
     if (sc) sc(g, w, K, sh.e - sh.s);
     else K.txt(g, sh.id, W / 2, (H - 68) / 2, 80, K.C.ink);
     g.restore();
+    K.setT(T); // forget the scene's light surfaces so the caption keeps its own ink
     if (!window.FK_NO_CAPTION) caption(g, sh, w, i === 0);
   } });
 })();
