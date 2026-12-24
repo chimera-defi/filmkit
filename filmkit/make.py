@@ -1006,13 +1006,14 @@ def main(argv=None):
     if not o.dry and "plan" not in stages and {"keys", "clips", "sheet", "render"} & set(stages):
         stages.insert(0, "plan"); print("make: running plan first (free) so plan.json edits and lint errors count", flush=True)
     if not (f / "plan.json").exists(): sys.exit(f"{f}/plan.json missing: python3 -m filmkit new NAME --brief brief.md")
-    need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
-    need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []
-    miss = [n for n, ok, d in env.doctor() if n in need and not ok]
-    if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     p = load_plan(f)
     bad = sorted(o.shots - {str(s["id"]) for s in p["shots"]}) if o.shots else []
     if bad: sys.exit(f"make: unknown --shot id {', '.join(bad)}; valid ids: {', '.join(str(s['id']) for s in p['shots'])}")
+    if not o.dry:
+        need = ["PIL", "requests", "numpy"] + (["node", "playwright"] if {"sheet", "render"} & set(stages) else [])
+        need += ["ffmpeg", "ffprobe"] if {"render", "audio", "review"} & set(stages) else []
+        miss = [n for n, ok, d in env.doctor() if n in need and not ok]
+        if miss: sys.exit(f"missing: {', '.join(miss)} (python3 -m filmkit doctor)")
     if o.dry:
         errs = check_plan(p)
         if errs:
