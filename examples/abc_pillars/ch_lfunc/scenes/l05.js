@@ -40,7 +40,7 @@
     // Badge once swept
     const pDone = ob(cl((t - 2.3) / 0.38));
     if (pDone > 0.01) {
-      K.tag(g, 'ENTIRE EVERYWHERE  ·  NO ROGUE POLES', 540, 705, 760, 78, C.green, 34, { sc: pDone, border: 7 });
+      K.tag(g, 'IF MATCH HOLDS  ·  NO ROGUE POLES', 540, 705, 760, 78, C.green, 34, { sc: pDone, border: 7 });
     }
 
     const pFile = ob(cl((t - 2.7) / 0.35));
