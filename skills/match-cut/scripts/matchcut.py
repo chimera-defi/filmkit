@@ -143,7 +143,7 @@ def render(manifest, out, seconds=5.0, size=(1080, 1350), dissolve=0.0, mask=0.0
             frame = frames[k]
             start_next = starts[k + 1]  # first frame index of image k+1
             if nd and k + 1 < n and f >= start_next - nd:
-                a = (f - (start_next - nd) + 1) / (nd + 1)
+                a = (f - (start_next - nd)) / nd
                 frame = frame * (1 - a) + frames[k + 1] * a
             Image.fromarray(np.clip(frame, 0, 255).astype(np.uint8)).save(tmp / f"f{f:05d}.png")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(tmp / "f%05d.png"),
