@@ -288,7 +288,7 @@ class Clips(unittest.TestCase):
         self.assertEqual(make.clip_trim([{"seconds": 4.0, "in": "cut"}, {"seconds": 4.0, "in": "dissolve"}], 0, 8), {"from": 0, "to": 4.6})
         doc = (ROOT / "docs/CANVAS.md").read_text()
         self.assertIn("0.6 s", doc)
-        self.assertIn("end + 0.7 s", doc)
+        self.assertIn("plus the outgoing shot when a dissolve is active at its start", doc)
 
 class Verbs(unittest.TestCase):
     def test_verbs_in_the_brief_become_motions(self):
