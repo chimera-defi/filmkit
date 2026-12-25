@@ -4,7 +4,7 @@
 
 ```
 export PW=<playwright path>
-node examples/whale_cloud/render.js out.mp4 --workers 2 [--spp 8]   # default budget: 2 workers, nice 10, 90-min timeout; 1920x1080, 24 fps, 10 s
+node examples/whale_cloud/render.js out.mp4 --workers 2 [--spp 8]   # default budget: 2 workers, nice 10, 90-min timeout; 1920x1080, 24 fps, 14 s
 node examples/whale_cloud/render.js --stills 1.2,3.5,7.2 --dir out --w 960 --h 540 [--spp 4] [--report 1]   # fast look loop
 node examples/whale_cloud/render.js --serve                          # prints a URL: the live page
 ```

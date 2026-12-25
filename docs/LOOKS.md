@@ -25,7 +25,7 @@ Proof: [docs/img/looks_fx_sheet.jpg](img/looks_fx_sheet.jpg) runs all 14 code lo
 The subject there is a rectangular sticker, so each look also treats its white border; a cut-out subject gets the look on the silhouette only.
 
 Generalising rules, learned on the mug:
-- Keep one base image and edit it per look: the subject stays on model through all 29 (`shrek_mug/README.md`).
+- Keep one base image and edit it per look: the subject stays on model through all 29 (`examples/shrek_mug/README.md`).
 - A look that needs the subject's own geometry (mouth, eyes, fixed centres) is marked **mug-tied** below; copy the
   idea, re-aim the point.
 - A thing the viewer must read keeps its real colour (a mug turned into pure ASCII was unreadable).
@@ -82,7 +82,7 @@ tier. Drop it for a calm subject.
 | dither | 1-bit, 3 px blocks, 8x8 Bayer, ink-green on pale paper | `dither` |
 
 ## C. The intro looks (model only: no frames on disk)
-`gen2.py:11-16`; the stills were not committed. They reappear in `shrek_mug_v5.mp4` and three cells of `sheet.jpg`.
+`examples/shrek_mug/tools/gen2.py:11-16`; the stills were not committed. They reappear in `examples/shrek_mug/shrek_mug_v5.mp4` and three cells of `examples/shrek_mug/sheet.jpg`.
 Four of them are also full named looks in `filmkit/styles/looks.json` (use `look: <name>` in a brief: scene prompt, sprite
 sentence, ffmpeg grade and plate effects together).
 
@@ -108,7 +108,7 @@ Five finishes that turn any art into a die-cut sticker. Each runs on the art's s
 Recipe: `FK.sticker.build(item)` then `FK.sticker.draw(g, built, T, {dim})` (see `examples/tools_v2/README.md`).
 
 ## E. Film styles (whole-film looks, not objects)
-The 12 swatches of `examples/tools_v2/assets/styles/*.jpg` are frames of earlier films, cut by `tools_v2/frames.py`.
+The 12 swatches of `examples/tools_v2/assets/styles/*.jpg` are frames of earlier films, cut by `examples/tools_v2/frames.py`.
 Their recipes live with the film that made them:
 
 | style | where it is defined |
