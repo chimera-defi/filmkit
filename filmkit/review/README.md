@@ -16,6 +16,7 @@ Reviewers judge strips, not the playing video, so the strips are the evidence. R
 | `python3 -m filmkit.review.cues EFFECTS.wav --timeline T [--swell ids] [--tol 3] [--require-all]` | per cue, the nearest audio onset above the floor within the window; PASS within tol frames. Run on the effects stem (music onsets mask cues); `--swell` cues (fade-ins) are listed, not scored unless `--require-all` (every cue must have an onset, exit 1 if not) |
 | `python3 -m filmkit.review.drift SHEET.png CLIP.mp4 OUT.jpg [--times 1,4,7]` | character drift: the sheet beside the clip at three times, plus a 7-feature score card (2 same, 1 changed, 0 different); held = 12 of 14 or more with no 0 |
 | `python3 -m filmkit.review.align SRC contacts.json [--fps 30] [--t0 S] [--tol 1.5] [--strips DIR] [--json o] [--strict]` | contact slip: prop box vs surface box, tracked by sub-pixel phase correlation (both follow, so camera moves cancel); `normal` deg keeps only the component off the surface (rolling along it is allowed); max, frame, mean, frames over tol; `--strips` writes a 1:1 crop of every frame per contact. SRC is an mp4 or a PNG dir |
+| `notes.html` (`?film=path.mp4`) | static edit-notes page: play, pause, type a note, export timestamped JSON or text for the agent; [docs/EDIT_NOTES.md](../../docs/EDIT_NOTES.md) |
 
 Evidence set per render (one film used all of it; the film-specific scripts were `mkstrips.sh`, `mkbreath.sh`, not ported):
 - Whole film at 2 fps in chunks, plus the reference's strips of the same beats.
