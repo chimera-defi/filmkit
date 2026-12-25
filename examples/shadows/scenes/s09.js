@@ -16,9 +16,10 @@ SCENES.s09=(g,t,K,flat)=>{
   for(const s of [-1,1]) {
     mark(g,3*d,-5*d*s,t,flat,4*s);
     if(flat) {
-      g.fillStyle=paper; g.fillRect(-265,-5*d*s-43,279,86);
+      g.fillStyle=paper; g.fillRect(3*d+45,-5*d*s-43,250,86);
     }
-    text(g,s>0?'(3, 5)':'(3, −5)',-126,-5*d*s,70,flat?ink:paper,255,flat?0:17);
+    // Just right of its own point (x = 3), clear of the marker and the curve.
+    text(g,s>0?'(3, 5)':'(3, −5)',3*d+170,-5*d*s,70,flat?ink:paper,230,flat?0:17);
   }
   g.restore();
   if(!flat) text(g,'Two whole-number points',0,479,75,paper,946,20);
