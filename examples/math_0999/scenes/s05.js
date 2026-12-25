@@ -1,4 +1,4 @@
-// s05.js: Beat 4 (Ruler closer) — Zoom in between 0.999… and 1; gap -> 0.000… = 0; same point on the number line.
+// s05.js: Beat 4 (Ruler closer) — gap between 0.999… and 1 shrinks to 0; same point on the number line.
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.s05 = (g, t, K) => {
@@ -6,7 +6,7 @@
     const MERGE = 3.2;
 
     // Header pill
-    K.tag(g, 'ZOOM IN ON THE NUMBER LINE', 540, 122, 840, 82, C.slate, 40, { border: 7, r: 18, tc: C.ink });
+    K.tag(g, 'ON THE NUMBER LINE', 540, 122, 840, 82, C.slate, 40, { border: 7, r: 18, tc: C.ink });
 
     // Discrete zoom stages with smooth marker travel toward 1
     // Stage 0 (0.0-1.1): 0.9   | Gap = 0.1
@@ -95,7 +95,7 @@
     if (bp > 0.01) {
       K.tag(g, 'No number fits between them', 540, 898, 860, 102, C.coral, 50, { sc: bp, border: 9, r: 20 });
     } else {
-      K.txt(g, 'Zooming in between 0.999… and 1', 540, 905, 44, 'rgba(244,241,234,0.75)');
+      K.txt(g, 'Between 0.999… and 1', 540, 905, 44, 'rgba(244,241,234,0.75)');
     }
   };
 })();

@@ -1,4 +1,4 @@
-# Math Short B: "Every number is made of primes"
+# Math Short B: "Every whole number above 1 is made of primes"
 
 35-second, 4:5 (720×900, 30 fps, -16 LUFS) code-only math short in the dark brushed-steel `tools_v2` family — an on-ramp into the `abc_series`.
 

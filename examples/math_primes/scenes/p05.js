@@ -8,7 +8,7 @@
     K.note(g, 540, 225, 940, 310, C.steel, { bc: C.grey, border: 10 });
     K.tag(g, 'TYPICAL SUM', 235, 130, 300, 58, C.grey, 34);
     K.txt(g, '5 + 8 = 13', 540, 240, 84, C.ink);
-    K.txt(g, 'rad(abc) = 2 × 5 × 13 = 130  (10× bigger)', 540, 330, 38, C.sky);
+    K.txt(g, 'rad(abc) = 2 × 5 × 13 = 130  (10× bigger than 13)', 540, 330, 32, C.sky);
 
     // Bottom hero panel: 1 + 4374 = 4375 (slams in at t = 1.1)
     const p = ob(cl((t - 1.1) / 0.36));

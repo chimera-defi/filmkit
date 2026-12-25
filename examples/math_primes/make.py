@@ -8,7 +8,7 @@ D = A[A.index('--dir') + 1] if '--dir' in A else 'build'
 O, G, R, B, V, M = '#ff5a1f', '#2fb36d', '#ff6f61', '#1f43c9', '#6a3fd0', '#f2c230'
 
 SHOTS = [
-    ('p01', 'Every number is|made of primes', O),
+    ('p01', 'Every whole number|above 1 is made|of primes', O),
     ('p02', 'One unique recipe|for every number', B),
     ('p03', 'Drop the repeats:|that\'s rad(n)', G),
     ('p04', 'Repeats shrink rad.|No repeats? No shrink.', M),
@@ -54,7 +54,7 @@ timeline = {
         "seconds": TAIL,
         "lines": [
             "Directed by Iris: Claude Opus 5.5",
-            "Every number is made of primes",
+            "Every whole number above 1 is made of primes",
             "Scenes and sound: Gemini 4 Neon, made in code",
         ],
     },

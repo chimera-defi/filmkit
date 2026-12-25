@@ -1,4 +1,4 @@
-// film.js: dispatcher for Math Short B ("Every number is made of primes").
+// film.js: dispatcher for Math Short B ("Every whole number above 1 is made of primes").
 // One shot, 6 scenes: window.SCENES[id](g, t, K, dur). Frame 0 is always a complete hero frame.
 (() => {
   const F = window.FILM, W = 1080, H = 1350, K = window.KIT, cl = FK.clamp, ob = FK.ease.outBack, e3 = FK.ease.out3;

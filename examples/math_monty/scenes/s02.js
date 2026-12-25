@@ -5,7 +5,7 @@
     const C = K.C, P = (a, b, e = 'out3') => FK.prog(t, a, b, e);
 
     // Header pill
-    K.tag(g, 'HOST KNOWS WHERE THE GOAT IS', 540, 102, 870, 78, C.slate, 38, { border: 7, r: 18, tc: C.mustard });
+    K.tag(g, 'HOST KNOWS WHERE THE CAR IS', 540, 102, 870, 78, C.slate, 38, { border: 7, r: 18, tc: C.mustard });
 
     const open3 = P(1.2, 2.05, 'out3');
     const collapse = P(2.2, 3.05, 'inOut3');

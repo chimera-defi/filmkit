@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make.py [--dir build]: write build/ (timeline.json, manifest.json, data.js, schedule.json, symlinks) for Monty Hall (30 s, 4:5)."""
+"""make.py [--dir build]: write build/ (timeline.json, manifest.json, data.js, schedule.json, symlinks) for Monty Hall (31 s, 4:5)."""
 import json, os, sys
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +13,7 @@ SCENES = [
     ('s01', 4.5, 'You pick Door 1|1/3 here, 2/3 in the other two', O),
     ('s02', 6.0, 'Host opens a goat door|All 2/3 collapses onto Door 2', G),
     ('s03', 6.0, 'Host opens 98 goat doors|99% vs 1% — obviously switch!', M),
-    ('s04', 4.0, 'You only lose by switching|if you picked the car first', B),
+    ('s04', 5.0, 'You only lose by switching|if you picked the car first', B),
     ('s05', 4.5, 'Switching doubles your odds|Every single time', G),
 ]
 TAIL = 5.0

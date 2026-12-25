@@ -7,7 +7,7 @@
 - `s02` (4.5–9.0 s): `1/3 = 0.333…` with running thirds score and repeating decimal bar.
 - `s03` (9.0–13.5 s): `2/3 = 0.666…` — second third adds to the running sum.
 - `s04` (13.5–19.0 s): `3/3 = 0.999…` and `3/3 = 1` snap together into `0.999… = 1` with an impact boom.
-- `s05` (19.0–26.0 s): Number-line ruler zoom — gap shrinks `0.1 → 0.01 → 0.001 → 0.000… = 0`, same point on the line.
+- `s05` (19.0–26.0 s): Number-line ruler — gap shrinks `0.1 → 0.01 → 0.001 → 0.000… = 0`, same point on the line.
 - End card (26.0–30.0 s): Standard FilmKit end card.
 
 ## Build
