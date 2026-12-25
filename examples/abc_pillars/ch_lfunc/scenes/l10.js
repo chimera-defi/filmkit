@@ -54,7 +54,7 @@
     const p2 = ob(cl((t - 2.2) / 0.4));
     if (p2 > 0.01) {
       K.tag(g, 'ERH · ARTIN · DEDEKIND: CHECKED, MATCH OPEN', 540, 895, 880, 96, C.violet, 34, { sc: p2, border: 10 });
-      K.txt(g, 'As of 24 Dec · proofs posted 14 Dec · no peer review found', 540, 975, 31, C.grey, { sc: p2, a: p2 });
+      K.txt(g, 'As of 24 Dec · proofs posted 14 Dec · no peer review found', 540, 990, 30, C.grey, { sc: p2, a: p2 });
     }
   };
 })();

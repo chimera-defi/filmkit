@@ -26,8 +26,8 @@
       // Status pill on right side of card
       const pillCol = flipped ? C.green : C.mustard;
       const pillTxt = flipped ? 'UNCONDITIONAL' : 'IF ERH';
-      K.tag(g, pillTxt, 810, r.since && flipped ? r.y - 20 : r.y, 290, 84, pillCol, flipped ? 28 : 38, { sc: enter * pulse, border: 7, r: 14 });
-      if (r.since && flipped) K.txt(g, r.since, 810, r.y + 64, 32, C.steel, { sc: enter * pulse });
+      K.tag(g, pillTxt, 810, r.since && flipped ? r.y - 26 : r.y, 290, 84, pillCol, flipped ? 28 : 38, { sc: enter * pulse, border: 7, r: 14 });
+      if (r.since && flipped) K.txt(g, r.since, 810, r.y + 66, 30, C.steel, { sc: enter * pulse });
     });
 
     K.txt(g, '(COMPUTER-CHECKED; STATEMENT MATCH STILL OPEN)', 540, 955, 30, C.grey, { a: cl((t - 2.9) / 0.4) });

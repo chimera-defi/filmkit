@@ -10,7 +10,7 @@ NO_ENDCARD = '--no-endcard' in A
 O, G, R, B, V, M = '#ff5a1f', '#2fb36d', '#ff6f61', '#1f43c9', '#6a3fd0', '#f2c230'
 
 SHOTS = [
-    ('s01', 'The geometric twin|of the abc conjecture', O),
+    ('s01', 'The geometry side|of the abc conjecture', O),
     ('s02', 'Turn any sum a+b=c|into a Frey curve', B),
     ('s03', 'Discriminant Δ measures|how huge the curve is', M),
     ('s04', 'Conductor N multiplies|every pinching prime', G),
