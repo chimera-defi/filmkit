@@ -31,7 +31,7 @@
 
     // Stacked theorem boxes sitting on the stool
     K.tag(g, '"IF ERH HOLDS..."', 0, -140, 540, 118, locked ? C.green : C.mustard, 50, { border: 10 });
-    K.tag(g, '100s OF NUMBER-THEORY RESULTS', 0, -290, 740, 106, C.cobalt, 38, { border: 10 });
+    K.tag(g, 'SOME ALGORITHM GUARANTEES', 0, -290, 740, 106, C.cobalt, 38, { border: 10 });
     g.restore();
 
     // Sliding ERH keystone block filling the gap under the right leg
@@ -43,7 +43,7 @@
     // Status stamp at bottom
     const pStamp = ob(cl((t - 2.45) / 0.35));
     if (pStamp > 0.01) {
-      K.tag(g, 'WOBBLE GONE  →  UNCONDITIONAL', 540, 932, 820, 90, C.green, 40, { sc: pStamp, border: 9 });
+      K.tag(g, 'IF MATCH HOLDS  →  UNCONDITIONAL', 540, 932, 820, 90, C.green, 40, { sc: pStamp, border: 9 });
     } else {
       K.txt(g, 'BALANCING ON AN UNPROVED ASSUMPTION', 540, 935, 36, C.coral);
     }

@@ -17,7 +17,7 @@
     // Result badge: ENTIRE (POLE-FREE)
     const pRes = ob(cl((t - 1.55) / 0.4));
     if (pRes > 0.01) {
-      K.tag(g, '= ENTIRE  ·  ZERO ROGUE POLES', 540, 760, 860, 108, C.mustard, 42, { sc: pRes, border: 10 });
+      K.tag(g, 'IF MATCH HOLDS  ·  = ENTIRE', 540, 760, 860, 108, C.mustard, 42, { sc: pRes, border: 10 });
     }
 
     const pFile = ob(cl((t - 2.3) / 0.35));
