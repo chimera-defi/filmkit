@@ -20,6 +20,9 @@
     K.arrow(g, 495, 320, 585, 320, 8, C.mustard, bp);
     K.arrow(g, 585, 370, 495, 370, 8, C.mustard, bp);
 
+    // only the modified Szpiro form is equivalent to abc
+    if (bp > 0) K.txt(g, 'modified form ⇔ abc', 540, 495, 34, C.mustard, { a: bp });
+
     // Downward arrows to consequences
     const dp = e3(cl((t - 1.2) / 0.6));
     K.arrow(g, 350, 460, 285, 620, 8, C.coral, dp);
