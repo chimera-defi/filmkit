@@ -50,7 +50,8 @@
 const FN = {
   fmt(t) {
     t = Math.max(0, Number(t) || 0);
-    const m = Math.floor(t / 60), s = (t - m * 60).toFixed(1).padStart(4, '0');
+    // round to tenths first, so 59.97 carries into the minute instead of printing 0:60.0
+    const d = Math.round(t * 10), m = Math.floor(d / 600), s = ((d - m * 600) / 10).toFixed(1).padStart(4, '0');
     return m + ':' + s;
   },
   exportData(film, notes, duration) {
