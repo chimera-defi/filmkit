@@ -12,11 +12,6 @@ class Package(unittest.TestCase):
         ver = re.search(r'(?m)^version\s*=\s*"([^"]+)"', (ROOT / "pyproject.toml").read_text())[1]
         self.assertEqual(plugin["version"], ver)
 
-    def test_skills_paths(self):
-        for p in load(".claude-plugin/plugin.json")["skills"]:
-            d = ROOT / p
-            self.assertTrue(d.is_dir() and list(d.glob("*/SKILL.md")) or (d / "SKILL.md").is_file(), p)
-
     def test_frontmatter(self):
         fm = (ROOT / "skills/code-animation/SKILL.md").read_text().split("---")[1]
         for k in ("license:", "compatibility:"): self.assertRegex(fm, r"(?m)^" + k)

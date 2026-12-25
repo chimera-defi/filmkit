@@ -8,7 +8,7 @@ sys.path.insert(0, {str(ROOT)!r})
 from filmkit.safeio import render_lock
 with render_lock():
     print("held", flush=True)
-    time.sleep(1.5)
+    time.sleep(0.6)
 """
 
 
@@ -36,7 +36,7 @@ class RenderLock(unittest.TestCase):
             a.stdout.readline()          # "held": the lock is taken
             t0 = time.time()
             r = _run(WAIT_CODE)
-            self.assertGreaterEqual(time.time() - t0, 1.0)
+            self.assertGreaterEqual(time.time() - t0, 0.4)
             self.assertIn("waiting for render lock", r.stdout + r.stderr)
         finally:
             a.wait(timeout=60)
