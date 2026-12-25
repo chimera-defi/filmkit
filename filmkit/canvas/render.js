@@ -163,12 +163,12 @@ const auditInit = () => {
     let x0 = x; if (c.textAlign === 'center') x0 = x - tw / 2; else if (c.textAlign === 'right' || c.textAlign === 'end') x0 = x - tw;
     let y0 = y - asc; if (c.textBaseline === 'middle') y0 = y - (asc + desc) / 2; else if (c.textBaseline === 'top' || c.textBaseline === 'hanging') y0 = y;
     else if (c.textBaseline === 'bottom' || c.textBaseline === 'ideographic') y0 = y - (asc + desc);
-    return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), M };
+    return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), M, fs: px * Math.hypot(M.c, M.d) };   // fs: font size on the canvas
   };
   const take = function (text, x, y, maxW) {   // record a text now; its card is matched at the frame flush, draw order free
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
-    const { b, M } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
-    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], str, font: this.font, cw, ch });
+    const { b, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
+    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch });
   };
   for (const n of ['fillText', 'strokeText']) { const o = P[n]; P[n] = function (text, x, y, ...r) { o.call(this, text, x, y, ...r); take.call(this, text, x, y, r[0]); }; }
   const cr = P.clearRect; P.clearRect = function (...a) { const s = main(this) && st(this); if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) { s.boxes = []; s.pend = []; s.cur = null; s.rect = false; } return cr.apply(this, a); };
@@ -185,7 +185,7 @@ const auditInit = () => {
         if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
         if (box && (b[1] < box.b[1] - pad || b[3] > box.b[3] + pad)) hit('taller than its box', b[3] - b[1], box.b[3] - box.b[1], box.b);
         if (b[0] < -pad || b[1] < -pad || b[2] > cw + pad || b[3] > ch + pad) hit('off frame', b[2] - b[0], cw, b);
-        const px390 = cw > 0 ? th * 390 / cw : 0;   // caption or label text under 9 px on a 390 px wide screen does not read on a phone
+        const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 9 px on a 390 px wide screen does not read on a phone
         if (px390 < 9) hit('under 9 px on a 390 px wide screen', 9, px390, b);
       }
       s.boxes = [];
