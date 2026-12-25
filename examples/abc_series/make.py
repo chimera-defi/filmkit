@@ -33,12 +33,12 @@ P5 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 5: what it would unlock
  ('h05', 'His list adds: does a|pattern ever hit 0?', R), ('h06', 'Some "if" guarantees|would become sure', O), ('h07', 'Not covered:|Goldbach, twin primes', B), ('r02', 'Why care: it would|reach four puzzles', R), ('h08', 'Would. Claimed.|Checked; no peer review.', G)])
 P6 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 6: what could still go wrong
  ('r01', 'abc, in one line: c|can\'t go far past rad', M), ('i01', 'So what could|go wrong?', O), ('i02', 'Proofs posted 14 Dec.|Computer check passed.', B), ('i03', 'Lean, a proof checker,|must accept each step', G), ('i04', 'Statements must|match the famous ones', V),
- ('i05', 'Limit: towers of 2s,|Ackermann in some files', R), ('i06', 'An earlier abc proof|is not widely accepted', O), ('r02', 'If it checks out, new|routes to four puzzles', R), ('i07', 'Wait for the|independent checks', B)])
+ ('i05', 'Limit: towers of 2s,|Ackermann in some files', R), ('i06', 'An earlier abc proof|is not widely accepted', O), ('r02', 'Statement match and|peer review still open.', R), ('i07', 'Still open: statement|match and peer review.', B)])
 P7 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 7: what others say
- ('j01', 'abc: c can\'t go far|past rad. Who agrees?', O), ('j02', 'Alpöge claims a proof.|Proofs posted 14 Dec.', B), ('j03', 'News: no paper, no|peer review found.', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
+ ('j01', 'abc: c can\'t go far|past rad. Who agrees?', O), ('j02', 'Alpöge claims a proof.|Proofs posted 14 Dec.', B), ('j03', 'We found no paper|and no peer review.', G), ('j04', 'Naskręcki cheers.|A reaction, not a check', V),
  ('j05', 'Nov, a different result:|Riemann proof, certified', R), ('j06', 'Human Math group: none|can claim to grasp it', O), ('j07', 'Mochizuki claimed abc.|2018: critics see a gap', B), ('j08', 'Would reach old puzzles.|No peer review found.', G)])
 P9 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 0B: the public reaction (sourced: Vibe Math Lab, MLQ.ai, i10X, explainx, The Next Web)
- ('j01', 'abc: c can\'t go far|past rad. Who agrees?', O), ('j02', '41 Lean files:|proofs posted 14 Dec.', B), ('j03', 'News: no paper, no|peer review found.', G), ('j04', 'Naskr\u0119cki cheers.|A reaction, not a check', V),
+ ('j01', 'abc: c can\'t go far|past rad. Who agrees?', O), ('j02', '41 Lean files:|proofs posted 14 Dec.', B), ('j03', 'We found no paper|and no peer review.', G), ('j04', 'Naskr\u0119cki cheers.|A reaction, not a check', V),
  ('j05', 'Nov, a different result:|Riemann proof, certified', R), ('b01', 'Nov proof: experts|split on the write-up', O), ('b02', 'A math group: put|understanding first', B), ('b03', 'On X: mostly "proofs|are blank"; few mock AI', V), ('j08', 'Would reach old puzzles.|No peer review found.', G)])
 P8 = dict(bpm=96, sec=5, tail=5, shots=[   # Part 8 / film "The 1+4374=4375 triple": our own count, labelled ours; the claim labelled claimed
  ('k01', 'One sum in 136,785,886.|Can c beat rad?', O), ('k02', 'Almost always,|rad beats c', B), ('k03', 'Only 234 have|c bigger than rad', G), ('k04', 'The top five,|best first', V),

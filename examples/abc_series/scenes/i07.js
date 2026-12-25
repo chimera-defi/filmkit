@@ -14,6 +14,6 @@
     if (f > .02 && f < .98) K.line(g, 0, -10, 0, 255 - h, 8, C.mustard, 1, 713, { amp: 0 });
     g.restore();
     K.txt(g, 'wait', 540, 800, 120, C.ink, { a: P(.4, 1) });
-    const tg = P(1.4, 2, 'outBack'); if (tg > .01) K.tag(g, 'independent checks', 540, 925, 760, 90, C.green, 58, { sc: tg, rot: -.01, id: 714 });
+    const tg = P(1.4, 2, 'outBack'); if (tg > .01) K.tag(g, 'statement match and peer review', 540, 925, 920, 90, C.green, 48, { sc: tg, rot: -.01, id: 714 });
   };
 })();
