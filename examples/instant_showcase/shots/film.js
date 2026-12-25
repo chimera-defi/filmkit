@@ -143,9 +143,9 @@
       for (let q = 0; q < 3; q++) blob(g, 78, -28 + q * 28, 11, 11, hh(q + k * 3, Math.floor(t * 3)) > .5 ? C.amb : '#7fd18f', { shade: false, lw: 2 }); g.restore(); }
     const lock = pr(t, 4.9, 5.3), nonce = Math.floor(400 + 8800 * Math.pow(cl(t / 4.8), 1.6)), bu = ob(pr(t, .3, 1));
     g.save(); g.translate(960, 880); g.scale(bu, bu); g.translate(-960, -880);
-    blob(g, 950, 880, 230, 62, C.cream, { n: 3.4 }); txt(g, 'nonce ' + String(nonce).padStart(6, '0'), 950, 898, 44, C.ink, { al: 'center', f: MONO, w: 700 });
+    blob(g, 950, 880, 230, 62, C.cream, { n: 3.4 }); txt(g, 'nonce ' + String(nonce).padStart(6, '0'), 950, 898, 46, C.ink, { al: 'center', f: MONO, w: 700 });
     blob(g, 1500, 880, 330, 62, lock > 0 ? '#ffe4a8' : C.cream, { n: 3.4 }); if (lock > 0) glow(g, 1500, 880, 460, 'rgba(242,163,58,.8)', .6 + .3 * Math.sin(t * 7));
-    txt(g, lock > 0 ? '0000a3f9c17e5d28' : hexs(Math.floor(t * 14) * 3 + 1, 16), 1500, 897, 42, lock > 0 ? '#a45d00' : C.ink, { al: 'center', f: MONO, w: 700 }); g.restore();
+    txt(g, lock > 0 ? '0000a3f9c17e5d28' : hexs(Math.floor(t * 14) * 3 + 1, 16), 1500, 897, 46, lock > 0 ? '#a45d00' : C.ink, { al: 'center', f: MONO, w: 700 }); g.restore();
     if (lock > 0 && lock < 1 || (t > 4.9 && t < 6.2)) sparks(g, 1500, 880, cl((t - 4.9) / 1.2), 16, 200);
     if (t < 1.4) orb(g, t, [1200, 880], .4, .8);
     robot(g, T, { look: [.7, .3], armR: [165, -180 + Math.sin(T * 3) * 14] }); cap(g, 4, t); }

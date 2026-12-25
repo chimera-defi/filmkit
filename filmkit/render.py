@@ -1139,8 +1139,7 @@ def main(argv=None):
         return 2
     errs = preflight(spec)
     if errs:
-        for e in errs:
-            print(f"filmkit render: {e}", file=sys.stderr)
+        print("filmkit render: " + "; ".join(errs), file=sys.stderr)
         return 2
 
     print(f"render: {spec.preset} {spec.engine} {spec.width}x{spec.height} @ {spec.fps:g} fps, "

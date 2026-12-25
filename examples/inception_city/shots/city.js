@@ -50,13 +50,13 @@
     g.font = '900 76px "DejaVu Sans", Arial, sans-serif';
     g.lineWidth = 7; g.strokeStyle = 'rgba(8,8,20,.55)'; g.strokeText('INCEPTION CITY', 72, 114);
     g.fillStyle = 'rgba(255,246,228,.97)'; g.fillText('INCEPTION CITY', 72, 114);
-    g.font = '600 23px "DejaVu Sans", Arial, sans-serif';
-    g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,20,.55)'; g.strokeText('a folding dream, flattened in code', 74, 154);
-    g.fillStyle = 'rgba(255,214,178,.92)'; g.fillText('a folding dream, flattened in code', 74, 154);
-    g.textAlign = 'right'; g.font = '700 20px "DejaVu Sans Mono", monospace';
+    g.font = '600 30px "DejaVu Sans", Arial, sans-serif';
+    g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,20,.55)';     g.strokeText('a folding dream, flattened in code', 74, 166);
+    g.fillStyle = 'rgba(255,214,178,.92)'; g.fillText('a folding dream, flattened in code', 74, 166);
+    g.textAlign = 'right'; g.font = '700 30px "DejaVu Sans Mono", monospace';
     g.lineWidth = 4; g.strokeStyle = 'rgba(8,8,20,.55)'; g.strokeText('DREAM LVL 1 · ×20', FK.W - 44, 76);
     g.fillStyle = 'rgba(140,255,240,.85)'; g.fillText('DREAM LVL 1 · ×20', FK.W - 44, 76);
-    g.font = '500 20px "DejaVu Sans", Arial, sans-serif';
+    g.font = '500 30px "DejaVu Sans", Arial, sans-serif';
     g.strokeText('Fold: Inception-City (MIT) · filmkit helper', FK.W - 44, FK.H - 34);
     g.fillStyle = 'rgba(242,238,228,.78)';
     g.fillText('Fold: Inception-City (MIT) · filmkit helper', FK.W - 44, FK.H - 34);

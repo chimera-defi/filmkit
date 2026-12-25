@@ -19,11 +19,11 @@
       if (r.length) r[r.length - 1][4] += sz * 0.8;
       for (const q of [[o.org ?? 'Chimeric Labs', sz * 1.1, '#ff5a1f', true, sz * 0.45], [o.site ?? 'chimericlabs.xyz', sz * 1.9, '#f4f1ea', true, sz * 0.15], [o.repo ?? 'github.com/chimera-defi/filmkit', sz * 1.35, '#f4f1ea', true, 0]]) if (!blank(q[0])) r.push(q);
       return r; };
-    const height = r => r.reduce((h, q) => h + q[1] * 1.3 + q[4], 0);
-    let sz = portrait ? W * 0.062 : W * 0.0285, r = rows(sz); for (let i = 0; i < 12 && y0 + height(r) > H * 0.92; i++) { sz *= 0.92; r = rows(sz); }
+    const height = r => r.reduce((h, q) => h + q[1] * 1.15 + q[4], 0);
+    let sz = portrait ? W * 0.062 : W * 0.0285, r = rows(sz); const floor = 9.2 * W / 390; for (let i = 0; i < 12 && y0 + height(r) > H * 0.92; i++) { sz *= 0.92; r = rows(sz); if (sz < floor) { sz = floor; r = rows(sz); break; } }
     g.globalAlpha = a * 0.9; g.fillStyle = '#08080a'; g.fillRect(0, 0, W, H); g.globalAlpha = a;
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = y0;
-    for (const [t, px0, col, bold, gap] of r) { const w = wide(t, px0, bold), px = w > maxW ? px0 * (maxW / w) : px0; font(px, bold); g.fillStyle = col; g.fillText(t, x, y); y += px0 * 1.3 + gap; }
+    for (const [t, px0, col, bold, gap] of r) { const w = wide(t, px0, bold), px = w > maxW ? px0 * (maxW / w) : px0; font(px, bold); g.fillStyle = col; g.fillText(t, x, y); y += px0 * 1.15 + gap; }
     g.restore();
   };
 })();
