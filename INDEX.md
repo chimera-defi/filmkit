@@ -74,7 +74,7 @@ Outside tools (3D, physics, shaders, audio) and when not to use them: [docs/TOOL
 | expression change on painted art | helper `face` (`FK.face.*`: strokes coloured from the art) |
 | flat-lit sprites: form shadow, haze, light shafts, dapple | helper `look`; `FK.sprite(..., {form: FK.LIGHT.day})` shades any sprite, also inside `FK.bird` / `FK.cycle` |
 | petals, motes (`{soft: true}`: glowing dots), splash | helper `particles` (pure in t); water shimmer `FK.water` (core) |
-| water plane: rings, splash crown, wake, a floating bird, glints | helper `water` (`FK.surf.*`) |
+| water plane: rings, splash crown, wake, a floating bird, glints | helper `water` (`FK.surf.*`); techniques to borrow (buoyant camera, shared wave field, foam history): [docs/PRIOR_ART.md](docs/PRIOR_ART.md#water-studies-ideas-only-no-code-copied) |
 | a folding Inception-style city sheet, hinges and glowing undersides | helper `inception` (`FK.inception.city`; fold algebra from Inception-City, MIT); `examples/inception_city` |
 | rack focus | manifest `"blur"` (pre-blurred plate copies) + `FK.plate({blur})`, `FK.blurred` |
 | faces, hands, fabric, animals where code reads fake | `Gen.video` clip played with `FK.clip`, code does the rest; [method](recipes/method.md) step 5 |
