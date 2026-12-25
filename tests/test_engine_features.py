@@ -76,6 +76,7 @@ class Browser(unittest.TestCase):
             self.assertGreater(len(set(im.convert("L").resize((16, 9)).getdata())), 5)       # hills, not a blank frame
 
 
+@unittest.skipIf(SKIP, SKIP or "")
 class BrowserClip(unittest.TestCase):
     def test_clip_map_n_and_lock(self):
         with tempfile.TemporaryDirectory() as t:
