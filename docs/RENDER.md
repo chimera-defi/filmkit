@@ -76,3 +76,5 @@ large art are excluded from the sandbox tarball).
 never write a new render script. Add fields to the timeline/manifest or a small reusable
 module under `filmkit/` instead of a per-film `render.sh`/`render.py`; the legacy
 `script` engine exists only to keep old films renderable.
+
+**Canvas text layout check.** `node filmkit/canvas/render.js --project FILM --audit [--times a,b]` renders sampled frames (eight evenly spaced per shot plus timeline cues by default, or the listed `--times`) and instruments the main canvas: it measures each `fillText`/`strokeText` with the browser's real font metrics, transforms and `maxWidth`, reports text whose box leaves the frame or extends past the filled rect/rounded-rect card it was drawn on (the text anchor must sit in a recently filled solid card, so text over scene art is checked only for the frame), and exits `1` if anything is flagged, `0` otherwise. Scratch/offscreen canvases and gradient or pattern fills are ignored; run it on a film with its assets present (or after `make_assets.py` / the film's `make.py`).
