@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text wider than its rect/rounded-rect card or off frame on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card or off frame on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
@@ -130,9 +130,13 @@ const server = () => {
 };
 // --audit: page-side instrumentation. Records fillText/strokeText boxes and filled path/rect boxes on the
 // main canvas (#c), in device pixels, so a text that leaves its card or the frame is caught with real font metrics.
+// Card matching runs once per frame (window.__fkText.slice() flushes it) over every card filled that frame, so it
+// never depends on draw order; a text taller than its card is flagged too, and a bad --times dies loudly, not silently.
 const auditInit = () => {
-  const P = CanvasRenderingContext2D.prototype, S = new WeakMap(), out = (window.__fkText = []);
-  const st = c => { let s = S.get(c); if (!s) S.set(c, s = { cur: null, rect: false, boxes: [], floor: 0, claimed: null }); return s; };
+  const P = CanvasRenderingContext2D.prototype, S = new WeakMap(), ctxs = [];
+  class Out extends Array { slice() { cardFlush(); return super.slice(); } }
+  const out = new Out(); window.__fkText = out;
+  const st = c => { let s = S.get(c); if (!s) { S.set(c, s = { cur: null, rect: false, boxes: [], pend: [] }); ctxs.push(c); } return s; };
   const main = c => c && c.canvas && c.canvas.id === 'c';
   const tr = (M, x, y) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f];
   const bbox = (M, x0, y0, x1, y1) => { const b = [1e9, 1e9, -1e9, -1e9];
@@ -161,23 +165,30 @@ const auditInit = () => {
     else if (c.textBaseline === 'bottom' || c.textBaseline === 'ideographic') y0 = y - (asc + desc);
     return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), M };
   };
-  const check = function (text, x, y, maxW) {
+  const take = function (text, x, y, maxW) {   // record a text now; its card is matched at the frame flush, draw order free
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
-    const { b, M } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, s = st(this), pad = 1.5;
-    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, th = b[3] - b[1], [ax, ay] = tr(M, x, y);
-    let box = null;
-    for (const q of [...s.boxes.filter(q => q.n >= Math.max(s.floor, s.boxes.length - 12)), ...(s.claimed ? [s.claimed] : [])]) { const B = q.b, bw = B[2] - B[0], bh = B[3] - B[1], inb = (px, py) => px >= B[0] && px <= B[2] && py >= B[1] && py <= B[3];
-      if (bw > cw * .92 && bh > ch * .92) continue;
-      if (!inb(ax, ay)) continue;
-      if (bw < Math.max(8, th * .7) || bh < Math.max(8, th * .7)) continue;
-      if (!box || bw * bh > (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = q; }
-    const hit = (kind, need, have, at) => out.push({ kind, text: str.slice(0, 80), font: this.font, need: Math.round(need), have: Math.round(have), at: at.map(Math.round), cw, ch });
-    if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
-    if (b[0] < -pad || b[1] < -pad || b[2] > cw + pad || b[3] > ch + pad) hit('off frame', b[2] - b[0], cw, b);
-    s.claimed = box; s.floor = s.boxes.length;
+    const { b, M } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
+    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], str, font: this.font, cw, ch });
   };
-  for (const n of ['fillText', 'strokeText']) { const o = P[n]; P[n] = function (text, x, y, ...r) { o.call(this, text, x, y, ...r); check.call(this, text, x, y, r[0]); }; }
-  const cr = P.clearRect; P.clearRect = function (...a) { const s = main(this) && st(this); if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) { s.boxes = []; s.floor = 0; s.claimed = null; s.cur = null; s.rect = false; } return cr.apply(this, a); };
+  for (const n of ['fillText', 'strokeText']) { const o = P[n]; P[n] = function (text, x, y, ...r) { o.call(this, text, x, y, ...r); take.call(this, text, x, y, r[0]); }; }
+  const cr = P.clearRect; P.clearRect = function (...a) { const s = main(this) && st(this); if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) { s.boxes = []; s.pend = []; s.cur = null; s.rect = false; } return cr.apply(this, a); };
+  const cardFlush = () => {   // every card filled this frame competes for each text's anchor, in fill order, no recency window
+    for (const c of ctxs) { const s = st(c), pad = 1.5, pend = s.pend; s.pend = [];
+      for (const t of pend) { const cw = t.cw, ch = t.ch, th = t.th, b = t.b;
+        let box = null;
+        for (const q of s.boxes) { const B = q.b, bw = B[2] - B[0], bh = B[3] - B[1], inb = (px, py) => px >= B[0] && px <= B[2] && py >= B[1] && py <= B[3];
+          if (bw > cw * .92 && bh > ch * .92) continue;
+          if (!inb(t.ax, t.ay)) continue;
+          if (bw < Math.max(8, th * .7) || bh < 8) continue;
+          if (!box || bw * bh > (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = q; }
+        const hit = (kind, need, have, at) => out.push({ kind, text: t.str.slice(0, 80), font: t.font, need: Math.round(need), have: Math.round(have), at: at.map(Math.round), cw, ch });
+        if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
+        if (box && (b[1] < box.b[1] - pad || b[3] > box.b[3] + pad)) hit('taller than its box', b[3] - b[1], box.b[3] - box.b[1], box.b);
+        if (b[0] < -pad || b[1] < -pad || b[2] > cw + pad || b[3] > ch + pad) hit('off frame', b[2] - b[0], cw, b);
+      }
+      s.boxes = [];
+    }
+  };
 };
 const FFMPEG = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
   '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p' + (A.grade ? ',' + A.grade : ''),
@@ -265,9 +276,11 @@ async function encode(source, outFile) {
     await initPage(page);
     if (A.audit) {
       const sampled = TL.shots.flatMap(s => Array.from({ length: 8 }, (_, i) => s.start + (s.end - s.start) * (i + .5) / 8));
-      const times = (A.times ? String(A.times).split(',').map(Number)
-        : [...sampled, ...(TL.cues ? Object.values(TL.cues) : [])])
-        .filter(t => Number.isFinite(t) && t >= 0 && t <= duration).sort((a, b) => a - b).map(t => frameAt(t) / fps);
+      let given = null;
+      if (A.times !== undefined) { given = String(A.times).split(','); for (const s of given) { const t = Number(s);
+        if (!s.trim() || !Number.isFinite(t) || t < 0 || (!(A.shot && A.shot !== true) && t > duration)) throw new Error(`bad --times value: ${JSON.stringify(s)}`); } given = given.map(Number); }
+      const times = (given || [...sampled, ...(TL.cues ? Object.values(TL.cues) : [])]
+        .filter(t => Number.isFinite(t) && t >= 0 && t <= duration)).sort((a, b) => a - b).map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
       const seen = new Set(), rows = [];
       for (const T of times) {

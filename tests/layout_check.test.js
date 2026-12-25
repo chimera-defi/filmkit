@@ -1,0 +1,74 @@
+// node --test: render.js --audit blind spots — vertical overrun, draw-order-free card window, loud bad --times (needs Playwright)
+const test = require('node:test'), assert = require('node:assert');
+const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
+if (!process.env.PW) { try { const p = fs.readFileSync(path.join(os.homedir(), '.cache/filmkit/pw'), 'utf8').trim();
+  if (fs.existsSync(path.join(p, 'package.json'))) process.env.PW = p; } catch {} }
+let skip = false; try { cp.execFileSync('node', ['-e', "require(process.env.PW||'playwright')"], { stdio: 'ignore' }); } catch { skip = 'no Playwright (set PW)'; }
+const RENDER = path.join(__dirname, '..', 'filmkit', 'canvas', 'render.js');
+const project = (d, src) => { fs.mkdirSync(path.join(d, 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'timeline.json'), JSON.stringify({ fps: 30, w: 1280, h: 720, duration: 2,
+    shots: [{ id: 'a', start: 0, end: 2, draw: 'shots/a.js' }] }));
+  fs.writeFileSync(path.join(d, 'shots', 'a.js'), src); return d; };
+const audit = (d, extra) => cp.spawnSync('node', [RENDER, '--project', d, '--audit', ...extra], { encoding: 'utf8', timeout: 120000 });
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fkchk-'));
+
+test('a text taller than its card is flagged, one that fits is not', { skip }, () => {
+  const bad = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#123';g.fillRect(100,100,200,40);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('tall',110,115);}});`);
+  const r = audit(bad, ['--times', '0.5']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /taller than its box/);
+  const ok = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('tall',110,140);}});`);
+  const c = audit(ok, ['--times', '0.5']);
+  assert.equal(c.status, 0, c.stdout + c.stderr);
+});
+
+test('card matching ignores draw order: many fills between, or text drawn before its card', { skip }, () => {
+  const busy = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);
+    g.fillStyle='#eee';for (let i=0;i<13;i++) g.fillRect(10+i*3,10,2,2);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('this line is far too wide for its card',110,150);}});`);
+  const r1 = audit(busy, ['--times', '0.5']);
+  assert.equal(r1.status, 1, r1.stdout + r1.stderr);
+  assert.match(r1.stdout, /wider than its box/);
+  const late = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('this line is far too wide for its card',110,150);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);}});`);
+  const r2 = audit(late, ['--times', '0.5']);
+  assert.equal(r2.status, 1, r2.stdout + r2.stderr);
+  assert.match(r2.stdout, /wider than its box/);
+  const fits = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#fff';g.font='30px monospace';g.textBaseline='alphabetic';
+    g.fillText('short line',120,160);
+    g.fillStyle='#123';g.fillRect(100,100,400,100);}});`);
+  const c = audit(fits, ['--times', '0.5']);
+  assert.equal(c.status, 0, c.stdout + c.stderr);
+});
+
+test('a bad --times value fails loudly instead of passing silently', { skip }, () => {
+  const d = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('this line is far too wide for its card',110,150);}});`);
+  for (const bad of [['banana'], ['999'], ['-1'], ['0.5,banana'], ['1,,2'], ['']]) {
+    const r = audit(d, ['--times', ...bad]);
+    assert.notEqual(r.status, 0, bad.join() + ' passed: ' + r.stdout);
+    assert.match(r.stdout + r.stderr, /bad --times/);
+  }
+  const good = audit(d, ['--times', '0.5']);
+  assert.equal(good.status, 1, good.stdout + good.stderr);
+  assert.match(good.stdout, /wider than its box/);
+});
