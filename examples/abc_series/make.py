@@ -8,7 +8,7 @@ O, G, R, B, V, M = '#ff5a1f', '#2fb36d', '#ff6f61', '#1f43c9', '#6a3fd0', '#f2c2
 P1 = dict(bpm=120, sec=3, tail=4, shots=[
  ('t01', 'Dec 7, 2026:|a big claim', O), ('t02', 'Claimed: abc proof,|with Claude', B), ('t03', 'Plus a long list|of famous problems', G),
  ('t04', '41 files state|the claims', V), ('t05', 'Proofs posted 14 Dec,|computer-checked.', R), ('t06', 'Proofs posted 14 Dec.|No peer review found.', O),
- ('t07', '"The single most|significant day"', B), ('t08', 'Claimed before.|Still open.', R), ('t09', 'If posted, Lean|checks each step', G),
+ ('t07', '"The single most|significant day"', B), ('t08', 'Claimed before.|Still open.', R), ('t09', 'Proofs posted: Lean|checks each step', G),
  ('t10', 'Not "solved."|A master key?', M), ('t11', 'Next: abc,|drawn simply', V), ('t12', 'Proofs posted, checked.|Statement match open.', R)])
 P2 = dict(bpm=96, sec=5, tail=5, shots=[   # 5 s scenes at 96 bpm = 8 beats each; one idea per scene
  ('e01', "A prime won't|split up evenly", O), ('e02', 'Primes: 2, 3, 5,|7, 11, 13 ...', B), ('e03', 'Every number is|a pile of primes', G), ('e04', '9 is just|3 times 3', V),
