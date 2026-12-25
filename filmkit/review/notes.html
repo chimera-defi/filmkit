@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film edit notes</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: #111; color: #eee; }
+  main { max-width: 720px; margin: auto; padding: 12px; }
+  h1 { margin: 0 0 8px; font-size: 1.2rem; }
+  video { display: block; width: 100%; max-height: 58vh; background: #000; border-radius: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  #clock { font-variant-numeric: tabular-nums; color: #8cf; min-width: 5ch; }
+  button, input[type=file], textarea { font: inherit; border-radius: 6px; }
+  button { padding: 10px 14px; border: 1px solid #444; background: #222; color: #eee; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: #1d4ed8; border-color: #1d4ed8; }
+  textarea { width: 100%; min-height: 84px; padding: 8px; background: #1b1b1b; color: #eee; border: 1px solid #444; resize: vertical; }
+  #form { padding: 10px; border: 1px solid #333; border-radius: 6px; background: #171717; }
+  #film { overflow-wrap: anywhere; color: #aaa; margin: 4px 0; }
+  ol { padding-left: 22px; margin: 8px 0; }
+  li { margin: 8px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .t { font-variant-numeric: tabular-nums; color: #8cf; background: none; border: 0; padding: 0 6px 0 0; text-decoration: underline; }
+  .del { border: 0; background: none; color: #f88; padding: 0 4px; }
+  #status { color: #8f8; min-height: 1.4em; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Film edit notes</h1>
+  <div id="film">Choose a film file (or pass <code>?film=path/to/film.mp4</code>).</div>
+  <input id="pick" type="file" accept="video/*">
+  <video id="v" controls playsinline preload="metadata"></video>
+  <div class="row">
+    <span id="clock">0:00.0</span>
+    <button id="add" class="primary" disabled>Pause &amp; add note here</button>
+    <button id="expJson" disabled>Export JSON</button>
+    <button id="expTxt" disabled>Export text</button>
+  </div>
+  <form id="form" hidden>
+    <div id="at"></div>
+    <textarea id="note" placeholder="What should change at this moment?"></textarea>
+    <div class="row">
+      <button type="submit" class="primary">Save note</button>
+      <button type="button" id="cancel">Cancel</button>
+    </div>
+  </form>
+  <div id="status"></div>
+  <ol id="list"></ol>
+</main>
+<script>
+const FN = {
+  fmt(t) {
+    t = Math.max(0, Number(t) || 0);
+    const m = Math.floor(t / 60), s = (t - m * 60).toFixed(1).padStart(4, '0');
+    return m + ':' + s;
+  },
+  exportData(film, notes, duration) {
+    const sorted = notes.slice().sort((a, b) => a.t - b.t);
+    return {
+      film: film || '',
+      duration: Number(duration) || 0,
+      notes: sorted.map(n => ({ t: +Number(n.t).toFixed(3), time: FN.fmt(n.t), text: String(n.text) }))
+    };
+  },
+  toText(data) {
+    const lines = ['# Edit notes: ' + (data.film || 'film')];
+    if (data.duration) lines.push('# duration: ' + FN.fmt(data.duration));
+    for (const n of data.notes) {
+      const parts = String(n.text).split('\n');
+      lines.push(n.time + '  ' + parts[0]);
+      for (let i = 1; i < parts.length; i++) lines.push('        ' + parts[i]);
+    }
+    return lines.join('\n') + '\n';
+  }
+};
+if (typeof window !== 'undefined') window.FilmNotes = FN;
+if (typeof document !== 'undefined') (() => {
+  const $ = id => document.getElementById(id);
+  const v = $('v'), pick = $('pick'), add = $('add'), form = $('form'), note = $('note');
+  const list = $('list'), clock = $('clock'), at = $('at'), statusEl = $('status'), filmEl = $('film');
+  let notes = [], filmName = '', draftT = 0;
+  const base = () => (filmName.split('/').pop().replace(/\.[^.]+$/, '') || 'film');
+  const storeKey = () => 'film-notes:' + filmName;
+  function saveLocal() {
+    try { localStorage.setItem(storeKey(), JSON.stringify(notes)); } catch (e) {}
+  }
+  function loadLocal() {
+    try { const s = localStorage.getItem(storeKey()); notes = s ? JSON.parse(s) : []; } catch (e) { notes = []; }
+    if (!Array.isArray(notes)) notes = [];
+  }
+  function render() {
+    notes.sort((a, b) => a.t - b.t);
+    list.textContent = '';
+    for (const [i, n] of notes.entries()) {
+      const li = document.createElement('li');
+      const tb = document.createElement('button');
+      tb.type = 'button'; tb.className = 't'; tb.textContent = FN.fmt(n.t);
+      tb.onclick = () => { v.currentTime = n.t; };
+      const db = document.createElement('button');
+      db.type = 'button'; db.className = 'del'; db.textContent = 'delete';
+      db.onclick = () => { notes.splice(i, 1); saveLocal(); render(); };
+      li.append(tb, document.createTextNode(n.text), db);
+      list.append(li);
+    }
+    const has = notes.length > 0;
+    $('expJson').disabled = !has; $('expTxt').disabled = !has;
+    statusEl.textContent = has ? notes.length + ' note' + (notes.length === 1 ? '' : 's') : '';
+  }
+  function setFilm(src, name) {
+    filmName = name || src || '';
+    filmEl.textContent = filmName || 'film';
+    loadLocal(); render();
+    v.src = src; v.load(); add.disabled = true;
+  }
+  v.addEventListener('loadedmetadata', () => { add.disabled = false; });
+  v.addEventListener('error', () => { statusEl.textContent = 'Could not load video: ' + (v.error && v.error.message || filmName); });
+  v.addEventListener('timeupdate', () => { clock.textContent = FN.fmt(v.currentTime); });
+  pick.addEventListener('change', () => {
+    const f = pick.files && pick.files[0];
+    if (f) setFilm(URL.createObjectURL(f), f.name);
+  });
+  add.addEventListener('click', () => {
+    v.pause();
+    draftT = v.currentTime;
+    at.textContent = 'Note at ' + FN.fmt(draftT);
+    note.value = ''; form.hidden = false; note.focus();
+    clock.textContent = FN.fmt(draftT);
+  });
+  $('cancel').addEventListener('click', () => { form.hidden = true; note.value = ''; });
+  note.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
+  });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const text = note.value.trim();
+    if (!text) { note.focus(); return; }
+    notes.push({ t: +draftT.toFixed(3), text });
+    saveLocal(); form.hidden = true; note.value = ''; render();
+    statusEl.textContent = 'Saved note at ' + FN.fmt(draftT);
+  });
+  function download(data, ext, mime) {
+    const blob = new Blob([data], { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = base() + '.notes.' + ext;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('expJson').addEventListener('click', () => {
+    const data = FN.exportData(filmName, notes, v.duration);
+    download(JSON.stringify(data, null, 2) + '\n', 'json', 'application/json');
+  });
+  $('expTxt').addEventListener('click', () => {
+    const data = FN.exportData(filmName, notes, v.duration);
+    download(FN.toText(data), 'txt', 'text/plain');
+  });
+  const q = new URLSearchParams(location.search).get('film');
+  if (q) setFilm(q, q);
+})();
+</script>
