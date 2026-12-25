@@ -31,7 +31,7 @@
       K.blob(g, px, py, (isZero ? 16 : 10) * dp, isZero ? C.orange : C.sky);
       const yOff = v >= 0 ? -28 : 42;
       K.txt(g, isZero ? '0!' : String(v), px, py + yOff, isZero ? 36 : 28, isZero ? C.orange : C.ink, { a: dp });
-      K.txt(g, `n=${n}`, px, 795, 24, C.grey, { a: dp });
+      K.txt(g, `n=${n}`, px, 795, 28, C.grey, { a: dp });
     });
 
     // Bottom question
