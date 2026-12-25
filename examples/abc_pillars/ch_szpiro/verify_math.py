@@ -52,7 +52,7 @@ assert d2 == 5859137025000000
 ratio_d2_r2_6 = d2 / (r2 ** 6)
 assert round(ratio_d2_r2_6, 1) == 68.3
 
-# Algebraic bridge check: if a, b < c and (abc)^2 <= C * N^(6+eps), then c is bounded via 6th root
+# Bridge note: |Δ|^(1/6) = 16^(1/6) · (abc)^(1/3) grows like the cube root of abc, not like c, so Szpiro is a close cousin of abc; only the modified Szpiro form matches abc
 # Specifically for Fermat A^n + B^n = C^n: Delta = 16 (A*B*C)^(2n), rad(A^n B^n C^n) = rad(A*B*C) <= A*B*C
 for A, B, n in [(2, 3, 5), (3, 4, 7)]:
     C_f = A ** n + B ** n

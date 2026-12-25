@@ -22,7 +22,7 @@
       K.note(g, 540, 755, 900, 320, C.cobalt, { sc: p2, border: 13, rot: 0.012 });
       K.tag(g, 'LangSilverman*', 540, 660, 480, 74, C.mustard, 38, { sc: p2, border: 6, tc: C.dark, f: 'monospace' });
       K.txt(g, 'Canonical height lower bounds', 540, 762, 46, C.white, { sc: p2 });
-      K.txt(g, 'for rational points on elliptic curves', 540, 822, 42, C.sky, { sc: p2 });
+      K.txt(g, 'for points of infinite order', 540, 822, 42, C.sky, { sc: p2 });
       K.txt(g, 'ĥ(P)  ≥  c · log |Δ_E|', 540, 886, 44, C.mustard, { sc: p2 });
     }
   };

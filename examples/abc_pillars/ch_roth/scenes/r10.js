@@ -1,4 +1,4 @@
-// r10.js: Lean repo status — EffectiveRoth.lean, EffectiveSubspace.lean, Arithmetic.Roth.Subspace/SkolemProblem.lean.
+// r10.js: Lean repo status — EffectiveRoth.lean, EffectiveSubspace.lean, Arithmetic.Roth.Subspace/SkolemProblem.lean (proofs posted 14 Dec, computer-checked).
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.r10 = (g, t, K) => {
@@ -24,8 +24,8 @@
     const p4 = ob(cl((t - 1.9) / 0.4));
     if (p4 > 0) {
       K.note(g, 540, 865, 890, 175, C.coral, { border: 14, sc: 0.90 + 0.10 * p4 });
-      K.txt(g, 'STATUS:  CLAIMED  ·  PROOFS  sorry', 540, 855, 44, C.dark);
-      K.txt(g, 'Statements posted in Lean; full proofs not public yet', 540, 918, 32, C.dark);
+      K.txt(g, 'As of 24 Dec: proofs posted 14 Dec, computer-checked', 540, 850, 30, C.dark, { sc: 0.90 + 0.10 * p4 });
+      K.txt(g, 'Statement match still open; no peer review found', 540, 905, 30, C.dark, { sc: 0.90 + 0.10 * p4 });
     }
   };
 })();

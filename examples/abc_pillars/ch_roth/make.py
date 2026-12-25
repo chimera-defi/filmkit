@@ -19,7 +19,7 @@ SHOTS = [
     ('r07', 'Lift to many dimensions:|the Subspace Theorem', B),
     ('r08', "Skolem's Problem:|will a recurrence hit zero?", M),
     ('r09', 'Effective Subspace gives N₀:|check up to N₀ and stop', G),
-    ('r10', 'Posted in Lean:|claimed, proofs still sorry', R),
+    ('r10', 'Proofs posted 14 Dec,|computer-checked.', R),
 ]
 
 SEC = 5.0

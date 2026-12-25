@@ -37,7 +37,7 @@
     // Bottom question
     const bP = ob(cl((t - 2.4) / 0.4));
     if (bP > 0) {
-      K.tag(g, 'Will wₙ EVER hit 0 again?  (Open for order ≥ 5)', 540, 915, 890, 96, C.coral, 36, { sc: 0.92 + 0.08 * bP });
+      K.tag(g, 'Order 3 can be settled; open from order 5', 540, 915, 890, 96, C.coral, 36, { sc: 0.92 + 0.08 * bP });
     }
   };
 })();

@@ -1,4 +1,4 @@
-// v11.js: Master Key — Claimed, proofs still `sorry`.
+// v11.js: Master Key — proofs posted 14 Dec, computer-checked; match open.
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.v11 = (g, t, K) => {
@@ -29,13 +29,15 @@
       K.tag(g, 'VOJTA + BOMBIERI–LANG + FALTINGS', 540, 575, 890, 96, C.violet, 42, { sc: p1, border: 10 });
     }
 
-    // Stamped status: CLAIMED / proofs: sorry
+    // Stamped status: proofs posted 14 Dec, computer-checked
     const p2 = ob(cl((t - 1.65) / 0.35));
     if (p2 > 0.01) {
-      K.tag(g, 'CLAIMED  ·  PROOFS: sorry', 540, 745, 780, 124, C.coral, 52, { sc: p2, rot: -0.025, border: 13 });
+      K.note(g, 540, 745, 780, 124, C.coral, { sc: p2, rot: -0.025, border: 13 });
+      K.txt(g, 'As of 24 Dec: proofs posted 14 Dec,', 540, 722, 30, C.dark, { sc: p2, rot: -0.025 });
+      K.txt(g, 'computer-checked; match open; no peer review', 540, 766, 30, C.dark, { sc: p2, rot: -0.025 });
     }
 
     const p3 = cl((t - 2.3) / 0.4);
-    K.txt(g, '12 LEAN FILES FORMALIZE THE STATEMENTS ONLY', 540, 915, 36, C.grey, { a: p3 });
+    K.txt(g, '12 LEAN FILES · PROOFS POSTED 14 DEC', 540, 915, 36, C.grey, { a: p3 });
   };
 })();
