@@ -60,24 +60,6 @@ class Browser(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("bad lib path", r.stderr)
 
-    def test_size_fps_render(self):
-        with tempfile.TemporaryDirectory() as t:
-            t = pathlib.Path(t)
-            subprocess.run([sys.executable, "-m", "filmkit", "new", str(t / "f"), "--size", "640x360",
-                                                 "--fps", "24"], cwd=ROOT, check=True, capture_output=True)
-            for sz, sc in ((640, 1), (1920, 0.5)):
-                r = rj(t / "f", "--still", t / "o.jpg", "--t", 1.0, "--scale", sc)
-                self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertEqual(Image.open(t / "o.jpg").size, (round(640 * sc), round(360 * sc)))
-            tl = json.loads((t / "f/timeline.json").read_text()); tl["w"], tl["h"] = 1920, 1080
-            (t / "f/timeline.json").write_text(json.dumps(tl))
-            r = rj(t / "f", "--still", t / "big.jpg", "--t", 1.0); self.assertEqual(r.returncode, 0, r.stderr)
-            im = Image.open(t / "big.jpg"); self.assertEqual(im.size, (1920, 1080))
-            self.assertGreater(len(set(im.convert("L").resize((16, 9)).getdata())), 5)       # hills, not a blank frame
-
-
-@unittest.skipIf(SKIP, SKIP or "")
-class BrowserClip(unittest.TestCase):
     def test_clip_map_n_and_lock(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)
@@ -94,6 +76,20 @@ class BrowserClip(unittest.TestCase):
             self.assertEqual(rj(d, "--sheet", t / "s.jpg", "--times", "0,0.5", "--lock").returncode, 0)
             self.assertEqual(rj(d, "--out", t / "o.mp4", "--from", 0, "--to", 2, "--lock").returncode, 0)
 
+    def test_size_fps_render(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            subprocess.run([sys.executable, "-m", "filmkit", "new", str(t / "f"), "--size", "640x360",
+                                                 "--fps", "24"], cwd=ROOT, check=True, capture_output=True)
+            for sz, sc in ((640, 1), (1920, 0.5)):
+                r = rj(t / "f", "--still", t / "o.jpg", "--t", 1.0, "--scale", sc)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(Image.open(t / "o.jpg").size, (round(640 * sc), round(360 * sc)))
+            tl = json.loads((t / "f/timeline.json").read_text()); tl["w"], tl["h"] = 1920, 1080
+            (t / "f/timeline.json").write_text(json.dumps(tl))
+            r = rj(t / "f", "--still", t / "big.jpg", "--t", 1.0); self.assertEqual(r.returncode, 0, r.stderr)
+            im = Image.open(t / "big.jpg"); self.assertEqual(im.size, (1920, 1080))
+            self.assertGreater(len(set(im.convert("L").resize((16, 9)).getdata())), 5)       # hills, not a blank frame
 
 if __name__ == "__main__":
     unittest.main()

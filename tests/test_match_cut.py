@@ -43,6 +43,31 @@ class MatchCut(unittest.TestCase):
                     self.assertAlmostEqual(float(shift.removeprefix("offset=")), offset, delta=0.02)
                     self.assertAlmostEqual(float(scale.removeprefix("radius_ratio=")), ratio, delta=0.04)
 
+    def test_detect_and_render(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            items = []
+            for i, (name, size, circ, col) in enumerate(CASES):
+                make(t / name, size, circ, col, i)
+                cx, cy, r, conf = matchcut.detect_circle(matchcut.load(t / name))
+                self.assertLess(abs(cx - circ[0]), 6, name); self.assertLess(abs(cy - circ[1]), 6, name)
+                self.assertLess(abs(r - circ[2]), 0.06 * circ[2] + 3, name)
+                self.assertGreater(conf, 0.7)
+                items.append({"file": name, "source_url": "https://example.org/" + name, "licence": "CC0", "title": name, "creator": "test"})
+            (t / "manifest.json").write_text(json.dumps(items))
+            out = t / "o.mp4"
+            matchcut.render(t / "manifest.json", out, seconds=1.5, size=(216, 270))
+            self.assertGreater(out.stat().st_size, 0)
+            self.assertIn("https://example.org/a.png", (t / "credits.md").read_text())
+            for k, ts in enumerate((0.1, 0.6, 1.2)):
+                png = t / f"x{k}.png"
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(ts), "-i", str(out), "-frames:v", "1", str(png)], check=True)
+                f = Image.open(png).convert("RGB")
+                self.assertEqual(f.size, (216, 270))
+                cx, cy, r, _ = matchcut.detect_circle(f)
+                self.assertLess(abs(cx - 108), 5); self.assertLess(abs(cy - 135), 5)
+                self.assertLess(abs(r - 0.34 * 216), 5)
+
     def test_hold_and_mask(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t)
@@ -90,33 +115,6 @@ class MatchCut(unittest.TestCase):
         im = Image.new("RGB", (100, 100), (200, 200, 200))
         m = np.asarray(matchcut.mask_outside(im, (100, 100), 50, 50, 20, 1.2))
         self.assertEqual(tuple(m[50, 50]), (200, 200, 200)); self.assertEqual(tuple(m[0, 0]), (0, 0, 0))
-
-
-class MatchCutDetect(unittest.TestCase):
-    def test_detect_and_render(self):
-        with tempfile.TemporaryDirectory() as t:
-            t = pathlib.Path(t)
-            items = []
-            for i, (name, size, circ, col) in enumerate(CASES):
-                make(t / name, size, circ, col, i)
-                cx, cy, r, conf = matchcut.detect_circle(matchcut.load(t / name))
-                self.assertLess(abs(cx - circ[0]), 6, name); self.assertLess(abs(cy - circ[1]), 6, name)
-                self.assertLess(abs(r - circ[2]), 0.06 * circ[2] + 3, name)
-                self.assertGreater(conf, 0.7)
-                items.append({"file": name, "source_url": "https://example.org/" + name, "licence": "CC0", "title": name, "creator": "test"})
-            (t / "manifest.json").write_text(json.dumps(items))
-            out = t / "o.mp4"
-            matchcut.render(t / "manifest.json", out, seconds=1.5, size=(216, 270))
-            self.assertGreater(out.stat().st_size, 0)
-            self.assertIn("https://example.org/a.png", (t / "credits.md").read_text())
-            for k, ts in enumerate((0.1, 0.6, 1.2)):
-                png = t / f"x{k}.png"
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(ts), "-i", str(out), "-frames:v", "1", str(png)], check=True)
-                f = Image.open(png).convert("RGB")
-                self.assertEqual(f.size, (216, 270))
-                cx, cy, r, _ = matchcut.detect_circle(f)
-                self.assertLess(abs(cx - 108), 5); self.assertLess(abs(cy - 135), 5)
-                self.assertLess(abs(r - 0.34 * 216), 5)
 
 
 if __name__ == "__main__":
