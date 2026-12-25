@@ -250,7 +250,7 @@ Each route has one seam, so adding yours changes nothing else. Details: [docs/EX
 
 ## Credits
 
-**End card.** Add `"endcard"` to a film's `timeline.json`; `filmkit new NAME` with no brief writes one by default: the last seconds show the models credited (one line each in `lines`), then `github.com/chimera-defi/filmkit`, Chimeric Labs and `chimericlabs.xyz` in large type ([`filmkit/helpers/endcard.js`](filmkit/helpers/endcard.js); `"endcard": false` opts out). No disclaimer line.
+**End card.** Add `"endcard"` to a film's `timeline.json`; `filmkit new NAME` with no brief writes one by default: the last seconds show the film's title, then Chimeric Labs, `chimericlabs.xyz` in large type and `github.com/chimera-defi/filmkit` (add one line per credited model in `lines`) ([`filmkit/helpers/endcard.js`](filmkit/helpers/endcard.js); `"endcard": false` opts out). No disclaimer line.
 
 Ideas and code we build on. Licences are from each project's repository; full notes in
 [docs/PRIOR_ART.md](docs/PRIOR_ART.md) and [docs/TOOLS.md](docs/TOOLS.md).

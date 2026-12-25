@@ -73,3 +73,12 @@ test('fadeAlpha infers the timeline duration for an end_fade without start', () 
   near(FK.fadeAlpha(T, 3.75), 0.5); near(FK.fadeAlpha(T, 4), 1); near(FK.fadeAlpha(T, 1), 0);
   T.end_fade = { dur: 0 }; assert.ok(Number.isFinite(FK.fadeAlpha(T, 4)));
 });
+test('an end_fade ending exactly at duration is black on the last frame', () => {
+  const last = T => (Math.floor(T.duration * T.fps + 0.5) - 1) / T.fps;
+  const short = { fps: 30, duration: 45, shots: [{ id: 'film', start: 0, end: 45, draw: 'x.js' }], end_fade: { start: 44.85, dur: 0.15 } };
+  assert.strictEqual(FK.fadeAlpha(short, last(short)), 1);
+  near(FK.fadeAlpha(short, 44.9), (44.9 - 44.85) / 0.15);
+  const long = { fps: 30, duration: 45, shots: [{ id: 'film', start: 0, end: 45, draw: 'x.js' }], end_fade: { start: 44.6, dur: 0.4 } };
+  assert.strictEqual(FK.fadeAlpha(long, last(long)), 1);
+  near(FK.fadeAlpha(long, 44.8), (44.8 - 44.6) / 0.4);
+});
