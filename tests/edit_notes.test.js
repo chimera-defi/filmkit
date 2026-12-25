@@ -20,6 +20,9 @@ test('edit notes page: phone-sized static UI, pure export formatting', () => {
   assert.strictEqual(FN.fmt(0), '0:00.0');
   assert.strictEqual(FN.fmt(12.34), '0:12.3');
   assert.strictEqual(FN.fmt(125.06), '2:05.1');
+  assert.strictEqual(FN.fmt(59.94), '0:59.9');
+  assert.strictEqual(FN.fmt(59.97), '1:00.0');
+  assert.strictEqual(FN.fmt(119.96), '2:00.0');
 
   const data = JSON.parse(JSON.stringify(FN.exportData('out/final.mp4', [
     { t: 9.4567, text: 'later note' },
