@@ -6,16 +6,16 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (non-blank lines, <= 120 chars in new code; core JS 680, helpers 1635 across 18 opt-in files)
+## Line budget (non-blank lines, <= 120 chars in new code; core JS 690, helpers 1635 across 18 opt-in files)
 Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
 and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
 | core file | job | lines |
 |---|---|---|
-| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `fadeAlpha`). Loads in Node (`module.exports`) and the page (`window.FK`) | 98 |
+| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `fadeAlpha`). Loads in Node (`module.exports`) and the page (`window.FK`) | 105 |
 | `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 222 |
 | `filmkit/canvas/fx.js` | water ripple (row strips), `blurred` (offscreen group blur), `castShadow` (alpha silhouette) | 43 |
 | `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips, follow | 136 |
-| `filmkit/canvas/render.js` | Bun or Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` (one range, or `--jobs N` pool) | 317 |
+| `filmkit/canvas/render.js` | Bun or Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` (one range, or `--jobs N` pool) | 320 |
 | `filmkit/canvas/page.html` | canvas + core script tags | 3 |
 | `filmkit/canvas/render.sh` | runs `render.js --jobs N` with bun (else node): N browser workers render 30-frame chunks for one ordered encode and frame-count check | 16 |
 
