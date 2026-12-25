@@ -188,6 +188,13 @@ const auditInit = () => {
         const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 9 px on a 390 px wide screen does not read on a phone
         if (px390 < 9) hit('under 9 px on a 390 px wide screen', 9, px390, b);
       }
+      for (let i = 0; i < pend.length; i++) for (let j = i + 1; j < pend.length; j++) {
+        const a = pend[i], z = pend[j];
+        if (a.str === z.str) continue;   // stroke+fill (or a shadow pass) of the same text
+        const ix = Math.min(a.b[2], z.b[2]) - Math.max(a.b[0], z.b[0]), iy = Math.min(a.b[3], z.b[3]) - Math.max(a.b[1], z.b[1]);
+        const ar = ix * iy, aa = (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]), za = (z.b[2] - z.b[0]) * (z.b[3] - z.b[1]);
+        if (ix > 2 && iy > 2 && ar > 0.25 * Math.min(aa, za)) out.push({ kind: 'overlaps another text', text: (a.str.slice(0, 40) + ' | ' + z.str.slice(0, 40)).slice(0, 80), font: a.font, need: Math.round(ar), have: 0, at: [Math.round(a.b[0]), Math.round(a.b[1]), Math.round(z.b[0]), Math.round(z.b[1])], cw: a.cw, ch: a.ch });
+      }
       s.boxes = [];
     }
   };
@@ -317,4 +324,4 @@ async function encode(source, outFile) {
       console.error(`frames ${f1 - f0 + 1} ${((s * 1e3 + ns / 1e6) / (f1 - f0 + 1)).toFixed(1)} ms/frame`);
     } else throw new Error('need --still, --sheet, --out or --prep');
   } finally { await browser.close(); srv.close(); }
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e && e.message ? e.message.split('\n')[0] : e); process.exit(1); });

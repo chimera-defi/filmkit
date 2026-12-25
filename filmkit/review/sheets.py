@@ -44,7 +44,7 @@ def make_sheet(video, out_dir=None, width=390):
         with atomic_replace(target) as tmp:
             r = subprocess.run([*cmd, str(tmp)], capture_output=True, text=True, env=env.clean_env())
             if r.returncode != 0 or not tmp.is_file() or tmp.stat().st_size == 0:
-                raise RuntimeError(f"ffmpeg failed for {target.name}: {r.stderr.strip()}")
+                raise RuntimeError(f"ffmpeg failed for {target.name}: {(r.stderr.strip().splitlines() or ['ffmpeg error'])[0]}")
     return first3, all_png
 
 def _grab_frame(video, t, width):
@@ -54,7 +54,7 @@ def _grab_frame(video, t, width):
         capture_output=True, env=env.clean_env(),
     )
     if r.returncode != 0 or not r.stdout:
-        raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {r.stderr.decode(errors='replace').strip()}")
+        raise RuntimeError(f"ffmpeg failed extracting {video} at {t}s: {(r.stderr.decode(errors='replace').strip().splitlines() or ['ffmpeg error'])[0]}")
     return Image.open(io.BytesIO(r.stdout)).convert("RGB")
 
 def _times(spec):

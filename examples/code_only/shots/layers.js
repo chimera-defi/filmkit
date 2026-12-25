@@ -120,9 +120,9 @@
       if (k9 > 0) { FK.grade(g, [{ c: '#ffe2b8', a: .12 * k9, mode: 'soft-light' }, { c: '#2a2050', a: .06 * k9, mode: 'screen' }]); FK.vignette(g, .35 * k9); }
       // caption: the layer that just switched on (outside the camera, never graded)
       const i = STEPS.reduce((a, s, j) => (t >= FK.at(s[0]) ? j : a), 0), [, what, tool] = STEPS[i], ca = FK.clamp((t - FK.at(STEPS[i][0])) / .3) * FK.clamp((18 - t) / .4);
-      g.save(); g.globalAlpha = ca; g.fillStyle = 'rgba(12,14,20,.62)'; g.fillRect(60, 930, 1100, 100);
-      g.fillStyle = '#ffffff'; g.font = '600 40px Georgia, serif'; g.fillText(`${i + 1} / ${STEPS.length}  ${what}`, 84, 975);
-      g.fillStyle = '#c8d4e8'; g.font = '28px monospace'; g.fillText(tool, 84, 1014); g.restore();
+      g.save(); g.globalAlpha = ca; g.fillStyle = 'rgba(12,14,20,.62)'; g.fillRect(40, 915, 1300, 150);
+      g.fillStyle = '#ffffff'; g.font = '600 46px Georgia, serif'; g.fillText(`${i + 1} / ${STEPS.length}  ${what}`, 64, 975);
+      g.fillStyle = '#c8d4e8'; g.font = '46px monospace'; g.fillText(tool, 64, 1040); g.restore();
     },
   });
 })();

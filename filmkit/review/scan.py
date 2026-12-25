@@ -8,6 +8,8 @@ W, H, GY, GX = 96, 160, 5, 3   # grey copy and the block grid used for local fla
 def _fps(video):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
                         "-of", "default=nw=1:nk=1", str(video)], capture_output=True, text=True, env=env.clean_env())
+    if r.returncode != 0:
+        raise RuntimeError(f"video not found or unreadable: {video}")
     try:
         a, b = r.stdout.strip().split("/"); fps = float(a) / float(b)
         if not math.isfinite(fps) or fps <= 0: raise ValueError
