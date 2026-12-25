@@ -19,10 +19,10 @@
       K.txt(g, r.curve, 120, y, 22, r.tcol, { a: rp, w: 900, al: 'left' });
       K.txt(g, r.threat, 490, y, 15, C.ink, { a: rp, w: 310, al: 'left' });
     });
-    // Drake's caveats — center y=308, h=42, spans y=287-329
+    // Drake's caveats — center y=311, h=46, clears the row above and the box below
     const dp = e3(cl((t - 1.3) / 0.45));
-    K.note(g, 427, 308, 760, 50, C.violet, { a: dp, border: 5 });
-    K.txt(g, '"Do not panic. Do not rush." — Drake', 427, 302, 17, C.ink, { a: dp, w: 740 });
+    K.note(g, 427, 311, 760, 46, C.violet, { a: dp, border: 5 });
+    K.txt(g, '"Do not panic. Do not rush." — Drake', 427, 304, 17, C.ink, { a: dp, w: 740 });
     K.txt(g, 'Drake called the figures “speculative best guesses” and urged custodians to rotate keys.', 427, 323, 16, C.ink, { a: dp, w: 740 });
     // BLS status and estimates for the other two curves — center y=370, h=50
     const np = e3(cl((t - 1.8) / 0.35));

@@ -14,29 +14,17 @@
     if (curveP > 0) {
       g.save(); g.globalAlpha = curveP;
       g.strokeStyle = C.cobalt; g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round';
-      // Upper branch
-      g.beginPath();
-      let first = true;
-      for (let px = ox - 160; px <= ox + 160; px += 2) {
-        const x = (px - ox) / sc;
-        const ysq = x * x * x - 3 * x + 3;
-        if (ysq < 0) { first = true; continue; }
-        const y = Math.sqrt(ysq);
-        const py = oy - y * sc;
-        if (first) { g.moveTo(px, py); first = false; } else g.lineTo(px, py);
+      // Both branches start at the single real root (y = 0), so they meet; stop at |py - oy| > 150.
+      const root = -2.1038;
+      for (const sign of [1, -1]) {
+        g.beginPath(); g.moveTo(ox + root * sc, oy);
+        for (let x = root + 0.005; ; x += 0.02) {
+          const py = oy - sign * Math.sqrt(Math.max(0, x * x * x - 3 * x + 3)) * sc;
+          if (Math.abs(py - oy) > 150) break;
+          g.lineTo(ox + x * sc, py);
+        }
+        g.stroke();
       }
-      g.stroke();
-      // Lower branch
-      g.beginPath(); first = true;
-      for (let px = ox - 160; px <= ox + 160; px += 2) {
-        const x = (px - ox) / sc;
-        const ysq = x * x * x - 3 * x + 3;
-        if (ysq < 0) { first = true; continue; }
-        const y = -Math.sqrt(ysq);
-        const py = oy - y * sc;
-        if (first) { g.moveTo(px, py); first = false; } else g.lineTo(px, py);
-      }
-      g.stroke();
       g.restore();
     }
     // Points P, Q, R', P+Q
