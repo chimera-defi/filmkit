@@ -6,39 +6,39 @@ were later ported as generic modules: form shade, haze, shafts, dapple, rail, fo
 time: no `Math.random`, `Date`, `performance.now` or state carried between frames, so any frame renders alone and
 parallel chunks join seamlessly.
 
-## Line budget (non-blank lines, <= 120 chars in new code; core JS 681, helpers 1590 across 18 opt-in files)
+## Line budget (non-blank lines, <= 120 chars in new code; core JS 690, helpers 1635 across 18 opt-in files)
 Core = what every film loads (`page.html`). Helpers are opt-in: list them in the manifest, `"helpers": ["look", "rail"]`,
 and `engine.js` loads `/filmkit/helpers/<name>.js` (names match `^[a-z]+$`) in order, before any shot script.
 | core file | job | lines |
 |---|---|---|
-| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `endFade`). Loads in Node (`module.exports`) and the page (`window.FK`) | 98 |
-| `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 235 |
+| `filmkit/canvas/core.js` | pure maths, no DOM: ease, keys, prog, hash, rand, noise, spline, onTwos, lerpLog, camera matrix, timeline (`shotAt`, `cue`, `fadeAlpha`). Loads in Node (`module.exports`) and the page (`window.FK`) | 105 |
+| `filmkit/canvas/engine.js` | page side: load timeline + manifest + helpers + shot scripts, assets, `shot()` registry, `renderT`, cuts/fades/dissolves, built-in `src` and `clip` shots, camera layers, plate (+ pre-blurred copies), sprite (tint, contact shadow), clip layer, grade, vignette, `jpeg`, `sheet` | 222 |
 | `filmkit/canvas/fx.js` | water ripple (row strips), `blurred` (offscreen group blur), `castShadow` (alpha silhouette) | 43 |
-| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips, follow | 133 |
-| `filmkit/canvas/render.js` | Bun or Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` (one range, or `--jobs N` pool) | 172 |
+| `filmkit/rig/rig.js` | breath, blink, sway, life (combo), lid overlay, part (cutout about a pivot), walk, strips, follow | 136 |
+| `filmkit/canvas/render.js` | Bun or Node + Playwright: static server, clip and plate-blur pre-extraction, `--still`, `--sheet`, `--out` (one range, or `--jobs N` pool) | 320 |
 | `filmkit/canvas/page.html` | canvas + core script tags | 3 |
-| `filmkit/canvas/render.sh` | runs `render.js --jobs N` with bun (else node): N browser workers render 30-frame chunks for one ordered encode and frame-count check | 8 |
+| `filmkit/canvas/render.sh` | runs `render.js --jobs N` with bun (else node): N browser workers render 30-frame chunks for one ordered encode and frame-count check | 16 |
 
 | helper (opt-in) | job | lines |
 |---|---|---|
 | `filmkit/helpers/verbs.js` | `FK.verbs`: cell-free `ride` (bob, spokes and bell when `subject.wheels` is set), `hold`, `wave`, `look` for a human subject sprite | 36 |
-| `filmkit/helpers/particles.js` | `petals`, `motes` (`soft`), `splash` (one burst) | 69 |
-| `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 84 |
-| `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 31 |
+| `filmkit/helpers/particles.js` | `petals`, `motes` (`soft`), `splash` (one burst) | 70 |
+| `filmkit/helpers/look.js` | `LIGHT` presets, `formShade`, `haze`, `shafts`, `dapple` | 87 |
+| `filmkit/helpers/rail.js` | `rail(pts)`: arc-length polyline, `at/dAt/yAt/place`; loads in Node too | 37 |
 | `filmkit/helpers/fold.js` | `bakeCycle` (derived cycle with a baked decal), `fold` (card -> cycle sprite) | 57 |
-| `filmkit/helpers/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear`, `wet` | 90 |
+| `filmkit/helpers/face.js` | `FK.face`: `skin`, `ink` (sampled, cached), `stroke`, `patch`, `brow`, `mouth`, `tear`, `wet` | 93 |
 | `filmkit/helpers/flight.js` | `bird` (cycle along a path), `dust`, `scraps` | 53 |
-| `filmkit/helpers/clipfx.js` | `FK.clipfx`: `breathe`, `track`, `flick` on a played clip | 31 |
-| `filmkit/helpers/water.js` | `FK.surf`: `ring`, `crown`, `wake`, `floater`, `glints` | 110 |
+| `filmkit/helpers/clipfx.js` | `FK.clipfx`: `breathe`, `track`, `flick` on a played clip | 34 |
+| `filmkit/helpers/water.js` | `FK.surf`: `ring`, `crown`, `wake`, `floater`, `glints` | 112 |
 | `filmkit/helpers/rigid.js` | `FK.rigid(cam, S)`: rigid vehicle as column strips in fitted perspective | 123 |
 | `filmkit/helpers/wheel.js` | `FK.cycle` (by time or distance), `FK.spokes`, `FK.warp` | 64 |
-| `filmkit/helpers/puppet.js` | `FK.puppet`: multi-polygon cutout `part`, `nod`, `breath`, `flick`, `crank`, `blink`, `life`, `lid` | 122 |
+| `filmkit/helpers/puppet.js` | `FK.puppet`: multi-polygon cutout `part`, `nod`, `breath`, `flick`, `crank`, `blink`, `life`, `lid` | 125 |
 | `filmkit/helpers/ascii.js` | `FK.ascii(mapURL)`: dot-grid ASCII draw from a dot map, with an explicit 0..1 reveal | 58 |
-| `filmkit/helpers/auto.js` | `FK.auto(spec)`: registers one shot from a plan.json shot (camera, subject, props, mid, fg, fx, light, clip); needs particles + look | 145 |
-| `filmkit/helpers/endcard.js` | `FK.endcard(g, T, o)`: the standard end card (credited models, repo, org, site) over the last seconds | 23 |
-| `filmkit/helpers/glsl.js` | `FK.glsl(url)`: runs a standalone WebGL2 fragment shader offscreen and draws it into the 2D frame | 64 |
-| `filmkit/helpers/inception.js` | `FK.inception`: Inception-City fold algebra (`foldPoint`, `sortFolds`) and `city(g, t, o)` folding skyline renderer | 306 |
-| `filmkit/helpers/steel_kit.js` | `FK.steel`/`KIT`: shared brushed-steel cards for tools_v2; load as `helpers/steel_kit` | 124 |
+| `filmkit/helpers/auto.js` | `FK.auto(spec)`: registers one shot from a plan.json shot (camera, subject, props, mid, fg, fx, light, clip); needs particles + look | 146 |
+| `filmkit/helpers/endcard.js` | `FK.endcard(g, T, o)`: the standard end card (credited models, repo, org, site) over the last seconds | 29 |
+| `filmkit/helpers/glsl.js` | `FK.glsl(url)`: runs a standalone WebGL2 fragment shader offscreen and draws it into the 2D frame | 76 |
+| `filmkit/helpers/inception.js` | `FK.inception`: Inception-City fold algebra (`foldPoint`, `sortFolds`) and `city(g, t, o)` folding skyline renderer | 299 |
+| `filmkit/helpers/steel_kit.js` | `FK.steel`/`KIT`: shared brushed-steel cards for tools_v2; load as `helpers/steel_kit` | 136 |
 
 ## Project layout (what a film provides)
 ```
@@ -49,7 +49,7 @@ myfilm/shots/<id>.js   FK.shot({id, assets: [...], draw(g, t, u, FK) {...}})   (
 A shot is one of: `draw: "shots/x.js"` (code), `src: "plate.png"` + optional `move: [z0,z1,cx0,cy0,cx1,cy1]`
 (built-in: cover-fit still, smoothstep zoom/pan, same meaning as `filmkit/cut/camera.py`), or `clip: "take.mp4"`
 (built-in: full-frame clip). Transitions: `in: {type: cut|fade|dissolve, dur}`; `end_fade: {start, dur}`.
-Shots must draw correctly past `end` through the next shot's dissolve `in.dur` (`0.6 s` in `make.py` `build_timeline` and `clip_trim`; `engine.js` `FK.load` preloads outgoing assets up to `end + 0.7 s`).
+Shots must draw correctly past `end` through the next shot's dissolve `in.dur` (`0.6 s` in `make.py` `build_timeline` and `clip_trim`; `engine.js` `FK.load` preloads the assets of every shot on screen in its range, plus the outgoing shot when a dissolve is active at its start).
 
 ## API (frozen; shot writers use only this)
 Time and maths (`core.js`, also in Node):
@@ -206,7 +206,7 @@ film that used the dropped ones keeps them in its own `lib/` and renders the sam
 
 ## Renderer
 `node filmkit/canvas/render.js --project DIR (--still out.jpg --t SEC | --sheet out.jpg --from S --to S
---n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips only)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4
+--n 6 [--times a,b,c] [--cols 3] | --out chunk.mp4 --from F --to F | --prep (extract clips and blur copies)) [--scale 1] [--q .95]`; `filmkit/canvas/render.sh DIR out.mp4
 [jobs=3] [scale=1]`. Playwright from `$PW` or `require('playwright')`; browser from `$CHROME`
 (else `/usr/bin/google-chrome` if present, else Playwright's own Chromium). Manifest images with `"blur": [8, 24]` get
 copies made by ffmpeg `gblur` in `DIR/.fk_cache/blur/<id>_b<s>.jpg` (same stamp and temp-swap as clips; the page reads

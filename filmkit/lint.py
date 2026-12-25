@@ -56,7 +56,7 @@ def lint(p):
         a = c.get("amount"); a = 1.0 if a is None else a; v = speed(c, w, sec)
         if v > LIMIT:   # fast camera travel makes video models morph the background; warning only, drift on wides is deliberate
             warn.append(f"{i}: camera {c['move']} x{a:g} moves {v:.2f}/s of the frame (over {LIMIT}/s); the plate may morph")
-    warn += payoff(p) + permanence(p) + reaction(p)
+    warn += payoff(p) + permanence(p) + reaction(p) + framing(p)
     be, bw = blocking.lint(p)   # staging rules: occlusion, support, direction, focal, muted test (blocking.py)
     return err + be, warn + bw
 
@@ -124,6 +124,32 @@ def permanence(p):
 # Cause and effect with feeling: an event needs a character reaction in the same shot or the next.
 _EVENT = re.compile(r"(?i)\b(?:breaks?|shatters?|(?<!night )(?<!rain )(?<!snow )(?<!dusk )(?<!darkness )(?:falls?|fell)\s+(?:off|down|into|over|from|out)|(?:is|gets?|got)\s+(?:lost|eaten|found)|burns?|storm|gift|catches|wins?|saves?|rescues?)\b")
 _REACT = re.compile(r"(?i)\b(?:gasps?|cr(?:y|ies|ying)|laugh(?:s|ing)?|smil(?:es?|ing)|startl(?:es?|ed)|flinch(?:es)?|cheers?|frowns?|looks?\s+up|reach(?:es)?|runs?\s+to|hugs?|sighs?|grins?|stares?|freezes?|jumps?|shouts?|claps?|squints?|winces?|trembles?|turns?\s+(?:to|toward|towards)|delight|joy|fear|worr(?:y|ied)|relie(?:f|ved)|surpris(?:e|ed))\b")
+def framing(p):
+    """Warnings: the same camera framing held more than 12 s (24 Dec review: it reads machine-made). Consecutive shots
+    with the same camera move and amount are one framing across cuts; one long shot is one too."""
+    ss = [s for s in p.get("shots") or [] if isinstance(s, dict)]
+    out, run, tot, key = [], [], 0.0, object()
+    def flush():
+        nonlocal run, tot, key
+        if run and tot > 12:
+            out.append(f"{', '.join(run)}: the same camera framing held {tot:g} s across {len(run)} shot(s) (>12 s); cut or re-frame")
+        run, tot, key = [], 0.0, object()
+    for s in ss:
+        c, sec = s.get("camera"), s.get("seconds")
+        k = None
+        if isinstance(c, dict):
+            a = c.get("amount"); a = 1.0 if a is None else a
+            try: a = float(a)
+            except (TypeError, ValueError): a = None
+            k = (c.get("move"), a)
+        ok = isinstance(sec, (int, float)) and not isinstance(sec, bool) and sec > 0 and k is not None and not s.get("lint_ok")
+        if ok and k == key: run.append(s["id"]); tot += float(sec)
+        else:
+            flush()
+            if ok: run, tot, key = [s["id"]], float(sec), k
+    flush()
+    return out
+
 def reaction(p):
     """Warnings: an event in a beat with no character reaction in the same shot or the next. Skipped when no characters are declared."""
     if not (isinstance(p.get("characters"), dict) and p["characters"]): return []

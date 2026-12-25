@@ -69,6 +69,7 @@ LICENSE or COPYING file). Nothing here is bundled or installed by the kit.
 | Remotion Skills | skip | no licence stated; ideas only |
 | ffmpeg.wasm | skip | native ffmpeg is faster and present |
 | Inception-City | helper added | MIT fold algebra ported to `inception` helper; 2D canvas demo, no Three.js runtime |
+| dolly | document only | flat UI screenshots filmed as a product reveal; build from Zig source, `dolly mcp` unaudited |
 
 No wrapper was added for those twelve: no gap needs more than an existing ffmpeg call or a spline, and an optional wrapper
 would only wrap pybullet, which no film uses yet. Inception-City (added 2026-12-18) is the one linked tool since then that

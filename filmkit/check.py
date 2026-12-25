@@ -209,6 +209,26 @@ def _size(text):
     return int(m.group(1)), int(m.group(2))
 
 
+def shot_holds(timeline):
+    """Warnings (printed, never failing the check): a shot longer than 12 s holds its camera framing that long (24 Dec review)."""
+    try:
+        tl = timeline if isinstance(timeline, dict) else json.loads(pathlib.Path(timeline).read_text())
+        if not isinstance(tl, dict): raise ValueError("timeline must be an object")
+        out = []
+        for s in tl.get("shots") or []:
+            if not isinstance(s, dict): continue
+            a, b, dur = s.get("start"), s.get("end"), s.get("dur")
+            try:
+                if dur is None and isinstance(a, (int, float)) and isinstance(b, (int, float)): dur = float(b) - float(a)
+                if dur is not None: dur = float(dur)
+            except (TypeError, ValueError): dur = None
+            if dur is not None and dur > 12:
+                out.append(f"shot {s.get('id')} holds its framing {dur:g} s (>12 s)")
+        return out
+    except (OSError, ValueError, TypeError, json.JSONDecodeError, RecursionError, OverflowError):
+        return []
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="FilmKit fast pre-ship check")
     ap.add_argument("mp4", help="Rendered MP4 to verify")
@@ -227,6 +247,9 @@ def main(argv=None):
     for name, passed, detail in res:
         ok = ok and passed
         print(f"[{'PASS' if passed else 'FAIL'}] {name:14s} {detail}")
+    if a.timeline:
+        for w in shot_holds(a.timeline):
+            print(f"[warn] {w}")
     sys.exit(0 if ok else 1)
 
 

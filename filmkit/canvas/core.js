@@ -82,7 +82,14 @@
     const s = TL.shots[0], ef = TL.end_fade;
     let a = 0;
     if (s.in && s.in.type === 'fade') a = clamp(1 - (T - s.start) / s.in.dur);
-    if (ef && ef.dur > 0) a = Math.max(a, clamp((T - (ef.start ?? timelineDuration(TL) - ef.dur)) / ef.dur)); // start defaults to duration - dur
+    if (ef && ef.dur > 0) {
+      const D = timelineDuration(TL), fps = TL.fps, start = ef.start ?? D - ef.dur;
+      a = Math.max(a, clamp((T - start) / ef.dur)); // start defaults to duration - dur
+      if (typeof fps === 'number' && fps > 0 && D > 0) { // the last rendered frame sits one frame before duration: an end_fade ending exactly at duration still shows credits on it
+        const lastT = (Math.floor(D * fps + 0.5) - 1) / fps;
+        if (start < lastT && start + ef.dur > lastT + 1e-9 && T >= lastT - 1e-9) a = 1;
+      }
+    }
     return a;
   }
   function cue(TL, name, shotId) {

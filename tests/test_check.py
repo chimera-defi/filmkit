@@ -129,6 +129,16 @@ class RealClip(unittest.TestCase):
             check.main([str(self.mp4)])
         self.assertIn(cm.exception.code, (0, 1))   # loudness may legitimately fail on a sine
 
+    def test_shot_holds_warns_long_shots_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            good = pathlib.Path(d) / "t.json"; good.write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 10}]}))
+            self.assertEqual(check.shot_holds(good), [])
+            long = pathlib.Path(d) / "t2.json"; long.write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 18}]}))
+            w = check.shot_holds(long)
+            self.assertEqual(len(w), 1); self.assertIn("holds its framing 18 s", w[0])
+            bad = pathlib.Path(d) / "t3.json"; bad.write_text("{oops")
+            self.assertEqual(check.shot_holds(bad), [])
+
 
 if __name__ == "__main__":
     unittest.main()
