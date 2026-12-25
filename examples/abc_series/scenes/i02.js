@@ -10,8 +10,8 @@
     g.restore();
     const o = P(.9, 1.8, 'inOut3');
     K.rect(g, 540, 400, 600, 640, 9, C.orange, o, 615, { dash: [34, 22], amp: 2 });
-    const a = P(1.8, 2.4, 'outBack'); if (a > .01) K.tag(g, 'promised', 540, 790, 420, 100, C.mustard, 62, { sc: a, rot: -.02, id: 616 });
+    const a = P(1.8, 2.4, 'outBack'); if (a > .01) K.tag(g, 'posted 14 Dec', 540, 790, 460, 100, C.mustard, 58, { sc: a, rot: -.02, id: 616 });
     const b = P(2.6, 3.2, 'outBack');
-    if (b > .01) { K.rect(g, 540, 910, 400, 100, 8, C.ink, b, 617, { dash: [20, 16] }); K.txt(g, 'posted?', 540, 932, 64, C.ink, { a: b }); }
+    if (b > .01) { K.rect(g, 540, 910, 560, 100, 8, C.ink, b, 617, { dash: [20, 16] }); K.txt(g, 'check passed', 540, 932, 64, C.ink, { a: b }); }
   };
 })();

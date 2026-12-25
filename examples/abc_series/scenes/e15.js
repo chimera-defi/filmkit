@@ -8,6 +8,6 @@
     const rows = [['c', 'the sum\'s top number', C.orange, 1.1, [x0, x0 + 68]], ['K', 'a huge number set by n', C.cobalt, 2.1, [x0 + cw * 4, x0 + cw * 5 - 6]], ['1+', 'a power just above 1', C.green, 3.1, [x0 + cw * 9 + 6, x0 + cw * 9 + 6 + 372]]];
     rows.forEach(([k, lab, col, a, [u0, u1]], i) => { const p = P(a, a + .5, 'out3'); K.line(g, u0, y + (i == 2 ? -56 : 24), u0 + (u1 - u0) * p, y + (i == 2 ? -54 : 26), 12, col, 1, 120 + i, { amp: 2 });
       const yy = 470 + i * 150; if (p > .01) { g.save(); g.globalAlpha = p; K.blob(g, 130, yy, 32, col, { id: 130 + i }); K.txt(g, lab, 200, yy + 20, 66, C.ink, { al: 'left' }); g.restore(); } });
-    const tg = P(3.7, 4.3, 'outBack'); if (tg > .01) K.tag(g, 'CLAIMED, not checked', 540, 890, 780, 100, C.coral, 56, { sc: tg, rot: .015 });
+    const tg = P(3.7, 4.3, 'outBack'); if (tg > .01) K.tag(g, 'CLAIMED, computer-checked', 540, 890, 800, 100, C.coral, 50, { sc: tg, rot: .015 });
   };
 })();
