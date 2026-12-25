@@ -43,7 +43,7 @@
     // Status stamp at bottom
     const pStamp = ob(cl((t - 2.45) / 0.35));
     if (pStamp > 0.01) {
-      K.tag(g, 'WOBBLE GONE  →  UNCONDITIONAL', 540, 932, 820, 90, C.green, 40, { sc: pStamp, border: 9 });
+      K.tag(g, 'IF MATCH HOLDS  →  UNCONDITIONAL', 540, 932, 820, 90, C.green, 40, { sc: pStamp, border: 9 });
     } else {
       K.txt(g, 'BALANCING ON AN UNPROVED ASSUMPTION', 540, 935, 36, C.coral);
     }

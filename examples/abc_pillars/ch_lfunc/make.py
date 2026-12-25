@@ -17,7 +17,7 @@ SHOTS = [
     ('l05', 5, 'Artin Holomorphy:|no rogue poles', M),
     ('l06', 5, 'Dedekind: ζ_F(s)/ζ(s)|stays pole-free', G),
     ('l07', 5, 'Conditional "if ERH"|proofs stand firm', O),
-    ('l08', 5, 'Classic algorithms|drop the "if ERH"', B),
+    ('l08', 5, 'What could drop|the "if ERH"', B),
     ('l09', 5, 'Why encryption|stays unbroken', R),
     ('l10', 6, 'Crypto lives on clocks,|not number fields', M),
 ]
