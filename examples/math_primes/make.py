@@ -54,7 +54,7 @@ timeline = {
         "seconds": TAIL,
         "lines": [
             "Directed by Iris: Claude Opus 5.5",
-            "Every whole number above 1 is made of primes",
+            "Whole numbers above 1 are made of primes",
             "Scenes and sound: Gemini 4 Neon, made in code",
         ],
     },
