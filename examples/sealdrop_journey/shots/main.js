@@ -92,7 +92,7 @@
     g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
     g.save(); g.translate(FK.noise(T * 40, 1, 2) * sh, FK.noise(T * 40, 2, 3) * sh);
     drawMap(g, T, cx, cy, z); g.restore();
-    g.save(); g.globalAlpha = .55; g.globalCompositeOperation = 'multiply'; g.drawImage(GRAIN, (Math.floor(T * 12) % 5) * 37, 0, 400, 500, 0, 0, W, H); g.restore(); // paper grain on top, alive at 12 fps
+    g.save(); g.globalAlpha = .55; g.globalCompositeOperation = 'multiply'; g.drawImage(GRAIN, (Math.floor(T * 12) % 5) * 28, 0, 400, 500, 0, 0, W, H); g.restore(); // paper grain on top, alive at 12 fps
     const vg = g.createRadialGradient(W / 2, H / 2, H * .5, W / 2, H / 2, H * .95); vg.addColorStop(0, 'rgba(60,40,20,0)'); vg.addColorStop(1, 'rgba(60,40,20,.22)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
     hud(g, T);
   } });
