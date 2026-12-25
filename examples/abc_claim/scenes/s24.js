@@ -27,8 +27,8 @@
   window.SCENES.s24 = function (g, t, K) {
     // 1. Status board of FOUR rows (cards sliding in 0.3 s apart; row 1 already entering at t=0)
     const rows = [
-      { text: '24 Dec: proofs posted', kind: 'check', t0: 0.00, y: 420, col: K.C.forest, tc: K.C.white },
-      { text: '14 Dec: computer check', kind: 'check', t0: 0.90, y: 570, col: K.C.steel, tc: K.C.bone },
+      { text: 'proofs posted 14 Dec', kind: 'check', t0: 0.00, y: 420, col: K.C.forest, tc: K.C.white },
+      { text: 'computer check: passed', kind: 'check', t0: 0.90, y: 570, col: K.C.steel, tc: K.C.bone },
       { text: 'statement match: open', kind: 'dash', t0: 1.20, y: 720, col: K.C.steel, tc: K.C.bone },
       { text: 'peer review: none found', kind: 'ring', t0: 1.50, y: 870, col: K.C.oxblood, tc: K.C.white },
     ];
