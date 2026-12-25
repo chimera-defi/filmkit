@@ -33,6 +33,16 @@ class Lint(unittest.TestCase):
         self.assertEqual(len(lint(p)[1]), 1)
         self.assertEqual(lint(plan("tests/fixtures/coldstart_brief3.md"))[1], [])
 
+    def test_framing_hold(self):
+        p = plan("examples/brief.md"); s3, s4 = p["shots"][2], p["shots"][3]
+        s3["camera"] = {"move": "pan-left", "amount": 1.0}; s4["camera"] = {"move": "pan-left", "amount": 1.0}
+        s4["seconds"] = 7.0
+        self.assertIn("the same camera framing held 12.5 s", " ".join(lint(p)[1]))
+        s4["seconds"] = 5.5
+        self.assertEqual(lint(p)[1], [])
+        p["shots"][0]["seconds"] = 13.0
+        self.assertIn("the same camera framing held 13 s", " ".join(lint(p)[1]))
+
     def test_s_plan_refuses(self):
         p = with_subject("a fox standing on the river bank")
         with tempfile.TemporaryDirectory() as d, mock.patch.object(make, "Gen") as g, redirect_stdout(io.StringIO()):
