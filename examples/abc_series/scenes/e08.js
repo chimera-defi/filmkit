@@ -11,7 +11,7 @@
     });
     K.cross(g, 655, 250, 90, 12, C.coral, P(1.3, 2, 'out3'), 71);
     const e = P(2.5, 3.1, 'out3');
-    if (e > .01) { K.hl(g, 540, 600, 800, 150, C.mustard, e, .55); K.txt(g, '2 × 3 × 11', 540, 650, 150, C.ink, { f: M, a: e }); }
+    if (e > .01) { K.hl(g, 540, 600, 920, 150, C.mustard, e, .55); K.txt(g, '2 × 3 × 11', 540, 650, 150, C.ink, { f: M, a: e }); }
     const r = P(3.4, 4, 'outBack'); if (r > .01) K.txt(g, '= 66', 540, 930, 300, C.orange, { f: M, sc: r });
   };
 })();
