@@ -1,5 +1,5 @@
 """Each CLI subcommand answers bad input with one clear line and a non-zero exit: no traceback, no silent success."""
-import pathlib, subprocess, sys, unittest
+import pathlib, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def run(*args, env=None, path=None):
@@ -20,7 +20,6 @@ class OneLineErrors(unittest.TestCase):
         self.assert_one_line_nonzero(run("repoint", "/tmp/definitely-not-a-film-1225"), "film not found")
 
     def test_repoint_empty_dir_is_nonzero(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as d:
             self.assert_one_line_nonzero(run("repoint", d), "empty")
 
@@ -41,9 +40,9 @@ class OneLineErrors(unittest.TestCase):
         self.assert_one_line_nonzero(run("scan", "/tmp/nope-1225.mp4"), "video not found or unreadable")
 
     def test_render_missing_ffmpeg_single_line(self):
-        stub = pathlib.Path("/tmp/stub-bin-1225"); stub.mkdir(exist_ok=True)
-        (stub / "python3").symlink_to(sys.executable)
-        r = run("render", "/tmp/nope-1225-film", "--preset", "draft", path=str(stub))
+        with tempfile.TemporaryDirectory() as d:
+            stub = pathlib.Path(d); (stub / "python3").symlink_to(sys.executable)
+            r = run("render", "/tmp/nope-1225-film", "--preset", "draft", path=str(stub))
         self.assertNotEqual(r.returncode, 0)
         out = (r.stdout + r.stderr).strip()
         self.assertNotIn("Traceback", out)
