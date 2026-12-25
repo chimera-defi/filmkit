@@ -312,6 +312,10 @@ class Review(unittest.TestCase):
         qs = pick.questions_for("plate", {"must_show": "tunnel"})
         self.assertEqual(len([q for q in qs if "clearly show tunnel" in q[0]]), 1)
 
+    def test_pick_key_stable_without_question_change(self):
+        a = pick.questions_for("plate", {"must_show": ["a", "b"]}); b = pick.questions_for("plate", {"must_show": ["a", "b"]})
+        self.assertEqual(a, b)
+
     def test_pronoun_inherits_previous_cast(self):
         sh = make.parse_brief("character: girl = a girl\ncharacter: boy = a boy\n- Wide: The boy runs.\n- Close: He smiles.\n- Close: The child smiles.\n")["shots"]
         self.assertEqual(sh[1]["cast"], ["boy"]); self.assertEqual(sh[2]["cast"], [])
