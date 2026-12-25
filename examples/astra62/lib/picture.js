@@ -62,7 +62,7 @@
    L(g,'M-109 -46 H76 M-109 40 H87','#a6b0a1',1.6);
    for(let i=0;i<11;i++)rect(g,66,-40+i*7,1.6,4,'#aaa99a');
    L(g,'M-88 3 H39','#75a0a4',2);for(let i=0;i<4;i++){E(g,-85+i*39,3,3.5,3.5,'#f3edcf',0,'#72949a',1.6);}
-   g.fillStyle='#758b88';g.font='24px serif';g.fillText('LAKE RAILWAY',-100,-20);g.font='24px monospace';g.fillText('07   •   238',-99,29);
+   g.fillStyle='#758b88';g.font='9px serif';g.fillText('LAKE RAILWAY',-100,-20);g.font='8px monospace';g.fillText('07   •   238',-99,29);
    Rail.wing(g,94,0,.61);g.restore();
    if(p>0){poly(g,[[91,-60],[X,-36-15*q],[91-87*p,-60+62*p]],'#d3d9cb','#9aa8a6',1);}
    if(q>0){poly(g,[[-120,-58],[-99,Y],[11*q,Y-6]],'#e3e4d4','#a5b1aa',1);}
