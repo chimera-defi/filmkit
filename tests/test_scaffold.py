@@ -44,8 +44,9 @@ class Scaffold(unittest.TestCase):
 
     def test_scripts_find_the_kit_from_elsewhere(self):  # no FILMKIT_HOME, cwd elsewhere: one-line error
         env = {k: v for k, v in os.environ.items() if k not in ("FILMKIT_HOME", "PYTHONPATH")}
-        r = subprocess.run(["bash", str(self.d / "audio/make.sh")], cwd="/", capture_output=True, text=True, env=env)
-        self.assertNotEqual(r.returncode, 0); self.assertIn("FILMKIT_HOME", r.stdout + r.stderr)
+        for script in ("audio/make.sh", "render.sh", "review/strip.sh"):
+            r = subprocess.run(["bash", str(self.d / script)], cwd="/", capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0, script); self.assertIn("FILMKIT_HOME", r.stdout + r.stderr, script)
 
     def test_refuses_option_as_name(self):  # `new --help` used to create a directory called --help
         r = subprocess.run([sys.executable, "-m", "filmkit", "new", "--help"], cwd=self.tmp.name, capture_output=True,
