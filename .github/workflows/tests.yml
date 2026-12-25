@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow, github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -25,10 +28,22 @@ jobs:
         with:
           path: ${{ runner.temp }}/pw
           key: playwright-${{ runner.os }}-1.65.1
+      - name: ffmpeg static (cached)
+        id: ff
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ff
+          key: ffmpeg-static-linux64-N120061-20250630
       - name: Tools
         id: tools
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          mkdir -p "$RUNNER_TEMP/ff"
+          if [ ! -x "$RUNNER_TEMP/ff/ffmpeg" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/ff.tar.xz" https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2025-06-30-13-55/ffmpeg-N-120061-gcfd1f81e7d-linux64-gpl.tar.xz
+            tar -xJf "$RUNNER_TEMP/ff.tar.xz" -C "$RUNNER_TEMP/ff" --strip-components=2 ffmpeg-N-120061-gcfd1f81e7d-linux64-gpl/bin/ffmpeg ffmpeg-N-120061-gcfd1f81e7d-linux64-gpl/bin/ffprobe
+          fi
+          export PATH="$RUNNER_TEMP/ff:$PATH"
+          echo "PATH=$RUNNER_TEMP/ff:$PATH" >> "$GITHUB_ENV"
           uv pip install --system pillow numpy scipy requests pytest pytest-xdist
           mkdir -p "$RUNNER_TEMP/pw"
           [ -d "$RUNNER_TEMP/pw/node_modules/playwright" ] || bun add --cwd "$RUNNER_TEMP/pw" playwright@1.65.1 --silent
@@ -52,12 +67,18 @@ jobs:
       - name: Generate canvas demo assets
         if: steps.canvas-assets.outputs.cache-hit != 'true'
         run: python examples/canvas_demo/make_assets.py
-      - name: Python tests (offline)
+      - name: Python and Node tests (beside each other)
         # Keep each class on one worker so its generated media is built once.
         env:
           FILMKIT_TEST_CANVAS_ASSETS: ${{ github.workspace }}/examples/canvas_demo/assets
           # Each xdist worker runs its own NumPy calculations.
           OPENBLAS_NUM_THREADS: "1"
-        run: python -m pytest -q -n auto --dist=loadscope --durations=15 tests/
-      - name: Node tests
-        run: node --test tests/*.test.js
+        run: |
+          node --test tests/*.test.js > "$RUNNER_TEMP/node-tests.log" 2>&1 &
+          NPID=$!
+          P=0; python -m pytest -q -n auto --dist=loadscope --durations=15 tests/ || P=1
+          N=0; wait "$NPID" || N=1
+          if [ "$P" != 0 ] || [ "$N" != 0 ]; then
+            tail -40 "$RUNNER_TEMP/node-tests.log" 2>/dev/null || true
+            exit 1
+          fi
