@@ -33,10 +33,10 @@
     });
 
     // abc implies Mordell
-    K.arrow(g, 205, 875, 205, 905, 9, C.coral, settle);
-    K.note(g, 205, 970, 240, 120, C.oxblood, { sc: settle, border: 11, rot: -0.015 });
-    K.txt(g, 'MORDELL', 205, 955, 32, C.white, { sc: settle });
-    K.txt(g, 'finitely many points', 205, 995, 18, C.paper, { sc: settle });
+    K.arrow(g, 205, 775, 205, 880, 9, C.coral, settle);
+    K.note(g, 205, 940, 330, 120, C.oxblood, { sc: settle, border: 11, rot: -0.015 });
+    K.txt(g, 'MORDELL', 205, 930, 32, C.white, { sc: settle });
+    K.txt(g, '= Faltings’ theorem', 205, 974, 30, C.paper, { sc: settle });
 
     // Top-right badge: CHAPTER C
     K.tag(g, 'MASTER KEY', 840, 96, 300, 68, C.mustard, 36, { rot: 0.03, border: 8, r: 14 });

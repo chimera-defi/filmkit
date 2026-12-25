@@ -12,9 +12,9 @@
     // Step 2: what the conductor shares with rad
     const p2 = ob(cl((t - 1.3) / 0.4));
     if (p2 > 0) {
-      K.note(g, 540, 430, 880, 150, C.steel, { bc: C.sky, border: 10, sc: 0.94 + 0.06 * p2 });
-      K.txt(g, 'Bad primes  N  tracks  rad(abc)', 540, 445, 42, C.green);
-      K.txt(g, 'a close cousin — not a twin', 540, 505, 30, C.sky);
+      K.note(g, 540, 450, 880, 200, C.steel, { bc: C.sky, border: 10, sc: 0.94 + 0.06 * p2 });
+      K.txt(g, 'Bad primes  N  tracks  rad(abc)', 540, 440, 42, C.green);
+      K.txt(g, 'a close cousin — not a twin', 540, 505, 36, C.sky);
     }
 
     // Step 3: ABC conjecture!

@@ -35,9 +35,9 @@
     const mp = e3(cl((t - 2.6) / 0.5));
     if (mp > 0.01) {
       K.arrow(g, 205, 770, 205, 855, 9, C.coral, mp, 30);
-      K.note(g, 205, 930, 290, 150, C.oxblood, { sc: mp, border: 11, rot: -0.015 });
+      K.note(g, 205, 930, 340, 150, C.oxblood, { sc: mp, border: 11, rot: -0.015 });
       K.txt(g, 'MORDELL', 205, 912, 40, C.white, { sc: mp });
-      K.txt(g, 'finitely many points', 205, 958, 22, C.paper, { sc: mp });
+      K.txt(g, '= Faltings’ theorem', 205, 964, 30, C.paper, { sc: mp });
     }
   };
 })();

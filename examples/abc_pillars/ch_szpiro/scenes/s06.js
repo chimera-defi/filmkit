@@ -9,7 +9,7 @@
     // Hero inequality card
     const hP = ob(cl((t - 0.15) / 0.45));
     K.note(g, 540, 345, 920, 235, C.orange, { border: 14, sc: 0.92 + 0.08 * hP });
-    K.txt(g, '|Δ_min|  ≤  C(ε) · N⁶⁺ᵉ', 540, 355, 80, C.dark);
+    K.txt(g, '|Δₘᵢₙ|  ≤  C(ε) · N⁶⁺ᵉ', 540, 355, 80, C.dark);
     K.txt(g, 'Minimal discriminant, every elliptic curve over ℚ  (ε > 0)', 540, 425, 30, C.dark);
 
     // Visual ceiling diagram: log |Delta| vs log N with slope 6 ceiling
