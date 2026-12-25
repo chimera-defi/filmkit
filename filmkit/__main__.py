@@ -153,6 +153,7 @@ def main(a=None):
         for i, t, u in ct["rows"]: print(f"{i}\t{t}\t${u:.3f}")
         print(tier.summary(ct)); return 0
     if a[:1] == ["doctor"]:
+        if len(a) != 1: sys.exit("usage: filmkit doctor")
         from . import env
         rows = env.doctor()
         for n, ok, det in rows: print(f"{'ok  ' if ok else 'MISS'} {n:11s} {det}")
@@ -164,6 +165,7 @@ def main(a=None):
         from . import glsl_studies
         return glsl_studies.main(a[1:])
     if a[:1] == ["pw"]:
+        if len(a) != 1: sys.exit("usage: filmkit pw")
         from . import env
         p = env.playwright(); print(p or ""); return 0 if p else 1
     if a[:1] == ["clean"]:
@@ -178,6 +180,11 @@ def main(a=None):
     ap.add_argument("--brief", help="brief.md: also write plan.json, timeline, manifest and a shot file per beat")
     o = ap.parse_args(a)
     if o.cmd == "repoint":
+        d = pathlib.Path(o.name)
+        if not d.is_dir():
+            sys.exit(f"repoint: film not found: {o.name}")
+        if not any(d.iterdir()):
+            sys.exit(f"repoint: empty film directory: {o.name}")
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
         if o.script and not o.style: sys.exit("--script needs --style vox-map")
