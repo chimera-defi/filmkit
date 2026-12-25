@@ -1,5 +1,5 @@
 """Host-wide render lock: two processes queue behind one flock, and the opt-outs skip it."""
-import os, pathlib, shutil, subprocess, sys, tempfile, unittest
+import os, pathlib, select, shutil, subprocess, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOLD = f"""
@@ -35,6 +35,7 @@ class RenderLock(unittest.TestCase):
         b = subprocess.Popen([sys.executable, "-c", TAKE_CODE], stdout=subprocess.PIPE, text=True, env=self.env)
         self.addCleanup(b.communicate)
         self.addCleanup(b.kill)
+        self.assertTrue(select.select([b.stdout], [], [], 20)[0], "no 'waiting' line")
         self.assertIn("waiting for render lock", b.stdout.readline())
         with self.assertRaises(subprocess.TimeoutExpired):   # still waiting while the lock is held
             b.wait(timeout=0.3)
