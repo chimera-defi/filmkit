@@ -1,4 +1,4 @@
-// l08.js: Classic conditional algorithms drop "if ERH" and flip from CONDITIONAL to UNCONDITIONAL.
+// l08.js: Classic conditional algorithms drop "if ERH"; Miller (November) becomes UNCONDITIONAL, the December cards stay conditional on the statement match (still open).
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.l08 = (g, t, K) => {
@@ -9,8 +9,8 @@
 
     const rows = [
       { y: 325, title: 'Miller Primality Test',    sub: 'Fast deterministic prime check',  flipAt: 1.05, since: 'since November' },
-      { y: 560, title: 'Class Group Bounds',       sub: 'Effective structure of Cl(F)',    flipAt: 1.75 },
-      { y: 795, title: 'Chebotarev Density',       sub: 'Tight prime splitting error',     flipAt: 2.45 },
+      { y: 560, title: 'Class Group Bounds',       sub: 'Effective structure of Cl(F)',    flipAt: 1.75, match: true },
+      { y: 795, title: 'Chebotarev Density',       sub: 'Tight prime splitting error',     flipAt: 2.45, match: true },
     ];
 
     rows.forEach((r, i) => {
@@ -24,8 +24,8 @@
       K.txt(g, r.sub, 340, r.y + 44, 30, C.steel, { sc: enter * pulse });
 
       // Status pill on right side of card
-      const pillCol = flipped ? C.green : C.mustard;
-      const pillTxt = flipped ? 'UNCONDITIONAL' : 'IF ERH';
+      const pillCol = flipped && !r.match ? C.green : C.mustard;
+      const pillTxt = flipped ? (r.match ? 'IF MATCH HOLDS' : 'UNCONDITIONAL') : 'IF ERH';
       K.tag(g, pillTxt, 810, r.since && flipped ? r.y - 26 : r.y, 290, 84, pillCol, flipped ? 28 : 38, { sc: enter * pulse, border: 7, r: 14 });
       if (r.since && flipped) K.txt(g, r.since, 810, r.y + 66, 30, C.steel, { sc: enter * pulse });
     });
