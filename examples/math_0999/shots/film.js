@@ -5,8 +5,10 @@
   const idx = T => { let i = 0; F.shots.forEach((b, j) => { if (T >= b.s - 1e-9) i = j; }); return i; };
 
   function caption(g, sh, w, isFirst) {
-    const lines = sh.cap.split('|'), px = 76;
-    const pop = isFirst ? 1 : ob(cl(w / .18));
+    const swap = sh.cap2 !== undefined && w >= sh.cap2_at;
+    const tw = swap ? w - sh.cap2_at : w;
+    const lines = (swap ? sh.cap2 : sh.cap).split('|'), px = 76;
+    const pop = isFirst ? 1 : ob(cl(tw / .18));
     const y0 = 1152 - (lines.length - 1) * 44;
     g.save();
     g.translate(W / 2, y0 + 36);
@@ -19,7 +21,7 @@
       K.txt(g, s, W / 2, y0 + k * 92, sz, K.C.ink);
     });
     const ly = y0 + (lines.length - 1) * 92 + 30;
-    K.line(g, 120, ly, 960, ly, 9, sh.tint || K.C.orange, isFirst ? 1 : cl(w / .55), 77);
+    K.line(g, 120, ly, 960, ly, 9, sh.tint || K.C.orange, isFirst && !swap ? 1 : cl(tw / .55), 77);
     g.restore();
   }
 

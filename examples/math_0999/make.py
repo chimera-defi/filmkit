@@ -14,14 +14,19 @@ SCENES = [
     ('s02', 4.5, 'One third is|0.333\u2026 forever', B),
     ('s03', 4.5, 'Add another third:|2/3 = 0.666\u2026', M),
     ('s04', 5.5, '3 \u00d7 0.333\u2026 = 0.999\u2026 = 1|They snap together', G),
-    ('s05', 7.0, 'Gap = 0.000\u2026 = 0|Same point on the line', R),
+    ('s05', 7.0, 'The gap keeps shrinking', R),
 ]
+# Caption swapped when the points merge at t = 3.2 s in s05
+CAP2 = {'s05': (3.2, 'Gap = 0, same point')}
 TAIL = 4.0
 
 t = 0.0
 shots = []
 for sid, dur, cap, tint in SCENES:
-    shots.append(dict(s=round(t, 3), e=round(t + dur, 3), id=sid, cap=cap, tint=tint))
+    sh = dict(s=round(t, 3), e=round(t + dur, 3), id=sid, cap=cap, tint=tint)
+    if sid in CAP2:
+        sh['cap2_at'], sh['cap2'] = CAP2[sid]
+    shots.append(sh)
     t += dur
 END = round(t, 3)
 DUR = round(END + TAIL, 3)

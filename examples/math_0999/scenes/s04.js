@@ -27,7 +27,7 @@
       // Left card: 3 × 0.333… = 0.999…
       K.note(g, lx, 470, 415, 290, C.green, { border: 11, r: 22, rot: -rot });
       K.txt(g, '3 × 0.333…', lx, 412, 54, C.dark);
-      K.txt(g, '= 0.999…', lx, 540, 82, C.dark);
+      K.txt(g, '= 0.999…', lx, 540, 70, C.dark);
 
       // Right card: 3/3 = 1
       K.note(g, rx, 470, 415, 290, C.orange, { border: 11, r: 22, rot: rot });
