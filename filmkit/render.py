@@ -306,7 +306,7 @@ def _inter_asks(spec):
             t = p.read_text(errors="replace")
         except OSError:
             continue
-        if re.search(r"(?i)font", t) and "Inter" in t:
+        if re.search(r"(?i)font", t) and re.search(r"\bInter\b", t):
             return True
     return False
 
