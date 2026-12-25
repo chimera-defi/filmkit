@@ -33,8 +33,8 @@
     const p2 = ob(cl((t - 1.65) / 0.35));
     if (p2 > 0.01) {
       K.note(g, 540, 745, 780, 124, C.coral, { sc: p2, rot: -0.025, border: 13 });
-      K.txt(g, 'As of 24 Dec: proofs posted 14 Dec,', 540, 722, 30, C.dark, { sc: p2, rot: -0.025 });
-      K.txt(g, 'computer-checked; match open; no peer review', 540, 766, 30, C.dark, { sc: p2, rot: -0.025 });
+      K.txt(g, 'As of 24 Dec: proofs posted 14 Dec,', 540, 722, 28, C.dark, { sc: p2, rot: -0.025 });
+      K.txt(g, 'computer-checked; match open; no peer review found', 540, 766, 28, C.dark, { sc: p2, rot: -0.025 });
     }
 
     const p3 = cl((t - 2.3) / 0.4);
