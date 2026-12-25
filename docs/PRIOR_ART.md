@@ -42,6 +42,12 @@ technique-level spec and the Hertzmann paper, not The Last Page's source. A chec
 code against The Last Page's engine files found only generic shared names (numpy calls, English words) and small round
 decimals (.1 to .8), none of its distinctive constants or function shapes.
 
+## Water studies (ideas only; no code copied)
+
+| source | licence | what a film-kit water shot could borrow | where it lives |
+|---|---|---|---|
+| [apekshik/anywater](https://github.com/apekshik/anywater) (Apekshik Panigrahi, ASKS 875, read 2026-12-25) | MIT (`LICENSE` in the repo; an earlier note said none) | drive a buoyant camera's heave, pitch and roll from probes on the water surface; bake one wave field and reuse its near-field displacement, whitecap history and spray timing across views; track foam deposits with lifetime, wash-off and sand drainage; keep an analytic fallback and check renders by sampled height and projected camera position | studied only, no code taken; our 2D water is `FK.water` and helper `water` (`FK.surf.*`), see [INDEX.md](../INDEX.md) and [CANVAS.md](CANVAS.md) |
+
 ## Staging, tiers and best-of-k sources (v0.8; ideas only, no code or text copied)
 
 | source | licence | what we took | where it lives |
