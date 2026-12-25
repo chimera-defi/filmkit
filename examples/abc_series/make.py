@@ -15,7 +15,7 @@ P2 = dict(bpm=96, sec=5, tail=5, shots=[   # 5 s scenes at 96 bpm = 8 beats each
  ('e05', 'rad: list each|prime only once', O), ('e06', 'A sum to test:|2 + 9 = 11', B), ('e07', 'Find the primes|inside each number', G), ('e08', 'rad(2 · 9 · 11)|is 2 · 3 · 11 = 66', V),
  ('e09', 'Here c = 11.|rad is 66.', O), ('e10', 'Another sum:|1 + 8 = 9', B), ('e11', 'rad here:|just 2 and 3, so 6', G), ('e12', 'This time c = 9|beats rad = 6', R),
  ('e13', 'Repeated primes:|c outgrows rad', V), ('e14', 'The puzzle: how far|can c beat rad?', O), ('e15', 'Claimed: c stays|near rad, with slack', B), ('e16', 'The power can sit|as near 1 as you like', G),
- ('e17', 'K: a number too|big to ever use', V), ('e18', 'Many old theorems:|finite, no bound', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed; computer check|passed. No peer review.', R)])
+ ('e17', 'K: a number too|big to ever use', V), ('e18', 'Many old theorems:|finite, no bound', R), ('e19', 'Claimed: a bound.|Search up to it.', G), ('e20', 'Would open|many doors at once', M), ('e21', 'Claimed and checked.|No peer review.', R)])
 P0 = dict(bpm=120, sec=3, tail=4, shots=[   # Part 0 v2: why care? ONE example (3 + 125 = 128) drawn and repeated, 3 s scenes like the teaser
  ('w01', 'Take one sum:|3 + 125 = 128', O), ('w02', 'Every number is|built from primes', B), ('w03', 'Count the kinds|of blocks used', G), ('w04', 'Just three kinds:|2, 3 and 5', V),
  ('w05', 'Multiply them:|2 x 3 x 5 = 30', R), ('w06', '128 beats 30.|Call it a win', O), ('w07', 'Usually the other|way: 130 beats 13', B), ('w08', 'The abc claim:|big wins run out', G),
