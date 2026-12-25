@@ -1,13 +1,13 @@
-// t06: Proofs "out soon," he says (3 s). Giant orange pen quote marks, 'out soon' on a white note with attribution, and an hourglass with moving mustard sand.
+// t06: Proofs posted 14 Dec (3 s). Giant orange pen quote marks, 'proofs posted' on a white note with attribution, and an hourglass with moving mustard sand.
 (() => { window.SCENES = window.SCENES || {};
   window.SCENES.t06 = function (g, t, K) {
     const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, bob = Math.sin(t * 2.0) * 4;
     const pop = P(0, .42, 'outBack');
     g.save(); g.translate(540, 290 + bob); g.rotate(-.012); g.scale(.92 + .08 * pop, .92 + .08 * pop);
     K.note(g, 0, 0, 780, 460, C.white, { lw: 8, id: 61 });
-    K.txt(g, 'out', 0, -45, 230, C.ink, { a: Math.min(1, .85 + P(0, .35, 'out3')) });
-    K.txt(g, 'soon', 0, 120, 230, C.ink, { a: Math.min(1, .85 + P(.1, .45, 'out3')) });
-    K.txt(g, 'Levent Alpöge, Dec 7', 0, 198, 60, C.ink, { a: P(.45, .85, 'out3') });
+    K.txt(g, 'proofs', 0, -45, 185, C.ink, { a: Math.min(1, .85 + P(0, .35, 'out3')) });
+    K.txt(g, 'posted', 0, 120, 185, C.ink, { a: Math.min(1, .85 + P(.1, .45, 'out3')) });
+    K.txt(g, 'Alpöge · 14 Dec', 0, 198, 60, C.ink, { a: P(.45, .85, 'out3') });
     const q1 = P(.1, .65, 'out3'), q2 = P(.28, .85, 'out3');
     [-355, -268].forEach((qx, i) => {
       const qy = -215, pts = [
@@ -45,7 +45,7 @@
     K.stroke(g, topR, 8, C.ink, hp, 71, { amp: 2 });
     K.line(g, cx - hw - 20, cy - hh, cx + hw + 20, cy - hh, 11, C.ink, P(.4, .9, 'out3'), 72, { amp: 1.8 });
     K.line(g, cx - hw - 20, cy + hh, cx + hw + 20, cy + hh, 11, C.ink, P(.5, 1.0, 'out3'), 73, { amp: 1.8 });
-    K.txt(g, 'no date given', 540, 935, 56, C.ink, { a: P(1.2, 1.65, 'out3') });
+    K.txt(g, 'as of 24 Dec', 540, 935, 56, C.ink, { a: P(1.2, 1.65, 'out3') });
     K.line(g, 360, 956, 720, 956, 7, C.orange, P(1.85, 2.55, 'out3'), 74, { amp: 2.5 });
   };
 })();

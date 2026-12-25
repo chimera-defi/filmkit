@@ -10,6 +10,6 @@
     const h = P(2, 2.6, 'outBack'), bob = Math.sin(t * 2.4) * 4;
     if (h > .01) { K.line(g, X(2), OY, X(2), Y(3), 5, C.coral, h, 470, { amp: 1, dash: [2, 14] }); K.line(g, OX, Y(3), X(2), Y(3), 5, C.coral, h, 471, { amp: 1, dash: [2, 14] });
       K.blob(g, X(2), Y(3) + bob, 40 * h, C.mustard, { lw: 8, id: 472 });
-      K.tag(g, '2 + 3i', X(2) + 270, Y(3) - 110, 280, 100, C.mustard, 64, { sc: P(2.6, 3.2, 'outBack'), rot: -.03 }); }
+      K.tag(g, '2 + 3i', X(2), Y(3) - 220, 280, 100, C.mustard, 64, { sc: P(2.6, 3.2, 'outBack'), rot: -.03 }); }
   };
 })();

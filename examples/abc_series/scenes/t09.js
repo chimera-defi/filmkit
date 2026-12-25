@@ -1,4 +1,4 @@
-// t09: If posted, Lean checks each step (3 s). Five step boxes 1..5 joined by pen arrows; marker highlight bar sweeps across, turning each box from white to sky.
+// t09: Proofs posted 14 Dec, Lean checks each step (3 s). Five step boxes 1..5 joined by pen arrows; marker highlight bar sweeps across, turning each box from white to sky.
 (() => { window.SCENES = window.SCENES || {};
   window.SCENES.t09 = function (g, t, K) {
     const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, bob = Math.sin(t * 2.1) * 4;
@@ -10,11 +10,11 @@
     K.txt(g, 'checks every step', 0, 68, 64, C.ink);
     g.restore();
 
-    // Coral tag: 'IF the proofs are posted'
+    // Coral tag: 'Proofs posted 14 Dec'
     const popCoral = P(.12, .52, 'outBack');
     g.save(); g.translate(540, 432 - bob * .7); g.rotate(.018); g.scale(.88 + .12 * popCoral, .88 + .12 * popCoral); g.globalAlpha = Math.min(1, .8 + popCoral * .4);
     K.note(g, 0, 0, 830, 124, C.coral, { lw: 7, id: 902 });
-    K.txt(g, 'IF the proofs are posted', 0, 20, 58, C.ink);
+    K.txt(g, 'Proofs posted 14 Dec', 0, 20, 58, C.ink);
     K.line(g, -355, 42, 355, 40, 8, C.ink, P(2.15, 2.75, 'out3'), 903, { amp: 2.5 });
     g.restore();
 

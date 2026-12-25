@@ -1,4 +1,4 @@
-// f06: 1 + 4374 = 4375, c tower vs rad sliver.
+// f06: biggest ratio we found: 1 + 4374 = 4375, c tower vs rad sliver.
 (() => { window.SCENES = window.SCENES || {};
   window.SCENES.f06 = function (g, t, K) {
     const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, B = 900, bob = Math.sin(t * 2) * 3;
