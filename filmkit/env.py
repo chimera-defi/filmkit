@@ -42,6 +42,19 @@ def playwright():
         with atomic_replace(CACHE) as tmp: tmp.write_text(pw)
     return pathlib.Path(pw) if pw else None
 
+def inter_font():
+    """Inter reachable by Chromium (fontconfig first, then the fonts-inter package dir); (ok, detail)."""
+    hits = _sh("fc-list", ":family=Inter")
+    if hits.strip():
+        return True, hits.splitlines()[0].split(":")[0].strip() or "Inter"
+    d = pathlib.Path("/usr/share/fonts/opentype/inter")
+    if d.is_dir():
+        files = sorted(d.glob("Inter*"))
+        if files:
+            return True, str(files[0])
+    return False, "Inter missing: install fonts-inter (apt install fonts-inter) or ship it, or Chromium silently falls back to another face"
+
+
 def doctor():
     """[(name, ok, detail)]: what a film needs on this machine. The key is only ever 'present' or 'missing'."""
     out = [(m, importlib.util.find_spec(m) is not None, "") for m in ("PIL", "requests", "numpy", "scipy")]
@@ -49,6 +62,7 @@ def doctor():
     pw = playwright(); out.append(("playwright", bool(pw), str(pw or "set PW=/path/to/node_modules/playwright")))
     ch = next((c for c in (os.environ.get("CHROME"), "/usr/bin/google-chrome") if c and os.path.exists(c)), None)
     out.append(("chrome", True, ch or "playwright chromium"))
+    ik, idet = inter_font(); out.append(("inter", ik, idet))
     f = pathlib.Path.home() / "secrets" / "apimart_api_key"
     ok = bool(os.environ.get("GEN_API_KEY")) or f.is_file()
     warn = "; WARNING file mode is not 600" if f.is_file() and f.stat().st_mode & 0o077 else ""

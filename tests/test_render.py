@@ -298,6 +298,22 @@ class Preflight(unittest.TestCase):
             errs = render.preflight(spec)
         self.assertTrue(any("cannot create output dir" in e or "output dir not writable" in e for e in errs), errs)
 
+    def test_missing_inter_font_fails_loudly_only_when_the_film_asks(self):
+        ask = make_film(self.d / "ask")
+        (ask / "shots" / "a.js").write_text((ask / "shots" / "a.js").read_text() + "\ng.font = '900 60px Inter, sans-serif';\n")
+        spec = render.resolve_spec(ask)
+        with mock.patch.object(env, "doctor", return_value=ALL_OK):   # ALL_OK has no inter row: missing
+            errs = render.preflight(spec)
+        self.assertTrue(any("Inter" in e for e in errs), errs)
+        with mock.patch.object(env, "doctor", return_value=ALL_OK + [("inter", True, "/usr/share/fonts/opentype/inter/Inter.ttf")]):
+            errs = render.preflight(spec)
+        self.assertEqual(errs, [])
+        quiet = make_film(self.d / "quiet")
+        spec = render.resolve_spec(quiet)
+        with mock.patch.object(env, "doctor", return_value=ALL_OK):
+            errs = render.preflight(spec)
+        self.assertEqual(errs, [])
+
 
 def can_render():
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
