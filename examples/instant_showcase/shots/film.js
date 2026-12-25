@@ -193,6 +193,7 @@
     const w = T - B[k].s, c = chest(T), R = lerp(34, 1800, io(w / .9)), P = [];
     for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, r = R * (1 + .07 * nz(Math.cos(a) * 2.2 + 3, Math.sin(a) * 2.2 + w * 2, 8) + (hh(i, 5 + Math.floor(w * 12)) - .5) * .05); P.push([c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]); }
     g.save(); g.beginPath(); sm(g, P); g.save(); g.clip(); SC[k](g, w); g.restore();
+    g.beginPath(); sm(g, P);
     const a = 1 - pr(w, .55, .9); g.lineJoin = 'round'; g.strokeStyle = C.amb; g.lineWidth = 46 * (1 - .5 * w / .9); g.globalAlpha = .85 * a; g.stroke(); g.strokeStyle = '#fff3c8'; g.lineWidth = 9; g.globalAlpha = .6 * a; g.stroke();
     g.globalAlpha = a * .55; g.lineCap = 'round'; for (let i = 0; i < 30; i++) { const an = hh(i, 1) * TAU, r0 = R * 1.02, l = 30 + hh(i, 2) * 110 * Math.min(1, R / 300); g.strokeStyle = i % 3 ? C.amb : C.teal; g.lineWidth = 3 + hh(i, 3) * 6;
       g.beginPath(); g.moveTo(c[0] + Math.cos(an) * r0, c[1] + Math.sin(an) * r0); g.lineTo(c[0] + Math.cos(an) * (r0 + l), c[1] + Math.sin(an) * (r0 + l)); g.stroke(); } g.restore(); }

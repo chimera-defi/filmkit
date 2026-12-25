@@ -202,6 +202,7 @@
    FK.grade(g,[{c:'#edb6c1',mode:'multiply',a:.16}]);motes(g,t,7);
  };
  Film.duskwide=(g,t,u)=>{
+   const z=1+.9*ramp(t,2.55,4.1);g.save();g.translate(1400*(1-z),1050*(1-z));g.scale(z,z);
    const cam=lakeShot(g,t,u,true);cam.layer(1,b=>Street.ground(b,'dusk'));
    const x=518+740*u,y=987,s=.56;
    FK.shadow(g,x,y,122,10,{a:.2});Cast.wolf(g,x-128,y,s,t,740*u/95*tau);Cast.rider(g,x,y,s,t,{press:Math.max(0,1-Math.abs(t-at('far_bell'))/.16)});
@@ -209,7 +210,7 @@
    const birdX=(1-q)*(790+140*u)+q*hand[0],birdY=(1-q)*593+q*hand[1]-204*Math.sin(q*Math.PI);
    Inside.paper(g,birdX,birdY,.50-.13*q,t,true,.43+(1-q)*Math.cos(t*9),-.11*(1-q));
    cam.layer(1.22,b=>{World.verge(b,true);b.drawImage(Banks.herb(true),-210,732);Street.lamppost(b,1768,945,1.08,true);});
-   FK.grade(g,[{c:'#ecb9c9',mode:'multiply',a:.13}]);
+   FK.grade(g,[{c:'#ecb9c9',mode:'multiply',a:.13}]);g.restore();
  };
  FK.afterShot=(g)=>{P.tex(g);FK.vignette(g,.08,.54,1270);};
 })();
