@@ -1,4 +1,4 @@
-// l08.js: Classic conditional algorithms drop "if ERH"; Miller (November) becomes UNCONDITIONAL, the December cards stay conditional on the statement match (still open).
+// l08.js: Classic conditional algorithms drop "if ERH"; Miller and Shanks-Tonelli (November) become UNCONDITIONAL, Buchmann (December) stays conditional on the statement match (still open).
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.l08 = (g, t, K) => {
@@ -9,8 +9,8 @@
 
     const rows = [
       { y: 325, title: 'Miller Primality Test',    sub: 'Fast deterministic prime check',  flipAt: 1.05, since: 'since November' },
-      { y: 560, title: 'Class Group Bounds',       sub: 'Effective structure of Cl(F)',    flipAt: 1.75, match: true },
-      { y: 795, title: 'Chebotarev Density',       sub: 'Tight prime splitting error',     flipAt: 2.45, match: true },
+      { y: 560, title: 'Shanks–Tonelli',           sub: 'Square roots modulo a prime',     flipAt: 1.75, since: 'since November' },
+      { y: 795, title: 'Buchmann Algorithm',       sub: 'Subexponential class groups',      flipAt: 2.45, match: true },
     ];
 
     rows.forEach((r, i) => {

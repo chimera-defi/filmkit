@@ -13,7 +13,7 @@ SHOTS = [
     ('l01', 5, "Not just November's|Riemann proof", O),
     ('l02', 5, 'November: ζ(s) over|ordinary rationals ℚ', B),
     ('l03', 5, 'Then Dirichlet L(s,χ)|for prime progressions', G),
-    ('l04', 5, 'December: ζ_F(s) for|every number field F', V),
+    ('l04', 5, 'December, if match holds:|every number field F', V),
     ('l05', 5, 'Artin, if match holds:|no rogue poles', M),
     ('l06', 5, 'Dedekind, if match holds:|ζ_F(s)/ζ(s) pole-free', G),
     ('l07', 5, '"If ERH" results|could stand firm', O),

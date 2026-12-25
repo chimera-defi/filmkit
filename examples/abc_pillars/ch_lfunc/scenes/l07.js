@@ -31,7 +31,7 @@
 
     // Stacked theorem boxes sitting on the stool
     K.tag(g, '"IF ERH HOLDS..."', 0, -140, 540, 118, locked ? C.green : C.mustard, 50, { border: 10 });
-    K.tag(g, '100s OF NUMBER-THEORY RESULTS', 0, -290, 740, 106, C.cobalt, 38, { border: 10 });
+    K.tag(g, 'SOME ALGORITHM GUARANTEES', 0, -290, 740, 106, C.cobalt, 38, { border: 10 });
     g.restore();
 
     // Sliding ERH keystone block filling the gap under the right leg

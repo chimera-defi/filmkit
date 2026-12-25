@@ -35,7 +35,7 @@
     if (pERH > 0.01) {
       K.note(g, 540, 770, 880, 145, C.paper, { sc: pERH, border: 11 });
       K.txt(g, 'ζ_F(s)  zeros all on  Re(s) = ½', 540, 766, 48, C.dark, { sc: pERH });
-      K.txt(g, 'for every finite number field F', 540, 818, 34, C.violet, { sc: pERH });
+      K.txt(g, 'if match holds: every finite number field F', 540, 818, 34, C.violet, { sc: pERH });
     }
 
     const pFile = ob(cl((t - 2.6) / 0.35));
