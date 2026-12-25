@@ -139,6 +139,8 @@ def main(argv=None):
     except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"flow: {e}")
     if not a.dry and not INBOX:
         sys.exit("set FLOW_INBOX (directory where downloaded Flow .mp4 clips land); see recipes/google-flow.md")
+    if not a.dry and not pathlib.Path(INBOX).is_dir():
+        sys.exit(f"flow: FLOW_INBOX is not a directory: {INBOX} (create it before spending credits)")
     if not a.dry and pathlib.Path(a.out).is_symlink(): sys.exit(f"flow: refusing a symlinked out dir: {a.out}")
     b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
     if a.dry:
@@ -175,7 +177,10 @@ def main(argv=None):
         n = q["name"]
         if n not in got:
             print(f"{n} -> FAILED: no inbox MP4"); continue
-        dest, size = collect_mp4(got[n], a.out, n)
+        try:
+            dest, size = collect_mp4(got[n], a.out, n)
+        except OSError as e:
+            print(f"{n} -> FAILED: inbox MP4 unreadable: {e}"); continue
         extra = f" ({ev['done'][n]})" if ev["done"].get(n) else ""
         print(f"{n} -> {dest}, {size} B{extra}")
     return 0
