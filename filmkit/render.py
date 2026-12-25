@@ -269,6 +269,48 @@ def _symlink_component(path, root):
     return None
 
 
+def _inter_sources(spec):
+    """JS that may set font family Inter: the film's draw scripts and libs, the kit helpers it opts into, its shots/lib/scenes."""
+    film = spec.film
+    srcs = []
+    for s in spec.timeline.get("shots") or []:
+        if isinstance(s, dict) and s.get("draw"):
+            p = film / str(s["draw"])
+            if p.is_file():
+                srcs.append(p)
+    man = spec.manifest if isinstance(spec.manifest, dict) else {}
+    for l in man.get("libs") or []:
+        p = film / str(l)
+        if p.is_file():
+            srcs.append(p)
+    helpers = list(man.get("helpers") or [])
+    if spec.timeline.get("endcard") and "endcard" not in helpers:
+        helpers.append("endcard")
+    kit = env.kit()
+    for h in helpers:
+        rel = str(h) if "/" in str(h) else "helpers/" + str(h)
+        p = kit / "filmkit" / (rel + ".js")
+        if p.is_file():
+            srcs.append(p)
+    for sub in ("shots", "lib", "scenes"):
+        d = film / sub
+        if d.is_dir():
+            srcs += [p for p in d.rglob("*.js") if "/out/" not in f"/{p}" and "/.fk_cache/" not in str(p)]
+    return srcs
+
+
+def _inter_asks(spec):
+    """True when the film's own code or its opted-in helpers request font family Inter."""
+    for p in dict.fromkeys(_inter_sources(spec)):
+        try:
+            t = p.read_text(errors="replace")
+        except OSError:
+            continue
+        if re.search(r"(?i)font", t) and re.search(r"\bInter\b", t):
+            return True
+    return False
+
+
 def preflight(spec):
     """Required tools, timeline validity and writable output dirs; returns a list of clear error strings."""
     errs = []
@@ -307,6 +349,11 @@ def preflight(spec):
         ok, detail = rows.get("playwright", (False, "not checked"))
         if not ok:
             errs.append(f"playwright not found: {detail or 'set PW=/path/to/node_modules/playwright'}")
+        if _inter_asks(spec):
+            ok, detail = rows.get("inter", (False, "not checked"))
+            if not ok:
+                errs.append(f"missing Inter font ({detail or 'not checked'}); {spec.film.name} asks for Inter and "
+                            "Chromium would silently fall back to another face")
     if spec.finish:
         for mod in ("PIL", "numpy"):
             ok, detail = rows.get(mod, (False, "not checked"))
