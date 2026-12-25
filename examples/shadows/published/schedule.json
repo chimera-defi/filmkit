@@ -1,0 +1,87 @@
+{
+  "shots": [
+    {
+      "id": "s01",
+      "s": 0,
+      "e": 6,
+      "cap": "5 is a point on a line.|What if the line is a shadow?"
+    },
+    {
+      "id": "s02",
+      "s": 6,
+      "e": 12,
+      "cap": "A shadow can hide|a whole dimension."
+    },
+    {
+      "id": "s03",
+      "s": 12,
+      "e": 18,
+      "cap": "i\u00b2 = \u22121. For integers a, b,|a + bi forms a grid."
+    },
+    {
+      "id": "s04",
+      "s": 18,
+      "e": 24,
+      "cap": "5 and 13 split here.|3 and 7 stay prime."
+    },
+    {
+      "id": "s05",
+      "s": 24,
+      "e": 30,
+      "cap": "Sums of two squares?|Yes for 5 and 13. No for 3 or 7."
+    },
+    {
+      "id": "s06",
+      "s": 30,
+      "e": 36,
+      "cap": "This manifold looks|flat up close."
+    },
+    {
+      "id": "s07",
+      "s": 36,
+      "e": 42,
+      "cap": "Penrose tiles from a 5D grid:|cut, then project."
+    },
+    {
+      "id": "s08",
+      "s": 42,
+      "e": 48,
+      "cap": "He tried a fifth dimension|to link gravity and light."
+    },
+    {
+      "id": "s09",
+      "s": 48,
+      "e": 54,
+      "cap": "Complex points form a torus.|Now keep only real points."
+    },
+    {
+      "id": "s10",
+      "s": 54,
+      "e": 60,
+      "cap": "Only two integer points:|(3, 5) and (3, \u22125)."
+    },
+    {
+      "id": "s11",
+      "s": 60,
+      "e": 66,
+      "cap": "Each curve has only|finitely many integer points."
+    },
+    {
+      "id": "s12",
+      "s": 66,
+      "e": 72,
+      "cap": "Average integer points|per curve \u00b7 Alpoge, 2014"
+    },
+    {
+      "id": "s13",
+      "s": 72,
+      "e": 78,
+      "cap": "One number on a line.|A whole grid of clues."
+    }
+  ],
+  "bpm": 120,
+  "dur": 81,
+  "end": 78,
+  "turn": 3.5,
+  "part": 1
+}
