@@ -11,7 +11,7 @@
     r2.forEach(([s, f], i) => tile(s, f, 340 + i * 140, 435, P(.6 + i * .08, 1 + i * .08, 'outBack'), i > 0 ? fd : 1, 90 + i));
     [1, 2, 3].forEach(i => K.cross(g, 340 + i * 140, 235, 52, 9, C.coral, P(1.6 + i * .25, 2 + i * .25, 'out3') , 100 + i)); [1, 2, 3].forEach(i => K.cross(g, 340 + i * 140, 435, 52, 9, C.coral, P(1.9 + i * .25, 2.3 + i * .25, 'out3'), 110 + i));
     K.txt(g, 'repeats do not count', 540, 590, 60, C.coral, { a: P(2.3, 2.8, 'out3') });
-    const e = P(3, 3.6, 'out3'); if (e > .01) { K.hl(g, 540, 750, 840, 120, C.mustard, e, .55); K.txt(g, 'rad = 2 × 5 × 3 = 30', 540, 790, 74, C.ink, { f: M, a: e }); }
+    const e = P(3, 3.6, 'out3'); if (e > .01) { K.hl(g, 540, 750, 920, 120, C.mustard, e, .55); K.txt(g, 'rad = 2 × 5 × 3 = 30', 540, 790, 74, C.ink, { f: M, a: e }); }
     const tg = P(3.8, 4.4, 'outBack'); if (tg > .01) K.tag(g, 'c = 81 is more than 30', 540, 895, 980, 110, C.coral, 62, { sc: tg, rot: -.015 });
   };
 })();
