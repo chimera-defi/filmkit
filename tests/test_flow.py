@@ -149,4 +149,46 @@ class FlowTests(unittest.TestCase):
             finally:
                 F.INBOX = old_inbox
 
+    def test_missing_inbox_is_refused_before_launching_worker(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\n")
+            old_inbox, F.INBOX = F.INBOX, str(pathlib.Path(d, "missing-inbox"))
+            try:
+                with mock.patch.object(F.subprocess, "run", side_effect=AssertionError("worker must not launch")):
+                    with self.assertRaises(SystemExit) as cm:
+                        F.main([str(req), "--out", str(pathlib.Path(d, "out"))])
+                self.assertIn("FLOW_INBOX is not a directory", str(cm.exception))
+            finally:
+                F.INBOX = old_inbox
+
+    def test_missing_arrived_file_reports_failure_and_collects_the_rest(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\nwolf: pushes in\n")
+            inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
+            out_dir = pathlib.Path(d, "out")
+            now = int(time.time())
+            ts = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now + 1))
+            fake_log = f"SENT boy {ts}\nDONE boy credits=240->230\nSENT wolf {ts}\nDONE wolf credits=230->220\n"
+            def fake_run(cmd, **kw):
+                for n in ("boy.mp4", "wolf.mp4"):
+                    mp4 = inbox / n; mp4.write_bytes(b"FAKE_MP4_DATA")
+                    os.utime(mp4, (now + 5, now + 5))
+                return mock.Mock(stdout=fake_log, stderr="", returncode=0)
+            real_collect = F.collect_mp4
+            def flaky_collect(src, out, name):
+                if name == "boy": raise FileNotFoundError(src)
+                return real_collect(src, out, name)
+            old_inbox, F.INBOX = F.INBOX, str(inbox)
+            try:
+                buf = io.StringIO()
+                with mock.patch.object(F.subprocess, "run", side_effect=fake_run), \
+                     mock.patch.object(F, "collect_mp4", side_effect=flaky_collect), contextlib.redirect_stdout(buf):
+                    self.assertEqual(F.main([str(req), "--out", str(out_dir)]), 0)
+                text = buf.getvalue()
+                self.assertIn("boy -> FAILED: inbox MP4 unreadable", text)
+                self.assertIn("wolf ->", text)
+                self.assertEqual((out_dir / "wolf.mp4").read_bytes(), b"FAKE_MP4_DATA")
+            finally:
+                F.INBOX = old_inbox
+
 if __name__ == "__main__": unittest.main()
