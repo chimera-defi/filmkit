@@ -1,4 +1,4 @@
-// t06: Proofs posted 14 Dec (3 s). Giant orange pen quote marks, 'proofs posted' on a white note with attribution, and an hourglass with moving mustard sand.
+// t06: Proofs posted 14 Dec (3 s). 'proofs posted' (a status, not a quotation) on a white note with attribution, and an hourglass with moving mustard sand.
 (() => { window.SCENES = window.SCENES || {};
   window.SCENES.t06 = function (g, t, K) {
     const P = (a, b, e) => FK.prog(t, a, b, e), C = K.C, bob = Math.sin(t * 2.0) * 4;
@@ -8,14 +8,6 @@
     K.txt(g, 'proofs', 0, -45, 185, C.ink, { a: Math.min(1, .85 + P(0, .35, 'out3')) });
     K.txt(g, 'posted', 0, 120, 185, C.ink, { a: Math.min(1, .85 + P(.1, .45, 'out3')) });
     K.txt(g, 'Alpöge · 14 Dec', 0, 198, 60, C.ink, { a: P(.45, .85, 'out3') });
-    const q1 = P(.1, .65, 'out3'), q2 = P(.28, .85, 'out3');
-    [-355, -268].forEach((qx, i) => {
-      const qy = -215, pts = [
-        [qx + 42, qy - 68], [qx + 4, qy - 32], [qx - 18, qy + 10], [qx - 12, qy + 52],
-        [qx + 18, qy + 62], [qx + 40, qy + 38], [qx + 24, qy + 12], [qx - 6, qy + 20]
-      ];
-      K.stroke(g, pts, 22, C.orange, i ? q2 : q1, 64 + i, { amp: 2.4 });
-    });
     g.restore();
     // Pen-drawn hourglass below with moving flat mustard sand
     const hp = P(.45, 1.05, 'out3'), sand = FK.lerp(.84, .14, P(.25, 2.95, 'linear'));
