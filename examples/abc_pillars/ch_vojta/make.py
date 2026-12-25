@@ -11,16 +11,16 @@ O, G, R, B, V, M = '#ff5a1f', '#2fb36d', '#ff6f61', '#1f43c9', '#6a3fd0', '#f2c2
 
 SHOTS = [
     ('v01', 5, "Above abc sits|Vojta's Conjecture", V),
-    ('v02', 5, 'Bottom layer: abc|controls 1D sums', O),
+    ('v02', 5, 'abc controls 1D sums', O),
     ('v03', 5, 'Curves with 2+ holes:|finitely many points', B),
     ('v04', 5, 'Old proof: finite.|New claim: a bound.', M),
     ('v05', 5, 'Bombieri-Lang lifts|it to surfaces', G),
     ('v06', 5, 'One height inequality|implies them all', V),
-    ('v07', 5, 'abc ⊂ Faltings ⊂|Bombieri-Lang ⊂ Vojta', O),
+    ('v07', 5, 'One inequality|implies all; abc→Mordell', O),
     ('v08', 5, '12 of the 41 Lean|files live here', B),
     ('v09', 5, 'Shafarevich & Lang-|Silverman follow too', G),
     ('v10', 5, 'Effective — with|Ackermann-size bounds', R),
-    ('v11', 5, 'A potential master key|— proofs still sorry', M),
+    ('v11', 5, 'A potential master key|— checked; match open', M),
 ]
 
 TAIL = 0 if NO_ENDCARD else 4

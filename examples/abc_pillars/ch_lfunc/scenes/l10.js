@@ -1,4 +1,4 @@
-// l10.js: Closing beat (6s) — Modular clock face (mod p) with locked padlock (RSA & ECC safe) vs ERH/Artin/Dedekind (claimed, sorry).
+// l10.js: Closing beat (6s) — Modular clock face (mod p) with locked padlock (RSA & ECC safe) vs ERH/Artin/Dedekind (proofs posted 14 Dec, computer-checked).
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.l10 = (g, t, K) => {
@@ -53,7 +53,8 @@
     }
     const p2 = ob(cl((t - 2.2) / 0.4));
     if (p2 > 0.01) {
-      K.tag(g, 'ERH · ARTIN · DEDEKIND: CLAIMED (sorry)', 540, 895, 880, 96, C.violet, 38, { sc: p2, border: 10 });
+      K.tag(g, 'ERH · ARTIN · DEDEKIND: CHECKED, MATCH OPEN', 540, 895, 880, 96, C.violet, 34, { sc: p2, border: 10 });
+      K.txt(g, 'As of 24 Dec · proofs posted 14 Dec · no peer review found', 540, 970, 26, C.grey, { sc: p2, a: p2 });
     }
   };
 })();

@@ -16,10 +16,10 @@ SHOTS = [
     ('s04', 'Conductor N multiplies|every pinching prime', G),
     ('s05', 'Tiny conductor N,|colossal discriminant Δ', V),
     ('s06', "Szpiro's conjecture:|Δ can't outrun N^(6+ε)", O),
-    ('s07', 'Take the 6th root:|it is abc in disguise', B),
+    ('s07', 'A close cousin of abc', B),
     ('s08', 'Plug in Aⁿ + Bⁿ = Cⁿ:|Szpiro crushes large n', R),
     ('s09', 'Geometry of curves|controls integer sums', G),
-    ('s10', 'Posted in Lean:|claimed, proofs still sorry', R),
+    ('s10', 'Proofs posted 14 Dec,|computer-checked.', R),
 ]
 
 SEC = 5.0

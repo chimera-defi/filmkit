@@ -8,7 +8,7 @@
     K.tag(g, 'IF ERH HOLDS  ·  THE PAYOFF', 540, 118, 820, 84, C.cobalt, 42, { border: 10 });
 
     const rows = [
-      { y: 325, title: 'Miller Primality Test',    sub: 'Fast deterministic prime check',  flipAt: 1.05 },
+      { y: 325, title: 'Miller Primality Test',    sub: 'Fast deterministic prime check',  flipAt: 1.05, since: 'since November' },
       { y: 560, title: 'Class Group Bounds',       sub: 'Effective structure of Cl(F)',    flipAt: 1.75 },
       { y: 795, title: 'Chebotarev Density',       sub: 'Tight prime splitting error',     flipAt: 2.45 },
     ];
@@ -27,8 +27,9 @@
       const pillCol = flipped ? C.green : C.mustard;
       const pillTxt = flipped ? 'UNCONDITIONAL' : 'IF ERH';
       K.tag(g, pillTxt, 810, r.y, 290, 84, pillCol, flipped ? 28 : 38, { sc: enter * pulse, border: 7, r: 14 });
+      if (r.since && flipped) K.txt(g, r.since, 810, r.y + 62, 24, C.grey, { sc: enter * pulse });
     });
 
-    K.txt(g, '(STILL CONTINGENT ON VERIFYING THE PROOF)', 540, 955, 32, C.grey, { a: cl((t - 2.9) / 0.4) });
+    K.txt(g, '(COMPUTER-CHECKED; STATEMENT MATCH STILL OPEN)', 540, 955, 30, C.grey, { a: cl((t - 2.9) / 0.4) });
   };
 })();

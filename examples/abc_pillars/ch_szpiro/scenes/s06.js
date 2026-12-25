@@ -9,8 +9,8 @@
     // Hero inequality card
     const hP = ob(cl((t - 0.15) / 0.45));
     K.note(g, 540, 345, 920, 235, C.orange, { border: 14, sc: 0.92 + 0.08 * hP });
-    K.txt(g, '|Δ|  ≤  C(ε) · N⁶⁺ᵉ', 540, 355, 86, C.dark);
-    K.txt(g, 'for every elliptic curve over ℚ  (ε > 0)', 540, 425, 34, C.dark);
+    K.txt(g, '|Δ_min|  ≤  C(ε) · N⁶⁺ᵉ', 540, 355, 80, C.dark);
+    K.txt(g, 'Minimal discriminant, every elliptic curve over ℚ  (ε > 0)', 540, 425, 30, C.dark);
 
     // Visual ceiling diagram: log |Delta| vs log N with slope 6 ceiling
     K.note(g, 540, 735, 900, 420, C.panel, { bc: C.white, border: 10 });
@@ -29,8 +29,8 @@
 
     // Scattered elliptic curves underneath the ceiling
     const pts = [
-      [0.14, 0.16], [0.24, 0.25], [0.33, 0.22], [0.42, 0.40], [0.51, 0.36],
-      [0.60, 0.54], [0.70, 0.50], [0.78, 0.68], [0.87, 0.72], [0.48, 0.48],
+      [0.14, 0.04], [0.24, 0.13], [0.33, 0.22], [0.42, 0.30], [0.51, 0.36],
+      [0.60, 0.46], [0.70, 0.50], [0.78, 0.63], [0.87, 0.72], [0.48, 0.35],
     ];
     pts.forEach(([fx, fy], idx) => {
       const dp = ob(cl((t - 1.3 - idx * 0.12) / 0.25));

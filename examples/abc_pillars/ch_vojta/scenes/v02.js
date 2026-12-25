@@ -1,4 +1,4 @@
-// v02.js: Bottom layer — abc controls 1D integer sums (a + b = c).
+// v02.js: abc controls 1D integer sums (a + b = c).
 (() => {
   window.SCENES = window.SCENES || {};
   window.SCENES.v02 = (g, t, K) => {
