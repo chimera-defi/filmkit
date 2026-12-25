@@ -1,4 +1,4 @@
-// s24.js: Not public. Not checked yet. (66-71 s, 5 s long, done by 3.5 s)
+// s24.js: Proofs posted; match still open. (66-71 s, 5 s long, done by 3.5 s)
 // Status board of FOUR rows sliding in 0.3 s apart, each with a round state light
 // (pulsing by size only, no glow); big card "CLAIM" (200 px, ink on bone, tilted -3 deg)
 // slams in at 0.3 s on top.
@@ -27,10 +27,10 @@
   window.SCENES.s24 = function (g, t, K) {
     // 1. Status board of FOUR rows (cards sliding in 0.3 s apart; row 1 already entering at t=0)
     const rows = [
-      { text: 'statements: public', kind: 'check', t0: 0.00, y: 420, col: K.C.forest, tc: K.C.white },
-      { text: "proofs: promised, 'out soon'", kind: 'dash', t0: 0.90, y: 570, col: K.C.steel, tc: K.C.bone },
-      { text: 'proofs: not public', kind: 'dash', t0: 1.20, y: 720, col: K.C.steel, tc: K.C.bone },
-      { text: 'checked outside: not yet', kind: 'ring', t0: 1.50, y: 870, col: K.C.oxblood, tc: K.C.white },
+      { text: '24 Dec: proofs posted', kind: 'check', t0: 0.00, y: 420, col: K.C.forest, tc: K.C.white },
+      { text: '14 Dec: computer check', kind: 'check', t0: 0.90, y: 570, col: K.C.steel, tc: K.C.bone },
+      { text: 'statement match: open', kind: 'dash', t0: 1.20, y: 720, col: K.C.steel, tc: K.C.bone },
+      { text: 'peer review: none found', kind: 'ring', t0: 1.50, y: 870, col: K.C.oxblood, tc: K.C.white },
     ];
 
     for (let i = 0; i < rows.length; i++) {

@@ -1,7 +1,9 @@
 // s21.js: Some proofs would lose a condition (60-63 s)
 // Header ribbon "unconditional" (100 px); three stacked index cards titled
-// "Miller's test", "Shanks-Tonelli", "Buchmann" (72 px, ink); each has a red sticky note
-// "if GRH" (64 px mono) that peels off and flies away 0.5 s apart, leaving a green tick.
+// "Miller's test", "Shanks-Tonelli", "Buchmann" (72 px, ink). The first two need only
+// Dirichlet L-functions, certified in November, so they carry a green "since November" tag.
+// Buchmann still has a red sticky note "if GRH" (64 px mono) that peels off and flies away,
+// leaving a green tick.
 (() => {
   window.SCENES = window.SCENES || {};
   const MONO = 'DejaVu Sans Mono, monospace';
@@ -33,8 +35,8 @@
 
     // 2. Three stacked index cards (already on screen at t=0)
     const cards = [
-      { title: "Miller's test", y: 375, rot: -0.018, peelAt: 0.40 },
-      { title: 'Shanks-Tonelli', y: 595, rot: 0.014, peelAt: 0.90 },
+      { title: "Miller's test", y: 375, rot: -0.018, sinceNov: true },
+      { title: 'Shanks-Tonelli', y: 595, rot: 0.014, sinceNov: true },
       { title: 'Buchmann', y: 815, rot: -0.015, peelAt: 1.40 },
     ];
 
@@ -58,31 +60,40 @@
       // Algorithm title (72 px, ink, left-aligned)
       K.txt(g, c.title, -cw / 2 + 36, 30, 72, K.C.ink, { al: 'left', sh: false });
 
-      // Green tick on the right side of the card (revealed as sticky note peels off)
-      const tickP = FK.prog(t, c.peelAt + 0.12, c.peelAt + 0.48, 'outBack');
-      drawGreenTick(g, K, cw / 2 - 110, 10, tickP);
+      if (c.sinceNov) {
+        // Permanent green tag: Dirichlet L-functions covered since the November proof
+        K.card(g, 328, 8, 258, 104, K.C.green, { border: 10, r: 16 });
+        K.txt(g, 'since', 328, 0, 40, K.C.ink, { sh: false });
+        K.txt(g, 'November', 328, 40, 40, K.C.ink, { sh: false });
+      } else {
+        // Green tick on the right side of the card (revealed as sticky note peels off)
+        const tickP = FK.prog(t, c.peelAt + 0.12, c.peelAt + 0.48, 'outBack');
+        drawGreenTick(g, K, cw / 2 - 110, 10, tickP);
+      }
 
       g.restore();
 
-      // 3. Red sticky note "if GRH" (64 px mono) that peels off and flies away
-      const noteX0 = 540 + (cw / 2 - 144);
-      const noteY0 = cy + 8;
-      const peelP = FK.prog(t, c.peelAt, c.peelAt + 0.65, 'inOut3');
-      const liftP = FK.prog(t, c.peelAt - 0.12, c.peelAt + 0.10, 'out3');
+      if (!c.sinceNov) {
+        // 3. Red sticky note "if GRH" (64 px mono) that peels off and flies away
+        const noteX0 = 540 + (cw / 2 - 144);
+        const noteY0 = cy + 8;
+        const peelP = FK.prog(t, c.peelAt, c.peelAt + 0.65, 'inOut3');
+        const liftP = FK.prog(t, c.peelAt - 0.12, c.peelAt + 0.10, 'out3');
 
-      if (peelP < 0.99) {
-        const flyX = noteX0 + 680 * peelP * peelP;
-        const flyY = noteY0 - 240 * peelP - 18 * liftP;
-        const flyRot = 0.06 + 0.14 * liftP + 0.95 * peelP;
-        const flySc = 1 + 0.08 * liftP - 0.15 * peelP;
-        const flyA = 1 - FK.prog(peelP, 0.72, 1.0, 'linear');
+        if (peelP < 0.99) {
+          const flyX = noteX0 + 680 * peelP * peelP;
+          const flyY = noteY0 - 240 * peelP - 18 * liftP;
+          const flyRot = 0.06 + 0.14 * liftP + 0.95 * peelP;
+          const flySc = 1 + 0.08 * liftP - 0.15 * peelP;
+          const flyA = 1 - FK.prog(peelP, 0.72, 1.0, 'linear');
 
-        g.save();
-        g.globalAlpha = flyA;
-        K.tag(g, 'if GRH', flyX, flyY, 258, 104, RED, 64, {
-          border: 10, r: 16, rot: flyRot, sc: flySc, f: MONO, tc: K.C.white,
-        });
-        g.restore();
+          g.save();
+          g.globalAlpha = flyA;
+          K.tag(g, 'if GRH', flyX, flyY, 258, 104, RED, 64, {
+            border: 10, r: 16, rot: flyRot, sc: flySc, f: MONO, tc: K.C.white,
+          });
+          g.restore();
+        }
       }
     }
   };
