@@ -474,7 +474,7 @@ SCENES.s13=(g,t,K,flat)=>{
     text(g,'Numbers Are Shadows',540,816,77);
     
     text(g,'Chimeric Labs',540,992,102,cards[12]);
-    text(g,'chimericlabs.xyz',540,1126,78);
+    text(g,window.END_SITE,540,1126,78);
   }
   FK.shot({id:'film',assets:['ant'],draw(g,T){
     g.save(); g.lineJoin=g.lineCap='round';
