@@ -8,7 +8,7 @@ SHOTS = [
  (0, 3, 's01', 'A master key|for number theory?', '#f2a33a'),
  (3, 6, 's02', 'Dec 7: a claim,|made with Claude', '#3d6fa8'),
  (6, 9, 's03', '41 files state|what is claimed', '#1f9d9a'),
- (9, 12, 's04', 'Statements only.|Proofs: promised.', '#c9573c'),
+ (9, 12, 's04', 'Proofs posted;|computer check passed.', '#c9573c'),
  (12, 15, 's05', 'Start with|the simplest sum', '#f2a33a'),
  (15, 18, 's06', 'Multiply each prime|once: 66', '#7b5ea7'),
  (18, 21, 's07', 'Claim: c stays|near its primes', '#3a8f6a'),
@@ -27,7 +27,7 @@ SHOTS = [
  (57, 60, 's20', 'Encryption?|No link found.', '#c9573c'),
  (60, 63, 's21', 'Some proofs would|lose a condition', '#3d6fa8'),
  (63, 66, 's22', 'Numbers too big|to ever run', '#f2a33a'),
- (66, 71, 's24', 'Not public.|Not checked yet.', '#c9573c'),
+ (66, 71, 's24', 'Proofs posted;|match still open.', '#c9573c'),
 ]
 import sys
 A = sys.argv; D = A[A.index('--dir') + 1] if '--dir' in A else 'v45'; ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None

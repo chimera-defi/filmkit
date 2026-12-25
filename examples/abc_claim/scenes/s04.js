@@ -1,5 +1,5 @@
 (() => { window.SCENES = window.SCENES || {};
-  // s04 (9-12 s): Mock Lean code window (AbcInequalityRationals.lean), 3 whole lines ending in huge "sorry", + "no proof yet" tag arrow.
+  // s04 (9-12 s): Mock Lean code window (AbcInequalityRationals.lean), 3 whole lines ending in a green "checked" bar, + "posted 14 Dec" tag arrow.
   window.SCENES.s04 = function (g, t, K) {
     const { C, card, txt, tag, line, dot, arrow } = K;
     const pr = FK.prog, e3 = FK.ease.out3;
@@ -56,7 +56,7 @@
       txt(g, ':= by', -ww / 2 + 52, l2Y, 62, C.chalk, { al: 'left', f: mono, w: 700, a: l2, sh: false });
     }
 
-    // Line 3: pulsing amber highlight bar + huge "sorry" (130 px) in red
+    // Line 3: pulsing green highlight bar + huge "checked" (130 px) in ink
     const barU = pr(t, 0.78, 1.18, 'outBack');
     if (barU > 0.01) {
       const pulse = 1 + 0.03 * Math.sin(t * 7.5);
@@ -64,28 +64,28 @@
       const barH2 = 160;
       const barCY = 162;
       g.save();
-      g.fillStyle = C.mustard;
+      g.fillStyle = C.green;
       g.beginPath();
       g.roundRect(-barW / 2, barCY - barH2 / 2, barW, barH2, 20);
       g.fill();
-      g.strokeStyle = C.orange;
+      g.strokeStyle = C.forest;
       g.lineWidth = 6;
       g.stroke();
       g.restore();
 
       const sSc = pr(t, 0.92, 1.35, 'outBack');
       if (sSc > 0.01) {
-        txt(g, 'sorry', 0, barCY + 44, 130, C.oxblood, { f: mono, w: 900, sc: sSc, sh: false });
+        txt(g, 'checked', 0, barCY + 44, 130, C.ink, { f: mono, w: 900, sc: sSc, sh: false });
       }
     }
 
     g.restore();
 
-    // Tag + arrow: "no proof yet" (64 px) pointing up to sorry
+    // Tag + arrow: "posted 14 Dec" (64 px) pointing up to checked
     const tagSc = pr(t, 1.44, 1.88, 'outBack');
     if (tagSc > 0.01) {
       const ty = 865 + Math.sin(t * 2.8 + 0.8) * 6;
-      tag(g, 'no proof yet', 605, ty, 520, 108, C.oxblood, 64, {
+      tag(g, 'posted 14 Dec', 605, ty, 520, 108, C.forest, 64, {
         sc: tagSc,
         rot: -2 * Math.PI / 180,
         border: 14,
@@ -96,7 +96,7 @@
       if (arrU > 0.01) {
         const x0 = 315, y0 = ty - 28;
         const x1 = 385, y1 = wy + 228;
-        arrow(g, x0, y0, FK.lerp(x0, x1, arrU), FK.lerp(y0, y1, arrU), 14, C.orange, { a: arrU });
+        arrow(g, x0, y0, FK.lerp(x0, x1, arrU), FK.lerp(y0, y1, arrU), 14, C.green, { a: arrU });
       }
     }
   };
