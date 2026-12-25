@@ -19,13 +19,13 @@ Dependencies: Python 3.10+, `requests`, Pillow, NumPy, SciPy, ffmpeg/ffprobe. Ca
 | `cut/camera.py` | smoothstep zoom/pan over a still as an ffmpeg filter; 1:2:4 parallax speeds | 80 | done |
 | `cut/render.py` | timeline -> mp4: moves on stills, clips trimmed, concat, end fade, audio mux | 100 | done |
 | `review/strip.py` | reference vs cut contact sheets stacked in one JPEG | 60 | done |
-| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 430 (actual 445) | done, tested |
-| `helpers/` (JS) | opt-in look, rail, fold, face, particles (manifest `"helpers"`) | 300 (actual 282) | done, tested |
+| `canvas/` + `rig/` (JS) | deterministic 2D compositor, rig helpers, Playwright renderer with chunked parallel render; API in `docs/CANVAS.md` | 430 (actual 826) | done, tested |
+| `helpers/` (JS) | opt-in look, rail, fold, face, particles (manifest `"helpers"`) | 300 (actual 1635) | done, tested |
 | `cut/key.py`, `cut/cells.py` | magenta key to RGBA, plate fade; pose sheet to scaled cells + manifest cycle | 120 (actual 120) | done, tested |
-| `__main__.py` + `template/` | `python -m filmkit new NAME`: a film dir that renders at once | 60 (actual 32) | done, tested |
+| `__main__.py` + `template/` | `python -m filmkit new NAME`: a film dir that renders at once | 60 (actual 250) | done, tested |
 | `review/` | strips, per-shot camera check, reviewer prompt template, 3-reviewer launcher | 120 | done |
 | `cut/finish.sh` | one-pass film look (bloom, grain, vignette, grade) + AAC mux | 12 | done |
-| `cut/audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (39 lines, tested) | 100 | done |
+| `cut/audio.py` | cue-locked sound: read `cues`, place samples/synth on a track.wav (82 lines, tested) | 100 | done |
 
 ## Pipeline
 1. Storyboard: shot list with timings in `timeline.json` (reference cut times if copying a style:

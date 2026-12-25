@@ -13,7 +13,7 @@ part was whether something else is a drop-in. Rule: add no dependency we do not 
 | keyframes: cost log, cache, spend cap | media-use skill (HeyGen, FLUX) | keep ours | It does not cover gpt-image through APIMart, the cheapest model that passed our bench. |
 | video clips only where needed | HyperFrames avatar video, local LTX | keep ours | Those are not the veo/kling models our bench picked. |
 | 2D compositor: parallax camera, plates, sprites, rigs, water | [Motion Canvas](https://github.com/motion-canvas/motion-canvas) (MIT), [Revideo](https://github.com/redotvideo/revideo) (MIT), [Remotion](https://github.com/remotion-dev/remotion) (source-available, paid company licence), HyperFrames (HTML/DOM timeline) | keep ours | None ships our depth camera, rigs, water or particles. Ours is about 500 lines of core and renders the reference film bit-exact. Remotion's licence is wrong for an MIT kit. |
-| parallel chunked render with a frame-count check | Remotion Lambda, HyperFrames render | keep ours | `render.sh` is 18 lines, already done. |
+| parallel chunked render with a frame-count check | Remotion Lambda, HyperFrames render | keep ours | `render.sh` is 16 lines, already done. |
 | chroma key, sprite cells | [rembg](https://github.com/danielgatis/rembg) (MIT) | keep ours; rembg optional | Flat-magenta keying works with Pillow alone. rembg pulls in onnxruntime and a model download. |
 | sound beds, cue effects | media-use (music/sfx assets) | keep ours | Ours is stdlib and locked to timeline cues; media-use only supplies files. |
 | grade and mux | [ffmpeg-python](https://github.com/kkroening/ffmpeg-python), [editly](https://github.com/mifi/editly) | keep ours | It is one ffmpeg filter graph in `finish.sh`. |
