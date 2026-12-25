@@ -277,8 +277,10 @@ async function encode(source, outFile) {
     if (A.audit) {
       const sampled = TL.shots.flatMap(s => Array.from({ length: 8 }, (_, i) => s.start + (s.end - s.start) * (i + .5) / 8));
       let given = null;
-      if (A.times !== undefined) { given = String(A.times).split(','); for (const s of given) { const t = Number(s);
-        if (!s.trim() || !Number.isFinite(t) || t < 0 || (!(A.shot && A.shot !== true) && t > duration)) throw new Error(`bad --times value: ${JSON.stringify(s)}`); } given = given.map(Number); }
+      if (A.times !== undefined) { given = String(A.times).split(',');
+        const local = A.shot && A.shot !== true, lone = local ? (TL.shots.find(s => s.id === A.shot) || { start: 0, end: 60 }) : null, lim = local ? lone.end - lone.start : duration;
+        for (const s of given) { const t = Number(s);
+          if (!s.trim() || !Number.isFinite(t) || t < 0 || t > lim) throw new Error(`bad --times value: ${JSON.stringify(s)}`); } given = given.map(Number); }
       const times = (given || [...sampled, ...(TL.cues ? Object.values(TL.cues) : [])]
         .filter(t => Number.isFinite(t) && t >= 0 && t <= duration)).sort((a, b) => a - b).map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
