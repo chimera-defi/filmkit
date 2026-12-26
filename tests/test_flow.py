@@ -191,4 +191,13 @@ class FlowTests(unittest.TestCase):
             finally:
                 F.INBOX = old_inbox
 
+    def test_names_cannot_traverse_and_dot_names_are_rejected(self):
+        with self.assertRaises(ValueError): F.parse("H\n..: bad\n")
+        with self.assertRaises(ValueError): F.parse("H\n.: bad\n")
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src.mp4"; src.write_bytes(b"MP4")
+            out = d / "out"; out.mkdir()
+            with self.assertRaises(ValueError): F.collect_mp4(src, out, "../escaped")
+            self.assertFalse((d / "escaped.mp4").exists())
+
 if __name__ == "__main__": unittest.main()

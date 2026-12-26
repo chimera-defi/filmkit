@@ -9,7 +9,7 @@ Prints only 'name -> path, <bytes> B' or 'name -> FAILED: reason' (plus any PROJ
 Recipe: recipes/google-flow.md."""
 import argparse, os, pathlib, re, shutil, subprocess, sys, time
 from ..safeio import atomic_replace
-from .collect import assign, inbox_files
+from .collect import assign, inbox_files, out_name
 from .. import env
 
 URL = os.environ.get("FLOW_URL", "https://labs.google/fx/tools/flow")
@@ -29,14 +29,15 @@ def parse(text):
         m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[(frame|ingredients)\s+([^\]]+)\])?", l)
         if not m or "[frame" in m[2] or "[ingredients" in m[2]:
             raise ValueError(f"bad request line (one [frame ...] or [ingredients ...] goes last): {l[:60]}")
+        name = out_name(m[1])
         files = m[4].split() if m[4] else []
         frames = files if m[3] == "frame" else []
         ingredients = files if m[3] == "ingredients" else []
         if len(frames) > 2:
-            raise ValueError(f"{m[1]}: at most 2 frames (start and optional end), got {len(frames)}")
+            raise ValueError(f"{name}: at most 2 frames (start and optional end), got {len(frames)}")
         if len(ingredients) > 3:
-            raise ValueError(f"{m[1]}: at most 3 ingredients, got {len(ingredients)}")
-        reqs.append(dict(name=m[1], prompt=m[2], frames=frames, ingredients=ingredients))
+            raise ValueError(f"{name}: at most 3 ingredients, got {len(ingredients)}")
+        reqs.append(dict(name=name, prompt=m[2], frames=frames, ingredients=ingredients))
     names = [r["name"] for r in reqs]
     if len(set(names)) != len(names):
         raise ValueError("duplicate names")
@@ -121,6 +122,7 @@ def parse_log(log):
 def collect_mp4(src, out_dir, name):
     """Copy a downloaded MP4 atomically into out_dir/<name>.mp4; returns (dest_path, size_bytes)."""
     if pathlib.Path(out_dir).is_symlink(): raise ValueError(f"refusing a symlinked out dir: {out_dir}")
+    name = out_name(name)
     dest = pathlib.Path(out_dir) / f"{name}.mp4"
     with atomic_replace(dest) as tmp:
         shutil.copy2(src, tmp)
