@@ -1140,3 +1140,25 @@ class StripInputValidation(unittest.TestCase):
                     self.assertEqual(r.returncode, 2, r.stderr)
                     self.assertFalse(marker.exists())
                     self.assertFalse((d / "out.jpg").exists())
+
+
+class TemplateStripSymlink(unittest.TestCase):
+    def test_template_strip_refuses_symlinked_review_dir(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "review").mkdir(parents=True)
+            outside = d / "outside"; outside.mkdir()
+            (film / "review").rmdir(); (film / "review").symlink_to(outside)
+            (film / "out").mkdir(); (film / "out" / "film.mp4").write_bytes(b"x")
+            kit = d / "kit"; (kit / "filmkit" / "review").mkdir(parents=True)
+            inner = kit / "filmkit" / "review" / "strip.sh"
+            inner.write_text('#!/usr/bin/env bash\n: > "$5"\n')
+            fakebin = d / "bin"; fakebin.mkdir()
+            (fakebin / "ffprobe").write_text('#!/usr/bin/env bash\necho 1.0\n')
+            for f in (inner, fakebin / "ffprobe"): f.chmod(0o755)
+            r = subprocess.run(["bash", str(root / "filmkit" / "template" / "review" / "strip.sh")],
+                               cwd=film, capture_output=True, text=True,
+                               env={**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"})
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("symlink", r.stderr.lower())
+            self.assertFalse((outside / "strip.jpg").exists())
