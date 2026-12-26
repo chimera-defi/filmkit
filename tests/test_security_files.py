@@ -977,3 +977,26 @@ class MakeOutputSymlinks(unittest.TestCase):
             make.init_from_brief(f, None, "seconds: 2\n- a hill\n")
             self.assertFalse(outside.exists())
             self.assertFalse((f / "brief.md").is_symlink())
+
+
+class BlindTileConfigValidation(unittest.TestCase):
+    def test_blind_refuses_non_numeric_ffmpeg_tile_values(self):
+        from filmkit.review import blind
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"
+            base = {"cuts": {"a": {"video": "missing.mp4", "beats": {"b": [0, 1]}}}}
+            for bad in ({"fps": 2, "cols": 2, "w": "80:-2,drawtext=text=x"},
+                        {"fps": "2,drawtext=text=x", "cols": 2, "w": 80},
+                        {"fps": 2, "cols": "2,drawtext=text=x", "w": 80},
+                        {"fps": 2, "cols": 2, "w": 80.5},
+                        {"fps": True, "cols": 2, "w": 80}):
+                with self.subTest(bad=bad):
+                    spec = d / "spec.json"
+                    spec.write_text(json.dumps({**base, "tiles": {"b": bad}}))
+                    self.assertEqual(blind.main([str(spec), "--out", str(out), "--reviewers", "r"]), 2)
+                    self.assertFalse(out.exists())
+            spec = d / "spec.json"
+            spec.write_text(json.dumps({**base, "tiles": {"b": {"fps": 2, "cols": 2, "w": 80}},
+                                        "reference": {"video": "missing.mp4", "fps": "2,drawtext=text=x"}}))
+            self.assertEqual(blind.main([str(spec), "--out", str(out), "--reviewers", "r"]), 2)
+            self.assertFalse(out.exists())

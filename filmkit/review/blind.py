@@ -13,7 +13,24 @@ from ..safeio import atomic_replace
 
 ff = env.ff   # the one ffmpeg runner: filmkit/env.py
 
+def _tile_cfg(cfg, where):
+    """Validated tile config: numeric fps/w/cols only, so no value can inject ffmpeg filter syntax."""
+    if not isinstance(cfg, dict):
+        raise ValueError(f"{where}: tile config must be an object")
+    def num(v, name):
+        try: ok = isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0
+        except OverflowError: ok = False
+        if not ok: raise ValueError(f"{where}: {name} must be a positive finite number")
+        return v
+    fps = num(cfg.get("fps"), "fps")
+    w = num(cfg.get("w"), "w")
+    cols = num(cfg.get("cols"), "cols")
+    if not (float(w).is_integer() and float(cols).is_integer()):
+        raise ValueError(f"{where}: w and cols must be positive integers")
+    return {"fps": fps, "w": int(w), "cols": int(cols)}
+
 def tile(video, t0, t1, cfg, out):
+    cfg = _tile_cfg(cfg, "tile")
     n = max(1, math.ceil((t1 - t0) * cfg["fps"])); rows = math.ceil(n / cfg["cols"])
     with atomic_replace(out) as tmp:
         ff("-ss", f"{t0}", "-t", f"{t1 - t0}", "-i", video, "-vf",
@@ -45,7 +62,13 @@ def main(argv=None):
             raise ValueError("spec must be a JSON object with a cuts object")
         names = list(spec["cuts"]); tiles = spec.get("tiles", {})
         if not isinstance(tiles, dict): raise ValueError("spec tiles must be an object")
-        dflt = {"fps": 4, "cols": 8, "w": 320}; key, used = {}, set()
+        dflt = _tile_cfg({"fps": 4, "cols": 8, "w": 320}, "default")
+        tiles = {k: _tile_cfg(v, f"tile {k!r}") for k, v in tiles.items()}
+        ref = spec.get("reference")
+        if ref is not None:
+            if not isinstance(ref, dict): raise ValueError("spec reference must be an object")
+            _tile_cfg({"fps": ref.get("fps"), "cols": 1, "w": 1}, "reference")
+        key, used = {}, set()
         def safe_name(n):
             return isinstance(n, str) and bool(n) and n not in (".", "..") and not n.startswith(".") and not any(c in n for c in "/\\\0")
         for n in names:
