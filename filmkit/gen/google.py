@@ -72,15 +72,15 @@ class Gemini(Provider):
         resp = requests.post(url, headers=self.h, json={"contents": [{"parts": parts}], "generationConfig": gen_cfg}, timeout=180)
         self.last_status = resp.status_code
         if 400 <= resp.status_code < 500:
-            raise Refused(f"submit refused: HTTP {resp.status_code} " + self._red(resp.text[:500]))
+            raise Refused(f"submit refused: HTTP {resp.status_code} " + self._red(resp.text)[:500])
         if resp.status_code >= 500:
-            raise RuntimeError(f"gemini HTTP {resp.status_code}: " + self._red(resp.text[:500]))
+            raise RuntimeError(f"gemini HTTP {resp.status_code}: " + self._red(resp.text)[:500])
         r = resp.json()
         b64, mime = self._extract_image(r)
         if not b64:
-            raise Refused("gemini returned no image: " + self._red(str(r)[:300]))
+            raise Refused("gemini returned no image: " + self._red(str(r))[:300])
         if not isinstance(mime, str) or not mime.lower().startswith("image/"):
-            raise RuntimeError("gemini returned a non-image media type: " + self._red(str(mime)[:120]))
+            raise RuntimeError("gemini returned a non-image media type: " + self._red(str(mime))[:120])
         if not isinstance(b64, str):
             raise RuntimeError("gemini returned an unreadable image payload")
         try:
