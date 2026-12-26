@@ -1101,3 +1101,21 @@ class CameraInputValidation(unittest.TestCase):
         for depths in ((0, 2, 4), (1, 2, 4, "x")):
             with self.subTest(depths=depths), self.assertRaises(ValueError):
                 camera.parallax(depths)
+
+
+class OverlayInputValidation(unittest.TestCase):
+    def test_hf_overlay_refuses_option_paths_and_bad_start_time(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "bin" / "hf_overlay.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            cases = [("base.mp4", "ov.mov", "--suffix=EVIL"),
+                     ("-base.mp4", "ov.mov", "out.mp4"),
+                     ("base.mp4", "ov.mov", "out.mp4", "1;touch pwned"),
+                     ("base.mp4", "ov.mov", "out.mp4", "nan")]
+            for args in cases:
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(script), *args], cwd=d, capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertFalse((d / "pwned").exists())
+                    self.assertFalse((d / "out.mp4").exists())
