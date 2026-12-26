@@ -5,6 +5,12 @@ from .. import env
 from ..safeio import atomic_replace
 
 DEFAULT_RATCHET = "0,0.5,1,1.5,2,2.5,3"
+MAX_SHEET_PX = 16384
+
+def _check_px(**kw):
+    for name, value in kw.items():
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0 or value > MAX_SHEET_PX:
+            raise ValueError(f"--{name} must be a positive integer up to {MAX_SHEET_PX}")
 
 def _probe_duration(video):
     r = subprocess.run(
@@ -21,6 +27,7 @@ def _probe_duration(video):
 
 def make_sheet(video, out_dir=None, width=390):
     """Cut phone-width Catchy Pass sheets (`first3.png` and `all.png`) from `video`."""
+    _check_px(w=width)
     vp = pathlib.Path(video)
     if not vp.is_file():
         raise FileNotFoundError(f"video not found: {vp}")
@@ -63,6 +70,7 @@ def _times(spec):
 
 def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
     """Side-by-side OLD vs NEW frame sheet for recut review."""
+    _check_px(w=width)
     to, tn = _times(old_times), _times(new_times)
     if len(to) != len(tn) or not to:
         raise ValueError("same non-zero number of --old and --new times required")
@@ -108,7 +116,7 @@ def make_frames(video, times, out=None, width=390, cols=4):
     vp = pathlib.Path(video)
     if not vp.is_file(): raise FileNotFoundError(f"video not found: {vp}")
     if not times: raise ValueError("at least one time required")
-    if width <= 0 or cols <= 0: raise ValueError("--w and --cols must be positive")
+    _check_px(w=width, cols=cols)
     imgs = [_grab_frame(vp, float(t), width) for t in times]
     h = max(im.height for im in imgs)
     rows = math.ceil(len(imgs) / cols)
