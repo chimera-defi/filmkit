@@ -1,17 +1,33 @@
 """Review sampled float paths and particle bounds in frame coordinates."""
 import argparse
 import json
+import math
 import sys
 
 
+def _finite(values, what):
+    if not isinstance(values, (list, tuple)) or not all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values):
+        raise ValueError(f"{what}: expected finite numbers, got {values!r}")
+    return values
+
+
 def _bounds(sample):
+    if not isinstance(sample, (list, tuple)) or len(sample) not in (2, 4):
+        raise ValueError("expected [x, y] or [left, top, right, bottom] in canvas coordinates")
     if len(sample) == 2:
-        x, y = sample
+        x, y = _finite(sample, "point")
         return x, y, x, y
-    left, top, right, bottom = sample
+    left, top, right, bottom = _finite(sample, "band")
     if left > right or top > bottom:
         raise ValueError("expected [left, top, right, bottom] in canvas coordinates")
     return left, top, right, bottom
+
+
+def _band(sample):
+    if not isinstance(sample, (list, tuple)) or len(sample) != 4:
+        raise ValueError("expected [left, top, right, bottom] in canvas coordinates")
+    return _bounds(sample)
 
 
 def _contains(band, bounds):
@@ -24,8 +40,10 @@ def check_float_path(frames):
     """Report each frame whose contact point misses all its water rectangles."""
     flags = []
     for frame in frames:
+        point = _bounds(frame["point"])
+        if len(frame["point"]) != 2: raise ValueError("expected [x, y] in canvas coordinates")
         x, y = frame["point"]
-        if not any(_contains(band, (x, y, x, y)) for band in frame["water"]):
+        if not any(_contains(_band(band), point) for band in frame["water"]):
             flags.append(dict(frame=frame["frame"], point=[x, y]))
     return flags
 
@@ -34,8 +52,9 @@ def check_particle_clip(frames):
     """Report the zero-based index and geometry of each particle outside its band."""
     flags = []
     for frame in frames:
+        surface = _band(frame["surface"])
         for index, particle in enumerate(frame["particles"]):
-            if not _contains(frame["surface"], _bounds(particle)):
+            if not _contains(surface, _bounds(particle)):
                 flags.append(dict(frame=frame["frame"], index=index, particle=particle))
     return flags
 
