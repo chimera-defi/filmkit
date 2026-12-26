@@ -48,7 +48,7 @@ def occlusion(s):
         if not hit: continue
         v, o = hit
         if s.get("fg"):
-            if re.search(rf"(?i)\b{o}s?\b", asserted((s["fg"] or {}).get("prompt"))): return []
+            if re.search(rf"(?i)\b{o}s?\b", asserted((s["fg"] or {}).get("prompt"))): continue
             return [("error", f"{s['id']}: {tag} {v} a {o} but the fg prompt does not name it; make the fg the {o} (docs/CANVAS.md:119)")]
         return [("error" if _moves(s) else "warn",
                  f"{s['id']}: {tag} {v} a {o} but nothing is drawn in front of it; add fg {{prompt, side}} "
