@@ -301,3 +301,20 @@ class PaintDefects(unittest.TestCase):
                    dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),))):
             with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
+
+    def test_texture_rejects_invalid_scales_shapes_and_nonfinite(self):
+        from filmkit.paint import texture
+        rgb = np.zeros((8, 8, 3), np.float32); m = np.ones((8, 8), np.float32)
+        for fn in (lambda: texture.fbm(8, 8, ((0, 1),), 1), lambda: texture.fbm(8, 8, ((-2, 1),), 1),
+                   lambda: texture.fbm(8, 8, ((np.nan, 1),), 1), lambda: texture.fbm(8.5, 8, ((2, 1),), 1),
+                   lambda: texture.gblur(rgb, float("nan")), lambda: texture.gblur(rgb, float("inf")),
+                   lambda: texture.gblur(rgb, -1), lambda: texture.voronoi_flagstones(8, 8, 0, 1, 2),
+                   lambda: texture.voronoi_flagstones(8, 8, np.nan, 1, 2),
+                   lambda: texture.voronoi_flagstones(8, 8, 4, 1, np.inf),
+                   lambda: texture.voronoi_flagstones(-1, 8, 4, 1, 2),
+                   lambda: texture.voronoi_flagstones(8.5, 8, 4, 1, 2),
+                   lambda: texture.gouache(rgb, np.ones((4, 4), np.float32), 1),
+                   lambda: texture.gouache(rgb, m, 1, strength=np.nan),
+                   lambda: texture.gouache(rgb, m, 1, dabs=-1),
+                   lambda: texture.gouache(rgb, m, 1, dabs=1.5)):
+            with self.assertRaises(ValueError): fn()
