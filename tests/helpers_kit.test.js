@@ -16,7 +16,7 @@ function ctx() {
       [m[2], m[3]] = [m[2] * co - m[0] * si, m[3] * co - m[1] * si]; },
     getTransform() { const [a, b, c_, d, e, f] = this.m; return { a, b, c: c_, d, e, f }; },
     setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, clip() {}, arc() {}, fill() {},
-    stroke() {}, fillRect() {}, clearRect() {}, roundRect() {}, drawImage() {}, setTransform() {},
+    stroke() {}, fillRect() {}, clearRect() {}, roundRect(...a) { if (a.length > 4 && [].concat(a[4]).some(r => r < 0)) throw new RangeError('negative radius'); }, drawImage() {}, setTransform() {}, transform() {},
     measureText() { return { width: 10 }; },
     createRadialGradient() { return { addColorStop() {} }; },
     createLinearGradient() { return { addColorStop() {} }; },
@@ -52,6 +52,21 @@ test('steel_kit: a light card under a transform does not darken text drawn elsew
   assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
 });
 
+test('steel_kit: malformed options, points and negative radii do not throw', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.stroke(g, null, 4, K.C.ink);
+  K.stroke(g, [[0, 0]], 4, K.C.ink);
+  K.note(g, 0, 0, 100, 60, K.C.white, null);
+  K.note(g, 0, 0, 100, 60, K.C.white, { r: -5, border: -50 });
+  K.txt(g, 'x', 0, 0, 20, K.C.ink, null);
+  K.tag(g, 'x', 0, 0, 100, 60, K.C.white, 20, null);
+  K.pill(g, 'x', 0, 0, K.C.white, 20, null);
+  assert.ok(g.texts.length >= 3);
+  assert.deepStrictEqual(g.m, [1, 0, 0, 1, 0, 0]);
+});
+
 test('look: dapple reuses one layer canvas and draws the same calls every time', () => {
   let made = 0;
   const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3],
@@ -63,6 +78,22 @@ test('look: dapple reuses one layer canvas and draws the same calls every time',
   for (let i = 0; i < 40; i++) FK.dapple(ctx(), i / 10, [0, 0, 100 + i, 80 + i], { seed: 7 });
   assert.ok(made <= 3, `one blot plus one layer canvas, made ${made}`);
   assert.deepStrictEqual(run(1, [0, 0, 200, 100], { seed: 1 }), a);   // other sizes did not poison it
+});
+
+test('look: malformed options, lights and rects fall back instead of throwing or sizing a canvas badly', () => {
+  const made = [];
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], place() {},
+    mk: (w, h) => { made.push([w, h]); const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const g = ctx();
+  FK.haze(g, null);
+  FK.shafts(g, 0, null);
+  FK.dapple(g, 0, [0, 0, 10, 10], null);
+  FK.dapple(g, 0, [0, 0, -10, 10], {});
+  FK.dapple(g, 0, [0, 0, NaN, 10], {});
+  FK.formOverlay(g, 'k', { width: 4, height: 4 }, 0, 0, 0, 0, null, {});
+  assert.deepStrictEqual(made.every(([w, h]) => w > 0 && h > 0), true);
+  assert.ok(g.m.every(Number.isFinite));
 });
 
 test('glsl: compiles once, deletes its shader objects, and deletes the program on a link error', () => {

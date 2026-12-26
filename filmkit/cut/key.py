@@ -3,10 +3,17 @@
 python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8] [--spill 40]
 --spill N also clears key-hued pixels in dark gaps (bike spokes, under an arm) that --tol cannot reach without eating
 skin: a pixel whose key channels beat its other channel by more than N. Off by default: it thins purple paint on magenta."""
+import pathlib
 import sys
 import numpy as np
 from PIL import Image, ImageFilter
 from ..safeio import atomic_replace
+
+def _check_dir(dst):
+    p = pathlib.Path(dst).parent
+    for q in (p, *p.parents):
+        if q.is_symlink():
+            raise ValueError(f"refusing a symlinked output dir: {q}")
 
 def flat(src, key="ff00ff"):
     """Opaque RGB on the key colour. An image model given a keyed reference may answer with a transparent background;
@@ -26,6 +33,7 @@ def on_key(src, key="ff00ff", tol=70):
 
 def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02):
     """require: least fraction of the image that must key out; an image with no key-colour background raises."""
+    _check_dir(dst)
     im = flat(src, key); kc = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
     w, h = im.size; rgb = np.asarray(im, np.int32).copy(); alpha = np.full((h, w), 255, np.uint8)
     d = np.sqrt(((rgb - np.array(kc, np.int32)) ** 2).sum(2).astype(np.float64))
@@ -56,6 +64,7 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02)
 def feather(src, dst, keep=("bottom",), frac=0.08, cut=30):
     """Fade a sprite's alpha to 0 at each border where its content was cut (mean alpha over `cut`), except the borders
     in `keep` (the ones that sit off-screen). A foreground plant cut flat at the image edge otherwise shows a hard line."""
+    _check_dir(dst)
     im = Image.open(src).convert("RGBA"); w, h = im.size; a = im.getchannel("A"); n = max(2, int(frac * min(w, h)))
     al = np.asarray(a, np.int32)
     edge = {"top": al[0, :], "bottom": al[h - 1, :], "left": al[:, 0], "right": al[:, w - 1]}
@@ -87,6 +96,7 @@ if __name__ == "__main__":
 def fade_alpha(src, dst, y0, y1, keep_x=None):
     """Make the top of an opaque plate transparent (alpha 0 above y0, ramp to 1 at y1, fractions of height) so a farther
     plate shows through: how a one-image keyframe is split into depth layers. keep_x=(x0,x1) fractions stay opaque."""
+    _check_dir(dst)
     im = Image.open(src).convert("RGBA"); w, h = im.size
     if y1 == y0 or (keep_x and keep_x[1] == keep_x[0]): raise ZeroDivisionError("fade_alpha: zero-width gradient")
     v = np.clip((np.arange(h) / h - y0) / (y1 - y0), 0, 1)

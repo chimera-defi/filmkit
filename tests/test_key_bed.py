@@ -25,6 +25,14 @@ class KeyBed(unittest.TestCase):
         b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
         self.assertEqual(b.getpixel((17, 10))[3], 255); self.assertLess(c.getpixel((17, 10))[3], 170)
         self.assertEqual(c.getpixel((40, 10)), (236, 180, 150, 255))
+    def test_output_refuses_a_symlinked_directory(self):
+        d = temp_path(self); src = d / "a.png"; Image.new("RGB", (8, 8), (9, 9, 9)).save(src)
+        outside = d / "outside"; (outside / "sub").mkdir(parents=True); (d / "out").symlink_to(outside)
+        for run in (lambda: key.key(src, d / "out/sub/k.png", require=0, trim=False),
+                    lambda: key.feather(src, d / "out/sub/f.png"),
+                    lambda: key.fade_alpha(src, d / "out/sub/a.png", 0.2, 0.6)):
+            with self.assertRaises(ValueError): run()
+        self.assertEqual(list((outside / "sub").iterdir()), [])
     def test_bed(self):
         b = audio.bed("wind", 2.0); self.assertEqual(len(b), 2 * audio.SR); self.assertGreater(max(map(abs, b)), 0.01)
         self.assertLess(abs(b[0]), 0.01)

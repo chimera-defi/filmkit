@@ -121,12 +121,13 @@ test('water ring, wake and splash draw nothing when their duration is zero', () 
   assert.strictEqual(run(() => FK.splash(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
 });
 
-test('wake: zero step returns instead of looping forever', () => {
+test('wake and floater return for zero sampling intervals', () => {
   const water = path.join(root, 'filmkit/helpers/water.js');
   const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
 const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
 new Function(fs.readFileSync(${JSON.stringify(water)},'utf8'))();
-FK.surf.wake(g, t=>[t,0], 1, {step:0});`;
+FK.surf.wake(g, t=>[t,0], 1, {step:0});
+FK.surf.floater(g, 'bird', 0, 0, 1, {ringT:0, until:0});`;
   const r = spawnSync(process.execPath, ['-e', code], { timeout: 2000, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });

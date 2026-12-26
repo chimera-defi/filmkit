@@ -21,6 +21,14 @@ class Blocking(unittest.TestCase):
         for t in ("a toy train, no tunnel", "a toy train rolls, without a tunnel"):
             self.assertEqual(lint({"shots": [shot("s9", props=[{**train(), "prompt": t}])]})[0], [], t)
 
+    def test_matching_beat_does_not_clear_prop_occlusion(self):
+        s = shot("s9", beat="walks behind a tree", fg={"prompt": "tree", "side": "left"}, props=[train()])
+        errors, _ = lint({"shots": [s]})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("prop toy enters a tunnel", errors[0])
+        s["fg"]["prompt"] = "tree and tunnel mouth"
+        self.assertEqual(lint({"shots": [s]})[0], [])
+
     def test_occlusion_nuances(self):
         still = lint({"shots": [shot("s9", props=[train("still")])]})
         self.assertEqual(still[0], []); self.assertTrue(any("nothing is drawn in front" in w for w in still[1]))   # nothing moves: warn only

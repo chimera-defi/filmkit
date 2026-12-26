@@ -4,12 +4,17 @@
 (() => {
   const FK = window.FK, cx = new WeakMap(), rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const data = (el, x, y, w, h) => {
+    const iw = Math.trunc(el.naturalWidth || el.width || 0), ih = Math.trunc(el.naturalHeight || el.height || 0);
+    x = Math.trunc(x); y = Math.trunc(y); w = Math.trunc(w); h = Math.trunc(h);
+    if (!(iw > 0 && ih > 0) || ![x, y, w, h].every(Number.isFinite) || w < 1 || h < 1) return new Uint8ClampedArray(0);
+    const x0 = Math.max(0, x), y0 = Math.max(0, y), x1 = Math.min(iw, x + w), y1 = Math.min(ih, y + h);
+    if (x1 <= x0 || y1 <= y0) return new Uint8ClampedArray(0);
     let c = cx.get(el);
     if (!c) {
-      const k = FK.mk(el.naturalWidth || el.width, el.naturalHeight || el.height);
+      const k = FK.mk(iw, ih);
       c = k.getContext('2d', { willReadFrequently: true }); c.drawImage(el, 0, 0); cx.set(el, c);
     }
-    return c.getImageData(x | 0, y | 0, w, h).data;
+    return c.getImageData(x0, y0, x1 - x0, y1 - y0).data;
   };
   const skin = (el, x, y, r = 3) => { // mean colour of a small box
     const d = data(el, x - r, y - r, 2 * r + 1, 2 * r + 1), s = [0, 0, 0]; let n = 0; // alpha-weighted

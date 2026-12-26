@@ -1,6 +1,7 @@
 // filmkit look: form shadow on sprites, horizon haze, light shafts, dappled shade. Pure in t; light presets are data.
 (() => {
   const FK = window.FK, rgba = (c, a) => `rgba(${FK.rgb(c)},${a})`, cache = new Map();
+  const opt = o => (o && typeof o === 'object' ? o : {});
   FK.LIGHT = { // light = direction toward the light; k = shadow width in px at scale 1
     day: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 }, dusk: { light: [-1, -0.2], c: '#5a3a80', a: 0.42, k: 22 },
     dawn: { light: [1, -0.2], c: '#7a5a8a', a: 0.4, k: 22 },
@@ -19,27 +20,32 @@
   };
   // Multiply form shadow clipped to `el`'s alpha; shared by FK.formShade (sprite) and FK.rig.cut
   FK.formOverlay = (g, key, el, x, y, ax, ay, so = {}, lt = FK.LIGHT.day) => {
+    so = opt(so); lt = opt(lt);
+    const def = FK.LIGHT.day, light = Array.isArray(lt.light) && lt.light.length >= 2 && lt.light.slice(0, 2).every(Number.isFinite) ? lt.light : def.light;
     if (so.op || (so.a != null && so.a < 0.05)) return;
     const q = Math.round((so.rot || 0) * 5) / 5, co = Math.cos(-q), si = Math.sin(-q), sx = so.sx ?? so.s ?? 1;
-    const [wx, wy] = lt.light;
+    const [wx, wy] = light;
     let [lx, ly] = [wx * co - wy * si, wx * si + wy * co]; // world light -> sprite space
     if (so.flip) lx = -lx;
     const n = Math.hypot(lx, ly) || 1, kw = Math.min(1.5, 1 / Math.max(0.3, Math.abs(sx)));
-    const k = Math.max(3, Math.round((lt.k ?? 22) * kw));
-    const sh = form(key, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, lt.c, lt.a);
+    const k = Math.max(3, Math.round((Number.isFinite(lt.k) ? lt.k : def.k) * kw));
+    const sh = form(key, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, typeof lt.c === 'string' && lt.c ? lt.c : def.c, Number.isFinite(lt.a) ? lt.a : def.a);
     g.save(); FK.place(g, x, y, so); if (so.blur > 0.3) g.filter = `blur(${so.blur}px)`;
     g.globalCompositeOperation = 'multiply'; g.globalAlpha = so.a ?? 1; g.drawImage(sh, -ax, -ay); g.restore();
   };
   // FK.sprite + a multiply form shadow clipped to its alpha; lt = {light: [lx, ly] (toward the light), c, a, k px}
   FK.formShade = (g, id, x, y, so = {}, lt = FK.LIGHT.day) => {
+    so = opt(so);
     const r = FK.sprite(g, id, x, y, so), A = FK.A[id], f = so.frame || 0, el = A.frames ? A.frames[f] : A.el;
     FK.formOverlay(g, id + '#' + f, el, x, y, r.ax, r.ay, so, lt);
     return r;
   };
   // any FK.sprite call (and helpers that draw through it: FK.bird, FK.cycle) takes `form: FK.LIGHT.day` (or any light) for the same shadow
   const plain = FK.sprite;
-  FK.sprite = (g, id, x, y, o = {}) => (o.form ? FK.formShade(g, id, x, y, { ...o, form: null }, o.form) : plain(g, id, x, y, o));
-  FK.haze = (g, { y, h, c = '#e4eef6', a = 0.12, t }) => { // band of screen light around y; pass t to breathe slowly
+  FK.sprite = (g, id, x, y, o = {}) => { o = opt(o); return o.form ? FK.formShade(g, id, x, y, { ...o, form: null }, o.form) : plain(g, id, x, y, o); };
+  FK.haze = (g, o = {}) => { // band of screen light around y; pass t to breathe slowly
+    const { y, h, c = '#e4eef6', a = 0.12, t } = opt(o);
+    if (!Number.isFinite(y) || !Number.isFinite(h)) return;
     const gr = g.createLinearGradient(0, y - h, 0, y + h * 0.7);
     for (const [p, m] of [[0, 0], [0.3, 0.3], [0.62, 1], [0.85, 0.3], [1, 0]]) gr.addColorStop(p, rgba(c, m));
     g.save(); g.globalCompositeOperation = 'screen';
@@ -47,7 +53,9 @@
     g.fillStyle = gr; g.fillRect(0, y - h, FK.W, h * 1.7); g.restore();
   };
   FK.shafts = (g, t, o = {}) => { // n faint wide diagonal shafts drifting slowly inside rect; angle = lean (rad)
-    const { n = 2, seed = 0, angle = 0.5, c = '#fff4d4', a = 0.055, rect = [0, 0, FK.W, FK.H] } = o;
+    o = opt(o);
+    const { n = 2, seed = 0, angle = 0.5, c = '#fff4d4', a = 0.055 } = o;
+    const rect = Array.isArray(o.rect) && o.rect.length >= 4 && o.rect.slice(0, 4).every(Number.isFinite) ? o.rect : [0, 0, FK.W, FK.H];
     const [rx, ry, rw, rh] = rect;
     g.save(); g.beginPath(); g.rect(...rect); g.clip(); g.globalCompositeOperation = 'screen';
     for (let i = 0; i < n; i++) {
@@ -62,7 +70,9 @@
   };
   let blot, layer, layerKey = ''; // dapple: soft blotches drifting inside rect [x, y, w, h]; clip a polygon first for any other shape
   FK.dapple = (g, t, rect, o = {}) => {
-    const { seed = 0, a = 0.22, c = '#4a4a8c', sz = 90 } = o, [x0, y0, w, h] = rect, s = seed * 100;
+    if (!Array.isArray(rect) || rect.length < 4 || !rect.slice(0, 4).every(Number.isFinite)) return;
+    const { seed = 0, a = 0.22, c = '#4a4a8c', sz = 90 } = opt(o), [x0, y0, w, h] = rect, s = seed * 100;
+    if (!(w > 0) || !(h > 0) || !Number.isFinite(sz) || sz <= 0) return;
     if (!blot) {
       blot = FK.mk(128, 128); const r = blot.getContext('2d').createRadialGradient(64, 64, 0, 64, 64, 64);
       r.addColorStop(0, '#fff'); r.addColorStop(0.5, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)');

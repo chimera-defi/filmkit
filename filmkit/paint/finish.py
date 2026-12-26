@@ -21,9 +21,12 @@ def finish(img, seed=0, strength=1.0, **opt):
     if isinstance(img, Image.Image):
         if img.mode == "La": img = img.convert("LA")
         m = img.mode
-        if m in ("I;16", "I"):
-            g = np.asarray(img, np.float32) / 65535; o = _fin(np.stack([g] * 3, -1), seed, strength, opt)[..., 0] * 65535
-            return Image.fromarray(np.round(o).astype(np.uint16)) if m == "I;16" else Image.fromarray(np.round(o).astype(np.int32))
+        if m == "I" or m.startswith("I;16"):
+            g = np.asarray(img, np.float32) / 65535; o = np.round(_fin(np.stack([g] * 3, -1), seed, strength, opt)[..., 0] * 65535)
+            if m == "I": return Image.fromarray(o.astype(np.int32))
+            if m == "I;16": return Image.fromarray(o.astype(np.uint16))
+            dt = {'I;16B': '>u2', 'I;16L': '<u2'}.get(m, '=u2')
+            return Image.frombytes(m, img.size, o.astype(np.uint16).astype(dt).tobytes())
         im = img if m in ("RGB", "RGBA") else img.convert("RGBA" if m in ("LA", "PA", "RGBa") or "transparency" in img.info else "RGB")
         r = Image.fromarray(np.round(_fin(np.asarray(im).astype(np.float32) / 255, seed, strength, opt) * 255).astype(np.uint8), im.mode)
         if m == "P" and im.mode == "RGB": return r.quantize(palette=img, dither=Image.Dither.NONE)

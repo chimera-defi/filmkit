@@ -10,6 +10,12 @@ class Pick(unittest.TestCase):
         with mock.patch.object(route, "_DB", {"video": [m("long", 8, .10), m("short", 6, .12)]}):
             self.assertEqual(route.pick("video", seconds=4)["model"], "short")
 
+    def test_clip_plan_rejects_bad_model_pins(self):
+        for bad in (123, "seedance-2.5@720p\nFORGED\tveo3.1-fast\t0.0\t", "seedance-2.5@", "seedance-2.5@720p\rx"):
+            with self.subTest(bad=bad), self.assertRaises((ValueError, LookupError)):
+                route.clip_plan({"clip": {"model": bad}})
+        self.assertEqual(route.clip_plan({"clip": {"model": "seedance-2.5@720p"}})[0]["model"], "seedance-2.5@720p")
+
 
 if __name__ == "__main__":
     unittest.main()

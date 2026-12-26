@@ -73,6 +73,19 @@ def test_dots_rejects_huge_rows_before_sampler(tmp_path, monkeypatch):
         ascii_art.dots(photo, tmp_path / 'o.txt', rows=10**9)
 
 
+def test_dots_refuses_symlinked_output_dir(tmp_path, monkeypatch):
+    _no_source(monkeypatch)
+    photo = tmp_path / 'photo.png'
+    Image.new('L', (40, 40), 255).save(photo)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match='symlinked output dir'):
+        ascii_art.dots(photo, link / 'o.txt')
+    assert list(outside.iterdir()) == []
+
+
 def test_dots_applies_exif_orientation_and_replaces_output_symlink(tmp_path, monkeypatch):
     _fake_source(tmp_path, monkeypatch)
     photo = tmp_path / 'sideways.jpg'

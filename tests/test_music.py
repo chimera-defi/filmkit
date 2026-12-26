@@ -51,5 +51,12 @@ class Music(unittest.TestCase):
     def test_bad_section(self):
         with self.assertRaises(ValueError): M.compose({"fps": 30, "frames": 90, "beats": [0]}, {"sections": [[0, "loud"]]})
 
+    def test_bad_bpm_and_music_type(self):
+        for bad in (0, -96, float("nan"), float("inf"), True, "fast", 1e9):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                M.compose({"fps": 30, "frames": 90, "beats": [0]}, {"bpm": bad})
+        with self.assertRaises(ValueError):
+            M.compose({"fps": 30, "frames": 90, "beats": [0]}, [])
+
 if __name__ == "__main__":
     unittest.main()

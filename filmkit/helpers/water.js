@@ -78,7 +78,9 @@
   const floater = (g, id, x, y, t, o = {}) => {
     const { s = 0.3, frame = 1, alt = 3, wl = 50, flip = false, ph = 0, until = 1e9, ringT = 1.3, ringR = 52,
       a = 1 } = o, wy = y + wl * s;
-    for (let k = Math.floor((t - 1.7) / ringT) - 1; k <= Math.floor(t / ringT); k++) {
+    const first = Math.floor((t - 1.7) / ringT) - 1, last = Math.floor(t / ringT);
+    const rings = Number.isFinite(ringT) && ringT > 0 && Number.isSafeInteger(first) && Number.isSafeInteger(last);
+    for (let k = first; rings && k <= last; k++) {
       const t0 = k * ringT + ph * ringT; if (t0 >= until || t0 > t) continue;
       ring(g, x, wy - 1, t0, t, { r0: 5 * s / 0.3, r1: ringR * s / 0.3 * 1.25, life: 1.7, n: 2, gap: 0.3,
         a: 0.9 * a, lw: 1.5 });

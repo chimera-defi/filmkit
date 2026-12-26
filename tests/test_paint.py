@@ -201,6 +201,15 @@ class PaintDefects(unittest.TestCase):
         white = np.ones((16, 16, 3), np.float32)
         self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
 
+    def test_finish_16bit_endian_modes_keep_full_range(self):
+        from filmkit.paint import finish
+        ref = finish.finish(Image.fromarray(np.full((16, 16), 40000, np.uint16)), 1)
+        for mode, dt in (("I;16B", ">u2"), ("I;16L", "<u2")):
+            im = Image.frombytes(mode, (16, 16), np.full((16, 16), 40000, dt).tobytes())
+            out = finish.finish(im, 1)
+            self.assertEqual(out.mode, mode)
+            np.testing.assert_array_equal(np.asarray(out, dtype=np.uint16), np.asarray(ref, dtype=np.uint16))
+
     def test_over_uint8_preserves_dtype_and_does_not_wrap(self):
         from filmkit.paint import comp
         dst = np.full((4, 6, 4), 255, np.uint8); src = np.full((4, 6, 4), 128, np.uint8)
@@ -258,6 +267,9 @@ class PaintDefects(unittest.TestCase):
 
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
+        for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, "55"):
+            with self.subTest(fov=fov), self.assertRaises(ValueError):
+                cam.Camera((1, 0, 1), (0, 1, 1), fov, 64, 36)
         o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
         self.assertLess(abs(int(o[0, 0, 0]) - 128), 30)
         self.assertEqual(finish.finish(np.zeros((4, 4, 3), np.float64), 1).dtype, np.float64)

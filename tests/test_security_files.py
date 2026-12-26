@@ -66,6 +66,14 @@ class OutputNames(unittest.TestCase):
         self.assertEqual(target.read_bytes(), b"KEEP")
         self.assertTrue((out / "x.png").is_file() and not (out / "x.png").is_symlink())
 
+    def test_collect_refuses_symlinked_out_dir_with_trailing_slash(self):
+        from PIL import Image
+        src = self.d / "in.png"; Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(src)
+        real = self.d / "real"; real.mkdir(); link = self.d / "link"; link.symlink_to(real)
+        with self.assertRaises(SystemExit):
+            collect.main(["--src", str(src), "--name", "x.png", "--out", str(link) + "/"])
+        self.assertFalse((real / "x.png").exists())
+
     def test_media_make_refuses_path_traversal_name(self):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
         with mock.patch.object(media, "_post", side_effect=AssertionError("must not call")):

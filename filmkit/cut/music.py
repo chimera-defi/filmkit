@@ -5,7 +5,7 @@ calm = major plucked arpeggio + soft pad; tense = minor + a drum pulse; tune = m
 Writes out/music.wav (44.1 kHz mono 16-bit). With out/track.wav (the effects track) also out/mix.wav: music ducked ~6 dB where the
 effects are loud, summed, peak-limited to <= -1 dBFS. --mux: out/film.mp4 + the mix (or music) -> out/final.mp4 (AAC 192k). The double
 lowpass keeps AAC peaks under -1 dBFS; without it the encoder overshoots to 0 dB."""
-import json, pathlib, subprocess, sys, wave
+import json, math, pathlib, subprocess, sys, wave
 import numpy as np
 from .. import env
 from ..safeio import atomic_replace
@@ -36,7 +36,11 @@ def section_at(secs, beat_of_t):
 
 def compose(r, music=None):
     fps, frames, beats = r["fps"], r["frames"], r["beats"]; dur = frames / fps; n = int(round(dur * SR))
-    m = music or {}; bpm = m.get("bpm", 96); step = 60 / bpm / 2
+    if music is not None and not isinstance(music, dict): raise ValueError("music must be an object")
+    m = music or {}; bpm = m.get("bpm", 96)
+    if isinstance(bpm, bool) or not isinstance(bpm, (int, float)) or not math.isfinite(bpm) or not (0 < bpm <= 1000):
+        raise ValueError(f"music bpm must be a finite number in (0, 1000], got {bpm!r}")
+    step = 60 / bpm / 2
     secs = sorted((int(b), k) for b, k in m.get("sections", [[0, "calm"]]))
     for _, k in secs:
         if k not in ("calm", "tense", "tune"): raise ValueError(f"music section {k!r}: use calm, tense or tune")

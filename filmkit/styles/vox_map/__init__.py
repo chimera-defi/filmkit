@@ -47,6 +47,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
     """Add the vox-map files to an already-copied template film dir d."""
     from .paper import paper
     d = pathlib.Path(d); sents = SCRIPT
+    if d.is_symlink(): raise ValueError(f"{d}: refusing to write through a symlinked film dir")
     if script_text is not None:
         t = script_text.strip()
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT

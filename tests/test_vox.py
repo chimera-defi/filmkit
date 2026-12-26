@@ -236,6 +236,14 @@ class Extras(unittest.TestCase):
             from filmkit.styles import vox_map; (pathlib.Path(t) / "shots").mkdir(); (pathlib.Path(t) / "art").mkdir()
             vox_map.scaffold(t); self.assertIn("FK.vox({ extras: true })", (pathlib.Path(t) / "shots/vox.js").read_text())
 
+    def test_scaffold_refuses_symlinked_film_dir(self):
+        with tempfile.TemporaryDirectory() as t:
+            from filmkit.styles import vox_map
+            base = pathlib.Path(t); real = base / "real"; (real / "shots").mkdir(parents=True); (real / "art").mkdir()
+            link = base / "film"; link.symlink_to(real)
+            with self.assertRaises(ValueError): vox_map.scaffold(link)
+            self.assertEqual(sorted(x.name for x in real.iterdir()), ["art", "shots"])
+
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"
 
