@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import runpy
+import stat
 import subprocess
 import sys
 from . import env, safeio
@@ -30,6 +31,14 @@ def git(d, *args):
 def tree():
     d = root()
     try:
+        st = os.stat(d)
+    except OSError:
+        sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
+    if not d.is_dir():
+        sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
+    if st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o022:
+        sys.exit(f"{d} is writable by other users; set FILMKIT_SHADER_SKILLS to a private directory")
+    try:
         h = git(d, "rev-parse", "HEAD")
     except subprocess.CalledProcessError:
         sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
@@ -50,7 +59,7 @@ def fetch():
     if d.exists() and not d.is_dir():
         sys.exit(f"{d} is not a directory; set FILMKIT_SHADER_SKILLS to an empty directory")
     if not d.exists() or not any(d.iterdir()):
-        d.mkdir(parents=True, exist_ok=True)
+        d.mkdir(mode=0o700, parents=True, exist_ok=True)
         git(d, "init", "-q")
     if not (d / ".git").exists():
         sys.exit(f"{d} is not a cache checkout; set FILMKIT_SHADER_SKILLS to an empty directory")

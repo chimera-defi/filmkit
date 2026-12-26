@@ -162,6 +162,23 @@ def test_cache_requires_pin_and_clean_inputs(tmp_path, monkeypatch):
         S.tree()
 
 
+def test_cache_is_private_and_refuses_world_writable_dir(tmp_path, monkeypatch):
+    """fetch makes a private cache; tree refuses a cache directory another user could modify"""
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
+    def fake_git(d, *args):
+        if args[0] == "init": (d / ".git").mkdir()
+        if args[0] == "rev-parse": raise subprocess.CalledProcessError(1, "git")
+        return ""
+    with patch.object(S, "git", side_effect=fake_git), patch.object(S, "tree", return_value=cache):
+        S.fetch()
+    assert (cache.stat().st_mode & 0o077) == 0
+    cache.chmod(0o775)
+    with patch.object(S, "git", side_effect=[S.SHA, "", ""]):
+        with pytest.raises(SystemExit, match="writable by other users"):
+            S.tree()
+
+
 def test_fetch_empty_and_interrupted_cache_without_network(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
