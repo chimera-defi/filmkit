@@ -125,6 +125,20 @@ test('face.stroke and tear: a one-point path does not crash', () => {
   assert.doesNotThrow(() => FK.face.tear(g, [[5, 5]], 0.5, 4));
   assert.ok(balances(g));
 });
+test('face.skin and ink: invalid or out-of-bounds boxes are safe', () => {
+  const seen = [], ctx = { drawImage() {}, getImageData(x, y, w, h) {
+    assert.ok(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= 20 && y + h <= 20);
+    seen.push([x, y, w, h]); return { data: new Uint8ClampedArray(w * h * 4) };
+  } };
+  const orig = FK.mk; FK.mk = () => ({ getContext: () => ctx });
+  try {
+    const el = { naturalWidth: 20, naturalHeight: 20 };
+    assert.deepStrictEqual(FK.face.skin(el, 5, 5, -1), [0, 0, 0]);
+    assert.deepStrictEqual(FK.face.ink(el, 5, 5, 0, 0), [20, 14, 12]);
+    assert.deepStrictEqual(FK.face.ink(el, -5, 14, 100, 100), [20, 14, 12]);
+    assert.deepStrictEqual(seen.at(-1), [0, 14, 20, 6]);
+  } finally { FK.mk = orig; }
+});
 test('rigid.draw: a degenerate camera draws nothing rather than non-finite rects', () => {
   FK.A.train0 = { el: { naturalWidth: 100, naturalHeight: 80 }, m: {} };
   canvases = [];
