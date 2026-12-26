@@ -1156,7 +1156,9 @@ class TemplateStripSymlink(unittest.TestCase):
             fakebin = d / "bin"; fakebin.mkdir()
             (fakebin / "ffprobe").write_text('#!/usr/bin/env bash\necho 1.0\n')
             for f in (inner, fakebin / "ffprobe"): f.chmod(0o755)
-            r = subprocess.run(["bash", str(root / "filmkit" / "template" / "review" / "strip.sh")],
+            script = film / "review" / "strip.sh"
+            script.write_text((root / "filmkit" / "template" / "review" / "strip.sh").read_text())
+            r = subprocess.run(["bash", str(script)],
                                cwd=film, capture_output=True, text=True,
                                env={**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"})
             self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
