@@ -147,3 +147,16 @@ test('default audit samples a long shot at least every 2 s', { skip }, () => {
   const skipOne = audit(d, ['--times', '0.5']);
   assert.equal(skipOne.status, 0, skipOne.stdout + skipOne.stderr);
 });
+
+test('a rect card under a circle clip whose box contains the card keeps its box', { skip }, () => {
+  const ok = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.save();g.beginPath();g.arc(200,200,150,0,Math.PI*2);g.clip();
+    g.fillStyle='#123';g.fillRect(60,60,120,100);
+    g.fillStyle='#eee';g.fillRect(90,130,30,40);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('fit',100,160);g.restore();}});`);
+  const r = audit(ok, ['--times', '0.5']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /wider than its box/);
+});
