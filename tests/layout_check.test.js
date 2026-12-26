@@ -88,3 +88,44 @@ test('caption or label text under 9 px on a 390 px wide screen is flagged, reada
   const c = audit(big, ['--times', '0.5']);
   assert.equal(c.status, 0, c.stdout + c.stderr);
 });
+
+test('clip() is tracked: text clipped out is ignored and a clipped shadow fillRect is not a card', { skip }, () => {
+  const hidden = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.save();g.beginPath();g.rect(0,0,100,100);g.clip();
+    g.fillStyle='#000';g.font='60px monospace';g.textBaseline='alphabetic';
+    g.fillText('hidden one',500,200);g.fillText('hidden two',500,200);
+    g.restore();
+    g.fillStyle='#000';g.font='60px monospace';g.textBaseline='alphabetic';
+    g.fillText('visible',100,300);}});`);
+  const h = audit(hidden, ['--times', '0.5']);
+  assert.equal(h.status, 0, h.stdout + h.stderr);
+  const shadow = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.save();g.beginPath();g.rect(100,100,200,100);g.clip();
+    g.fillStyle='#123';g.fillRect(50,50,300,200);g.restore();
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('this line is far too wide for its card',110,150);}});`);
+  const s = audit(shadow, ['--times', '0.5']);
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  const real = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.save();g.beginPath();g.rect(0,0,FK.W,FK.H);g.clip();
+    g.fillStyle='#123';g.fillRect(100,100,200,80);g.restore();
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('this line is far too wide for its card',110,150);}});`);
+  const r = audit(real, ['--times', '0.5']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /wider than its box/);
+});
+
+test('a drop-shadow rect behind its card does not replace the card in matching', { skip }, () => {
+  const ok = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#000';g.fillRect(107,109,200,80);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText('fit',110,133);}});`);
+  const r = audit(ok, ['--times', '0.5']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
