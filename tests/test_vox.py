@@ -254,6 +254,13 @@ class Extras(unittest.TestCase):
             with self.assertRaises(ValueError): vox_map.scaffold(link)
             self.assertEqual(sorted(x.name for x in real.iterdir()), ["art", "shots"])
 
+    def test_paper_rejects_invalid_dimensions_and_mean(self):
+        from filmkit.styles.vox_map.paper import paper
+        for kw in ({"w": 0}, {"h": 0}, {"w": -4}, {"h": 8.5}, {"w": True},
+                   {"mean": float("nan")}, {"mean": float("inf")}, {"mean": -0.2}, {"mean": 1.5}, {"mean": True}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                paper(**{"w": 8, "h": 8, **kw})
+
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"
 
