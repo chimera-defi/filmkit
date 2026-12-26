@@ -319,6 +319,26 @@ class TestLoop(unittest.TestCase):
             lines = (tmp / "g/opus/README.txt").read_text().splitlines()
             for lb in key: self.assertTrue(any(f"{lb}_cuts.jpg" in x for x in lines), lb)
             self.assertEqual(len([x for x in lines if "_cuts.jpg" in x]), 3)
+    def test_gate_fails_when_blind_pack_fails_instead_of_using_stale_key(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        d = _make_film(tmp.name)
+        (d / "out").mkdir(exist_ok=True)
+        (d / "out/final.mp4").write_bytes(b"cand")
+        ref = pathlib.Path(tmp.name) / "ref.mp4"; ref.write_bytes(b"ref")
+        gdir = d / "review/gate"; gdir.mkdir(parents=True)
+        (gdir / "KEY.json").write_text(json.dumps({"opus": {"A": "candidate", "B": "ref", "C": "twin"}}))
+        called = []
+        def judge(*a):
+            called.append(1)
+            return self._sheet("8 6 6", "8 6 6", "8 6 6", "8 6 6")
+        with mock.patch.object(loop, "_make_twin", side_effect=lambda r, t: pathlib.Path(t).write_bytes(b"t")), \
+             mock.patch.object(loop.same, "probe", return_value=(640, 360, 8.0)), \
+             mock.patch.object(loop.blind, "main", return_value=2), \
+             mock.patch.dict(os.environ, {"FILMKIT_GATE_REVIEWERS": "opus"}), redirect_stdout(io.StringIO()):
+            rc = loop.run_loop(d, stage="gate", ref=str(ref), gate_judge=judge)
+        self.assertEqual(rc, 1)
+        self.assertEqual(called, [])
+        self.assertIn("blind pack build failed", (d / "loop.log").read_text().splitlines()[-1])
     def test_gate_judge_errors(self):
         for exc in (subprocess.TimeoutExpired("claude", 600), None):
             res = mock.Mock(returncode=2, stdout="") if exc is None else None

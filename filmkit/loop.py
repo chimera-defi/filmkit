@@ -415,7 +415,8 @@ def _stage_gate(film, plan, ref, gate_judge=None):
     cmap = {"candidate": cand, "ref": pathlib.Path(ref), "twin": twin}; durs = {k: same.probe(str(v))[2] for k, v in cmap.items()}
     with atomic_replace(gdir / "spec.json") as tmp: tmp.write_text(json.dumps(_gate_spec(film, cmap, durs), indent=1) + "\n")
     revs = [x.strip() for x in os.environ.get("FILMKIT_GATE_REVIEWERS", "opus,sonnet,haiku").split(",") if x.strip()]
-    blind.main([str(gdir / "spec.json"), "--out", str(gdir), "--reviewers", ",".join(revs), "--seed", "11"])
+    if blind.main([str(gdir / "spec.json"), "--out", str(gdir), "--reviewers", ",".join(revs), "--seed", "11"]):
+        raise RuntimeError("blind pack build failed; gate not judged")
     key, jfn = json.loads((gdir / "KEY.json").read_text()), gate_judge or _default_gate_judge
     for rv in key:
         rvd = gdir / rv
