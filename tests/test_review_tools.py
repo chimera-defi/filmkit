@@ -235,6 +235,12 @@ class CamcheckPopsCli(unittest.TestCase):
         frame = camcheck._frame(str(v), 0.5, str(self.d / "f.jpg"))
         self.assertEqual(frame.size, (camcheck.W, camcheck.H))
 
+    def test_camcheck_pads_non_16_9_frame_to_sheet_size(self):
+        v = self.d / "portrait.mp4"
+        write_video(v, moving(30, (40, 40, 40), w=180, h=320))
+        f = camcheck._frame(str(v), 0.5, str(self.d / "p.jpg"))
+        self.assertEqual(f.size, (camcheck.W, camcheck.H))
+
     def test_pops_main_events_json_strict_short_clip_and_rgb(self):
         v = self.d / "pop.mp4"
         write_video(v, moving(60, (40, 40, 40), jump=30))
