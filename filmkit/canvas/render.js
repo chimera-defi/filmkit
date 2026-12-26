@@ -247,6 +247,7 @@ const auditInit = () => {
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
     const { b, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
     const t = { b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip, seq: seqNow,
+      alpha: this.globalAlpha * colorAlpha(isStroke ? this.strokeStyle : this.fillStyle),
       ink: { x, y, maxW, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, direction: this.direction,
         M: [M.a, M.b, M.c, M.d, M.e, M.f], stroke: isStroke, lineWidth: this.lineWidth, lineJoin: this.lineJoin, lineCap: this.lineCap,
         letterSpacing: this.letterSpacing, wordSpacing: this.wordSpacing, fontKerning: this.fontKerning } };
@@ -349,6 +350,7 @@ const auditInit = () => {
       }
       const later = inkOps.filter(o => o.seq > t.seq && o.kind !== 'text' && o.seq !== (own && own.seq)
         && o.alpha >= 0.25 && !o.full && o.area > 4 && hitBox(o.bb, t.b, 2));
+      if (later.length && t.alpha < 1 && later.every(o => o.alpha < 1)) continue;   // fading text under a matching translucent transition
       if (later.length) cands.push({ t, later });
     }
     if (!cands.length) return;

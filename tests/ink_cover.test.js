@@ -59,3 +59,23 @@ test('vignette and grain after the text do not count as covers', { skip }, () =>
     g.globalAlpha=1; }});`);
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test('text fading out under a translucent morph stroke is not flagged', { skip }, () => {
+  const r = audit(`FK.shot({id:'a',assets:[],draw(g,t){ ${BG}
+    const a = 1 - t;
+    g.save(); g.globalAlpha = a;
+    g.fillStyle='#111';g.font='100px monospace';g.textBaseline='alphabetic';g.fillText('ticket',120,300);
+    g.strokeStyle='#d00';g.lineWidth=10;g.beginPath();g.moveTo(100,270);g.lineTo(430,265);g.stroke();
+    g.restore(); }});`);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('dimmed text under an opaque later stroke is still flagged', { skip }, () => {
+  const r = audit(`FK.shot({id:'a',assets:[],draw(g){ ${BG}
+    g.save(); g.globalAlpha = .7;
+    g.fillStyle='#111';g.font='100px monospace';g.textBaseline='alphabetic';g.fillText('2',200,300);
+    g.restore();
+    g.strokeStyle='#d00';g.lineWidth=10;g.beginPath();g.moveTo(180,270);g.lineTo(285,265);g.stroke(); }});`);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /text "2" covered by a later drawing/);
+});
