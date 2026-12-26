@@ -102,8 +102,11 @@
   function makeCam(c) {
     c = Object.assign({ pos: [0, 46, -145], target: [0, 42, 105], fov: 52, roll: 0 }, c || {});
     const eye = { x: c.pos[0], y: c.pos[1], z: c.pos[2] };
-    let f = norm({ x: c.target[0] - eye.x, y: c.target[1] - eye.y, z: c.target[2] - eye.z });
-    let r = norm(cross({ x: 0, y: 1, z: 0 }, f)), u = cross(f, r);
+    const dx = c.target[0] - eye.x, dy = c.target[1] - eye.y, dz = c.target[2] - eye.z;
+    let f = Math.hypot(dx, dy, dz) > 1e-9 ? norm({ x: dx, y: dy, z: dz }) : { x: 0, y: 0, z: 1 };
+    let cr = cross({ x: 0, y: 1, z: 0 }, f);
+    if (Math.hypot(cr.x, cr.y, cr.z) < 1e-6) cr = cross({ x: 0, y: 0, z: 1 }, f);
+    let r = norm(cr), u = cross(f, r);
     if (c.roll) {
       const cr = Math.cos(c.roll), sr = Math.sin(c.roll);
       const r2 = { x: r.x * cr + u.x * sr, y: r.y * cr + u.y * sr, z: r.z * cr + u.z * sr };

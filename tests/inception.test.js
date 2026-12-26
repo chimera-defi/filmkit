@@ -96,3 +96,26 @@ test('city helper: zero or out-of-range fov never emits non-finite coordinates',
     for (const c of calls) for (const v of c) if (typeof v === 'number') assert.ok(Number.isFinite(v), `fov ${fov}: ${c}`);
   }
 });
+
+test('city helper: straight-down and eye-at-target cameras still span the frame', () => {
+  FK.W = 640; FK.H = 360;
+  const grad = { addColorStop() {} }, calls = [];
+  const g = new Proxy({}, {
+    get(_, k) {
+      if (k === 'canvas') return {};
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      return (...a) => { calls.push([k, ...a]); return g; };
+    },
+    set() { return true; },
+  });
+  const folds = [{ hx: 0, hz: 126, nx: 0, nz: 1, angle: 1.2, radius: 60 }];
+  for (const cam of [{ pos: [0, 120, 0], target: [0, 0, 0] }, { pos: [0, 40, -120], target: [0, 40, -120] }]) {
+    calls.length = 0; I.city(g, 1.5, { seed: 7, folds, cam });
+    const xs = new Set();
+    for (const c of calls) {
+      if (c[0] === 'lineTo' || c[0] === 'moveTo') xs.add(Math.round(c[1]));
+      for (const v of c) if (typeof v === 'number') assert.ok(Number.isFinite(v), `${JSON.stringify(cam)}: ${c}`);
+    }
+    assert.ok(xs.size > 50, `${JSON.stringify(cam)}: only ${xs.size} distinct x`);
+  }
+});
