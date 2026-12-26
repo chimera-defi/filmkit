@@ -1,7 +1,7 @@
 """Stale-art keys: a sidecar `<art>.key` holds a hash of what made an image, so an edited prompt or reference is noticed
 instead of silently kept (idea from makevoid/claude-make-an-anime, MIT). Nothing here ever pays; a redo archives the old art."""
-import datetime, hashlib, json, os, pathlib, tempfile
-from .safeio import append_text
+import datetime, hashlib, json, pathlib
+from .safeio import append_text, atomic_replace
 
 def input_key(prompt, refs, size, model=None):
     """The exact final prompt, the size and the bytes of each ref in order, plus the model when the plan names one (a changed model is a changed input)."""
@@ -12,13 +12,8 @@ def side(dest): return dest.with_name(dest.name + ".key")
 
 def stamp(dest, key, model=None):
     mdl = model.strip() or None if isinstance(model, str) else model
-    p = side(dest)
-    fd, name = tempfile.mkstemp(prefix=f".{p.name}.", dir=p.parent); os.close(fd)
-    tmp = pathlib.Path(name)
-    try:
-        tmp.write_text(key + (f"\n{mdl}" if mdl else "")); os.replace(tmp, p)
-    finally:
-        tmp.unlink(missing_ok=True)
+    with atomic_replace(side(dest)) as tmp:
+        tmp.write_text(key + (f"\n{mdl}" if mdl else ""))
 
 def model_of(dest):
     """The image model recorded in the sidecar (second line), or None."""

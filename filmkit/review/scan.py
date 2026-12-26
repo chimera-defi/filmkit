@@ -39,7 +39,8 @@ def frame_stats(video):
         raise RuntimeError("video has no frames")
     return np.array(diffs), np.array(blocks), fps
 
-def scan(video, still_s=2.5, still_eps=0.05, tail_s=5, flash_lv=40):
+def scan(video, still_s=2.5):
+    still_eps, tail_s, flash_lv = 0.05, 5, 40
     try: ok_still = isinstance(still_s, (int, float)) and not isinstance(still_s, bool) and math.isfinite(still_s) and still_s > 0
     except OverflowError: ok_still = False
     if not ok_still:
