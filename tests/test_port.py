@@ -41,6 +41,10 @@ class PortRules(unittest.TestCase):
         self.assertIn("FK.motes(g, t, { soft: true })", out)
         self.assertIn("FK.plate('b.png', { free: true,  x: 1 })", out)
         self.assertIn("FK.motes(g, t, { soft: true,  n: 2 })", out)
+        trail = port.port("L.plate('a.png',); L.motes(g, t,);")
+        self.assertIn("FK.plate('a.png', { free: true });", trail)
+        self.assertIn("FK.motes(g, t, { soft: true });", trail)
+        self.assertNotIn(",,", trail)
 
     def test_bare_L_and_kit_names(self):
         self.assertEqual(port.port("const a = L; use(L); 'L'"), "const a = FK; use(FK); 'L'")
