@@ -25,10 +25,7 @@
     const barX = FK.lerp(56, 1024, sweep);
 
     // Subtle horizontal track highlight behind the boxes as the checker passes
-    if (sweep > .01) {
-      const hg = g.createLinearGradient(0, 0, 940, 0); hg.addColorStop(0, C.mustard); hg.addColorStop(1, C.mustard);
-      g.save(); g.globalAlpha *= sweep * .28 * .55; g.fillStyle = hg; g.fillRect(70, ROW_Y - 105, 940 * sweep, 210); g.restore();
-    }
+    K.hl(g, 540, ROW_Y, 940, 210, C.mustard, sweep, .28);
     const barAlpha = P(.48, .62, 'out3') * (1 - P(2.1, 2.38, 'out3'));
     if (barAlpha > .01) K.line(g, barX, ROW_Y - 128, barX, ROW_Y + 128, 6, C.cobalt, 1, 950, { a: barAlpha * .85, amp: 2 });
 

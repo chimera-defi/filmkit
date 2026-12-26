@@ -24,3 +24,17 @@ test('e07 grows the primes tag from zero through the full entrance', () => {
     assert.equal(scale, t === 3.45 ? 0 : FK.prog(t, 3.45, 3.85, 'outBack'));
   }
 });
+
+test('t09 sweeps the track width at constant opacity', () => {
+  for (const t of [1.35, 2.4]) {
+    const track = [];
+    draw('t09', t, {}, {
+      globalAlpha: 1,
+      createLinearGradient: () => ({addColorStop() {}}),
+      fillRect(x, y, w, h) {
+        if (h === 210) track.push([w, this.globalAlpha]);
+      }
+    });
+    assert.deepEqual(track, [[940 * FK.prog(t, .55, 2.15, 'inOut3'), .28 * .55]]);
+  }
+});
