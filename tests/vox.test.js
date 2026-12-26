@@ -139,4 +139,20 @@ test('extras scale with the frame: a caption over a sheet stays inside 1280x720,
     const [lab, cred] = boxes.slice(-2); assert.ok(lab && cred && (cred.y0 >= lab.y1 - 1 || cred.x0 >= lab.x1 || cred.x1 <= lab.x0), 'credit clear of label');
   } finally { Object.assign(FK, { W: 1920, H: 1080 }); }
 });
+test('a long caption wraps onto two strips split between words', () => {
+  const words = Array.from({ length: 24 }, (_, i) => ({ w: 'word' + 'x'.repeat(i % 5), beat: 0, i, t0: i * 0.05, t1: i * 0.05 + 0.04 }));
+  const tf = path.join(tmp, 'long-timing.json'), sf = path.join(tmp, 'long-story.json');
+  fs.writeFileSync(tf, JSON.stringify({ voice_start_frame: 0, words }));
+  fs.writeFileSync(sf, JSON.stringify({ ...base, beats: [0], frames: 240, captions: true, elements: [] }));
+  const log = [], q = new Proxy({}, { get: (_, k) => (k === 'measureText' ? s => ({ width: [...String(s)].length * 24 })
+    : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    : k.startsWith('create') ? () => q : (...a) => { log.push([k, a]); return q; }), set: () => true });
+  const oldS = files['/story_resolved.json'], oldT = files['/timing.json'];
+  files['/story_resolved.json'] = sf; files['/timing.json'] = tf;
+  try { FK.vox({ extras: true }); FK.shots.vox.draw(q, 60 / 30); }
+  finally { files['/story_resolved.json'] = oldS; files['/timing.json'] = oldT; }
+  const texts = log.filter(l => l[0] === 'fillText' && /^word/.test(l[1][0])).map(l => l[1][0]);
+  assert.strictEqual(texts.length, 2, 'wrapped onto two strips');
+  assert.strictEqual(texts.join(' '), words.map(w => w.w).join(' '), 'split between words, nothing lost');
+});
 test('cleanup', () => fs.rmSync(tmp, { recursive: true, force: true }));
