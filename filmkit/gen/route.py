@@ -1,5 +1,5 @@
 """Model routing: pick the cheapest bench model that passes a quality floor."""
-import json, os, pathlib
+import json, os, pathlib, re
 _DB = json.loads(pathlib.Path(__file__).with_name("models.json").read_text())
 
 def _num(x):
@@ -106,10 +106,14 @@ def clip_plan(shot, plan=None, min_motion=None):
     want = n(clip.get("seconds")) or n(shot.get("seconds")) or 4
     pinned = clip.get("model") or cfg.get("model")
     if pinned:
-        if not any(m["model"] == pinned.partition("@")[0] for m in _DB["video"]):
+        if not isinstance(pinned, str): raise ValueError(f"clip model must be a string: {pinned!r}")
+        base, sep, res = pinned.partition("@")
+        if sep and not re.fullmatch(r"[A-Za-z0-9._-]+", res):
+            raise ValueError(f"invalid video model resolution pin: {pinned!r}")
+        if not any(m["model"] == base for m in _DB["video"]):
             raise LookupError(f"unknown video model: {pinned}")
-        m, secs, usd = video_plan(want, min_quality=0.0, allow={pinned.partition("@")[0]})
-        return ({**m, "model": pinned} if "@" in pinned else m), secs, usd
+        m, secs, usd = video_plan(want, min_quality=0.0, allow={base})
+        return ({**m, "model": pinned} if sep else m), secs, usd
     mm = min_motion if min_motion is not None else (clip.get("min_motion") if clip.get("min_motion") is not None else cfg.get("min_motion"))
     return video_plan(want, min_motion=mm)
 
