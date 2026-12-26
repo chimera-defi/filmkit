@@ -3,6 +3,7 @@ drives the floor shadows, wall light bars, post/bench shadows and light shafts. 
 
 Technique credit: fofr.ai, "Painting 1990s anime scenes in Python" (2026-11-20): paint flat then warp in 3D, one sun
 vector, depth bands with tapered ink, gouache dabs, 35mm finish, crop-audit loop. This is our own implementation."""
+import numbers
 import time
 import numpy as np
 from types import SimpleNamespace
@@ -19,8 +20,12 @@ def scene(f): SCENES[f.__name__] = f; return f
 def paint_scene(name="platform", w=2048, h=1152, seed=1):
     """-> SimpleNamespace(image=PIL RGB, array=float32 HxWx3, layers={'far','mid','fg'} RGBA, seconds)."""
     if name not in SCENES: raise KeyError(f"unknown scene {name!r}; have {sorted(SCENES)}")
-    if w <= 0 or h <= 0:
-        w, h = max(int(w), 0), max(int(h), 0); a = np.zeros((h, w, 3), np.float32)
+    for label, v in (("w", w), ("h", h)):
+        if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{label} must be an integer, got {type(v).__name__}")
+        if v < 0: raise ValueError(f"{label} must be >= 0, got {v}")
+    w, h = int(w), int(h)
+    if w == 0 or h == 0:
+        a = np.zeros((h, w, 3), np.float32)
         return SimpleNamespace(array=a, image=Image.fromarray(np.zeros((h, w, 3), np.uint8)), layers={n: np.zeros((h, w, 4), np.float32) for n in ("far", "mid", "fg")}, seconds=0.0)
     t0 = time.time(); r = SCENES[name](w, h, seed); r.seconds = time.time() - t0; return r
 
