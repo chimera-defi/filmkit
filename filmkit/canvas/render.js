@@ -284,7 +284,7 @@ const auditInit = () => {
           if (qb) { B = [Math.max(B[0], qb[0]), Math.max(B[1], qb[1]), Math.min(B[2], qb[2]), Math.min(B[3], qb[3])]; if (B[2] <= B[0] || B[3] <= B[1]) continue; }
           const bw = B[2] - B[0], bh = B[3] - B[1], inb = (px, py) => px >= B[0] && px <= B[2] && py >= B[1] && py <= B[3];
           if (bw > cw * .92 && bh > ch * .92) continue;
-          if (q.cl.list.length && ![[q.b[0], q.b[1]], [q.b[2], q.b[1]], [q.b[2], q.b[3]], [q.b[0], q.b[3]]].every(([x, y]) => inClips(q.cl, x, y))) continue;
+          if (q.cl.box && (q.b[0] < q.cl.box[0] || q.b[1] < q.cl.box[1] || q.b[2] > q.cl.box[2] || q.b[3] > q.cl.box[3])) continue;
           if (!inb(t.ax, t.ay) || !inClips(q.cl, t.ax, t.ay)) continue;
           if (bw < Math.max(8, th * .7) || bh < 8) continue;
           if (!box || bw * bh >= (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = { b: B }; }
