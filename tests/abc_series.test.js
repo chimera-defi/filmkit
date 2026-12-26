@@ -12,9 +12,9 @@ function draw(scene, time, overrides, canvas = {}) {
   load('scenes/' + scene + '.js');
   const noop = () => {};
   const g = {save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
-    beginPath: noop, roundRect: noop, fill: noop, clip: noop, fillRect: noop, ...canvas};
+    moveTo: noop, lineTo: noop, stroke: noop, beginPath: noop, roundRect: noop, fill: noop, clip: noop, fillRect: noop, ...canvas};
   window.SCENES[scene](g, time, {...window.KIT, note: noop, txt: noop, arrow: noop,
-    line: noop, rect: noop, tag: noop, ...overrides});
+    rect: noop, tag: noop, ...overrides});
 }
 
 test('e07 grows the primes tag from zero through the full entrance', () => {
@@ -33,14 +33,17 @@ test("e07 tag reaches 11px on a phone at the 33s audit frame", () => {
 
 test('t09 sweeps the track width at constant opacity', () => {
   for (const t of [1.35, 2.4]) {
-    const track = [];
-    draw('t09', t, {}, {
+    const track = [], layers = [];
+    draw('t09', t, {txt(g, text) { if (text === '3') layers.push('digit'); }}, {
       globalAlpha: 1,
-      createLinearGradient: () => ({addColorStop() {}}),
-      fillRect(x, y, w, h) {
-        if (h === 210) track.push([w, this.globalAlpha]);
+      moveTo(x) { this.start = x; },
+      lineTo(x) { this.end = x; },
+      stroke() {
+        if (this.lineWidth === 210) track.push([this.end - this.start, this.globalAlpha]);
+        if (this.lineWidth === 116) layers.push('marker');
       }
     });
+    if (t === 1.35) assert.deepEqual(layers, ['marker', 'digit']);
     assert.deepEqual(track, [[940 * FK.prog(t, .55, 2.15, 'inOut3'), .28 * .55]]);
   }
 });

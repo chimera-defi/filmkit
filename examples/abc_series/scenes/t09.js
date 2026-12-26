@@ -25,9 +25,14 @@
     const barX = FK.lerp(56, 1024, sweep);
 
     // Subtle horizontal track highlight behind the boxes as the checker passes
-    K.hl(g, 540, ROW_Y, 940, 210, C.mustard, sweep, .28);
+    K.line(g, 70, ROW_Y, 1010, ROW_Y, 210, C.mustard, sweep, 949, { cap: 'butt', a: .28 * .55 });
     const barAlpha = P(.48, .62, 'out3') * (1 - P(2.1, 2.38, 'out3'));
-    if (barAlpha > .01) K.line(g, barX, ROW_Y - 128, barX, ROW_Y + 128, 6, C.cobalt, 1, 950, { a: barAlpha * .85, amp: 2 });
+    if (barAlpha > .01) {
+      g.save(); g.globalCompositeOperation = 'multiply';
+      K.line(g, barX, ROW_Y - 122, barX, ROW_Y + 122, 116, C.mustard, 1, 951, { cap: 'butt', a: barAlpha * .72 });
+      g.restore();
+      K.line(g, barX, ROW_Y - 128, barX, ROW_Y + 128, 6, C.cobalt, 1, 950, { a: barAlpha * .85, amp: 2 });
+    }
 
     for (let i = 0; i < N; i++) {
       const bx = xs[i], by = ROW_Y + Math.sin(t * 2.2 + i * .7) * 3.5;
@@ -54,13 +59,6 @@
         const ap = P(.18 + i * .1, .52 + i * .1, 'out3');
         K.arrow(g, bx + BW / 2 + 8, ROW_Y, xs[i + 1] - BW / 2 - 10, ROW_Y, 6, C.ink, ap, 930 + i * 3, { amp: 1.5 });
       }
-    }
-
-    // Moving marker highlight bar sweeping across the boxes one by one
-    if (barAlpha > .01) {
-      g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = barAlpha * .72;
-      g.fillStyle = C.mustard; g.fillRect(barX - 58, ROW_Y - 122, 116, 244);
-      g.restore();
     }
   };
 })();
