@@ -8,6 +8,6 @@
     const b = P(.8, 1.4, 'outBack'); g.save(); g.translate(600, 330); g.scale(b, b); K.note(g, 0, 0, 720, 300, C.sky, { lw: 8, id: 1010 }); K.line(g, -220, 150, -330, 260, 14, C.ink, 1, 1011, { amp: 1 });
     K.txt(g, 'most', 0, -30, 100, C.ink); K.txt(g, 'significant day', 0, 80, 76, C.ink); g.restore();
     K.tag(g, 'reaction', 700, 700, 420, 90, C.mustard, 60, { sc: P(1.8, 2.3, 'outBack'), id: 1020 });
-    const cp = P(2.7, 3.3, 'out3'); K.txt(g, 'check', 760, 910, 80, C.grey, { a: P(2.6, 3, 'out3') }); K.cross(g, 760, 885, 110, 14, C.oxblood, cp, 1030);
+    const cp = P(2.7, 3.3, 'out3'); K.cross(g, 760, 885, 110, 14, C.oxblood, cp, 1030); K.txt(g, 'check', 760, 910, 80, C.grey, { a: P(2.6, 3, 'out3') });
   };
 })();

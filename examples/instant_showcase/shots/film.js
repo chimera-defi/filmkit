@@ -175,7 +175,7 @@
     const eye = (x, y, r) => { blob(g, x, y, r, r * (.15 + .85 * wake), lit > .5 ? C.amb : '#2a2623', { shade: false, lw: 2 }); if (lit > .5) glow(g, x, y, r * 4, 'rgba(255,200,80,.9)', lit); };
     if (t < 1.5) disc(g, Cx, Cy - 10, 20 + 10 * Math.sin(t * 8));
     g.save(); g.translate(Cx, Cy + Math.sin(t * 3)); g.scale(1.1 * bounce, 1.1 * (2 - bounce));
-    part(0, () => { for (let i = 0; i < 9; i++) { const x = 200 + i * 31, y = 20 - 150 * Math.sin(i * .33) + Math.sin(t * 3 - i * .6) * 14 * (1 + lit); g.save(); g.translate(x, y); g.rotate(i * .3); blob(g, 0, 0, 30 - i * 1.4, 30 - i * 1.4, i % 2 ? '#8ccfc4' : '#cdbbf0', { n: 3.2, lw: 2.5 }); if (i < 5) { g.save(); g.rotate(-i * .3); txt(g, ['a3', 'f9', 'c1', '7e', '5d'][i], 0, 7, 20, C.ink, { al: 'center', f: MONO, w: 700 }); g.restore(); } g.restore(); }
+    part(0, () => { for (let i = 0; i < 9; i++) { const x = 200 + i * 31, y = 20 - 150 * Math.sin(i * .33) + Math.sin(t * 3 - i * .6) * 14 * (1 + lit); g.save(); g.translate(x, y); g.rotate(i * .3); blob(g, 0, 0, 30 - i * 1.4, 30 - i * 1.4, i % 2 ? '#8ccfc4' : '#cdbbf0', { n: 3.2, lw: 2.5 }); g.restore(); }
       const hx = 200 + 9 * 31, hy = 20 - 150 * Math.sin(9 * .33) + Math.sin(t * 3 - 5.4) * 14 * (1 + lit); blob(g, hx, hy, 34, 22, '#6fc1a8', { rot: .4 }); eye(hx + 8, hy - 6, 6); line(g, hx + 28, hy + 4, hx + 60 + Math.sin(t * 14) * 6, hy + 10, 4, '#b33a3a', 1); });
     part(1, () => { blob(g, 0, 0, 240, 140, '#c9654a', { n: 2.4 }); for (let i = 0; i < 12; i++) coin(g, -150 + i * 28, 70 + 14 * Math.sin(i * .5), 0, true); blob(g, 100, -20, 80, 50, '#f6e6bd', { n: 3.2, rot: .2, lw: 2.5 }); line(g, 60, -10, 140, -30, 5, B[2].accent, .8);
       for (let i = 0; i < 9; i++) brush(g, [[-170 + i * 42, -120], [-170 + i * 42 + Math.sin(t * 2 + i) * 6, -148], [-170 + i * 42 + Math.sin(t * 2 + i) * 12, -172 - hh(i, 2) * 20]], 8, '#4f9140', 1, { j: 0 }); });
@@ -185,6 +185,7 @@
     part(4, () => { g.save(); g.translate(70, -215 + Math.sin(t * 2.2 + 1) * 5); line(g, 0, 90, -20, 190, 40, '#e8dcc0', 1); blob(g, 0, 0, 74, 60, '#efe6d2', { n: 2.6, lw: 3.5 });
       for (const sg of [-1, 1]) { brush(g, [[sg * 40, -50], [sg * 80, -100 - 10 * Math.sin(t * 2 + sg)], [sg * 110, -80], [sg * 96, -55]], 12, '#4f9140', 1, { j: 0 }); eye(sg * 28, -6, 10); }
       for (let i = 0; i < 5; i++) brush(g, [[-20 + i * 10, 50], [-24 + i * 11, 80 + 10 * Math.sin(t * 3 + i)], [-20 + i * 10, 104]], 7, '#9ccfc7', 1, { j: 0 }); g.restore(); });
+    part(0, () => { for (let i = 0; i < 5; i++) { const x = 200 + i * 31, y = 20 - 150 * Math.sin(i * .33) + Math.sin(t * 3 - i * .6) * 14 * (1 + lit); g.save(); g.translate(x, y); g.rotate(i * .3); g.rotate(-i * .3); txt(g, ['a3', 'f9', 'c1', '7e', '5d'][i], 0, 7, 20, C.ink, { al: 'center', f: MONO, w: 700 }); g.restore(); } });
     glow(g, -60, 20, 150, 'rgba(255,180,60,.9)', lit * .85); blob(g, -60, 20, 38, 38, '#fff0c6', { shade: false, lw: 3, a: lit });
     g.restore(); const ru = pr(t, 4, 6.5, 'inOut3');
     if (t < 4 || t > 6.4) robot(g, T, { lit: t > 6.4 ? lerp(1, .4, pr(t, 6.4, 7.2)) : 1, look: [.9, -.1], armR: t > 5.6 ? [170, -190 + Math.sin(T * 3) * 6] : null, x: rob }); else robot(g, T, { lit: 1, look: [.9, -.1], armR: [170, -190], x: rob });
