@@ -92,11 +92,7 @@ def validate(t, base=".", allow_missing_audio=False):
     if ef is not None and ef != {}:
         if not isinstance(ef, dict) or not num(ef.get("dur")) or ef.get("dur") <= 0 or (ef.get("start") is not None and not num(ef.get("start"))):
             e.append("end_fade needs a positive numeric dur (and numeric start, if given)")
-        else:
-            st = ef.get("start")
-            if st is None and d is not None: st = d - ef["dur"]
-            if st is not None and st < 0: e.append("end_fade must start at or after 0")
-            if st is not None and d is not None and st + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
+        elif ef.get("start") is not None and d is not None and ef["start"] + ef["dur"] > d + 1e-6: e.append("end_fade runs past duration")
     cues = t.get("cues", {})
     if cues is None: cues = {}
     if not isinstance(cues, dict):
