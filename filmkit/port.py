@@ -18,9 +18,11 @@ RULES = [  # (regex, replacement), in order; the catch-all L. -> FK. is last
     (r"\bL\.train3d\.", "FK.vehicle."),
     (r"\bL\.shot\b", "FK.shotNow"),
     (r"\bL\.rig\.part\(", "FK.rig.cut("),                        # the kit's rig.part is a different function
-    (r"\bL\.plate\(([^{}]*?)\{", r"FK.plate(\1{ free: true, "),   # old plates were not clamped to the frame
+    (r"\bL\.plate\(\s*([^(){};]*?\S)\s*\)", r"FK.plate(\1, { free: true })"),
+    (r"\bL\.plate\(([^{};]*?)\{", r"FK.plate(\1{ free: true, "),   # old plates were not clamped to the frame
     (r"\bRail\.make\(", "FK.rail("),
-    (r"\bL\.motes\(([^{}]*?)\{", r"FK.motes(\1{ soft: true, "),   # the old motes were soft blobs
+    (r"\bL\.motes\(\s*([^(){};]*?\S)\s*\)", r"FK.motes(\1, { soft: true })"),
+    (r"\bL\.motes\(([^{};]*?)\{", r"FK.motes(\1{ soft: true, "),   # the old motes were soft blobs
     (r"\bL\.", "FK."),
     (r"(?<![\w.$'\"])L(?![\w'\"])", "FK"),                        # L passed around as a value or a parameter
 ]
