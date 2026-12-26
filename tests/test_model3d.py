@@ -192,6 +192,19 @@ class Model3D(unittest.TestCase):
                 model3d.turntable(lambda: _root(), out_dir, n=4, size=64)
             self.assertEqual(_files(d), [])
 
+    def test_render_output_permissions_follow_umask_and_preserve_existing_mode(self):
+        from filmkit import model3d
+        from filmkit.safeio import _default_mode
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            fresh = pathlib.Path(d, "fresh.png")
+            model3d.render(lambda: _root(), fresh, _cam())
+            self.assertEqual(fresh.stat().st_mode & 0o777, _default_mode())
+            existing = pathlib.Path(d, "existing.png")
+            existing.write_bytes(b"old")
+            existing.chmod(0o640)
+            model3d.render(lambda: _root(), existing, _cam())
+            self.assertEqual(existing.stat().st_mode & 0o777, 0o640)
+
     def test_clear_error_without_tools(self):
         from filmkit import model3d
         with mock.patch.dict(sys.modules, {"bpy": None, "sand3d": None}):

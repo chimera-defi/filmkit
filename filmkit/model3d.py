@@ -12,6 +12,7 @@ paint the result with filmkit.paint (gouache, finish) so it sits in the plate.
 Same build, same pixels (PNG bytes may differ by metadata).
 """
 import math, os, pathlib, shutil, tempfile
+from .safeio import _dest_mode
 
 def _bpy():
     try:
@@ -38,7 +39,8 @@ def _publish(pairs):
         for src, dst in pairs:
             dst = pathlib.Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
             fd, stage = tempfile.mkstemp(dir=dst.parent, prefix=".fk-", suffix=".part"); os.close(fd)
-            staged.append((stage, dst)); shutil.copyfile(src, stage)
+            shutil.copyfile(src, stage); os.chmod(stage, _dest_mode(dst))
+            staged.append((stage, dst))
         outs = []
         for stage, dst in staged:
             os.replace(stage, dst); outs.append(dst)
