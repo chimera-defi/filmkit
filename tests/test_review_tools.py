@@ -73,6 +73,19 @@ class Tools(unittest.TestCase):
         self.assertTrue({"luma", "black", "white"}.issubset(set(rows[2]["flags"])), rows[2])
         self.assertTrue({"luma", "a", "black", "white"}.issubset(set(rows[3]["flags"])), rows[3])
 
+    def test_continuity_crops_validated(self):
+        v = self.d / "cv.mp4"
+        write_video(v, solid(30, (100, 110, 120)))
+        t = self.tl([dict(id="a", start=0, end=1, **{"in": {"type": "cut"}})])
+        sh = self.d / "sheet.jpg"
+        for bad in ({"c": [[0.2, 0, 0, 100, 0]]}, {"c": [[0.2, 0, 0, 4000, 400]]}, {"c": []}, []):
+            p = self.d / "crops.json"; p.write_text(json.dumps(bad))
+            err = io.StringIO()
+            with self.subTest(bad=bad), contextlib.redirect_stderr(err):
+                self.assertEqual(continuity.main([str(v), "--timeline", t, "--crops", str(p), "--sheet", str(sh)]), 2)
+            self.assertNotIn("Traceback", err.getvalue())
+            self.assertFalse(sh.exists())
+
     def test_frames_at_matches_sample(self):
         # batched frame sampling must match sample() exactly, including a negative seek (first frame)
         v = self.d / "fa.mp4"

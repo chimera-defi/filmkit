@@ -35,6 +35,11 @@ test('rig.cut: honours shadow and form options', () => {
     assert.strictEqual(shadows.length, 1); assert.strictEqual(forms.length, 1); // no shadow/form when omitted
   } finally { FK.shadow = origShadow; FK.formOverlay = origForm; }
 });
+test('rig.cut: default anchor falls back to manifest fx/fy fractions like FK.sprite', () => {
+  const anchor = id => { calls.length = 0; FK.rig.cut(g, id, 5, 6, { key: 'anch-' + id }, []); return calls.find(c => c[0] === 'translate' && c[1] !== 5 && c[2] !== 6); };
+  assert.deepStrictEqual(anchor('s'), ['translate', -50, -80]); // manifest fx .5, fy 1
+  assert.deepStrictEqual(anchor('b'), ['translate', -50, -80]); // default .5, 1
+});
 test('rig.cut: missing, forward, self and cyclic parents fall back to the root pose', () => {
   const strict = new Proxy(g, { get: (t, k) => (k === 'setTransform' ? m => { if (!m) throw new TypeError('setTransform undefined'); } : t[k]) });
   const p = [[0, 0], [20, 0], [20, 20]];

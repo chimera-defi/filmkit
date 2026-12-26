@@ -112,12 +112,41 @@ def shot_margins(tl, shot):
             hi = max(0.0, shot["end"] - ef_start) + 0.05
     return lo, hi
 
+def _crops(crops, W=1920, H=1080):
+    if not isinstance(crops, dict):
+        raise ValueError(f"crops must be an object of name -> [[t,x,y,w,h], ...], got {crops!r}")
+    out = []
+    for name, lst in crops.items():
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"bad crop name {name!r}")
+        if not isinstance(lst, list) or not lst:
+            raise ValueError(f"crops for {name!r} must be a non-empty list")
+        rows = []
+        for c in lst:
+            if (not isinstance(c, (list, tuple)) or len(c) != 5
+                    or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in c)):
+                raise ValueError(f"crop for {name!r} needs five finite numbers t,x,y,w,h, got {c!r}")
+            t, x, y, w, h = c
+            x, y, w, h = int(x), int(y), int(w), int(h)
+            if w <= 0 or h <= 0:
+                raise ValueError(f"crop for {name!r} needs positive width and height, got {list(c)}")
+            if x < 0 or y < 0 or x + w > W or y + h > H:
+                raise ValueError(f"crop for {name!r} is outside the {W}x{H} frame: {list(c)}")
+            rows.append((float(t), x, y, w, h))
+        out.append((name, rows))
+    if not out:
+        raise ValueError("crops must not be empty")
+    return out
+
 def sheet(video, crops, out, hgt=240, de=15.0):
     from PIL import Image, ImageDraw
-    reqs = [(name, t, x, y, w, h) for name, lst in crops.items() for t, x, y, w, h in lst]
-    frames = iter(_grab_frames(str(video), [r[1] for r in reqs], 1920, 1080) if reqs else [])
+    if isinstance(de, bool) or not isinstance(de, (int, float)) or not math.isfinite(de):
+        raise ValueError(f"de must be a finite number, got {de!r}")
+    crops = _crops(crops)
+    reqs = [(name, t, x, y, w, h) for name, lst in crops for t, x, y, w, h in lst]
+    frames = iter(_grab_frames(str(video), [r[1] for r in reqs], 1920, 1080))
     rows, res = [], {}
-    for name, lst in crops.items():
+    for name, lst in crops:
         tiles, labs = [], []
         for t, x, y, w, h in lst:
             fr = next(frames)

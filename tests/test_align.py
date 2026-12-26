@@ -56,6 +56,16 @@ class Align(unittest.TestCase):
                 align.analyse(str(self.d), [dict(name=bad, t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])], strips=str(self.d / "s"))
         self.assertFalse((self.d / "escaped.jpg").exists())
 
+    def test_trailing_slash_symlink_strips_dir_is_refused(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        out = self.d / "outside"; out.mkdir()
+        link = self.d / "link"; link.symlink_to(out)
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        for s in (str(link) + "/", str(link) + "/."):
+            with self.subTest(s=s), self.assertRaisesRegex(ValueError, "symlinked strips"):
+                align.analyse(str(self.d), [c], strips=s)
+        self.assertEqual(list(out.iterdir()), [])
+
     def test_roll_normal(self):
         render(self.d, lambda i: (0, 0), lambda i: (30 * i / (N - 1), 2 * i / (N - 1)))
         r = self.run_c(normal=90)

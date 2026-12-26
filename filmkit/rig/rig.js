@@ -81,8 +81,8 @@
     const key = k0 + '|' + parts.map(p => [p.poly, p.erase || '', p.of ?? ''].join('/')).join('|');
     if (!cache.has(key)) cache.set(key, build(el, parts));
     const b = cache.get(key), w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, m = (a && a.m) || {};
-    const ax = o.ax ?? (o.fx != null ? o.fx * w : m.ax ?? 0), T = [];
-    const ay = o.ay ?? (o.fy != null ? o.fy * h : m.ay ?? 0);
+    const ax = o.ax ?? (o.fx != null ? o.fx * w : m.ax ?? (m.fx ?? 0.5) * w), T = [];
+    const ay = o.ay ?? (o.fy != null ? o.fy * h : m.ay ?? (m.fy ?? 1) * h);
     if (o.shadow) FK.shadow(g, x, y, o.shadow.w, o.shadow.h, { a: o.shadow.a });
     g.save(); g.translate(x, y); if (o.rot) g.rotate(o.rot);
     g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
