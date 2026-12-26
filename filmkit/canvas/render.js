@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, or overlapping another text on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, overlapping another text, or covered by a later drawing on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
@@ -132,6 +132,8 @@ const server = () => {
 // main canvas (#c), in device pixels, so a text that leaves its card or the frame is caught with real font metrics.
 // Card matching runs once per frame (window.__fkText.slice() flushes it) over every card filled that frame, so it
 // never depends on draw order; a text taller than its card is flagged too, and a bad --times dies loudly, not silently.
+// Ink coverage replays each frame without the non-wash, non-low-alpha draws that came after a text and compares only
+// pixels inside that text's own glyph mask, so box touches, outlines, vignettes and grain are not mistaken for covers.
 const auditInit = () => {
   const P = CanvasRenderingContext2D.prototype, S = new WeakMap(), ctxs = [];
   class Out extends Array { slice() { cardFlush(); return super.slice(); } }
@@ -145,9 +147,35 @@ const auditInit = () => {
   const add = (c, x, y) => { if (!main(c)) return; const s = st(c);
     if (!s.cur) s.cur = [x, y, x, y]; else { s.cur[0] = Math.min(s.cur[0], x); s.cur[1] = Math.min(s.cur[1], y); s.cur[2] = Math.max(s.cur[2], x); s.cur[3] = Math.max(s.cur[3], y); } };
   const wrap = (n, fn) => { const o = P[n]; P[n] = function (...a) { fn.call(this, ...a); return o.apply(this, a); }; };
+  const repl = (n, fn) => { const o = P[n]; P[n] = function (...a) { return fn.apply(this, a) ? undefined : o.apply(this, a); }; };
   const scratch = document.createElement('canvas').getContext('2d');
   const inClips = (cl, x, y) => { for (const q of cl.list) if (!scratch.isPointInPath(q.p, x, y, q.r)) return false; return true; };
   const isect = (a, b) => !a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  // ink audit state: every drawing op after a text can be replayed off to see what it actually changes on the glyphs
+  let inkSeq = 0, inkOps = [], inkTexts = [], inkCards = [], inkReplay = false, inkSkip = null;
+  const colorAlpha = st => {
+    if (typeof st !== 'string') return 1;
+    const s = st.trim().toLowerCase();
+    if (s === 'transparent') return 0;
+    const m = s.match(/^(?:rgba?|hsla?)\(([^)]*)\)$/);
+    if (m) {
+      const p = m[1].split(/[\s,\/]+/).filter(Boolean);
+      const a = p.length >= 4 ? p[3] : 1, v = a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a);
+      return Number.isFinite(v) ? v : 1;
+    }
+    if (/^#[0-9a-f]{8}$/.test(s)) return parseInt(s.slice(7, 9), 16) / 255;
+    if (/^#[0-9a-f]{4}$/.test(s)) return parseInt(s[4], 16) / 15;
+    return 1;
+  };
+  const gate = (c, kind, bb, style) => {
+    if (!main(c)) return false;
+    inkSeq++;
+    const cw = c.canvas.width, ch = c.canvas.height;
+    const area = bb ? Math.max(0, bb[2] - bb[0]) * Math.max(0, bb[3] - bb[1]) : 0;
+    const alpha = c.globalAlpha * (style ? colorAlpha(style === 'stroke' ? c.strokeStyle : c.fillStyle) : 1);
+    if (!inkReplay) inkOps.push({ seq: inkSeq, kind, bb, area, alpha, full: area >= cw * ch * .85 });
+    return !!(inkSkip && inkSkip.has(inkSeq));
+  };
   wrap('beginPath', function () { if (main(this)) { const s = st(this); s.cur = null; s.rect = false; s.path = new Path2D(); } });
   wrap('closePath', function () { if (main(this)) st(this).path.closePath(); });
   wrap('moveTo', function (x, y) { add(this, x, y); if (main(this)) { st(this).rect = false; st(this).path.moveTo(x, y); } });
@@ -166,8 +194,47 @@ const auditInit = () => {
     const pb = path === s.path && s.cur ? bbox(M, ...s.cur) : null;
     s.clip = { list: [...s.clip.list, { p, r: rule }], box: isect(s.clip.box, pb) }; });
   const card = c => typeof c.fillStyle === 'string' && c.globalAlpha > 0;   // gradients/patterns are light or texture, not a card
-  wrap('fill', function () { const s = main(this) && st(this); if (s && s.cur && s.rect && card(this)) s.boxes.push({ b: bbox(this.getTransform(), ...s.cur), n: s.boxes.length, cl: s.clip }); });
-  wrap('fillRect', function (x, y, w, h) { const s = main(this) && st(this); if (s && card(this)) s.boxes.push({ b: bbox(this.getTransform(), x, y, x + w, y + h), n: s.boxes.length, cl: s.clip }); });
+  repl('fill', function () {
+    const s = main(this) && st(this), bb = s && s.cur ? bbox(this.getTransform(), ...s.cur) : null;
+    const skip = gate(this, 'fill', bb, 'fill');
+    if (skip) return true;
+    if (s && s.cur && s.rect && card(this) && !inkReplay) {
+      const q = { b: bb, n: s.boxes.length, cl: s.clip, seq: inkSeq };
+      s.boxes.push(q); inkCards.push(q);
+    }
+    return false;
+  });
+  repl('stroke', function () {
+    const s = main(this) && st(this), bb = s && s.cur ? bbox(this.getTransform(), ...s.cur) : null;
+    return gate(this, 'stroke', bb, 'stroke');
+  });
+  repl('fillRect', function (x, y, w, h) {
+    const s = main(this) && st(this), bb = s ? bbox(this.getTransform(), x, y, x + w, y + h) : null;
+    const skip = gate(this, 'fillRect', bb, 'fill');
+    if (skip) return true;
+    if (s && card(this) && !inkReplay) {
+      const q = { b: bb, n: s.boxes.length, cl: s.clip, seq: inkSeq };
+      s.boxes.push(q); inkCards.push(q);
+    }
+    return false;
+  });
+  repl('strokeRect', function (x, y, w, h) {
+    const bb = main(this) ? bbox(this.getTransform(), x, y, x + w, y + h) : null;
+    return gate(this, 'strokeRect', bb, 'stroke');
+  });
+  repl('drawImage', function (img, ...a) {
+    let x, y, w, h;
+    if (a.length === 2) { x = a[0]; y = a[1]; w = img.naturalWidth || img.width || 0; h = img.naturalHeight || img.height || 0; }
+    else if (a.length === 4) { x = a[0]; y = a[1]; w = a[2]; h = a[3]; }
+    else { x = a[4]; y = a[5]; w = a[6]; h = a[7]; }
+    const bb = main(this) ? bbox(this.getTransform(), x, y, x + w, y + h) : null;
+    return gate(this, 'drawImage', bb, null);
+  });
+  repl('putImageData', function (im, dx, dy, ...a) {
+    const w = a.length >= 4 ? a[2] : im.width, h = a.length >= 4 ? a[3] : im.height;
+    const ox = a.length >= 4 ? dx + a[0] : dx, oy = a.length >= 4 ? dy + a[1] : dy;
+    return gate(this, 'putImageData', [ox, oy, ox + w, oy + h], null);
+  });
   const record = (c, text, x, y, maxW) => {
     const M = c.getTransform(), m = c.measureText(text), px = parseFloat((c.font.match(/(\d+(?:\.\d+)?)px/) || [])[1]) || 16;
     const tw = maxW != null ? Math.min(m.width, maxW) : m.width, asc = m.actualBoundingBoxAscent ?? px * .8, desc = m.actualBoundingBoxDescent ?? px * .2;
@@ -176,13 +243,34 @@ const auditInit = () => {
     else if (c.textBaseline === 'bottom' || c.textBaseline === 'ideographic') y0 = y - (asc + desc);
     return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), M, fs: px * Math.hypot(M.c, M.d) };   // fs: font size on the canvas
   };
-  const take = function (text, x, y, maxW) {   // record a text now; its card is matched at the frame flush, draw order free
+  const take = function (text, x, y, maxW, seqNow, isStroke) {   // record a text now; its card is matched at the frame flush, draw order free
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
     const { b, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
-    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip });
+    const t = { b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip, seq: seqNow,
+      ink: { x, y, maxW, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, direction: this.direction,
+        M: [M.a, M.b, M.c, M.d, M.e, M.f], stroke: isStroke, lineWidth: this.lineWidth, lineJoin: this.lineJoin, lineCap: this.lineCap,
+        letterSpacing: this.letterSpacing, wordSpacing: this.wordSpacing, fontKerning: this.fontKerning } };
+    st(this).pend.push(t);
+    if (!inkReplay) inkTexts.push(t);
   };
-  for (const n of ['fillText', 'strokeText']) { const o = P[n]; P[n] = function (text, x, y, ...r) { o.call(this, text, x, y, ...r); take.call(this, text, x, y, r[0]); }; }
-  const cr = P.clearRect; P.clearRect = function (...a) { const s = main(this) && st(this); if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) { s.boxes = []; s.pend = []; s.cur = null; s.rect = false; } return cr.apply(this, a); };
+  const origText = { fillText: P.fillText, strokeText: P.strokeText };
+  for (const n of ['fillText', 'strokeText']) { const o = origText[n]; P[n] = function (text, x, y, ...r) {
+    if (!main(this)) return o.call(this, text, x, y, ...r);
+    inkSeq++;
+    const seqNow = inkSeq, rec = record(this, String(text), x, y, r[0]);
+    if (!inkReplay) inkOps.push({ seq: seqNow, kind: 'text', bb: rec.b, area: 0, alpha: this.globalAlpha, full: false });
+    if (inkSkip && inkSkip.has(seqNow)) return;
+    o.call(this, text, x, y, ...r);
+    if (!inkReplay) take.call(this, text, x, y, r[0], seqNow, n === 'strokeText');
+  }; }
+  const cr = P.clearRect; P.clearRect = function (...a) {
+    const s = main(this) && st(this);
+    if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) {
+      if (inkReplay) inkSeq = 0;
+      else { s.boxes = []; s.pend = []; s.cur = null; s.rect = false; inkSeq = 0; inkOps = []; inkTexts = []; inkCards = []; }
+    }
+    return cr.apply(this, a);
+  };
   const cardFlush = () => {   // every card filled this frame competes for each text's anchor, in fill order, no recency window
     for (const c of ctxs) { const s = st(c), pad = 1.5, pend = s.pend; s.pend = [];
       const vis = [];
@@ -215,6 +303,74 @@ const auditInit = () => {
        }
        for (const t of vis) out.push({ kind: '', text: t.str.slice(0, 80), font: t.font, need: 0, have: t.fs, at: [Math.round(t.b[0]), Math.round(t.b[1]), Math.round(t.b[2]), Math.round(t.b[3])], cw: t.cw, ch: t.ch });
        s.boxes = [];
+    }
+  };
+  window.__fkInkReset = () => {
+    inkSeq = 0; inkOps = []; inkTexts = []; inkCards = []; inkReplay = false; inkSkip = null;
+    for (const c of ctxs) { const s = st(c); s.boxes = []; s.pend = []; s.cur = null; s.rect = false; }
+  };
+  const maskCanvas = document.createElement('canvas'), maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+  const glyphMask = t => {
+    const bx = Math.max(0, Math.floor(t.b[0])), by = Math.max(0, Math.floor(t.b[1]));
+    const ex = Math.min(t.cw, Math.ceil(t.b[2])), ey = Math.min(t.ch, Math.ceil(t.b[3]));
+    const w = ex - bx, h = ey - by; if (w <= 0 || h <= 0) return null;
+    maskCanvas.width = w; maskCanvas.height = h;
+    const x = maskCtx, I = t.ink;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h);
+    x.setTransform(I.M[0], I.M[1], I.M[2], I.M[3], I.M[4] - bx, I.M[5] - by);
+    x.font = I.font; x.textAlign = I.textAlign; x.textBaseline = I.textBaseline;
+    if (I.direction) x.direction = I.direction;
+    for (const k of ['letterSpacing', 'wordSpacing', 'fontKerning']) if (I[k] != null) try { x[k] = I[k]; } catch {}
+    x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineWidth = I.lineWidth; x.lineJoin = I.lineJoin; x.lineCap = I.lineCap;
+    if (I.stroke) x.strokeText(t.str, I.x, I.y, I.maxW ?? undefined);
+    else x.fillText(t.str, I.x, I.y, I.maxW ?? undefined);
+    const d = x.getImageData(0, 0, w, h).data, bits = new Uint8Array(w * h);
+    let count = 0;
+    for (let i = 0; i < bits.length; i++) if (d[i * 4 + 3] >= 64) { bits[i] = 1; count++; }
+    return { x: bx, y: by, w, h, bits, count };
+  };
+  window.__fkInkAudit = T => {
+    const ctx = ctxs.find(main); if (!ctx || !inkTexts.length) return;
+    const cw = ctx.canvas.width, ch = ctx.canvas.height;
+    const hitBox = (a, b, m) => a && b && a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
+    const cands = [];
+    for (const t of inkTexts) {
+      if (!t.str.trim()) continue;
+      if (t.cl && (!inClips(t.cl, t.ax, t.ay) || (t.cl.box && (t.b[2] <= t.cl.box[0] || t.b[0] >= t.cl.box[2] || t.b[3] <= t.cl.box[1] || t.b[1] >= t.cl.box[3])))) continue;
+      let own = null;
+      for (const q of inkCards) {
+        let B = q.b; const qb = q.cl.box;
+        if (qb) { B = [Math.max(B[0], qb[0]), Math.max(B[1], qb[1]), Math.min(B[2], qb[2]), Math.min(B[3], qb[3])]; if (B[2] <= B[0] || B[3] <= B[1]) continue; }
+        const bw = B[2] - B[0], bh = B[3] - B[1];
+        if (bw > cw * .92 && bh > ch * .92) continue;
+        if (t.ax < B[0] || t.ax > B[2] || t.ay < B[1] || t.ay > B[3] || !inClips(q.cl, t.ax, t.ay)) continue;
+        if (bw < Math.max(8, t.th * .7) || bh < 8) continue;
+        if (!own || bw * bh >= (own.B[2] - own.B[0]) * (own.B[3] - own.B[1])) own = { B, seq: q.seq };
+      }
+      const later = inkOps.filter(o => o.seq > t.seq && o.kind !== 'text' && o.seq !== (own && own.seq)
+        && o.alpha >= 0.25 && !o.full && o.area > 4 && hitBox(o.bb, t.b, 2));
+      if (later.length) cands.push({ t, later });
+    }
+    if (!cands.length) return;
+    const full = ctx.getImageData(0, 0, cw, ch).data;
+    for (const { t, later } of cands) {
+      const m = glyphMask(t); if (!m || m.count < 8) continue;
+      const skip = new Set(later.map(o => o.seq));
+      inkReplay = true; inkSkip = skip; inkSeq = 0;
+      try { window.FK.renderT(T); } finally { inkReplay = false; inkSkip = null; }
+      const base = ctx.getImageData(m.x, m.y, m.w, m.h).data;
+      let changed = 0;
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+        const k = y * m.w + x; if (!m.bits[k]) continue;
+        const fi = ((m.y + y) * cw + (m.x + x)) * 4, bi = k * 4;
+        const d = Math.abs(full[fi] - base[bi]) + Math.abs(full[fi + 1] - base[bi + 1]) + Math.abs(full[fi + 2] - base[bi + 2]);
+        if (d > 24) changed++;
+      }
+      if (changed / m.count >= 0.05) {
+        out.push({ kind: 'covered by a later drawing', text: t.str.slice(0, 80), font: t.font,
+          need: Math.round(100 * changed / m.count), have: 0,
+          at: [Math.round(t.b[0]), Math.round(t.b[1]), Math.round(t.b[2]), Math.round(t.b[3])], cw, ch });
+      }
     }
   };
 };
@@ -315,11 +471,11 @@ async function encode(source, outFile) {
       const seen = new Set(), rows = [];
       const samples = [];
       for (const T of times) {
-        const raw = await page.evaluate(T => { window.__fkText.length = 0; FK.renderT(T); return window.__fkText.slice(); }, T);
+        const raw = await page.evaluate(T => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkText.slice(); window.__fkInkAudit(T); return [...window.__fkText]; }, T);
         const sh = TL.shots.find(s => T >= s.start - 1e-9 && T < s.end) || TL.shots[TL.shots.length - 1];
         samples.push({ T, sh: sh.id, hits: raw.filter(h => h.kind), pres: raw.filter(h => !h.kind) });
       }
-      const zeroSize = h => h.kind !== 'overlaps another text' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
+      const zeroSize = h => h.kind !== 'overlaps another text' && h.kind !== 'covered by a later drawing' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
       const parts = h => h.kind === 'overlaps another text' ? h.text.split(' | ') : [h.text];
       const sameText = (q, p) => q.slice(0, 40) === p.slice(0, 40);
       for (let i = 0; i < samples.length; i++) {
@@ -333,7 +489,7 @@ async function encode(source, outFile) {
           if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh, t: T, ...h });
         }
       }
-      for (const r of rows) { const det = r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
+      for (const r of rows) { const det = r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : r.kind === 'covered by a later drawing' ? `${r.need}% of its glyph pixels` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
         console.log(`${r.shot} @${r.t.toFixed(2)}s: text "${r.text}" ${r.kind} ${det} at ${r.at.join(',')} [${r.font}]`); }
       if (rows.length) console.log(`${rows.length} finding(s)`);
       process.exitCode = rows.length ? 1 : 0;
