@@ -136,3 +136,10 @@ test('rigid.draw: a degenerate camera draws nothing rather than non-finite rects
   assert.strictEqual(all.some(ctx => ctx.calls.some(c => c.slice(1).some(v => typeof v === 'number' && !Number.isFinite(v)))), false);
   assert.ok(balances(g));
 });
+
+test('rigid rejects steps that cannot advance the sprite columns', () => {
+  const cam = { f: 1000, cx: 640, cy: 300, vpx: 900, rails: [549, 351, 620] };
+  for (const step of [0, -1, Number.MIN_VALUE, Infinity, '5']) {
+    assert.throws(() => FK.rigid(cam, { F0: 20, FC: 40, gap: [60, 80], step }), RangeError);
+  }
+});

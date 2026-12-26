@@ -23,6 +23,9 @@
     const C = s => [C0[0] + s * sn, C0[1] + s * cs], N = [cs, -sn];
     const proj = (X, Y, Z) => [cx + f * X / Z, cy + f * (h - Y) / Z];
     const { F0, FC, gap: [g1, g2], half = 1.3, step: ST = 5, hBody = 1, hBelt = 2 } = S, LC = S.carLen ?? 12;
+    if (!Number.isFinite(ST) || ST <= 0 || ![F0, FC, g1, g2].every(x => Number.isFinite(x) && x + ST > x)) {
+      throw new RangeError("rigid: step must advance finite column coordinates");
+    }
     const Yof = (a, ys) => (ys <= a.bb ? hBody + (hBelt - hBody) * (a.bb - ys) / (a.bb - a.belt)
       : hBody * (1 - (ys - a.bb) / (a.rail - a.bb)));
     // X, Z of a column's vertical line: front (l undefined) across the nose, side l m behind it
