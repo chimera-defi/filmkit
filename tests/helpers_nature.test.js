@@ -131,6 +131,15 @@ test('petals, soft motes and glints keep finite geometry on zero-size rects', ()
   assert.ok(allFinite(gl.calls));
 });
 
+test('soft motes fade any CSS colour, not only rgba', () => {
+  const stops = [], oldMk = FK.mk;
+  const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
+    createRadialGradient: () => ({ addColorStop: (o, col) => stops.push(col) }), fillRect() {} };
+  FK.mk = () => ({ getContext: () => ctx });
+  try { run(() => FK.motes(g, 0, { soft: true, n: 1, c: '#abcdef' })); } finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
+});
+
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
   assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
   assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
