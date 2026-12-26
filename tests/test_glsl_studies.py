@@ -182,6 +182,26 @@ class Helper(unittest.TestCase):  # FK.glsl draws a shader into the frame, passe
         r, out = self.still("bad.glsl"); self.assertNotEqual(r.returncode, 0)
         self.assertIn("does not compile", r.stderr)
 
+    def test_link_error_keeps_the_gl_log(self):
+        script = """
+const fs = require('fs'), FK = require(process.cwd() + '/filmkit/canvas/core.js');
+global.window = { FK };
+let alive = true;
+const gl = {
+  VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
+  createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true,
+  createProgram: () => ({}), attachShader() {}, linkProgram() {}, deleteShader() {},
+  getProgramParameter: () => false, getProgramInfoLog: () => alive ? 'broken varying' : null,
+  deleteProgram: () => { alive = false; },
+};
+FK.mk = () => ({ width: 1, height: 1, getContext: () => gl });
+new Function(fs.readFileSync(process.cwd() + '/filmkit/helpers/glsl.js', 'utf8'))();
+try { FK.glsl('x', 'src').draw({}, 0); process.exit(2); }
+catch (e) { if (!e.message.includes('broken varying')) { console.error(e.message); process.exit(1); } }
+"""
+        r = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr or r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
