@@ -12,9 +12,9 @@
       g.globalAlpha = alpha * a;
       K.note(g, 0, 0, 110, 110, f, { id, lw: 6 });
       if (cp > 0) {
-        g.globalAlpha = alpha;
+        g.save(); g.globalAlpha = alpha; g.scale(1 / p, 1 / p);
         K.cross(g, 0, 0, 52, 9, C.coral, cp, cid);
-        g.globalAlpha = alpha * a;
+        g.restore();
       }
       K.txt(g, s, 0, 36, 78, C.ink, { f: M });
       g.restore();
