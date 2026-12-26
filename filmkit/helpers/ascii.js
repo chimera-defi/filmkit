@@ -6,6 +6,8 @@
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
   const clamp = x => Math.max(0, Math.min(1, x));
+  const unit = (v, d) => typeof v === 'number' && !Number.isNaN(v) ? clamp(v) : d;
+  const num = (v, d) => typeof v === 'number' && Number.isFinite(v) ? v : d;
   const TONE={'#':['#f0f0ec',.32],'.':['#787874',.13],'@':['#ffffff',.4],r:['#dc2848',.32],q:['#884050',.13]};
   const read = url => {
     const r = new XMLHttpRequest();
@@ -23,20 +25,22 @@
     }));
     if (!dots.length) throw new Error('ascii: empty map');
     return {draw(g, t, o = {}) {
+      o = o && typeof o === 'object' ? o : {};
       const loop = o.loop ?? 8;
       if (!(loop > 0) || !Number.isFinite(loop)) throw new Error('ascii: loop must be positive');
-      const u = clamp(o.u ?? 1);
+      const u = unit(o.u, 1);
       if (u === 0) return;
-      const phase = ((t % loop + loop) % loop) / loop * TAU;
-      const w = o.w ?? FK.W, h = o.h ?? FK.H;
+      const time = num(t, 0), phase = ((time % loop + loop) % loop) / loop * TAU;
+      const w = Math.max(0, num(o.w, FK.W)), h = Math.max(0, num(o.h, FK.H));
       // Generic tall cells; preserve portrait proportions and center in the layer box.
       const pitch = Math.min(w / (cols + 1), h / ((rows.length + 1) * 1.8));
-      const ox = (o.x ?? 0) + (w - cols * pitch) / 2;
-      const oy = (o.y ?? 0) + (h - rows.length * pitch * 1.8) / 2;
-      const ring = o.ring, rc = ring && {x: ring.cx ?? .5, y: ring.cy ?? .5, r: ring.r ?? 0,
-        w: Math.max(ring.w ?? .08, 1e-6), gain: ring.gain ?? 1};
+      const ox = num(o.x, 0) + (w - cols * pitch) / 2;
+      const oy = num(o.y, 0) + (h - rows.length * pitch * 1.8) / 2;
+      const ring = o.ring && typeof o.ring === 'object' ? o.ring : null;
+      const rc = ring && {x: unit(ring.cx, .5), y: unit(ring.cy, .5), r: Math.max(0, num(ring.r, 0)),
+        w: Math.max(num(ring.w, .08), 1e-6), gain: Math.max(0, num(ring.gain, 1))};
       g.save();
-      const alpha = g.globalAlpha * clamp(o.alpha ?? 1);
+      const alpha = g.globalAlpha * unit(o.alpha, 1);
       for (const d of dots) {
         const reveal = clamp((u * (rows.length + 1) - d.j) / 2);
         if (reveal === 0) continue;
