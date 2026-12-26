@@ -136,7 +136,7 @@ const auditInit = () => {
   const P = CanvasRenderingContext2D.prototype, S = new WeakMap(), ctxs = [];
   class Out extends Array { slice() { cardFlush(); return super.slice(); } }
   const out = new Out(); window.__fkText = out;
-  const st = c => { let s = S.get(c); if (!s) { S.set(c, s = { cur: null, rect: false, boxes: [], pend: [] }); ctxs.push(c); } return s; };
+  const st = c => { let s = S.get(c); if (!s) { S.set(c, s = { cur: null, rect: false, boxes: [], pend: [], path: new Path2D(), clip: { list: [], box: null }, stack: [] }); ctxs.push(c); } return s; };
   const main = c => c && c.canvas && c.canvas.id === 'c';
   const tr = (M, x, y) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f];
   const bbox = (M, x0, y0, x1, y1) => { const b = [1e9, 1e9, -1e9, -1e9];
@@ -145,18 +145,29 @@ const auditInit = () => {
   const add = (c, x, y) => { if (!main(c)) return; const s = st(c);
     if (!s.cur) s.cur = [x, y, x, y]; else { s.cur[0] = Math.min(s.cur[0], x); s.cur[1] = Math.min(s.cur[1], y); s.cur[2] = Math.max(s.cur[2], x); s.cur[3] = Math.max(s.cur[3], y); } };
   const wrap = (n, fn) => { const o = P[n]; P[n] = function (...a) { fn.call(this, ...a); return o.apply(this, a); }; };
-  wrap('beginPath', function () { if (main(this)) { const s = st(this); s.cur = null; s.rect = false; } });
-  wrap('moveTo', function (x, y) { add(this, x, y); if (main(this)) st(this).rect = false; });
-  wrap('lineTo', function (x, y) { add(this, x, y); if (main(this)) st(this).rect = false; });
-  wrap('quadraticCurveTo', function (cx, cy, x, y) { add(this, cx, cy); add(this, x, y); if (main(this)) st(this).rect = false; });
-  wrap('bezierCurveTo', function (a, b, c, d, x, y) { add(this, a, b); add(this, c, d); add(this, x, y); if (main(this)) st(this).rect = false; });
-  wrap('arc', function (x, y, r) { add(this, x - r, y - r); add(this, x + r, y + r); if (main(this)) st(this).rect = false; });
-  wrap('ellipse', function (x, y, rx, ry) { add(this, x - rx, y - ry); add(this, x + rx, y + ry); if (main(this)) st(this).rect = false; });
-  wrap('rect', function (x, y, w, h) { add(this, x, y); add(this, x + w, y + h); if (main(this)) st(this).rect = true; });
-  wrap('roundRect', function (x, y, w, h) { add(this, x, y); add(this, x + w, y + h); if (main(this)) st(this).rect = true; });
+  const scratch = document.createElement('canvas').getContext('2d');
+  const inClips = (cl, x, y) => { for (const q of cl.list) if (!scratch.isPointInPath(q.p, x, y, q.r)) return false; return true; };
+  const isect = (a, b) => !a ? b : !b ? a : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  wrap('beginPath', function () { if (main(this)) { const s = st(this); s.cur = null; s.rect = false; s.path = new Path2D(); } });
+  wrap('closePath', function () { if (main(this)) st(this).path.closePath(); });
+  wrap('moveTo', function (x, y) { add(this, x, y); if (main(this)) { st(this).rect = false; st(this).path.moveTo(x, y); } });
+  wrap('lineTo', function (x, y) { add(this, x, y); if (main(this)) { st(this).rect = false; st(this).path.lineTo(x, y); } });
+  wrap('quadraticCurveTo', function (cx, cy, x, y) { add(this, cx, cy); add(this, x, y); if (main(this)) { st(this).rect = false; st(this).path.quadraticCurveTo(cx, cy, x, y); } });
+  wrap('bezierCurveTo', function (a, b, c, d, x, y) { add(this, a, b); add(this, c, d); add(this, x, y); if (main(this)) { st(this).rect = false; st(this).path.bezierCurveTo(a, b, c, d, x, y); } });
+  wrap('arc', function (x, y, r, ...rest) { add(this, x - r, y - r); add(this, x + r, y + r); if (main(this)) { st(this).rect = false; st(this).path.arc(x, y, r, ...rest); } });
+  wrap('ellipse', function (x, y, rx, ry, ...rest) { add(this, x - rx, y - ry); add(this, x + rx, y + ry); if (main(this)) { st(this).rect = false; st(this).path.ellipse(x, y, rx, ry, ...rest); } });
+  wrap('rect', function (x, y, w, h) { add(this, x, y); add(this, x + w, y + h); if (main(this)) { st(this).rect = true; st(this).path.rect(x, y, w, h); } });
+  wrap('roundRect', function (x, y, w, h, ...rest) { add(this, x, y); add(this, x + w, y + h); if (main(this)) { st(this).rect = true; st(this).path.roundRect(x, y, w, h, ...rest); } });
+  wrap('save', function () { if (main(this)) { const s = st(this); s.stack.push(s.clip); } });
+  wrap('restore', function () { if (main(this)) { const s = st(this); if (s.stack.length) s.clip = s.stack.pop(); } });
+  wrap('clip', function (...a) { if (!main(this)) return; const s = st(this), M = this.getTransform();
+    const path = a[0] instanceof Path2D ? a[0] : s.path, rule = typeof a[0] === 'string' ? a[0] : (typeof a[1] === 'string' ? a[1] : 'nonzero');
+    const p = new Path2D(); p.addPath(path, M);
+    const pb = path === s.path && s.cur ? bbox(M, ...s.cur) : null;
+    s.clip = { list: [...s.clip.list, { p, r: rule }], box: isect(s.clip.box, pb) }; });
   const card = c => typeof c.fillStyle === 'string' && c.globalAlpha > 0;   // gradients/patterns are light or texture, not a card
-  wrap('fill', function () { const s = main(this) && st(this); if (s && s.cur && s.rect && card(this)) s.boxes.push({ b: bbox(this.getTransform(), ...s.cur), n: s.boxes.length }); });
-  wrap('fillRect', function (x, y, w, h) { const s = main(this) && st(this); if (s && card(this)) s.boxes.push({ b: bbox(this.getTransform(), x, y, x + w, y + h), n: s.boxes.length }); });
+  wrap('fill', function () { const s = main(this) && st(this); if (s && s.cur && s.rect && card(this)) s.boxes.push({ b: bbox(this.getTransform(), ...s.cur), n: s.boxes.length, cl: s.clip }); });
+  wrap('fillRect', function (x, y, w, h) { const s = main(this) && st(this); if (s && card(this)) s.boxes.push({ b: bbox(this.getTransform(), x, y, x + w, y + h), n: s.boxes.length, cl: s.clip }); });
   const record = (c, text, x, y, maxW) => {
     const M = c.getTransform(), m = c.measureText(text), px = parseFloat((c.font.match(/(\d+(?:\.\d+)?)px/) || [])[1]) || 16;
     const tw = maxW != null ? Math.min(m.width, maxW) : m.width, asc = m.actualBoundingBoxAscent ?? px * .8, desc = m.actualBoundingBoxDescent ?? px * .2;
@@ -168,19 +179,26 @@ const auditInit = () => {
   const take = function (text, x, y, maxW) {   // record a text now; its card is matched at the frame flush, draw order free
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
     const { b, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
-    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch });
+    st(this).pend.push({ b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip });
   };
   for (const n of ['fillText', 'strokeText']) { const o = P[n]; P[n] = function (text, x, y, ...r) { o.call(this, text, x, y, ...r); take.call(this, text, x, y, r[0]); }; }
   const cr = P.clearRect; P.clearRect = function (...a) { const s = main(this) && st(this); if (s && a[0] <= 0 && a[1] <= 0 && a[2] >= this.canvas.width && a[3] >= this.canvas.height) { s.boxes = []; s.pend = []; s.cur = null; s.rect = false; } return cr.apply(this, a); };
   const cardFlush = () => {   // every card filled this frame competes for each text's anchor, in fill order, no recency window
     for (const c of ctxs) { const s = st(c), pad = 1.5, pend = s.pend; s.pend = [];
-      for (const t of pend) { const cw = t.cw, ch = t.ch, th = t.th, b = t.b;
+      const vis = [];
+      for (const t of pend) { const cw = t.cw, ch = t.ch, th = t.th, b = t.b, cb = t.cl.box;
+        if (cb && (b[2] <= cb[0] || b[0] >= cb[2] || b[3] <= cb[1] || b[1] >= cb[3])) continue;
+        vis.push(t);
         let box = null;
-        for (const q of s.boxes) { const B = q.b, bw = B[2] - B[0], bh = B[3] - B[1], inb = (px, py) => px >= B[0] && px <= B[2] && py >= B[1] && py <= B[3];
+        for (const q of s.boxes) {
+          let B = q.b; const qb = q.cl.box;
+          if (qb) { B = [Math.max(B[0], qb[0]), Math.max(B[1], qb[1]), Math.min(B[2], qb[2]), Math.min(B[3], qb[3])]; if (B[2] <= B[0] || B[3] <= B[1]) continue; }
+          const bw = B[2] - B[0], bh = B[3] - B[1], inb = (px, py) => px >= B[0] && px <= B[2] && py >= B[1] && py <= B[3];
           if (bw > cw * .92 && bh > ch * .92) continue;
-          if (!inb(t.ax, t.ay)) continue;
+          if (q.cl.list.length && ![[q.b[0], q.b[1]], [q.b[2], q.b[1]], [q.b[2], q.b[3]], [q.b[0], q.b[3]]].every(([x, y]) => inClips(q.cl, x, y))) continue;
+          if (!inb(t.ax, t.ay) || !inClips(q.cl, t.ax, t.ay)) continue;
           if (bw < Math.max(8, th * .7) || bh < 8) continue;
-          if (!box || bw * bh > (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = q; }
+          if (!box || bw * bh >= (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = { b: B }; }
         const hit = (kind, need, have, at) => out.push({ kind, text: t.str.slice(0, 80), font: t.font, need: Math.round(need), have: kind === 'under 9 px on a 390 px wide screen' ? Math.round(have * 10) / 10 : Math.round(have), at: at.map(Math.round), cw, ch });
         if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
         if (box && (b[1] < box.b[1] - pad || b[3] > box.b[3] + pad)) hit('taller than its box', b[3] - b[1], box.b[3] - box.b[1], box.b);
@@ -188,8 +206,8 @@ const auditInit = () => {
         const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 9 px on a 390 px wide screen does not read on a phone
         if (px390 < 9) hit('under 9 px on a 390 px wide screen', 9, px390, b);
       }
-      for (let i = 0; i < pend.length; i++) for (let j = i + 1; j < pend.length; j++) {
-        const a = pend[i], z = pend[j];
+      for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+        const a = vis[i], z = vis[j];
         if (a.str === z.str) continue;   // stroke+fill (or a shadow pass) of the same text
         const ix = Math.min(a.b[2], z.b[2]) - Math.max(a.b[0], z.b[0]), iy = Math.min(a.b[3], z.b[3]) - Math.max(a.b[1], z.b[1]);
         const ar = ix * iy, aa = (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]), za = (z.b[2] - z.b[0]) * (z.b[3] - z.b[1]);
