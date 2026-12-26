@@ -78,4 +78,18 @@ class Parse(unittest.TestCase):
             r = C.stage([dict(name="q", prompt="p", attach=[big])], os.path.join(d, "dry"), write=False)
             self.assertIn("file_export_read", r[0]["fetch"]); self.assertFalse(os.path.exists(os.path.join(d, "dry")))
 
+    def test_missing_inbox_dir_is_refused_before_launching_worker(self):
+        import io, contextlib, tempfile, os
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d) / "req.txt"; req.write_text("H\nclip: a clip\n")
+            old = C.INBOX; C.INBOX = os.path.join(d, "missing-inbox")
+            try:
+                with mock.patch.object(C.subprocess, "run", side_effect=AssertionError("worker must not launch")):
+                    with self.assertRaises(SystemExit) as cm:
+                        C.main([str(req), "--out", os.path.join(d, "out")])
+                self.assertIn("CHATGPT_INBOX is not a directory", str(cm.exception))
+            finally:
+                C.INBOX = old
+
 if __name__ == "__main__": unittest.main()

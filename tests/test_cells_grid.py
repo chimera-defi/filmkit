@@ -46,6 +46,15 @@ class GridCheck2(unittest.TestCase):
             cells.build(four, d, "w", 4, 1, check=False)       # the opt-out
             self.assertEqual(cells.grid_mismatch(sheet(os.path.join(d, "n.png"), 2, 2, gutters=False), 4, 1), "")      # no gutters: inconclusive
 
+    def test_grid_larger_than_sheet_is_rejected_before_writing(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = sheet(os.path.join(d, "s.png"), 2, 2)
+            with self.assertRaisesRegex(ValueError, "grid 900x2 does not fit a 800x400 sheet"): cells.grid_mismatch(p, 900, 2)
+            with self.assertRaisesRegex(ValueError, "grid 4x401 does not fit a 800x400 sheet"): cells.grid_ok(p, 4, 401)
+            out = os.path.join(d, "out")
+            with self.assertRaisesRegex(ValueError, "grid 900x2 does not fit a 800x400 sheet"): cells.build(p, out, "w", 900, 2)
+            self.assertFalse(os.path.exists(out))
+
 if __name__ == "__main__": unittest.main()
 
 class GridMessageAndCli(unittest.TestCase):
