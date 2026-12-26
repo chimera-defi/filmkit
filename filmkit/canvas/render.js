@@ -206,14 +206,15 @@ const auditInit = () => {
         const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 11 px on a 390 px wide screen does not read on a phone
         if (px390 < 11) hit('under 11 px on a 390 px wide screen', 11, px390, b);
       }
-      for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
-        const a = vis[i], z = vis[j];
-        if (a.str === z.str) continue;   // stroke+fill (or a shadow pass) of the same text
-        const ix = Math.min(a.b[2], z.b[2]) - Math.max(a.b[0], z.b[0]), iy = Math.min(a.b[3], z.b[3]) - Math.max(a.b[1], z.b[1]);
-        const ar = ix * iy, aa = (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]), za = (z.b[2] - z.b[0]) * (z.b[3] - z.b[1]);
-        if (ix > 2 && iy > 2 && ar > 0.25 * Math.min(aa, za)) out.push({ kind: 'overlaps another text', text: (a.str.slice(0, 40) + ' | ' + z.str.slice(0, 40)).slice(0, 80), font: a.font, need: Math.round(ar), have: 0, at: [Math.round(a.b[0]), Math.round(a.b[1]), Math.round(z.b[0]), Math.round(z.b[1])], cw: a.cw, ch: a.ch });
-      }
-      s.boxes = [];
+       for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+         const a = vis[i], z = vis[j];
+         if (a.str === z.str) continue;   // stroke+fill (or a shadow pass) of the same text
+         const ix = Math.min(a.b[2], z.b[2]) - Math.max(a.b[0], z.b[0]), iy = Math.min(a.b[3], z.b[3]) - Math.max(a.b[1], z.b[1]);
+         const ar = ix * iy, aa = (a.b[2] - a.b[0]) * (a.b[3] - a.b[1]), za = (z.b[2] - z.b[0]) * (z.b[3] - z.b[1]);
+         if (ix > 2 && iy > 2 && ar > 0.25 * Math.min(aa, za)) out.push({ kind: 'overlaps another text', text: (a.str.slice(0, 40) + ' | ' + z.str.slice(0, 40)).slice(0, 80), font: a.font, need: Math.round(ar), have: 0, at: [Math.round(a.b[0]), Math.round(a.b[1]), Math.round(z.b[0]), Math.round(z.b[1])], cw: a.cw, ch: a.ch });
+       }
+       for (const t of vis) out.push({ kind: '', text: t.str.slice(0, 80), font: t.font, need: 0, have: t.fs, at: [Math.round(t.b[0]), Math.round(t.b[1]), Math.round(t.b[2]), Math.round(t.b[3])], cw: t.cw, ch: t.ch });
+       s.boxes = [];
     }
   };
 };
@@ -312,12 +313,23 @@ async function encode(source, outFile) {
         .filter(t => Number.isFinite(t) && t >= 0 && t <= duration)).sort((a, b) => a - b).map(t => frameAt(t) / fps);
       await page.evaluate(([a, b]) => FK.load(a, b), [Math.min(...times), Math.max(...times)]);
       const seen = new Set(), rows = [];
+      const samples = [];
       for (const T of times) {
-        const hits = await page.evaluate(T => { window.__fkText.length = 0; FK.renderT(T); return window.__fkText.slice(); }, T);
+        const raw = await page.evaluate(T => { window.__fkText.length = 0; FK.renderT(T); return window.__fkText.slice(); }, T);
         const sh = TL.shots.find(s => T >= s.start - 1e-9 && T < s.end) || TL.shots[TL.shots.length - 1];
+        samples.push({ T, sh: sh.id, hits: raw.filter(h => h.kind), pres: raw.filter(h => !h.kind) });
+      }
+      const zeroSize = h => h.kind !== 'overlaps another text' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
+      const parts = h => h.kind === 'overlaps another text' ? h.text.split(' | ') : [h.text];
+      for (let i = 0; i < samples.length; i++) {
+        const { T, sh, hits } = samples[i];
         for (const h of hits) {
-          const key = [sh.id, h.kind, h.text, h.need, h.have].join('|');
-          if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh.id, t: T, ...h });
+          if (zeroSize(h)) continue;   // a zero-size pop-in is never a finding on its own
+          const later = samples.slice(i + 1).filter(s => s.sh === sh && s.T > T);
+          const settles = later.some(s => s.pres.some(p => parts(h).some(q => p.text === q)) && !s.hits.some(x => parts(x).some(p => parts(h).includes(p))));
+          if (settles) continue;   // entrance transient: the text reads fine once settled
+          const key = [sh, h.kind, h.text, h.need, h.have].join('|');
+          if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh, t: T, ...h });
         }
       }
       for (const r of rows) { const det = r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
