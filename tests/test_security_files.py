@@ -1087,3 +1087,17 @@ class ScaffoldSymlink(unittest.TestCase):
                                cwd=pathlib.Path(__file__).resolve().parents[1], capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertEqual(list(outside.iterdir()), [])
+
+
+class CameraInputValidation(unittest.TestCase):
+    def test_camera_rejects_bad_move_frame_count_and_depths(self):
+        from filmkit.cut import camera
+        for args in (((1, 1, .5, .5, .5, .5), 0, 64, 36, 30),
+                     (("1,drawtext=text=x", 1, .5, .5, .5, .5), 5, 64, 36, 30),
+                     ((0, 1, .5, .5, .5, .5), 5, 64, 36, 30),
+                     ((1, 1, .5, .5, .5, .5), 5, 64, 36, "30,drawtext=text=x")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                camera.zoompan(*args)
+        for depths in ((0, 2, 4), (1, 2, 4, "x")):
+            with self.subTest(depths=depths), self.assertRaises(ValueError):
+                camera.parallax(depths)
