@@ -40,6 +40,21 @@ class SameCliErrors(unittest.TestCase):
             self.assertIn("same:", err.getvalue())
 
 
+    def test_still_errors_are_clean_for_decompression_bomb_and_zero_width(self):
+        import contextlib, io, pathlib
+        from PIL import Image
+        from filmkit.review import same
+        with tempfile.TemporaryDirectory() as d:
+            a = pathlib.Path(d) / "a.png"; Image.new("RGB", (64, 64), (0, 0, 0)).save(a)
+            err = io.StringIO()
+            with mock.patch.object(Image, "MAX_IMAGE_PIXELS", 100), contextlib.redirect_stderr(err):
+                self.assertEqual(same.main([str(a), str(a), "--times", "0"]), 2)
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(same.main([str(a), str(a), "--times", "0", "--w", "0"]), 2)
+            self.assertNotIn("Traceback", err.getvalue())
+            self.assertIn("same:", err.getvalue())
+
+
 class SameProbe(unittest.TestCase):
     def test_probe_falls_back_to_stream_duration_and_reports_bad_data(self):
         from filmkit.review import same
