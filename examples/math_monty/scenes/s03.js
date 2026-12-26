@@ -59,7 +59,7 @@
         g.moveTo(cx + 12, cy - 8); g.lineTo(cx - 12, cy + 8);
         g.stroke();
       } else {
-        K.txt(g, label, cx, cy + 9, 24, txtCol, { w: 900 });
+        K.txt(g, label, cx, cy + 9, 32, txtCol, { w: 900 });
       }
       g.restore();
     }

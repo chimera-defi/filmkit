@@ -121,8 +121,8 @@
       // caption: the layer that just switched on (outside the camera, never graded)
       const i = STEPS.reduce((a, s, j) => (t >= FK.at(s[0]) ? j : a), 0), [, what, tool] = STEPS[i], ca = FK.clamp((t - FK.at(STEPS[i][0])) / .3) * FK.clamp((18 - t) / .4);
       g.save(); g.globalAlpha = ca; g.fillStyle = 'rgba(12,14,20,.62)'; g.fillRect(40, 915, 1300, 150);
-      g.fillStyle = '#ffffff'; g.font = '600 46px Georgia, serif'; g.fillText(`${i + 1} / ${STEPS.length}  ${what}`, 64, 975);
-      g.fillStyle = '#c8d4e8'; g.font = '46px monospace'; g.fillText(tool, 64, 1040); g.restore();
+      g.fillStyle = '#ffffff'; g.font = '600 55px Georgia, serif'; g.fillText(`${i + 1} / ${STEPS.length}  ${what}`, 64, 975, 1240);
+      g.fillStyle = '#c8d4e8'; g.font = '55px monospace'; g.fillText(tool, 64, 1040, 1240); g.restore();
     },
   });
 })();

@@ -6,7 +6,7 @@
     const e = FK.ease.inOut(FK.clamp(u)), z = 1 + 0.08 * e, w = FK.W * z, h = FK.H * z;
     S.draw(g, t, { x: (FK.W - w) / 2, y: (FK.H - h) / 2, w, h, u: { uOpen: e } });
     FK.vignette(g, 0.35);
-    g.font = '46px Georgia, serif'; g.fillStyle = 'rgba(245,238,220,.85)'; g.textAlign = 'right';
+    g.font = '55px Georgia, serif'; g.fillStyle = 'rgba(245,238,220,.85)'; g.textAlign = 'right';
     g.fillText('Shader: "Combed marbling bands", glsl-studies (MIT)', FK.W - 48, FK.H - 44);
   } });
 })();

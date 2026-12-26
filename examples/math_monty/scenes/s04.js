@@ -7,9 +7,9 @@
     K.tag(g, 'ALL 3 EQUALLY LIKELY CASES', 540, 100, 860, 82, C.slate, 44, { border: 7, r: 18, tc: C.ink });
 
     // Subtle column headers above the 3 door chips
-    K.txt(g, 'PICK', 300, 194, 30, C.orange);
-    K.txt(g, 'DOOR 2', 450, 194, 30, 'rgba(244,241,234,0.65)');
-    K.txt(g, 'DOOR 3', 600, 194, 30, 'rgba(244,241,234,0.65)');
+    K.txt(g, 'PICK', 300, 194, 32, C.orange);
+    K.txt(g, 'DOOR 2', 450, 194, 32, 'rgba(244,241,234,0.65)');
+    K.txt(g, 'DOOR 3', 600, 194, 32, 'rgba(244,241,234,0.65)');
 
     // carPos: 0, 1, or 2 (player always picked Door 1 = index 0)
     const cases = [
@@ -47,10 +47,10 @@
 
         if (isCar) {
           K.carIcon(g, 0, -12, 0.82, C.dark);
-          K.txt(g, 'CAR', 0, 42, 30, C.dark);
+          K.txt(g, 'CAR', 0, 42, 32, C.dark);
         } else if (isOpened) {
           K.goatIcon(g, 0, -14, 0.78, C.coral);
-          K.txt(g, 'OPEN', 0, 42, 30, C.coral);
+          K.txt(g, 'OPEN', 0, 42, 32, C.coral);
         } else {
           K.goatIcon(g, 0, -6, 0.78, C.coral);
         }

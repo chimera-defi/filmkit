@@ -33,7 +33,7 @@ CLEAN = """
 FK.shot({id: 'a', assets: [], draw(g) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, FK.W, FK.H);
   g.fillStyle = '#123'; g.fillRect(100, 100, 400, 100);
-  g.fillStyle = '#fff'; g.font = '30px monospace';
+  g.fillStyle = '#fff'; g.font = '40px monospace';
   g.fillText('short line', 120, 160);
 }});
 """

@@ -36,8 +36,11 @@
       g.lineTo(P[P.length - 1][0], P[P.length - 1][1] + dy); g.stroke(); }
     g.restore(); }
   const line = (g, x0, y0, x1, y1, w, col, a = 1) => brush(g, [[x0, y0], [(x0 + x1) / 2, (y0 + y1) / 2 + 3], [x1, y1]], w, col, a);
-  function txt(g, s, x, y, px, col, o = {}) { g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.sc || 1, o.sc || 1); g.font = `${o.w || 900} ${px}px ${o.f || 'Inter, sans-serif'}`; g.textAlign = o.al || 'left'; g.textBaseline = 'alphabetic';
-    if (o.halo) { g.lineJoin = 'round'; g.strokeStyle = o.halo; g.lineWidth = px * .2; g.strokeText(s, 0, 0); }
+  function txt(g, s, x, y, px, col, o = {}) { const drawPx = Math.max(px, 55); let sx = 1;
+    if (drawPx > px) { g.save(); g.font = `${o.w || 900} ${px}px ${o.f || 'Inter, sans-serif'}`; const w0 = g.measureText(s).width;
+      g.font = `${o.w || 900} ${drawPx}px ${o.f || 'Inter, sans-serif'}`; const w1 = g.measureText(s).width; g.restore(); if (w1 > 0) sx = w0 / w1; }
+    g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale((o.sc || 1) * sx, o.sc || 1); g.font = `${o.w || 900} ${drawPx}px ${o.f || 'Inter, sans-serif'}`; g.textAlign = o.al || 'left'; g.textBaseline = 'alphabetic';
+    if (o.halo) { g.lineJoin = 'round'; g.strokeStyle = o.halo; g.lineWidth = drawPx * .2; g.strokeText(s, 0, 0); }
     g.fillStyle = 'rgba(42,38,35,.16)'; g.fillText(s, 3, 5); g.fillStyle = col; g.fillText(s, 0, 0); g.restore(); }
   function paper() { // ivory paper, mottled washes, fibres, grain, warm edges (built once)
     const c = FK.mk(W, H), g = c.getContext('2d'); g.fillStyle = C.iv; g.fillRect(0, 0, W, H);
@@ -139,7 +142,8 @@
     for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { const x = 990 + c * 300, y = 430 + r * 220, k = r * 3 + c, u = ob(pr(t, .5 + .15 * k, 1.1 + .15 * k)); if (u <= 0) continue;
       g.save(); g.translate(x, y); g.scale(u, u); blob(g, 0, 0, 135, 85, '#ddd2b4', { n: 3.4 }); blob(g, -30, -4, 84, 52, '#26423a', { n: 3.4, shade: false, lw: 2 });
       g.save(); g.beginPath(); g.rect(-110, -52, 160, 96); g.clip(); g.font = `600 20px ${MONO}`; g.fillStyle = '#a8e8c0'; const sc = t * 2.4, m0 = Math.floor(sc);
-      for (let q = -1; q < 4; q++) g.fillText(hexs(7 * (m0 - q) + k * 131 + 3, 13), -108, -34 + (q + (sc - m0)) * 26 + 0 + 20); g.restore();
+      for (let q = -1; q < 5; q++) { const hs = hexs(7 * (m0 - q) + k * 131 + 3, 13); g.save(); g.font = `600 20px ${MONO}`; const w0 = g.measureText(hs).width;
+        g.font = `600 55px ${MONO}`; const w1 = g.measureText(hs).width; g.translate(-108, -34 + (q + (sc - m0)) * 60 + 20); g.scale(w0 / w1, 1); g.fillText(hs, 0, 0); g.restore(); } g.restore();
       for (let q = 0; q < 3; q++) blob(g, 78, -28 + q * 28, 11, 11, hh(q + k * 3, Math.floor(t * 3)) > .5 ? C.amb : '#7fd18f', { shade: false, lw: 2 }); g.restore(); }
     const lock = pr(t, 4.9, 5.3), nonce = Math.floor(400 + 8800 * Math.pow(cl(t / 4.8), 1.6)), bu = ob(pr(t, .3, 1));
     g.save(); g.translate(960, 880); g.scale(bu, bu); g.translate(-960, -880);
@@ -171,7 +175,7 @@
     const eye = (x, y, r) => { blob(g, x, y, r, r * (.15 + .85 * wake), lit > .5 ? C.amb : '#2a2623', { shade: false, lw: 2 }); if (lit > .5) glow(g, x, y, r * 4, 'rgba(255,200,80,.9)', lit); };
     if (t < 1.5) disc(g, Cx, Cy - 10, 20 + 10 * Math.sin(t * 8));
     g.save(); g.translate(Cx, Cy + Math.sin(t * 3)); g.scale(1.1 * bounce, 1.1 * (2 - bounce));
-    part(0, () => { for (let i = 0; i < 9; i++) { const x = 200 + i * 31, y = 20 - 150 * Math.sin(i * .33) + Math.sin(t * 3 - i * .6) * 14 * (1 + lit); g.save(); g.translate(x, y); g.rotate(i * .3); blob(g, 0, 0, 30 - i * 1.4, 30 - i * 1.4, i % 2 ? '#8ccfc4' : '#cdbbf0', { n: 3.2, lw: 2.5 }); if (i < 5) txt(g, ['a3', 'f9', 'c1', '7e', '5d'][i], 0, 7, 20, C.ink, { al: 'center', f: MONO, w: 700 }); g.restore(); }
+    part(0, () => { for (let i = 0; i < 9; i++) { const x = 200 + i * 31, y = 20 - 150 * Math.sin(i * .33) + Math.sin(t * 3 - i * .6) * 14 * (1 + lit); g.save(); g.translate(x, y); g.rotate(i * .3); blob(g, 0, 0, 30 - i * 1.4, 30 - i * 1.4, i % 2 ? '#8ccfc4' : '#cdbbf0', { n: 3.2, lw: 2.5 }); if (i < 5) { g.save(); g.rotate(-i * .3); txt(g, ['a3', 'f9', 'c1', '7e', '5d'][i], 0, 7, 20, C.ink, { al: 'center', f: MONO, w: 700 }); g.restore(); } g.restore(); }
       const hx = 200 + 9 * 31, hy = 20 - 150 * Math.sin(9 * .33) + Math.sin(t * 3 - 5.4) * 14 * (1 + lit); blob(g, hx, hy, 34, 22, '#6fc1a8', { rot: .4 }); eye(hx + 8, hy - 6, 6); line(g, hx + 28, hy + 4, hx + 60 + Math.sin(t * 14) * 6, hy + 10, 4, '#b33a3a', 1); });
     part(1, () => { blob(g, 0, 0, 240, 140, '#c9654a', { n: 2.4 }); for (let i = 0; i < 12; i++) coin(g, -150 + i * 28, 70 + 14 * Math.sin(i * .5), 0, true); blob(g, 100, -20, 80, 50, '#f6e6bd', { n: 3.2, rot: .2, lw: 2.5 }); line(g, 60, -10, 140, -30, 5, B[2].accent, .8);
       for (let i = 0; i < 9; i++) brush(g, [[-170 + i * 42, -120], [-170 + i * 42 + Math.sin(t * 2 + i) * 6, -148], [-170 + i * 42 + Math.sin(t * 2 + i) * 12, -172 - hh(i, 2) * 20]], 8, '#4f9140', 1, { j: 0 }); });

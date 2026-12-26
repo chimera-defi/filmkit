@@ -73,14 +73,14 @@ test('a bad --times value fails loudly instead of passing silently', { skip }, (
   assert.match(good.stdout, /wider than its box/);
 });
 
-test('caption or label text under 9 px on a 390 px wide screen is flagged, readable text is not', { skip }, () => {
+test('caption or label text under 11 px on a 390 px wide screen is flagged, readable text is not', { skip }, () => {
   const small = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
     g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
     g.fillStyle='#000';g.font='20px monospace';g.textBaseline='alphabetic';
     g.fillText('tiny caption',120,160);}});`);
   const r = audit(small, ['--times', '0.5']);
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /under 9 px on a 390 px wide screen/);
+  assert.match(r.stdout, /under 11 px on a 390 px wide screen/);
   const big = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
     g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
     g.fillStyle='#000';g.font='60px monospace';g.textBaseline='alphabetic';
