@@ -8,7 +8,7 @@ twice: it returns "CACHED" and copies the file (`--fresh` to pay again). Every d
   DELIVERED <time> <kind> <model> task=<id> cost=<usd> <bytes>B sha256=<12 hex> <path>
 Key: ~/secrets/apimart_api_key (or GEN_API_KEY), never printed. `collect` copies finished files out of the FlowDrop inbox
 (the inbox is left alone). Recipe: recipes/media-route.md."""
-import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, tempfile, threading, time
+import argparse, contextlib, fcntl, hashlib, json, math, os, pathlib, re, shutil, sys, threading, time
 import requests
 from .gen import load_key, read_budget, Refused, media_log_state, media_task_of, pending_estimate, check_download_url, open_download, never_sent, read_marker
 from .collect import out_name
@@ -86,19 +86,13 @@ def _url(res, kind):
     return u[0] if isinstance(u, list) else u
 
 def _save(src_bytes_iter, dest):
-    fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent)
-    tmp = pathlib.Path(tmpname)
     h = hashlib.sha256(); n = 0
-    try:
-        with os.fdopen(fd, "wb") as f:
+    with safeio.atomic_replace(dest) as tmp:
+        with open(tmp, "wb") as f:
             for chunk in src_bytes_iter:
                 f.write(chunk); h.update(chunk); n += len(chunk)
         if n == 0:
             raise RuntimeError(f"empty download for {dest.name}")
-        os.replace(tmp, dest)
-    finally:
-        try: tmp.unlink()
-        except FileNotFoundError: pass
     return n, h.hexdigest()
 
 def _log(out, kind, model, tid, cost, n, sha, dest):
@@ -203,13 +197,7 @@ def _cached(out, key, dest, kind, model):
                 except OSError as e: raise Refused(f"{dest.name} is not a readable file: {e}")
                 if not same: raise Refused(f"{dest.name} already holds a different file; use another --name")
             if not dest.exists() or dest.is_symlink() or dest.stat().st_nlink > 1:
-                fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=dest.parent); os.close(fd)
-                tmp = pathlib.Path(tmpname)
-                try:
-                    shutil.copyfile(src, tmp); os.replace(tmp, dest)
-                finally:
-                    try: tmp.unlink()
-                    except FileNotFoundError: pass
+                with safeio.atomic_replace(dest) as tmp: shutil.copyfile(src, tmp)
         except OSError as e: raise Refused(f"media.cache copy failed: {e}")
         return f"CACHED {kind} {model} {dest} (same call as {nm}; --fresh pays again)"
 
@@ -336,13 +324,7 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
     lines = []
     for p in new[:n]:
         dest = out / p.name
-        fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", dir=out); os.close(fd)
-        tmp = pathlib.Path(tmpname)
-        try:
-            shutil.copy2(p, tmp); os.replace(tmp, dest)
-        finally:
-            try: tmp.unlink()
-            except FileNotFoundError: pass
+        with safeio.atomic_replace(dest) as tmp: shutil.copy2(p, tmp)
         sha = hashlib.sha256(dest.read_bytes()).hexdigest()
         lines.append(_log(out, "flowdrop", "flow", "-", None, dest.stat().st_size, sha, dest))
     return lines

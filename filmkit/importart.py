@@ -5,7 +5,7 @@ film with other content, instead of replacing it. Clips are imported too. An id 
 film's entry under this film's name (e.g. clip_hero_close=hero_close swaps in its take; the DST entry is replaced).
 Source: engine style (ax, ay px; "groups"; blur {"8": file}) or film-kit
 (fx, fy). Paths in the source are relative to its manifest. Re-running changes nothing; missing files exit non-zero."""
-import contextlib, fcntl, json, os, pathlib, re, shutil, stat, sys, tempfile, threading
+import contextlib, fcntl, json, os, pathlib, re, shutil, stat, sys, threading
 from .safeio import atomic_replace
 
 def _rel(p):
@@ -163,11 +163,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             try:
                 if dst.is_symlink() or not dst.exists() or dst.stat().st_nlink > 1 or dst.read_bytes() != srcf.read_bytes():
                     dst.parent.mkdir(parents=True, exist_ok=True)
-                    fd, tmp = tempfile.mkstemp(prefix=f".{dst.name}.tmp.", dir=dst.parent); os.close(fd)
-                    try: shutil.copyfile(srcf, tmp); os.replace(tmp, dst)
-                    finally:
-                        try: os.unlink(tmp)
-                        except FileNotFoundError: pass
+                    with atomic_replace(dst) as tmp: shutil.copyfile(srcf, tmp)
                     done += 1
             except OSError as x:
                 missing.append(f"{f}: cannot read path: {x}"); failed.add(f)

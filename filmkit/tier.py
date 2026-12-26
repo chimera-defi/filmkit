@@ -2,8 +2,8 @@
 hero = real motion worth a paid clip or a best-of-k key; simple = code-animated subject or props over a plate;
 still = a painted plate the camera must move. Pure and deterministic; a human-set field is never overwritten.
 Ideas (not code) from Mochizuki, CATImage and short-video-production, see docs/PRIOR_ART.md."""
-import inspect, json, os, pathlib, re, sys, tempfile
-from .safeio import append_text
+import inspect, json, pathlib, re, sys
+from .safeio import append_text, atomic_replace
 from .lint import ZOOM, TRAVEL, speed, width
 
 TIERS = ["still", "simple", "hero"]
@@ -94,9 +94,4 @@ def persist(f, p, fields=FIELDS):
     for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in fields if k in s})
     t = json.dumps(raw, indent=1) + "\n"
     if path.is_symlink() or path.read_text() != t:
-        fd, tmpname = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".json", dir=f); os.close(fd)
-        tmp = pathlib.Path(tmpname)
-        try:
-            tmp.write_text(t); os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+        with atomic_replace(path) as tmp: tmp.write_text(t)
