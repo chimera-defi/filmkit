@@ -185,6 +185,14 @@ test('mixHex reads 3, 6 and 8 digit hex and falls back to black', () => {
   assert.strictEqual(P.mixHex('#zz', '#fff', 0), 'rgb(0,0,0)');
 });
 
+test('a negative-scale boat clips to the same side of the waterline as a positive one', () => {
+  const P = load();
+  const clipRect = s => { const calls = [], g = makeCtx(calls); P.boat(g, 500, 800, { s, waterlineY: 820 }); return calls.find(c => c[0] === 'rect'); };
+  const pos = clipRect(1), neg = clipRect(-1);
+  assert.deepStrictEqual(neg, pos);
+  assert.ok(pos[2] < 820 && pos[2] + pos[4] === 820, 'clip covers up to the waterline');
+});
+
 test('a sheet with no outline paints nothing, so it cannot refill the previous path', () => {
   const calls = [], P = load(), g = makeCtx(calls);
   for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });

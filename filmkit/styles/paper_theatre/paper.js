@@ -795,8 +795,9 @@
     }
     g.save();
     if (waterlineY != null) {
+      const clipTop = y - 320 * as;
       g.beginPath();
-      g.rect(x - 320 * s, y - 320 * s, 640 * s, waterlineY - (y - 320 * s));
+      g.rect(x - 320 * as, clipTop, 640 * as, waterlineY - clipTop);
       g.clip();
     }
     g.translate(bx, by);
