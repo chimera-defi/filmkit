@@ -129,3 +129,21 @@ test('a drop-shadow rect behind its card does not replace the card in matching',
   const r = audit(ok, ['--times', '0.5']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test('default audit samples a long shot at least every 2 s', { skip }, () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fkchk-'));
+  fs.mkdirSync(path.join(d, 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'timeline.json'), JSON.stringify({ fps: 30, w: 1280, h: 720, duration: 20,
+    shots: [{ id: 'a', start: 0, end: 20, draw: 'shots/a.js' }] }));
+  fs.writeFileSync(path.join(d, 'shots', 'a.js'), `FK.shot({id:'a',assets:[],draw(g,t){
+    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#123';g.fillRect(100,100,200,80);
+    g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';
+    g.fillText(t>10.9&&t<11.1?'far too wide for its card at eleven':'fit',110,133);}});`);
+  const r = audit(d, []);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /wider than its box/);
+  assert.match(r.stdout, /@11\.00s/);
+  const skipOne = audit(d, ['--times', '0.5']);
+  assert.equal(skipOne.status, 0, skipOne.stdout + skipOne.stderr);
+});
