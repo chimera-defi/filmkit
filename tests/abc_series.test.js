@@ -25,6 +25,12 @@ test('e07 grows the primes tag from zero through the full entrance', () => {
   }
 });
 
+test("e07 tag reaches 11px on a phone at the 33s audit frame", () => {
+  let size = 0;
+  draw("e07", 3.5, {tag: (...args) => { size = args.at(-2) * args.at(-1).sc; }});
+  assert.ok(size * 390 / 1080 >= 11);
+});
+
 test('t09 sweeps the track width at constant opacity', () => {
   for (const t of [1.35, 2.4]) {
     const track = [];
