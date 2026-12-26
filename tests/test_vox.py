@@ -149,6 +149,13 @@ class Sfx(unittest.TestCase):
             mix = audio.mix(B.timeline(r, cu), evs, t); self.assertGreater(max(map(abs, mix)), 1.0)
             self.assertLessEqual(max(map(abs, B.master(mix))), 10 ** (-.3 / 20) + 1e-9)
 
+    def test_silent_voice_keeps_sfx(self):
+        with tempfile.TemporaryDirectory() as t:
+            v = pathlib.Path(t) / "v.wav"; audio.write([0.0] * 44100, v)
+            r = B.resolve(example(SCRIPT), B.model_timing(SCRIPT)); evs, cu = B.audio_events(r, v, t)
+            self.assertTrue(all(e["gain"] > 0 for e in evs if e["kind"] != "wav"))
+            self.assertAlmostEqual(max(map(abs, audio.mix(B.timeline(r, cu), evs, t))), B.REL, delta=.01)
+
     def test_ransom_hash_matches_js(self):      # values from FK.hash in canvas/core.js
         for (a, b), want in {(3, 1): 0.8548484118655324, (7, 5): 0.7110799700021744, (99, 2): 0.9815729721449316}.items():
             self.assertAlmostEqual(B.hash32(a, b), want, places=12)

@@ -86,6 +86,14 @@ test('an empty border is skipped, not a crash', () => {
   const story = { ...base, map: { ...base.map, borders: [[]] } };
   assert.doesNotThrow(() => drawStory(story, 30));
 });
+test('both arms of a figure use the same robe fill', () => {
+  const C = FK.vox_.collage(tokens, 1920, 1080), fills = []; let fs;
+  const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    : k.startsWith('create') ? () => q : (...a) => { if (k === 'roundRect') fills.push(fs); return q; }), set: (o, k, v) => { if (k === 'fillStyle') fs = v; o[k] = v; return true; } });
+  const mk = FK.mk; FK.mk = (w, h) => ({ width: w, height: h, getContext: () => q });
+  try { C.piece(q, 'sailor', false, 100, 100, 100, 1, 0); } finally { FK.mk = mk; }
+  assert.strictEqual(fills.length, 2); assert.strictEqual(fills[0], fills[1]);
+});
 test('ransom measures and centres by code point, not UTF-16 unit', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), { q } = rec(), w = 96 * 0.9 + 9;
   const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);

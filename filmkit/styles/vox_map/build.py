@@ -224,7 +224,7 @@ def audio_events(r, voice=None, base="."):
         cues["voice"] = V0 / fps; v44 = pathlib.Path(base) / "audio/voice44.wav"; v44.parent.mkdir(exist_ok=True)
         with safeio.atomic_replace(v44) as tmp:
             subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", str(voice), "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)], check=True, env=env.clean_env())
-        vp = max(map(abs, audio.read_wav(v44)), default=1)
+        vp = max(map(abs, audio.read_wav(v44)), default=1) or 1
     pk = max(map(abs, audio.mix(tl, evs, base)), default=1) or 1
     g = REL * vp / pk if voice else 10 ** (PEAK / 20) / pk
     for e in evs: e["gain"] = round(g, 4)
