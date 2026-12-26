@@ -71,3 +71,10 @@ def test_rising_slope_at_window_edge_isnt_an_onset(monkeypatch):
     monkeypatch.setattr(cues, "onsets", lambda media: (np.array([0, 0, 1, 2, 0]), 0.1))
     rows = cues.check("stem", {"hit": 0.1}, fps=10, tol=1, window=0.1, require_all=True)
     assert rows[0]["status"] == "no onset"
+
+
+def test_non_numeric_or_nonfinite_cue_times_rejected(monkeypatch):
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.array([0.0, 1.0]), 0.1))
+    for bad in (True, float("nan"), float("inf"), "0.1", 10 ** 400):
+        with pytest.raises(ValueError, match="cue"):
+            cues.check("stem", {"hit": bad})
