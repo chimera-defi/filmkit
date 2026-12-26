@@ -14,8 +14,9 @@ def _need(path):
     if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
 def _symlink_dir(out):
     p = pathlib.Path(out).parent
-    while not p.exists() and p != p.parent: p = p.parent
-    return p if p.is_symlink() else None
+    for q in (p, *p.parents):
+        if q.is_symlink(): return q
+    return None
 def _check_dir(out):
     bad = _symlink_dir(out)
     if bad: _die(f"refusing a symlinked output dir: {bad}")
