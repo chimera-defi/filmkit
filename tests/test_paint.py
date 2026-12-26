@@ -292,3 +292,12 @@ class PaintDefects(unittest.TestCase):
         self.assertEqual({k: v.shape for k, v in r.layers.items()}, {"far": (0, 0, 4), "mid": (0, 0, 4), "fg": (0, 0, 4)})
         l = comp.lerp((.2, .3, .4), (.8, .7, .6), .5)
         self.assertEqual(l.shape, (3,)); self.assertTrue(np.allclose(l, [.5, .5, .5]))
+
+    def test_repaint_validates_shapes_and_finite_inputs(self):
+        from filmkit.paint import strokes
+        g = np.zeros((8, 8, 3), np.float32)
+        for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
+                   dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
+                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),))):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+        with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))

@@ -53,10 +53,22 @@ def _stroke(canvas, pts, r, col, rng, lab, labels, mask):
 
 def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None):
     """Repaint guide (HxWx3 float 0..1 or PIL image) as strokes, largest radius first; returns float32 HxWx3 in 0..1."""
-    g = (np.asarray(guide.convert("RGB"), np.float32) / 255 if isinstance(guide, Image.Image) else np.asarray(guide, np.float32))[..., :3]
-    h, w = g.shape[:2]; rng = np.random.default_rng(seed); labels = None if labels is None else np.asarray(labels)
+    raw = (np.asarray(guide.convert("RGB"), np.float32) / 255 if isinstance(guide, Image.Image) else np.asarray(guide, np.float32))
+    if raw.ndim != 3 or raw.shape[2] < 3: raise ValueError(f"guide must be HxWx3, got {raw.shape}")
+    g = raw[..., :3]; h, w = g.shape[:2]; rng = np.random.default_rng(seed)
+    labels = None if labels is None else np.asarray(labels)
+    if labels is not None:
+        if labels.shape != (h, w): raise ValueError(f"labels must be {h}x{w}, got {labels.shape}")
+        if labels.dtype.kind in "fc" and not np.isfinite(labels).all(): raise ValueError("labels must be finite")
     mask = None if mask is None else np.asarray(mask, np.float32)
+    if mask is not None and mask.shape != (h, w): raise ValueError(f"mask must be {h}x{w}, got {mask.shape}")
+    if angle is not None:
+        a = np.asarray(angle, np.float32)
+        try: np.broadcast_to(a, (h, w))
+        except ValueError: raise ValueError(f"angle must broadcast to {h}x{w}, got {a.shape}") from None
+        if not np.isfinite(a).all(): raise ValueError("angle must be finite")
     radii = sorted((r for r in radii if r > 0), reverse=True)
+    if any(not np.isfinite(r) for r in radii): raise ValueError("radii must be finite")
     if h == 0 or w == 0 or not radii:
         out = np.clip(g, 0, 1).astype(np.float32)
         return out if mask is None else np.where(mask[..., None] > .5, out, np.clip(g, 0, 1)).astype(np.float32)
