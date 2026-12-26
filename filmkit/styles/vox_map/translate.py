@@ -5,6 +5,9 @@ import json, re, sys
 from ...safeio import atomic_replace
 
 def translate(story, script, text, cue):
+    if not isinstance(story, dict): raise ValueError("story: expected a JSON object")
+    if not isinstance(text, dict): raise ValueError("text: expected a JSON object")
+    if not isinstance(cue, dict): raise ValueError("cue: expected a JSON object")
     def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
         if not isinstance(v, str) or v.startswith("beat:"): return v
         m = re.fullmatch(r"(.*?)([+-]\d+)?", v); return cue[m[1]] + (m[2] or "")
@@ -23,7 +26,9 @@ def main(a=None):
     a = sys.argv[1:] if a is None else list(a)
     if len(a) != 3: sys.exit(__doc__)
     try:
-        tr = json.load(open(a[1])); out = translate(json.load(open(a[0])), tr["script"], tr["text"], tr["cue"])
+        with open(a[1], encoding="utf-8") as f: tr = json.load(f)
+        with open(a[0], encoding="utf-8") as f: story = json.load(f)
+        out = translate(story, tr["script"], tr["text"], tr["cue"])
         if tr.get("lang"): out["lang"] = tr["lang"]
         with atomic_replace(a[2]) as tmp: tmp.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as e: sys.exit(f"translate: {e}")

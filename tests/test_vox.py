@@ -219,6 +219,16 @@ class Extras(unittest.TestCase):
         self.assertEqual(o["elements"][1]["at"], 1.5); self.assertEqual(o["elements"][2], {"type": "x", "tag": "Equis", "at": "ve"})
         with self.assertRaises(KeyError): translate(st, [], {}, {})
 
+    def test_translate_rejects_malformed_json_cleanly(self):
+        from filmkit.styles.vox_map import translate
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d); s = p / "story.json"; t = p / "tr.json"; o = p / "out.json"
+            s.write_text("[]"); t.write_text(json.dumps({"script": [], "text": {}, "cue": {}}))
+            with self.assertRaises(SystemExit) as cm: translate.main([str(s), str(t), str(o)])
+            self.assertIn("story", str(cm.exception)); self.assertFalse(o.exists())
+            for args in (([], [], {}, {}), ({}, [], [], {}), ({}, [], {}, [])):
+                with self.assertRaises(ValueError): translate.translate(*args)
+
     def test_cue_fields(self):
         s = example(SCRIPT); w = B.model_timing(SCRIPT); c = cues()
         s["elements"] += [{"type": "piece", "kind": "ship", "lon": 0, "lat": 0, "at": "Seville", "sink": "Seville#2+6", "swap": ["king", "ship"], "steps": [["Seville", 3], ["beat:1", 4]]}]
@@ -243,6 +253,13 @@ class Extras(unittest.TestCase):
             link = base / "film"; link.symlink_to(real)
             with self.assertRaises(ValueError): vox_map.scaffold(link)
             self.assertEqual(sorted(x.name for x in real.iterdir()), ["art", "shots"])
+
+    def test_paper_rejects_invalid_dimensions_and_mean(self):
+        from filmkit.styles.vox_map.paper import paper
+        for kw in ({"w": 0}, {"h": 0}, {"w": -4}, {"h": 8.5}, {"w": True},
+                   {"mean": float("nan")}, {"mean": float("inf")}, {"mean": -0.2}, {"mean": 1.5}, {"mean": True}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                paper(**{"w": 8, "h": 8, **kw})
 
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"

@@ -34,6 +34,17 @@ def test_particle_clip_reports_point_and_partial_overhang():
     ]
 
 
+def test_malformed_geometry_and_nonfinite_values_rejected():
+    with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[5, 0, 0, 5]]}])
+    with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [float("nan"), 1], "water": [[0, 0, 5, 5]]}])
+    with pytest.raises(ValueError):
+        surfaces.check_particle_clip([{"frame": 1, "surface": [0, 5, 5, 0], "particles": [[1, 1]]}])
+    with pytest.raises(ValueError):
+        surfaces.check_particle_clip([{"frame": 1, "surface": [0, 0, 5, 5], "particles": [[float("inf"), 1]]}])
+
+
 @pytest.mark.parametrize(("check", "sample"), [
     ("float-path", {"point": [0, 1], "water": []}),
     ("particle-clip", {"surface": [0, 0, 1, 1], "particles": [[0, 2]]}),

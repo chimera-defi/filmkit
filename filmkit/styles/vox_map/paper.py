@@ -1,5 +1,6 @@
 """art/paper.png: seeded 1920x1080 multiply texture (cloud noise, fibres, creases, grain, vignette); mean ~0.93.
 python -m filmkit.styles.vox_map.paper OUT.png [seed]. Multiplied over the board it shifts colours by design."""
+import numbers
 import sys
 import numpy as np
 from PIL import Image
@@ -10,7 +11,17 @@ def gaussian_filter(a, s):
     h, w = a.shape; fy, fx = np.fft.fftfreq(h)[:, None], np.fft.rfftfreq(w)[None]
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * s) ** 2 * (fx ** 2 + fy ** 2)), s=(h, w))
 
+def _dim(v, name):
+    if isinstance(v, bool) or not isinstance(v, numbers.Integral):
+        raise ValueError(f"{name} must be an integer, got {type(v).__name__}")
+    if v <= 0:
+        raise ValueError(f"{name} must be > 0, got {v}")
+    return int(v)
+
 def paper(w=1920, h=1080, seed=7, mean=0.93):
+    w, h = _dim(w, "w"), _dim(h, "h")
+    if isinstance(mean, bool) or not isinstance(mean, numbers.Real) or not (0 <= mean <= 1):
+        raise ValueError(f"mean must be between 0 and 1, got {mean!r}")
     r = np.random.default_rng(seed)
     cloud = sum(gaussian_filter(r.standard_normal((h, w)), s) * s ** .5 * k for s, k in ((60, 1), (18, .6), (5, .3)))
     cloud /= np.abs(cloud).max()
