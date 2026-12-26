@@ -1,12 +1,24 @@
 """Procedural paint textures. Every noise scale is square-celled (stretched cells stripe dark fills at 1:1)."""
+import numbers
 import numpy as np
 from PIL import Image
+
+def _dim(v, name):
+    if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{name} must be an integer, got {type(v).__name__}")
+    if v < 0: raise ValueError(f"{name} must be >= 0, got {v}")
+    return int(v)
+
+def _real(v, name):
+    if isinstance(v, bool) or not isinstance(v, numbers.Real) or not np.isfinite(v): raise ValueError(f"{name} must be a finite number, got {v!r}")
+    return float(v)
 
 def _res(a, size, how):
     return np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(size, how))
 
 def gblur(a, sigma):
     """Gaussian blur of an HxW or HxWxC float array: reflect-padded FFT; big sigmas run on a reduced copy."""
+    sigma = _real(sigma, "sigma")
+    if sigma < 0: raise ValueError(f"sigma must be >= 0, got {sigma}")
     if sigma < .05: return a
     if a.shape[0] == 0 or a.shape[1] == 0: return np.zeros_like(a, dtype=np.float32)
     if a.ndim == 3: return np.stack([gblur(a[..., c], sigma) for c in range(a.shape[2])], -1)
@@ -19,9 +31,14 @@ def gblur(a, sigma):
 
 def fbm(h, w, scales, seed):
     """scales: ((cell_px, weight), ...) -> h x w noise, zero mean, unit variance, bicubic-upsampled square cells."""
-    if h <= 0 or w <= 0: return np.zeros((max(h, 0), max(w, 0)), np.float32)
-    rng = np.random.default_rng(seed); out = np.zeros((h, w), np.float32)
+    h, w = _dim(h, "h"), _dim(w, "w"); sc = []
     for cell, wt in scales:
+        cell, wt = _real(cell, "cell_px"), _real(wt, "weight")
+        if cell <= 0: raise ValueError(f"cell_px must be > 0, got {cell}")
+        sc.append((cell, wt))
+    if h == 0 or w == 0: return np.zeros((h, w), np.float32)
+    rng = np.random.default_rng(seed); out = np.zeros((h, w), np.float32)
+    for cell, wt in sc:
         gh, gw = int(h / cell) + 4, int(w / cell) + 4
         out += wt * _res(rng.standard_normal((gh, gw)), (max(w, int(gw * cell)), max(h, int(gh * cell))), Image.BICUBIC)[:h, :w]
     return ((out - out.mean()) / (out.std() + 1e-6)).astype(np.float32)
@@ -32,6 +49,10 @@ def paper_tooth(h, w, seed):
 def voronoi_flagstones(w, h, cell_px, seed, mortar_px):
     """Irregular flagstones: jittered seeds, lookups wobbled by smooth noise, 3x3 neighbourhood d1/d2.
     Returns (stone_id int32, edge float32: 1 in the mortar joint, 0 inside a stone)."""
+    w, h = _dim(w, "w"), _dim(h, "h")
+    cell_px = _real(cell_px, "cell_px"); mortar_px = _real(mortar_px, "mortar_px")
+    if cell_px <= 0: raise ValueError(f"cell_px must be > 0, got {cell_px}")
+    if w == 0 or h == 0: return np.zeros((h, w), np.int32), np.zeros((h, w), np.float32)
     rng = np.random.default_rng(seed); gw, gh = int(w / cell_px) + 3, int(h / cell_px) + 3
     sd = rng.uniform(.15, .85, (gh + 2, gw + 2, 2)).astype(np.float32)
     amp = cell_px * .07; y, x = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -50,8 +71,14 @@ def voronoi_flagstones(w, h, cell_px, seed, mortar_px):
 def gouache(rgb, mask, seed, strength=.065, dabs=90):
     """Opaque-paint look on an h x w x 3 float image where mask (h x w, 0..1) is: 4-scale mottling, soft angled flat-brush
     dabs drawn at 1/4 res, a warm/cool shift in opposite R/B directions, warm bounce where luminance < .28."""
+    rgb, mask = np.asarray(rgb, np.float32), np.asarray(mask, np.float32)
+    if mask.ndim != 2: raise ValueError(f"mask must be HxW, got shape {mask.shape}")
     h, w = mask.shape
+    if rgb.ndim != 3 or rgb.shape != (h, w, 3): raise ValueError(f"rgb must be {h}x{w}x3, got shape {rgb.shape}")
+    strength = _real(strength, "strength")
+    if isinstance(dabs, bool) or not isinstance(dabs, numbers.Integral) or dabs < 0: raise ValueError(f"dabs must be a non-negative integer, got {dabs!r}")
     if h == 0 or w == 0: return np.zeros((h, w, 3), np.float32)
+    if not np.isfinite(mask).all(): raise ValueError("mask must be finite")
     rng = np.random.default_rng(seed); k = w / 2048
     mot = fbm(h, w, ((72 * k, .45), (26 * k, .32), (10.5 * k, .16), (4.5 * k, .07)), seed)
     sh, sw = max(16, h // 4), max(16, w // 4); val, tmp = np.zeros((sh, sw), np.float32), np.zeros((sh, sw), np.float32)

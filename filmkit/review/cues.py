@@ -27,6 +27,12 @@ def check(media, cues, window=0.3, fps=30.0, tol=3, floor=0.5, swell=(), require
         if not ok: raise ValueError(f"{name} must be a finite number")
         if name == "fps" and value <= 0: raise ValueError("fps must be > 0")
         if name in ("window", "tol") and value < 0: raise ValueError(f"{name} must be >= 0")
+    if not isinstance(cues, dict):
+        raise ValueError("cues must be an object")
+    for name, t in cues.items():
+        try: ok = isinstance(t, (int, float)) and not isinstance(t, bool) and math.isfinite(t)
+        except OverflowError: ok = False
+        if not ok: raise ValueError(f"cue {name!r} time must be a finite number")
     o, hop = onsets(media)
     if require_all:
         window = max(window, tol / fps)

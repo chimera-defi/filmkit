@@ -120,6 +120,11 @@ test('a long sheet line and word shrink to stay on the sheet', () => {
   const r = C.sheet(q, { line: 'L', word: 'A'.repeat(18) }, 200, 0);
   assert.ok(r.x0 >= 960 - 530 && r.x1 <= 960 + 530, `word ${r.x0}..${r.x1}`); assert.ok(fonts.some(x => x.startsWith('bold 26px')), 'line at half size');
 });
+test('a note with missing or non-string text is skipped, not a crash', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080), { q } = rec();
+  for (const text of [undefined, null, 123, ['x']]) assert.doesNotThrow(() => ink.note(q, text, 10, 20, 40, 5, 0));
+  assert.doesNotThrow(() => drawStory({ ...base, elements: [{ type: 'note', at: 0, end: 100 }] }, 30));
+});
 test('extras on: element hook, pieceFx, registered mover, flip, label, cross, captions, standing label', () => {
   const r = run({ extras: true }, 20);
   assert.deepStrictEqual(r.seen.el[0], ['blob', 20, 'function', 'number']); assert.ok(r.seen.fx >= 2, 'pieceFx for the piece and the mover'); assert.ok(r.seen.slab >= 1, 'registered kind drawn');

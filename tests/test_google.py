@@ -110,6 +110,24 @@ class GoogleProvider(unittest.TestCase):
             genmod.Gen(provider=g, out=self.home / "o").video("v", "p", image="x.png", model="veo3.1-fast")
         self.assertFalse((self.home / "o/v.mp4.inflight").exists())
 
+    def test_error_bodies_redact_the_key_before_truncating(self):
+        key = "gem-secret-key-xyz"
+        g = gmod.Gemini()
+        for status, text, reply in (
+            (500, "x" * 490 + key, None),
+            (429, "x" * 490 + key, None),
+            (200, None, {"candidates": [{"content": {"parts": [{"text": "x" * 200 + key}]}}]}),
+        ):
+            with self.subTest(status=status):
+                resp = mock.Mock(status_code=status, text=text)
+                if reply is not None:
+                    resp.json.return_value = reply
+                with mock.patch.object(gmod.requests, "post", return_value=resp):
+                    with self.assertRaises((RuntimeError, gmod.Refused)) as ctx:
+                        g.submit_image("gemini-3.1-flash-image", "p", [], "1:1")
+                self.assertNotIn(key[:5], str(ctx.exception))
+                self.assertIn("[REDACTED]", str(ctx.exception))
+
     def test_empty_or_non_image_inline_body_rejected(self):
         bad = [
             ("whitespace-body", "image/png", "   "),
