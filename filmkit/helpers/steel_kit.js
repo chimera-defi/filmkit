@@ -20,6 +20,7 @@
   const dims = () => [FK.W || 1080, FK.H || 1350];
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   const ink = col => (LIGHT.has(col) ? C.dark : C.white);
+  const opt = o => (o && typeof o === 'object' ? o : {});
   const mat = g => { // the current transform, or null when the context cannot report one
     const m = g.getTransform && g.getTransform();
     return m && [m.a, m.b, m.c, m.d, m.e, m.f].every(v => typeof v === 'number' && isFinite(v)) ? m : null;
@@ -53,7 +54,8 @@
   }
 
   function stroke(g, pts, w, col, p = 1, id = 0, o = {}) {
-    if (p <= 0 || pts.length < 2) return;
+    o = opt(o);
+    if (!Array.isArray(pts) || !(p > 0) || pts.length < 2) return;
     let tot = 0;
     for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     let lim = tot * Math.min(1, p);
@@ -80,7 +82,8 @@
   const line = (g, x0, y0, x1, y1, w, col, p = 1, id = 0, o) => stroke(g, [[x0, y0], [x1, y1]], w, col, p, id, o);
 
   function note(g, x, y, w, h, fill, o = {}) {
-    const r = o.r ?? 22, b = fill ? (o.border ?? 10) : 0, rot = o.rot || 0, sc = o.sc ?? 1;
+    o = opt(o);
+    const r = Math.max(0, o.r ?? 22), b = Math.max(0, fill ? (o.border ?? 10) : 0), rot = o.rot || 0, sc = o.sc ?? 1;
     if (sc <= 0.001) return;
     const m = mat(g);
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(sc, sc); g.globalAlpha *= o.a ?? 1;
@@ -102,6 +105,7 @@
   }
 
   function txt(g, s, x, y, px, col = C.ink, o = {}) {
+    o = opt(o);
     const [tx, ty] = map(mat(g), x, y - px * 0.3);
     const on = SURF.some(([a, b, c, d]) => tx >= a && tx <= c && ty >= b && ty <= d);
     if (col === C.ink && on) col = C.dark;
@@ -117,6 +121,7 @@
   }
 
   function tag(g, s, x, y, w, h, fill, px, o = {}) {
+    o = opt(o);
     note(g, x, y, w, h, fill, o);
     const sc = o.sc ?? 1;
     if (sc <= 0.001) return;
@@ -128,6 +133,7 @@
   }
 
   function pill(g, s, x, y, fill, px = 34, o = {}) {
+    o = opt(o);
     g.save();
     g.font = `${o.w || 900} ${px}px ${o.f || 'Inter, sans-serif'}`;
     const tw = g.measureText(s).width;

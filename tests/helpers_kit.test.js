@@ -16,7 +16,7 @@ function ctx() {
       [m[2], m[3]] = [m[2] * co - m[0] * si, m[3] * co - m[1] * si]; },
     getTransform() { const [a, b, c_, d, e, f] = this.m; return { a, b, c: c_, d, e, f }; },
     setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, rect() {}, clip() {}, arc() {}, fill() {},
-    stroke() {}, fillRect() {}, clearRect() {}, roundRect() {}, drawImage() {}, setTransform() {},
+    stroke() {}, fillRect() {}, clearRect() {}, roundRect(...a) { if (a.length > 4 && [].concat(a[4]).some(r => r < 0)) throw new RangeError('negative radius'); }, drawImage() {}, setTransform() {},
     measureText() { return { width: 10 }; },
     createRadialGradient() { return { addColorStop() {} }; },
     createLinearGradient() { return { addColorStop() {} }; },
@@ -50,6 +50,21 @@ test('steel_kit: a light card under a transform does not darken text drawn elsew
   assert.strictEqual(g.texts.at(-1).fill, K.C.ink);     // stays cream on the steel background
   assert.strictEqual(g.texts.at(-2).fill, K.C.dark);    // inside the card it flips to ink
   assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
+});
+
+test('steel_kit: malformed options, points and negative radii do not throw', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.stroke(g, null, 4, K.C.ink);
+  K.stroke(g, [[0, 0]], 4, K.C.ink);
+  K.note(g, 0, 0, 100, 60, K.C.white, null);
+  K.note(g, 0, 0, 100, 60, K.C.white, { r: -5, border: -50 });
+  K.txt(g, 'x', 0, 0, 20, K.C.ink, null);
+  K.tag(g, 'x', 0, 0, 100, 60, K.C.white, 20, null);
+  K.pill(g, 'x', 0, 0, K.C.white, 20, null);
+  assert.ok(g.texts.length >= 3);
+  assert.deepStrictEqual(g.m, [1, 0, 0, 1, 0, 0]);
 });
 
 test('look: dapple reuses one layer canvas and draws the same calls every time', () => {
