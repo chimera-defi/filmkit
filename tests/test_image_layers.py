@@ -194,3 +194,18 @@ def test_sculpt_rejects_malformed_mesh(tmp_path, bad_verts, bad_faces):
     np.savez_compressed(path, verts=bad_verts, faces=bad_faces)
     with pytest.raises(ValueError):
         sculpt.mesh(path)
+
+
+def test_source_cache_is_private_and_refuses_writable_dirs(tmp_path, monkeypatch):
+    origin = tmp_path / 'origin'
+    commit_license(origin)
+    sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
+    source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
+    dest = tmp_path / 'cache'
+    monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(dest))
+    source.fetch()
+    assert (dest.stat().st_mode & 0o077) == 0
+    assert source.tree(['LICENSE']) == dest
+    dest.chmod(0o775)
+    with pytest.raises(ValueError, match='writable by other users'):
+        source.tree(['LICENSE'])

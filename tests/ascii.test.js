@@ -51,3 +51,12 @@ test('ring swells and brightens only the dots on its band, and is off by default
   assert.equal(hit.at(-1)[2], base.at(-1)[2]); // far corner untouched
   assert.ok(hit.every(c => c.at(-1) <= .5));   // alpha stays within the layer alpha
 });
+test('malformed options never reach the canvas as invalid radius or alpha', () => {
+  const layer = FK.ascii('map', '###\n###\n###');
+  const ok = calls => calls.length > 0 && calls.every(c =>
+    [c[0], c[1], c[2], c.at(-1)].every(Number.isFinite) && c[2] >= 0 && c.at(-1) >= 0 && c.at(-1) <= .5);
+  assert.ok(ok(frame(layer, 0, { ring: { cx: 1 / 6, cy: 1 / 6, r: 0, w: .2, gain: -2 } })));
+  assert.ok(ok(frame(layer, 0, { u: NaN, alpha: NaN, ring: { r: NaN, w: NaN, gain: NaN } })));
+  assert.ok(ok(frame(layer, 0, { x: NaN, y: Infinity, w: -5, h: NaN })));
+  assert.ok(ok(frame(layer, NaN, null)));
+});

@@ -20,6 +20,13 @@ test('a short film never gets a card longer than 40% of it', () => {
   window.FK.TL.duration = 2; let r = rec(); window.FK.endcard(r.g, 1.0, { seconds: 3.5 }); assert.deepEqual(r.t, []);
   r = rec(); window.FK.endcard(r.g, 1.9, { seconds: 3.5 }); assert.ok(r.t.length > 0); window.FK.TL.duration = 10;
 });
+test('malformed endcard fields are ignored and context is restored', () => {
+  let restored = 0; const t = [];
+  const g = { font: '', measureText: () => ({ width: 10 }), fillText: s => t.push(s), fillRect() {}, save() {}, restore() { restored++; } };
+  window.FK.endcard(g, 9.9, { seconds: 'bad', title: 123, lines: [123, 'Valid line', {}], org: [], site: {}, repo: null });
+  assert.deepEqual(t, ['FilmKit', 'Valid line', 'Chimeric Labs', 'chimericlabs.xyz', 'github.com/chimera-defi/filmkit']);
+  assert.strictEqual(restored, 1);
+});
 test('a long credit list shrinks to stay inside the frame', () => {
   window.FK.W = 1080; window.FK.H = 1920; const ys = []; const r = rec(); r.g.fillText = (s, x, y) => ys.push(y);
   window.FK.endcard(r.g, 9.9, { seconds: 4, lines: Array(6).fill('Model credits for the stills, the clips, the music and the sound, one long line that has to wrap') });

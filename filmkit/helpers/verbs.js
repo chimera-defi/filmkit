@@ -6,7 +6,7 @@
   const ease = x => { x = FK.clamp(x); return x * x * (3 - 2 * x); };
   const POSE = {
     ride: (t, o) => ({ dx: o.dir * (FK.clamp(o.u ?? 0.5) - 0.5) * 0.3 * o.W, dy: -0.012 * o.h * (0.5 - 0.5 * Math.cos(2 * TAU * CRANK * t)), // two bobs per crank turn
-      rot: o.dir * 0.012 * Math.sin(TAU * CRANK * t), wheel: TAU * 1.9 * CRANK * FK.onTwos(t, 24), bell: FK.rig.flick(t, 3, { every: 1.7, dur: 0.4, p: 1 }) }),
+      rot: o.dir * 0.012 * Math.sin(TAU * CRANK * t), wheel: o.dir * TAU * 1.9 * CRANK * FK.onTwos(t, 24), bell: FK.rig.flick(t, 3, { every: 1.7, dur: 0.4, p: 1 }) }),
     hold: (t, o) => { const e = ease(t / 0.9); return { dx: 0, dy: -0.03 * o.h * e + 0.002 * o.h * Math.sin(TAU * 0.5 * t), rot: -o.dir * 0.03 * e, sy: 1 + 0.02 * e }; },
     wave: t => ({ dx: 0, dy: 0, rot: 0.006 * Math.sin(TAU * 1.1 * t), arm: -0.045 + 0.04 * Math.sin(TAU * 2.2 * t) }),   // |rot| < 0.09 (rig.cut)
     look: t => ({ dx: 0, dy: 0, rot: 0, head: FK.rig.nod(t, { amp: 3.5, period: 2.4 }) }),

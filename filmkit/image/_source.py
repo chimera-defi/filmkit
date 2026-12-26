@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import os
 import pathlib
+import stat
 import subprocess
 from .. import env, safeio
 
@@ -32,12 +33,19 @@ class Source:
         if r.returncode or r.stdout.strip() != self.sha:
             raise ValueError(f'{self.name}: not the pinned commit {self.sha}; use a fresh {self.env} cache')
 
+    def _check_private(self, d):
+        st = os.stat(d)
+        if not d.is_dir() or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o022:
+            raise ValueError(f'{self.name}: cache {d} must be a directory owned by you and not writable by other users; choose a fresh {self.env}')
+
     def fetch(self):
         d = output_path(self.root())
+        if d.exists():
+            self._check_private(d)
         if not (d / '.git').exists():
             if d.exists() and any(d.iterdir()):
                 raise ValueError(f'{self.name}: cache is not empty; choose a fresh {self.env}')
-            d.mkdir(parents=True, exist_ok=True)
+            d.mkdir(mode=0o700, parents=True, exist_ok=True)
             for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
                          ['fetch', '-q', '--depth', '1', 'origin', self.sha],
                          ['checkout', '-q', '--detach', 'FETCH_HEAD']):
@@ -50,6 +58,7 @@ class Source:
         d = self.root()
         if not (d / '.git').exists():
             raise ValueError(f'no {self.name} cache: run `filmkit image fetch {self.name}` first')
+        self._check_private(d)
         self._pinned(d)
         for rel in files:
             p = d / rel

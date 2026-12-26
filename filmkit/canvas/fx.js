@@ -3,6 +3,7 @@
   const FK = window.FK, TAU = Math.PI * 2;
   FK.water = (g, P, r, t, o = {}) => { // strips of the plate region (its blur copies when P.blur) shifted by sines
     const { amp = 2, rowH = 3, speed = 0.4, freq = 0.09, nearBoost = 1.2 } = o, pa = g.globalAlpha;
+    if (typeof rowH !== 'number' || !Number.isFinite(rowH) || rowH <= 0) throw new Error('water rowH must be a finite number > 0: ' + rowH);
     const [lo, hi, m] = P.blur ? FK.blurPick(P.id, P.blur) : [P.el || FK.need(P.id).el, null, 0];
     g.save(); g.beginPath(); g.rect(P.x + r.x * P.s, P.y + r.y * P.s, r.w * P.s, r.h * P.s); g.clip();
     for (const [im, al] of [[lo, 1], [hi, m]]) {

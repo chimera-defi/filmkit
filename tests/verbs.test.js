@@ -43,3 +43,8 @@ test('draw: ride places the sprite and strokes spokes; wave and look cut one par
   FK.auto({ id: 's2', seconds: 4, camera: { move: 'push' }, fx: [], subject: { motion: 'ride', dir: -1, x: .5, y: .9, h: .6 } });
   shots.s2.draw(g, 1, .9, FK); assert.strictEqual(rx, .5 * 1920);   // ride travels by its own dx only: auto.js adds no drift
 });
+
+test('ride wheels turn with travel direction: a leftward ride spins the wheels the other way', () => {
+  const o = { h: 400, u: .5, W: 1920 };
+  assert.strictEqual(FK.verbs.pose('ride', 1, { ...o, dir: -1 }).wheel, -FK.verbs.pose('ride', 1, { ...o, dir: 1 }).wheel);
+});
