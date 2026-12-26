@@ -401,6 +401,22 @@ class Gen(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "failed"): self._gn(P(), tmp).image("k", "p")
             self.assertFalse((pathlib.Path(tmp) / "k.png.inflight").exists())
 
+    def test_transient_poll_http_errors_retry_instead_of_failing_paid_task(self):
+        r429 = mock.Mock(status_code=429); r429.json.return_value = {"error": "rate limited"}
+        r503 = mock.Mock(status_code=503); r503.json.return_value = {"error": "backend"}
+        bad = mock.Mock(status_code=200); bad.json.side_effect = ValueError("not json")
+        done = mock.Mock(status_code=200); done.json.return_value = {
+            "data": {"status": "completed", "result": {"images": [{"url": "data:image/png;base64,cG5n"}]}, "cost": 0.01}}
+        post = mock.Mock(status_code=200); post.json.return_value = {"data": [{"task_id": "t1"}]}
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(genmod, "load_key", return_value="k"), \
+             mock.patch.object(genmod.requests, "post", return_value=post), \
+             mock.patch.object(genmod.requests, "get", side_effect=[r429, r503, bad, done]), \
+             mock.patch.object(genmod.time, "sleep"):
+            dest = genmod.Gen(out=tmp).image("k", "p")
+            self.assertEqual(dest.read_bytes(), b"png")
+            self.assertFalse((pathlib.Path(tmp) / "k.png.inflight").exists())
+
     def test_cost_row_before_recorded_and_no_dup_on_resume(self):   # M2 row 4
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(genmod.requests, "get") as g, mock.patch.object(genmod.time, "sleep"):
             g.return_value.content = b"png"; d = pathlib.Path(tmp); gn = self._gn(self.Prov(), tmp)
