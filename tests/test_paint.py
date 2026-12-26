@@ -210,6 +210,13 @@ class PaintDefects(unittest.TestCase):
             self.assertEqual(out.mode, mode)
             np.testing.assert_array_equal(np.asarray(out, dtype=np.uint16), np.asarray(ref, dtype=np.uint16))
 
+    def test_over_preserves_straight_rgb_at_tiny_alpha(self):
+        from filmkit.paint import comp
+        dst = np.zeros((2, 2, 4), np.float32); src = np.full((2, 2, 4), (1, 0, 0, 1e-5), np.float32)
+        o = comp.over(dst, src)
+        self.assertTrue((np.abs(o[..., :3] - (1, 0, 0)) < 1e-5).all())
+        self.assertTrue((np.abs(o[..., 3] - 1e-5) < 1e-9).all())
+
     def test_over_uint8_preserves_dtype_and_does_not_wrap(self):
         from filmkit.paint import comp
         dst = np.full((4, 6, 4), 255, np.uint8); src = np.full((4, 6, 4), 128, np.uint8)

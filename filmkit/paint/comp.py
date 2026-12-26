@@ -5,7 +5,7 @@ def over(dst, src):                                   # straight-alpha RGBA over
     out_u8 = dst.dtype == np.uint8 and src.dtype == np.uint8
     if dst.dtype == np.uint8: dst = dst.astype(np.float32) / 255
     if src.dtype == np.uint8: src = src.astype(np.float32) / 255
-    a = src[..., 3:] + dst[..., 3:] * (1 - src[..., 3:]); rgb = (src[..., :3] * src[..., 3:] + dst[..., :3] * dst[..., 3:] * (1 - src[..., 3:])) / np.maximum(a, 1e-4)
+    a = src[..., 3:] + dst[..., 3:] * (1 - src[..., 3:]); rgb = (src[..., :3] * src[..., 3:] + dst[..., :3] * dst[..., 3:] * (1 - src[..., 3:])) / np.where(a > 0, a, 1.0)
     out = np.concatenate([rgb, a], -1)
     return np.clip(np.round(out * 255), 0, 255).astype(np.uint8) if out_u8 else out
 def lerp(a, b, t): t = np.asarray(t); return np.asarray(a, np.float32) * (1 - t[..., None]) + np.asarray(b, np.float32) * t[..., None]
