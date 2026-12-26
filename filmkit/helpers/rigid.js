@@ -26,6 +26,12 @@
     if (!Number.isFinite(ST) || ST <= 0 || ![F0, FC, g1, g2].every(x => Number.isFinite(x) && x + ST > x)) {
       throw new RangeError("rigid: step must advance finite column coordinates");
     }
+    // A half-ULP step can advance an odd significand once, then round back to the even one.
+    const advance = x => {
+      const next = x + ST;
+      if (next === x) throw new RangeError("rigid: step stopped advancing column coordinates");
+      return next;
+    };
     const Yof = (a, ys) => (ys <= a.bb ? hBody + (hBelt - hBody) * (a.bb - ys) / (a.bb - a.belt)
       : hBody * (1 - (ys - a.bb) / (a.rail - a.bb)));
     // X, Z of a column's vertical line: front (l undefined) across the nose, side l m behind it
@@ -36,9 +42,9 @@
     };
     const sideCols = (cars, step) => { // [xs, w, l] for car 1, then (cars - 1) repeats of the middle segment
       const out = [];
-      for (let xs = FC; xs < g1; xs += step) out.push([xs, Math.min(step, g1 - xs), LC * (xs - FC) / (g1 - FC)]);
+      for (let xs = FC; xs < g1; xs = advance(xs)) out.push([xs, Math.min(step, g1 - xs), LC * (xs - FC) / (g1 - FC)]);
       for (let c = 1; c < cars; c++) {
-        for (let xs = g1; xs < g2; xs += step) {
+        for (let xs = g1; xs < g2; xs = advance(xs)) {
           out.push([xs, Math.min(step, g2 - xs), LC * (c + (xs - g1) / (g2 - g1))]);
         }
       }
@@ -78,7 +84,7 @@
         const car = Math.floor(l / LC), lw = LC * w / (xs < g1 ? g1 - FC : g2 - g1), s = sN + l;
         put(s > portalS ? gin : gout, xs, w, pos(sN, xs, l), pos(sN, xs + w, l + lw), rock(car), s);
       }
-      if (front(sN)) for (let xs = F0; xs < FC; xs += ST) {
+      if (front(sN)) for (let xs = F0; xs < FC; xs = advance(xs)) {
         const w = Math.min(ST, FC - xs);
         put(sN > portalS ? gin : gout, xs, w, pos(sN, xs), pos(sN, xs + w), rock(0), sN);
       }
