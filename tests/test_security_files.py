@@ -220,6 +220,17 @@ class FfmpegRenderPaths(unittest.TestCase):
             self.assertTrue((base / "work/part_000000.mp4").is_file())
 
 
+    def test_shot_input_dir_is_refused_before_ffmpeg(self):
+        from filmkit.cut import render
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir(); (film / "shots").mkdir()
+            (film / "timeline.json").write_text(json.dumps({"fps": 1, "w": 16, "h": 16, "duration": 1,
+                "shots": [{"id": "a", "start": 0, "end": 1, "src": "shots"}]}))
+            with self.assertRaises(SystemExit) as cm:
+                render.render(film / "timeline.json", base / "final.mp4", workdir=base / "work")
+            self.assertIn("not a regular file", str(cm.exception))
+            self.assertFalse((base / "final.mp4").exists())
+
     def test_part_symlink_is_replaced_not_followed(self):
         from PIL import Image
         from filmkit.cut import render

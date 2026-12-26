@@ -18,6 +18,9 @@ def render(tl_path, out, workdir=None):
         enc = ["-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-frames:v", n]
         if s.get("draw"):
             raise SystemExit(f"shot {s['id']}: draw shots need the canvas renderer (filmkit/canvas/render.sh)")
+        src = s.get("clip") or s["src"]
+        if not (base / src).is_file():
+            raise SystemExit(f"shot {s['id']}: input is not a regular file: {src}")
         with atomic_replace(part) as tmp:
             if s.get("clip"):
                 ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, tmp)
