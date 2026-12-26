@@ -70,6 +70,11 @@ test('cycle: distance mode without a positive stride falls back to time, never N
   assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 200, stride: 300 })).r, 2);
 });
 
+test('cycle: distance mode accounts for sprite scale', () => {
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 400, stride: 300, s: 2 })).r, 2);
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 400, stride: 300, sx: -2 })).r, 2);
+});
+
 test('warp: zero scale and zero-size sources stay finite; at() collapses to the anchor', () => {
   const y = run(() => FK.warp(g, 'r', 5, 9, 0.3, { n: 4, s: 0, amp: 10 }));
   assert.ok(y.calls.some(c => c[0] === 'drawImage') && allFinite(y.calls));
