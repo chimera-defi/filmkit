@@ -71,7 +71,7 @@ def hold(frames, A, B, poly, track, S=None, warm=None):
         mv = (1, 0, -dx, 0, 1, -dy); mi = m.transform((W, H), Image.AFFINE, mv)
         if warm is not None:
             a = np.asarray(im, dtype=int); k = Image.fromarray(((a[..., 0] - a[..., 2]) > warm).astype(np.uint8) * 255)
-            k = k.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2))
+            k = k.filter(ImageFilter.MaxFilter(19)).filter(ImageFilter.GaussianBlur(2))
             mi = Image.fromarray((np.asarray(mi, dtype=float) * (1 - np.asarray(k, dtype=float) / 255)).astype(np.uint8))
         im.paste(src.transform((W, H), Image.AFFINE, mv), (0, 0), mi); im.save(frames[i])
         out.append((dx, dy))

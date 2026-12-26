@@ -79,5 +79,20 @@ class Seam(unittest.TestCase):
         self.assertLess(b[5, 42:48, 60:100].mean(), 140)          # smear gone
         self.assertGreater(b[5, 64:76, 54:66, 0].mean(), 220)     # hand kept
 
+    def test_keep_warm_outline_is_nine_px(self):
+        """the warm mask keeps a 9 px outline around the hand (current-frame outline stays, not only 4 px)"""
+        fr = []
+        for i in range(5):
+            f = np.zeros((108, 192, 3), np.uint8); f[..., 2] = 160; f[..., 1] = 90                   # cool set
+            if i >= 1:
+                f[40:50, 60:70] = (240, 200, 160)                                                    # warm bar
+                f[40:50, 52:58] = (120, 120, 120)                                                    # grey outline near it
+            fr.append(f)
+        write(self.d / "a.mp4", fr)
+        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--hold", "0", "--until", "5",
+                   "--poly", "0,0;192,0;192,108;0,108", "--keep-warm", "40"])
+        b = read(self.d / "b.mp4")
+        self.assertGreater(b[1, 45, 54, 0], 80)      # 5 px left of the bar stays current (inside the 9 px outline)
+
 if __name__ == "__main__":
     unittest.main()
