@@ -936,6 +936,15 @@ class MoreWriteSymlinks(unittest.TestCase):
 
 
 class SymlinkedFilmDirs(unittest.TestCase):
+    def test_rd_bake_refuses_symlinked_out_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); outside = base / "outside"; outside.mkdir()
+            link = base / "link"; link.symlink_to(outside, target_is_directory=True)
+            r = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/image/rd/bake.py"),
+                                str(link), "f=0.039&k=0.0585&spf=1&nf=1&seeds=[]"], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("symlinked output dir", r.stderr)
+            self.assertEqual(list(outside.iterdir()), [])
+
     def test_make_keys_sheet_and_loop_refuse_symlinked_review_dir(self):
         from PIL import Image
         from filmkit import make, loop
