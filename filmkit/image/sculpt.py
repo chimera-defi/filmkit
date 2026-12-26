@@ -49,7 +49,7 @@ def mesh(path):
 
 
 def stills(case_dir, out_dir, every=1):
-    if every < 1:
+    if not isinstance(every, int) or isinstance(every, bool) or every < 1:
         raise ValueError('every must be positive')
     case = pathlib.Path(case_dir).expanduser().resolve()
     steps = sorted((case / 'build' / 'steps').glob('*.npz'))
