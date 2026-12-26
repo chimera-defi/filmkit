@@ -38,6 +38,15 @@ def test_direct_looks_return_float32():
         assert a.shape == (32, 48, 3) and a.dtype == np.float32, name
 
 
+def test_vhs_rolling_noise_bar_stays_off_frame_when_above_it(monkeypatch):
+    import filmkit.looks_fx as fx
+    def fake_nz(like, scale, seed, ox=0, oy=0):
+        return np.ones_like(like, np.float32) if seed == 9 else np.zeros_like(like, np.float32)
+    monkeypatch.setattr(fx, "nz", fake_nz)
+    out = fx.vhs(np.zeros((71, 96, 3), np.float32), np.zeros((71, 96), np.float32), 0.0, 0)
+    assert out.mean((1, 2)).max() < 0.2
+
+
 def test_out_of_range_seeds_are_deterministic():
     rgb, al = _sample(8, 8)
     for seed in (-1, -200, 2 ** 32, 10 ** 12):
