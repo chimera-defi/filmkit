@@ -26,12 +26,14 @@ script, or realistic footage from video models, all cut, mixed and checked in co
 
 ```bash
 git clone https://github.com/chimera-defi/filmkit.git film-kit
-pip install -e film-kit          # or: uv pip install -e film-kit (installs Pillow, numpy, scipy, requests)
+uv sync --frozen --project film-kit  # installs Pillow, numpy, scipy, requests into film-kit/.venv
+export PATH="$PWD/film-kit/.venv/bin:$PATH"  # python3 finds the kit's dependencies
 film-kit/bin/filmkit doctor      # says what is missing; never prints a key
 ```
 
 `doctor` exits with status 1 if any check reports `MISS`. A missing API key
-alone is fine for the free story film. If Playwright is missing, install it
+alone is fine for the free story film. If `inter` is missing, install it
+(`sudo apt install fonts-inter` on Debian/Ubuntu); films that ask for Inter fail loudly at render without it. If Playwright is missing, install it
 (`bun add playwright`, or `npm install playwright` with Node) and point `PW`
 at its installed package directory (`node_modules/playwright`) before rendering.
 
