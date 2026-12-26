@@ -75,6 +75,27 @@ test('puppet.part: an ancestor cut erases grandchildren too', () => {
   assert.strictEqual(canvases[1]._ctx.fills, 2);
   assert.ok(balances(g));
 });
+test('puppet.part: invalid parents fall back to the root pose and follow the draw order', () => {
+  FK.A.pp0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
+  const tri = [[5, 5], [35, 5], [35, 35], [5, 35]];
+  const cases = {
+    missing: [{ poly: tri, of: 5 }], forward: [{ poly: tri, of: 1 }, { poly: tri }],
+    self: [{ poly: tri, of: 0 }], cyclic: [{ poly: tri, of: 1 }, { poly: tri, of: 0 }],
+  };
+  for (const [name, parts] of Object.entries(cases)) {
+    const g = newCtx({ width: 100, height: 100 });
+    g.setTransform = (...a) => { assert.ok(a[0], `${name}: setTransform got no matrix`); g.calls.push(['setTransform', ...a]); };
+    canvases = [];
+    assert.doesNotThrow(() => FK.puppet.part(g, 'pp0', 50, 50, { key: 'bad-' + name }, parts), name);
+    assert.ok(balances(g), name);
+  }
+  canvases = [];
+  const g = newCtx({ width: 100, height: 100 });
+  const parts = [{ poly: tri, of: 1 }, { poly: tri }, { poly: tri, of: 0 }]; // part 0 draws at root, so 1 is no ancestor of 2
+  FK.puppet.part(g, 'pp0', 50, 50, { key: 'fwd-chain' }, parts);
+  assert.strictEqual(canvases[1]._ctx.fills, 1); // cut0 erases part 2
+  assert.strictEqual(canvases[2]._ctx.fills, 0); // cut1 erases nothing
+});
 test('puppet.blink: keeps blinking after the first 200 cached times', () => {
   let hit = 0;
   for (let t = 1000; t < 1010; t += 1 / 60) if (FK.puppet.blink(t, { seed: 3, every: 4 }) > 0) hit++;

@@ -20,7 +20,7 @@
     const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, base = FK.mk(w, h), bx = base.getContext('2d');
     bx.drawImage(el, 0, 0); bx.globalCompositeOperation = 'destination-out'; bx.fillStyle = '#000';
     parts.forEach(p => { path(bx, p.erase || p.poly); bx.fill(); });
-    const under = parts.map(p => { const a = []; for (let q = p.of; q != null && a.length < parts.length; q = parts[q]?.of) a.push(q); return a; });
+    const under = parts.map((p, i) => { const a = []; for (let c = i, q = p.of; Number.isInteger(q) && q >= 0 && q < c; c = q, q = parts[q].of) a.push(q); return a; });
     const cuts = parts.map((p, i) => {
       const xs = p.poly.map(q => q[0]), ys = p.poly.map(q => q[1]);
       const x0 = Math.max(0, Math.floor(Math.min(...xs))), y0 = Math.max(0, Math.floor(Math.min(...ys)));
@@ -49,7 +49,8 @@
     const T = [];
     parts.forEach((p, i) => {
       g.save();
-      if (p.of != null) g.setTransform(T[p.of]); // the parent's final matrix (already holds the sprite placement)
+      const pm = p.of != null ? T[p.of] : null; // a missing, forward or cyclic parent falls back to the root pose
+      if (pm) g.setTransform(pm); // the parent's final matrix (already holds the sprite placement)
       const [px, py] = p.pivot || [0, 0];
       g.translate((p.dx || 0) + px, (p.dy || 0) + py); if (p.rot) g.rotate(p.rot); g.scale(p.sx ?? 1, p.sy ?? 1); g.translate(-px, -py);
       T[i] = g.getTransform(); const c = b.cuts[i]; g.drawImage(c.c, c.x0, c.y0);

@@ -12,8 +12,17 @@ ROUTES = {"gpt-image-2": "gpt-image-2", "flare": "gpt-image-2.6-flare"}   # name
 def _die(msg): print(f"filmkit image: error: {msg}", file=sys.stderr); sys.exit(2)
 def _need(path):
     if not pathlib.Path(path).is_file(): _die(f"no such file: {path}")
+def _symlink_dir(out):
+    p = pathlib.Path(out).parent
+    for q in (p, *p.parents):
+        if q.is_symlink(): return q
+    return None
+def _check_dir(out):
+    bad = _symlink_dir(out)
+    if bad: _die(f"refusing a symlinked output dir: {bad}")
 def _save(im, out):                                   # format follows the extension (a .jpg name never holds PNG bytes)
     out = pathlib.Path(out); jpg = out.suffix.lower() in (".jpg", ".jpeg")
+    _check_dir(out)
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         with atomic_replace(out) as tmp:
@@ -66,6 +75,8 @@ def main(a=None):
     c = sp.add_parser("crop-review"); c.add_argument("src"); c.add_argument("out"); c.add_argument("--n", type=int, default=3, choices=[1, 2, 3]); c.add_argument("--size", default="600x450")
     r_ = sp.add_parser("repaint"); r_.add_argument("src"); r_.add_argument("out"); r_.add_argument("--labels"); r_.add_argument("--seed", type=int, default=0)
     o = ap.parse_args(a)
+    _check_dir(o.out)
+    if o.cmd == "paint-scene" and o.layers: _check_dir(pathlib.Path(o.layers) / "layer.png")
     if o.cmd in ("edit", "key", "finish", "crop-review", "repaint"): _need(o.src)
     if o.cmd == "repaint" and o.labels: _need(o.labels)
     for r in getattr(o, "ref", []): _need(r)
