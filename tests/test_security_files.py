@@ -1032,3 +1032,23 @@ class BlindTileConfigValidation(unittest.TestCase):
                                         "reference": {"video": "missing.mp4", "fps": "2,drawtext=text=x"}}))
             self.assertEqual(blind.main([str(spec), "--out", str(out), "--reviewers", "r"]), 2)
             self.assertFalse(out.exists())
+
+
+class ReviewersScript(unittest.TestCase):
+    def test_reviewers_launches_and_refuses_symlinked_outdir_with_trailing_slash(self):
+        script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); real = t / "real"; real.mkdir(); link = t / "link"; link.symlink_to(real)
+            prompt = t / "prompt.txt"; prompt.write_text("review\n")
+            bin_ = t / "bin"; bin_.mkdir(); claude = bin_ / "claude"
+            claude.write_text("#!/bin/sh\ncat >/dev/null\nprintf 'VERDICT PASS\\n'\n"); claude.chmod(0o755)
+            env = {**os.environ, "PATH": f"{bin_}:{os.environ.get('PATH', '')}", "FILMKIT_REVIEWERS": "opus"}
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(link) + "/"], env=env,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertEqual(list(real.iterdir()), [])
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(real)], env=env,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue((real / "r1_pids.txt").is_file())
+            self.assertTrue((real / "r1_opus.txt").is_file())

@@ -8,6 +8,7 @@ set -euo pipefail
 N=${1:?round number}; P=${2:?prompt file}; D=${3:-.}
 MODELS=${FILMKIT_REVIEWERS:-"opus sonnet haiku"}
 case "$N" in ''|.*|*[!A-Za-z0-9_-]*) echo "reviewers: bad round number: $N" >&2; exit 2;; esac
+DD=${D%/}; while [ -n "$DD" ] && [ "$DD" != "$D" ]; do D=$DD; DD=${D%/}; done
 if [ -L "$D" ]; then echo "reviewers: refusing a symlinked outdir: $D" >&2; exit 2; fi
 for m in $MODELS; do
   case "$m" in ''|.*|*[!A-Za-z0-9._:@-]*) echo "reviewers: bad model name: $m" >&2; exit 2;; esac
@@ -20,7 +21,7 @@ if [ "$P" = "--done" ]; then
     else echo "$m ended without a VERDICT, see $D/r${N}_$m.err"; fi
   done; exit 0
 fi
-: pids="$D/r${N}_pids.txt"
+pids="$D/r${N}_pids.txt"
 prep() { local f=$1; if [ -L "$f" ] || { [ -e "$f" ] && [ "$(stat -c %h "$f")" -gt 1 ]; }; then rm -f "$f"; fi; }
 prep "$pids"
 for m in $MODELS; do prep "$D/r${N}_$m.txt"; prep "$D/r${N}_$m.err"; done
