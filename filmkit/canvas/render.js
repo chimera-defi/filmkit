@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, overlapping another text, or covered by a later drawing on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text touching or extending beyond its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, overlapping another text, or covered by a later drawing on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
@@ -241,12 +241,14 @@ const auditInit = () => {
     let x0 = x; if (c.textAlign === 'center') x0 = x - tw / 2; else if (c.textAlign === 'right' || c.textAlign === 'end') x0 = x - tw;
     let y0 = y - asc; if (c.textBaseline === 'middle') y0 = y - (asc + desc) / 2; else if (c.textBaseline === 'top' || c.textBaseline === 'hanging') y0 = y;
     else if (c.textBaseline === 'bottom' || c.textBaseline === 'ideographic') y0 = y - (asc + desc);
-    return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), M, fs: px * Math.hypot(M.c, M.d) };   // fs: font size on the canvas
+    const scale = m.width ? tw / m.width : 1;
+    const glyphs = bbox(M, x - m.actualBoundingBoxLeft * scale, y - asc, x + m.actualBoundingBoxRight * scale, y + desc);
+    return { b: bbox(M, x0, y0, x0 + tw, y0 + asc + desc), glyphs, M, fs: px * Math.hypot(M.c, M.d) };   // fs: font size on the canvas
   };
   const take = function (text, x, y, maxW, seqNow, isStroke) {   // record a text now; its card is matched at the frame flush, draw order free
     const str = String(text); if (!main(this) || !str.trim() || this.globalAlpha === 0) return;
-    const { b, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
-    const t = { b, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip, seq: seqNow,
+    const { b, glyphs, M, fs } = record(this, str, x, y, maxW), cw = this.canvas.width, ch = this.canvas.height, [ax, ay] = tr(M, x, y);
+    const t = { b, glyphs, ax, ay, th: b[3] - b[1], fs, str, font: this.font, cw, ch, cl: st(this).clip, seq: seqNow,
       alpha: this.globalAlpha * colorAlpha(isStroke ? this.strokeStyle : this.fillStyle),
       ink: { x, y, maxW, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, direction: this.direction,
         M: [M.a, M.b, M.c, M.d, M.e, M.f], stroke: isStroke, lineWidth: this.lineWidth, lineJoin: this.lineJoin, lineCap: this.lineCap,
@@ -278,7 +280,7 @@ const auditInit = () => {
       for (const t of pend) { const cw = t.cw, ch = t.ch, th = t.th, b = t.b, cb = t.cl.box;
         if (cb && (b[2] <= cb[0] || b[0] >= cb[2] || b[3] <= cb[1] || b[1] >= cb[3])) continue;
         vis.push(t);
-        let box = null;
+        let box = null, face = null;
         for (const q of s.boxes) {
           let B = q.b; const qb = q.cl.box;
           if (qb) { B = [Math.max(B[0], qb[0]), Math.max(B[1], qb[1]), Math.min(B[2], qb[2]), Math.min(B[3], qb[3])]; if (B[2] <= B[0] || B[3] <= B[1]) continue; }
@@ -287,10 +289,22 @@ const auditInit = () => {
           if (q.cl.box && (q.b[0] < q.cl.box[0] || q.b[1] < q.cl.box[1] || q.b[2] > q.cl.box[2] || q.b[3] > q.cl.box[3])) continue;
           if (!inb(t.ax, t.ay) || !inClips(q.cl, t.ax, t.ay)) continue;
           if (bw < Math.max(8, th * .7) || bh < 8) continue;
+          // The last fill large enough for the line is the visible face over a border or shadow.
+          if (bw >= b[2] - b[0] && bh >= th) face = q;
           if (!box || bw * bh >= (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = { b: B }; }
         const hit = (kind, need, have, at) => out.push({ kind, text: t.str.slice(0, 80), font: t.font, need: Math.round(need), have: kind === 'under 11 px on a 390 px wide screen' ? Math.round(have * 10) / 10 : Math.round(have), at: at.map(Math.round), cw, ch });
+        const before = out.length;
         if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
         if (box && (b[1] < box.b[1] - pad || b[3] > box.b[3] + pad)) hit('taller than its box', b[3] - b[1], box.b[3] - box.b[1], box.b);
+        if (face && out.length === before) {
+          const [l, top, r, bottom] = t.glyphs;
+          const [x0, y0, x1, y1] = face.b;
+          const gap = Math.min(l - x0, top - y0, x1 - r, y1 - bottom);
+          // A curved clip can cut the card even when its bounding box contains it.
+          if (r > l && bottom > top && gap < .5 &&
+              [x0, x1].every(x => inClips(face.cl, x, y0) && inClips(face.cl, x, y1)))
+            hit('touches or crosses its box edge', 1, gap, face.b);
+        }
         if (b[0] < -pad || b[1] < -pad || b[2] > cw + pad || b[3] > ch + pad) hit('off frame', b[2] - b[0], cw, b);
         const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 11 px on a 390 px wide screen does not read on a phone
         if (px390 < 11) hit('under 11 px on a 390 px wide screen', 11, px390, b);
@@ -494,7 +508,7 @@ async function encode(source, outFile) {
         const raw = await page.evaluate(([T, adjacent]) => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkText.slice(); window.__fkInkAudit(T, adjacent); return [...window.__fkText]; }, [T, adjacent]);
         samples.push({ T, sh: sh.id, hits: raw.filter(h => h.kind), pres: raw.filter(h => !h.kind) });
       }
-      const zeroSize = h => h.kind !== 'overlaps another text' && h.kind !== 'covered by a later drawing' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
+      const zeroSize = h => h.kind !== 'overlaps another text' && h.kind !== 'covered by a later drawing' && ((h.have === 0 && h.kind !== 'touches or crosses its box edge') || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
       const parts = h => h.kind === 'overlaps another text' ? h.text.split(' | ') : [h.text];
       const sameText = (q, p) => q.slice(0, 40) === p.slice(0, 40);
       for (let i = 0; i < samples.length; i++) {
@@ -508,7 +522,8 @@ async function encode(source, outFile) {
           if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh, t: T, ...h });
         }
       }
-      for (const r of rows) { const det = r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : r.kind === 'covered by a later drawing' ? `${r.need}% of its glyph pixels` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
+      for (const r of rows) { const det = r.kind === 'touches or crosses its box edge' ? `(${r.have}px clearance)` :
+        r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : r.kind === 'covered by a later drawing' ? `${r.need}% of its glyph pixels` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
         console.log(`${r.shot} @${r.t.toFixed(2)}s: text "${r.text}" ${r.kind} ${det} at ${r.at.join(',')} [${r.font}]`); }
       if (rows.length) console.log(`${rows.length} finding(s)`);
       process.exitCode = rows.length ? 1 : 0;

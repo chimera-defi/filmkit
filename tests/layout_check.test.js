@@ -30,6 +30,23 @@ test('a text taller than its card is flagged, one that fits is not', { skip }, (
   assert.equal(c.status, 0, c.stdout + c.stderr);
 });
 
+test('title ink touching or crossing the inner card edge is flagged even inside a border', { skip }, t => {
+  const d = tmp();
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  project(d, `FK.shot({id:'a',assets:[],draw(g){
+    g.font='40px monospace';g.textAlign='center';g.textBaseline='alphabetic';
+    for (const [x,label,gap] of [[200,'TOUCH',0],[600,'CROSS',-3],[1000,'CLEAR',5]]) {
+      g.fillStyle='#eee';g.fillRect(x-160,90,320,120);
+      g.fillStyle='#123';g.beginPath();g.roundRect(x-150,100,300,100,12);g.fill();
+      g.fillStyle='#fff';g.fillText(label,x,100+g.measureText(label).actualBoundingBoxAscent+gap);
+    }}});`);
+  const r = audit(d, ['--times', '0.5']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /"TOUCH" touches or crosses its box edge/);
+  assert.match(r.stdout, /"CROSS" touches or crosses its box edge/);
+  assert.doesNotMatch(r.stdout, /CLEAR/);
+});
+
 test('card matching ignores draw order: many fills between, or text drawn before its card', { skip }, () => {
   const busy = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
     g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
