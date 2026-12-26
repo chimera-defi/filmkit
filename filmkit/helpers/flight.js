@@ -22,9 +22,9 @@
   FK.dust = (g, x, y, t0, t, o = {}) => { // puff born at t0 at (x, y)
     const tau = t - t0, { n = 9, life = 0.9, spread = 60, r0 = 8, r1 = 34, c = 'rgba(214,196,160,1)', a = 0.5,
       seed = 1, up = 30 } = o;
-    if (tau < 0 || tau >= life) return;
-    const k = tau / life, e = 1 - Math.pow(1 - k, 2);
-    for (let i = 0; i < n; i++) {
+    if (!(life > 0) || !(tau >= 0) || tau >= life || !Number.isFinite(n) || n <= 0) return;
+    const count = Math.min(n, 1000), k = tau / life, e = 1 - Math.pow(1 - k, 2);
+    for (let i = 0; i < count; i++) {
       const ang = (h(i, seed) - 0.5) * Math.PI * 0.95 - Math.PI / 2, sp = spread * (0.4 + h(i, seed + 1));
       const r = FK.lerp(r0, r1, e) * (0.7 + 0.6 * h(i, seed + 2));
       g.save(); g.globalAlpha = a * (1 - k) * (1 - k * 0.3);
@@ -36,8 +36,9 @@
   FK.scraps = (g, x, y, t0, t, o = {}) => { // tumbling paper scraps thrown from (x, y) at t0
     const tau = t - t0, { n = 12, life = 2.6, v = 260, fall = 70, wind = 40, size = 16, c = '#f3eee0',
       edge = '#cfc6b0', seed = 1 } = o;
-    if (tau < 0 || tau >= life) return;
-    for (let i = 0; i < n; i++) {
+    if (!(life > 0) || !(tau >= 0) || tau >= life || !Number.isFinite(n) || n <= 0) return;
+    const count = Math.min(n, 1000);
+    for (let i = 0; i < count; i++) {
       const ang = h(i, seed) * TAU, sp = v * (0.3 + h(i, seed + 1)), d = (1 - Math.exp(-2.2 * tau)) / 2.2,
         w = size * (0.6 + h(i, seed + 2));
       const px = x + Math.cos(ang) * sp * d + wind * tau + Math.sin(tau * 2.1 + i) * 14;

@@ -157,6 +157,20 @@ FK.surf.floater(g, 'bird', 0, 0, 1, {ringT:0, until:0});`;
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });
 
+test('dust and scraps bound particle counts and reject non-finite values', () => {
+  const flight = path.join(root, 'filmkit/helpers/flight.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+FK.mk=()=>({getContext:()=>g});
+new Function(fs.readFileSync(${JSON.stringify(flight)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 0]) {
+  FK.dust(g, 0, 0, 0, 0.1, { n }); FK.scraps(g, 0, 0, 0, 0.1, { n });
+}
+FK.dust(g, 0, 0, 0, 0.1, { n: 1e9 }); FK.scraps(g, 0, 0, 0, 0.1, { n: 1e9 });`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
 test('helpers restore canvas state and are independent of frame order', () => {
   const frames = [0.3, 1.1, 2.4], ops = [
     t => FK.petals(g, t, { seed: 3 }), t => FK.motes(g, t, { seed: 3 }),
