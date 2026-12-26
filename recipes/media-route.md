@@ -38,10 +38,8 @@ FlowDrop (`~/FlowDrop` on the Mac to `~/drop-inbox`, about 60 s) instead of by h
 `FLOW_INBOX=~/drop-inbox`. After the worker ends, `flow.py` waits up to `FLOW_WAIT` s (default 180) for the files and pairs the
 k-th finished clip with the k-th arrival (arrival time is not click time). If the arrival count differs from the DONE count, no
 clip is named by guesswork: it prints `COUNTS DIFFER: ...`, every clip prints `FAILED: no inbox MP4`, and the files stay in the inbox for `media collect`.
-One-time Mac setting that makes it automatic: green Chrome profile, Settings, Downloads, Location = `~/FlowDrop`, "Ask where
-to save" off. Every download in that profile then goes to the host.
-The extension cannot open `chrome://settings` ("Can't interact with browser-internal or unparseable URLs. Navigate to a web page first."), a native
-folder picker is out of its reach, and the host has no way to run a command on the Mac, so this setting is a one-time hand step.
+Operator ruling 12-26: nobody is asked to change the Chrome download folder. Flow downloads stay in the Mac's Downloads, which
+the host cannot read (only `~/FlowDrop` syncs), so a clip the host needs is made through `media clip` (the media API route above).
 Tested 12-05 14:32 CET: one real clip (Veo 3.1 Lite, 8 s, 10 credits) downloaded in the green Chrome; nothing reached the host in 5 min.
 
 ## Not used, and why
