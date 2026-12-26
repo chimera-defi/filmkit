@@ -1,6 +1,6 @@
 """Cue-locked sound: place synth blips / wav samples at timeline cues -> 16-bit mono track.wav (stdlib only).
 events: [{"cue":"hit","kind":"thud"|"chime"|"noise"|"slap"|"scratch"|"tick"|"scribble"|"whoosh"|"wind"|"river"(sustained, needs dur)|"wav","file":"x.wav","gain":0.5,"dur":0.4,"offset":0.0}]"""
-import array, math, os, pathlib, random, struct, sys, wave
+import array, math, pathlib, random, struct, sys, wave
 from .. import timeline
 from ..safeio import atomic_replace
 SR = 44100

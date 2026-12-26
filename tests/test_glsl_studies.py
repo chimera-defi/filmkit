@@ -1,5 +1,5 @@
 """filmkit glsl list/add on a fake glsl-studies tree (no network), and the "glsl" helper in the browser."""
-import json, os, pathlib, shutil, subprocess, sys, tempfile, unittest
+import json, os, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]

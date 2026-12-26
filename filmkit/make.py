@@ -1,7 +1,7 @@
 """make: brief.md -> plan.json -> art -> sheet -> film -> sound -> review -> REPORT.md (QUICKSTART.md section 3).
 python -m filmkit new NAME --brief brief.md; python -m filmkit make FILM [--from S] [--until S] [--only S]
 [--ref ref.mp4] [--force-render] [--dry]. Every stage skips work whose output exists and says what to look at next."""
-import argparse, inspect, json, math, os, pathlib, re, subprocess, sys, tempfile, time
+import argparse, inspect, json, math, os, pathlib, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import blocking, env, estimate, stale, styles, timeline, tier
 from .lint import lint

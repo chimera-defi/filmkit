@@ -3,7 +3,7 @@ Usage: python3 -m filmkit.review.blind spec.json --out dir --reviewers fable,opu
 spec: {"cuts": {name: {"video","beats": {beat:[t0,t1]},"cuts":[t,...]}}, "tiles": {beat or "_film": {"fps","cols","w"}},
  "reference": {"video","fps"}}. Writes dir/<reviewer>/<label>_<beat>.jpg, _film.jpg, _cuts.jpg, ref.jpg, README.txt; the
 label->cut mapping goes only to dir/KEY.json. No times are drawn on tiles. Jpgs are written with metadata stripped."""
-import sys, json, argparse, os, random, re, subprocess, tempfile, math
+import sys, json, argparse, os, random, subprocess, tempfile, math
 from fractions import Fraction
 import numpy as np
 from PIL import Image

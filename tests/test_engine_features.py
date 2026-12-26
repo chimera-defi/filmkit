@@ -1,5 +1,5 @@
 """Engine features: manifest libs order and escape, clip vf stamp, clip map/clipN, render --lock, new --size/--fps."""
-import json, pathlib, shutil, subprocess, sys, tempfile, unittest
+import json, pathlib, subprocess, sys, tempfile, unittest
 from PIL import Image
 from pwskip import no_pw
 ROOT = pathlib.Path(__file__).resolve().parents[1]

@@ -1,5 +1,5 @@
 """cli_judge with a fake claude/agy on PATH: no network."""
-import json, os, pathlib, stat, subprocess, sys, tempfile, unittest
+import json, os, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]

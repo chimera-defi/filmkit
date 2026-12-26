@@ -2,7 +2,7 @@
 Idea from ViMax (HKUDS, MIT): generate k candidates and let a vision model pick one; code ours.
 PhyDetEx's finding that targeted defect questions beat a free-form "is this good". No dependency: the judge is any
 program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module is inert and k is 1."""
-import hashlib, json, os, pathlib, re, shlex, shutil, subprocess, tempfile
+import hashlib, json, os, pathlib, re, shlex, shutil, subprocess
 from .gen import CapRefused
 from .. import stale
 from ..safeio import atomic_replace

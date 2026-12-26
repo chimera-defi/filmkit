@@ -1,5 +1,5 @@
 """filmkit lint: plan rules before paid calls. Offline."""
-import copy, io, pathlib, sys, tempfile, unittest
+import io, pathlib, sys, tempfile, unittest
 from contextlib import redirect_stdout
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]

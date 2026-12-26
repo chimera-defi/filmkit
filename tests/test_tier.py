@@ -1,7 +1,7 @@
 import argparse, copy, io, json, pathlib, tempfile, unittest
 from contextlib import redirect_stdout
 from filmkit import estimate, lint, make, tier
-from tests.test_make import KITE, FakeGen, film
+from tests.test_make import KITE, film
 from unittest import mock
 
 def kite():

@@ -1,7 +1,6 @@
 """Edge cases at the CLI entry points: malformed timelines, new() paths/sizes, negative collect counts."""
 import io, json, os, pathlib, tempfile, threading, time, unittest
 from contextlib import redirect_stdout
-from unittest import mock
 from filmkit import timeline, __main__ as cli
 from filmkit.gen import media as M
 
