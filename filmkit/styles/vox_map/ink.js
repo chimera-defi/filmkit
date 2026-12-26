@@ -79,6 +79,7 @@
         g.moveTo(x, y - hh / 2); g.lineTo(x + w, y - hh / 2 + 3); g.lineTo(x + w + 3, y + hh / 2 + 2); g.lineTo(x + 2, y + hh / 2); g.fill(); g.restore();
       },
       note(g, text, x, y, size, k, seed) { // marker note, written on at 1.3 letters per frame; pivots at its left edge
+        if (typeof text !== 'string') return;
         let n = Math.floor(k * T.note.letters_per_frame) + 1;
         g.save(); g.translate(x + (hash(seed, 1) - 0.5) * 3, y + (hash(seed, 2) - 0.5) * 3); g.rotate(((-2.5 + (hash(seed, 3) - 0.5) * 0.8) * Math.PI) / 180);
         g.font = `${size}px "${T.fonts.marker}"`; g.fillStyle = C.ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
