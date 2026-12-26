@@ -28,6 +28,7 @@ def window():
     """Call limit in s: FILMKIT_JUDGE_TIMEOUT, bad values -> 25, capped to 1..28 (pick.py kills the judge at 30 s)."""
     try: t = float(os.environ.get("FILMKIT_JUDGE_TIMEOUT", "25"))
     except ValueError: t = 25.0
+    if t != t: t = 25.0
     return min(28.0, max(1.0, t))
 
 def main():
