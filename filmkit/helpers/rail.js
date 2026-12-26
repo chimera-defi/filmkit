@@ -4,7 +4,9 @@
 // A train that enters a tunnel: clip at the mouth with g.clip (inside g.save), never draw through the stone.
 (() => {
   const rail = pts => {
-    const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, v)), n = pts.length;
+    const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+    pts = (Array.isArray(pts) ? pts : []).map(p => (Array.isArray(p) ? [fin(p[0]), fin(p[1])] : [0, 0]));
+    const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : (v > 0 ? b : a))), n = pts.length;
     for (let i = 1; i < n; i++) {
       c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     }
@@ -26,6 +28,7 @@
     const dAt = x => { const [j, f] = seg(x, 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
     const yAt = x => { const [j, f] = seg(x, 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };
     const place = (d, half) => {
+      d = fin(d); half = fin(half);
       const p = at(d - half), q = at(d + half),
         a = q[0] !== p[0] || q[1] !== p[1] ? Math.atan2(q[1] - p[1], q[0] - p[0]) : at(d)[2];
       return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, a };

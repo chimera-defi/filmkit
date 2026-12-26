@@ -64,6 +64,17 @@ test('rail: place with zero half keeps the local tangent', () => {
   assert.ok(Math.abs(p.a - t[2]) < 1e-12);
 });
 
+test('rail: malformed and non-finite geometry stays finite', () => {
+  const R = rail([[0, 0], [NaN, 10], [Infinity, 20]]);
+  assert.ok(Number.isFinite(R.len));
+  assert.ok(R.at(NaN).every(Number.isFinite));
+  assert.ok(R.dAt(NaN) === 0 && Number.isFinite(R.yAt(NaN)));
+  assert.ok(Object.values(R.place(NaN, Infinity)).every(Number.isFinite));
+  const E = rail(null);
+  assert.strictEqual(E.len, 0);
+  assert.deepStrictEqual(E.at(1), [0, 0, 0]);
+});
+
 test('cycle: distance mode without a positive stride falls back to time, never NaN', () => {
   assert.strictEqual(run(() => FK.cycle(g, 'b', 2 / 12, 0, 0, { dist: 0 })).r, 2);
   assert.strictEqual(run(() => FK.cycle(g, 'b', 5 / 12, 0, 0, { dist: 10, stride: 0 })).r, 2);
