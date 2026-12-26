@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text touching or extending beyond its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, overlapping another text, or covered by a later drawing on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text touching or extending beyond its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, low in contrast, overlapping another text, or covered by a later drawing on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
@@ -254,7 +254,8 @@ const auditInit = () => {
         M: [M.a, M.b, M.c, M.d, M.e, M.f], stroke: isStroke, lineWidth: this.lineWidth, lineJoin: this.lineJoin, lineCap: this.lineCap,
         letterSpacing: this.letterSpacing, wordSpacing: this.wordSpacing, fontKerning: this.fontKerning } };
     st(this).pend.push(t);
-    if (!inkReplay) inkTexts.push(t);
+    inkTexts.push(t);
+    return t;
   };
   const origText = { fillText: P.fillText, strokeText: P.strokeText };
   for (const n of ['fillText', 'strokeText']) { const o = origText[n]; P[n] = function (text, x, y, ...r) {
@@ -263,8 +264,12 @@ const auditInit = () => {
     const seqNow = inkSeq, rec = record(this, String(text), x, y, r[0]);
     if (!inkReplay) inkOps.push({ seq: seqNow, kind: 'text', bb: rec.b, area: 0, alpha: this.globalAlpha, full: false });
     if (inkSkip && inkSkip.has(seqNow)) return;
+    const t = !inkReplay && take.call(this, text, x, y, r[0], seqNow, n === 'strokeText');
+    const m = t && !probing && t.alpha === 1 && t.b[0] >= 0 && t.b[1] >= 0 && t.b[2] <= t.cw && t.b[3] <= t.ch && glyphMask(t);
+    const pixels = () => this.getImageData(m.x, m.y, m.w, m.h).data;
+    const before = m && pixels();
     o.call(this, text, x, y, ...r);
-    if (!inkReplay) take.call(this, text, x, y, r[0], seqNow, n === 'strokeText');
+    if (m) t.contrast = lowContrast(t, m, before, pixels());
   }; }
   const cr = P.clearRect; P.clearRect = function (...a) {
     const s = main(this) && st(this);
@@ -341,9 +346,33 @@ const auditInit = () => {
     else x.fillText(t.str, I.x, I.y, I.maxW ?? undefined);
     const d = x.getImageData(0, 0, w, h).data, bits = new Uint8Array(w * h);
     let count = 0;
-    for (let i = 0; i < bits.length; i++) if (d[i * 4 + 3] >= 64) { bits[i] = 1; count++; }
+    for (let i = 0; i < bits.length; i++) if (d[i * 4 + 3] >= 64) { bits[i] = d[i * 4 + 3]; count++; }
     return { x: bx, y: by, w, h, bits, count };
   };
+  // Measure the solid interiors of glyphs, excluding antialiased edges.
+  const linear = Array.from({ length: 256 }, (_, i) => {
+    const v = i / 255;
+    return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+  });
+  const luminance = (p, i) => .2126 * linear[p[i]] + .7152 * linear[p[i + 1]] + .0722 * linear[p[i + 2]];
+  const lowContrast = (t, m, before, after) => {
+    const ratios = [];
+    for (let k = 0; k < m.bits.length; k++) {
+      if (m.bits[k] < 250) continue;
+      const i = 4 * k;
+      if (before[i + 3] !== 255 || !inClips(t.cl, m.x + k % m.w + .5, m.y + Math.floor(k / m.w) + .5)) return;
+      const a = luminance(before, i), b = luminance(after, i);
+      ratios.push((Math.max(a, b) + .05) / (Math.min(a, b) + .05));
+    }
+    if (ratios.length < 8) return;
+    ratios.sort((a, b) => a - b);
+    const ratio = ratios[Math.floor(ratios.length / 2)];
+    // 18 pt regular or 14 pt bold on the same 390 px screen as the size check.
+    const bold = /\b(bold|[789]00)\b/.test(t.font);
+    const need = t.fs * 390 / t.cw >= (bold ? 14 : 18) * 4 / 3 ? 2.5 : 3;
+    if (ratio < need) return { need, have: +ratio.toFixed(2) };
+  };
+  let probing = false;
   window.__fkInkAudit = (T, adjacent) => {
     const ctx = ctxs.find(main); if (!ctx || !inkTexts.length) return;
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
@@ -366,10 +395,25 @@ const auditInit = () => {
         && o.alpha >= 0.25 && !o.full && o.area > 4 && hitBox(o.bb, t.b, 2));
       if (later.length) cands.push({ t, later });
     }
-    if (!cands.length) return;
-    const full = ctx.getImageData(0, 0, cw, ch).data;
+    const full = cands.length && ctx.getImageData(0, 0, cw, ch).data;
     const sampledTexts = inkTexts;
     let nearby;
+    const peersOf = t => {
+      if (!nearby) {
+        const count = out.length;
+        window.__fkInkReset();
+        probing = true;
+        try { window.FK.renderT(adjacent); } finally { probing = false; }
+        nearby = inkTexts;
+        out.length = count;
+      }
+      return nearby.filter(q => q.str === t.str && q.font === t.font && q.ink.stroke === t.ink.stroke);
+    };
+    for (const t of sampledTexts) {
+      if (!t.contrast) continue;
+      if (adjacent != null && !peersOf(t).some(q => q.alpha === t.alpha && q.b.every((v, i) => Math.abs(v - t.b[i]) < .5))) continue;
+      out.push({ kind: 'low contrast', text: t.str.slice(0, 80), font: t.font, ...t.contrast, at: t.b.map(Math.round), cw, ch });
+    }
     for (const { t, later } of cands) {
       const m = glyphMask(t); if (!m || m.count < 8) continue;
       const skip = new Set(later.map(o => o.seq));
@@ -387,15 +431,8 @@ const auditInit = () => {
         // Static translucent labels still need coverage checks. Probe once per frame,
         // keeping layout findings from the requested time only.
         if (adjacent != null && t.alpha < 1 && later.every(o => o.alpha < 1)) {
-          if (!nearby) {
-            const count = out.length;
-            window.__fkInkReset();
-            window.FK.renderT(adjacent);
-            nearby = inkTexts;
-            out.length = count;
-          }
           const matches = q => q.str === t.str && q.font === t.font && q.ink.stroke === t.ink.stroke;
-          const peers = nearby.filter(matches);
+          const peers = peersOf(t);
           if (peers.length === 1 && sampledTexts.filter(matches).length === 1 && peers[0].alpha !== t.alpha) continue;
         }
         out.push({ kind: 'covered by a later drawing', text: t.str.slice(0, 80), font: t.font,
@@ -523,6 +560,7 @@ async function encode(source, outFile) {
         }
       }
       for (const r of rows) { const det = r.kind === 'touches or crosses its box edge' ? `(${r.have}px clearance)` :
+        r.kind === 'low contrast' ? `${r.have}:1 below ${r.need}:1` :
         r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : r.kind === 'covered by a later drawing' ? `${r.need}% of its glyph pixels` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
         console.log(`${r.shot} @${r.t.toFixed(2)}s: text "${r.text}" ${r.kind} ${det} at ${r.at.join(',')} [${r.font}]`); }
       if (rows.length) console.log(`${rows.length} finding(s)`);

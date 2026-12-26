@@ -79,3 +79,22 @@ test('dimmed text under an opaque later stroke is still flagged', { skip }, () =
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /text "2" covered by a later drawing/);
 });
+
+test('contrast uses the pixels under settled glyphs and the displayed type size', { skip }, () => {
+  const r = audit(`FK.shot({id:'a',assets:[],draw(g,t){ ${BG}
+    g.fillStyle='#f2c230';g.beginPath();g.ellipse(400,130,350,110,0,0,7);g.fill();
+    g.font='100px monospace';g.fillStyle='white';g.fillText('reaction',150,160);
+    g.fillStyle='#999';g.fillText('large',100,370);
+    g.font='48px monospace';g.fillText('small',100,470);
+    g.fillStyle='#111';g.fillRect(800,20,400,200);
+    g.fillStyle='white';g.fillText('clear',850,150);
+    g.fillText('invisible',850,350);
+    g.fillStyle='#eee';g.globalAlpha=t;g.fillText('fade',100,550);
+    g.globalAlpha=1;g.fillText('moving',100+300*t,650);
+  }});`);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /"reaction" low contrast .*2\.5:1/);
+  assert.match(r.stdout, /"small" low contrast .*3:1/);
+  assert.match(r.stdout, /"invisible" low contrast 1:1/);
+  assert.equal(r.stdout.match(/low contrast/g).length, 3);
+});
