@@ -490,7 +490,7 @@ async function encode(source, outFile) {
       for (const T of times) {
         const sh = TL.shots.find(s => T >= s.start - 1e-9 && T < s.end) || TL.shots[TL.shots.length - 1];
         const adjacent = [T - 1 / fps, T + 1 / fps].find(t => t >= sh.start && t < sh.end);
-        const raw = await page.evaluate(([T, adjacent]) => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkInkAudit(T, adjacent); return [...window.__fkText]; }, [T, adjacent]);
+        const raw = await page.evaluate(([T, adjacent]) => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkText.slice(); window.__fkInkAudit(T, adjacent); return [...window.__fkText]; }, [T, adjacent]);
         samples.push({ T, sh: sh.id, hits: raw.filter(h => h.kind), pres: raw.filter(h => !h.kind) });
       }
       const zeroSize = h => h.kind !== 'overlaps another text' && h.kind !== 'covered by a later drawing' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
