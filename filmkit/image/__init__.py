@@ -28,6 +28,6 @@ def main(args):
             ascii_art.dots(o.photo, o.out, o.rows)
         else:
             sculpt_module.stills(o.case_dir, o.out_dir, o.every)
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
         ap.exit(1, f'filmkit image: {e}\n')
     return 0

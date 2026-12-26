@@ -185,3 +185,16 @@ def test_sculpt_stills_rejects_bad_every_before_source(tmp_path, monkeypatch, ev
         AssertionError('source must not be loaded for invalid every')))
     with pytest.raises(ValueError, match='every'):
         sculpt.stills(case, tmp_path / 'out', every=every)
+
+
+def test_cli_reports_symlink_loop_cleanly(tmp_path, capsys):
+    from filmkit.image import main
+    photo = tmp_path / 'photo.png'
+    Image.new('L', (8, 8), 255).save(photo)
+    loop = tmp_path / 'loop'
+    loop.symlink_to(loop)
+    with pytest.raises(SystemExit) as e:
+        main(['dots', str(photo), str(loop / 'o.txt')])
+    assert e.value.code == 1
+    err = capsys.readouterr().err
+    assert 'filmkit image:' in err and 'Traceback' not in err
