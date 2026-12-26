@@ -1119,3 +1119,24 @@ class OverlayInputValidation(unittest.TestCase):
                     self.assertEqual(r.returncode, 2, r.stderr)
                     self.assertFalse((d / "pwned").exists())
                     self.assertFalse((d / "out.mp4").exists())
+
+
+class StripInputValidation(unittest.TestCase):
+    def test_review_strip_refuses_numeric_filter_injection(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "filmkit" / "review" / "strip.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            marker = d / "pwned"
+            bads = [[str(d / "in.mp4"), "0", "1", "1", str(d / "out.jpg"),
+                     "a[$(touch " + str(marker) + ")]"],
+                    [str(d / "in.mp4"), "0", "1", "1,drawtext=text=x", str(d / "out.jpg")],
+                    [str(d / "in.mp4"), "0", "1", "1", str(d / "out.jpg"), "6", "480:-2"],
+                    ["-in.mp4", "0", "1", "1", str(d / "out.jpg")]]
+            for args in bads:
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(script), *args], cwd=d, capture_output=True, text=True,
+                                       env={**os.environ, "a": "1"})
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertFalse(marker.exists())
+                    self.assertFalse((d / "out.jpg").exists())
