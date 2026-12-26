@@ -3,7 +3,7 @@
 Dry run by default: nothing is deleted. --apply deletes only those paths -- never sources, approved art
 (art/, final*.mp4, poster.jpg, review strips) -- and prints the bytes reclaimed per path.
 """
-import argparse, os, pathlib, shutil, sys
+import argparse, pathlib, shutil, sys
 
 from .render import _symlink_component
 

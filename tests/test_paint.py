@@ -1,4 +1,4 @@
-import io, json, pathlib, subprocess, sys, tempfile, unittest
+import json, pathlib, subprocess, sys, tempfile, unittest
 import numpy as np
 from PIL import Image
 from filmkit.paint import cam, finish, ink, scene, texture, strokes
@@ -200,7 +200,6 @@ class PaintDefects(unittest.TestCase):
 
     def test_zero_size_arrays_keep_shape(self):
         from filmkit.paint import cam, finish, ink, strokes, texture
-        from filmkit.paint.ink import bokeh
         c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36)
         H = c.plane_h((0, 5, 0), (4, 0, 0), (0, -10, 0), 4, 2)
         for shp in ((0, 0, 4), (0, 4, 4), (4, 0, 4)):

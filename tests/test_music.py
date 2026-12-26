@@ -1,5 +1,5 @@
 """filmkit.cut.music: duration, peak ceiling, sections, determinism (offline)."""
-import json, pathlib, shutil, subprocess, sys, tempfile, unittest, wave
+import json, pathlib, shutil, subprocess, sys, tempfile, unittest
 import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
 from filmkit.cut import music as M

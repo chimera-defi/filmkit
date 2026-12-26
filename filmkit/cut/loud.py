@@ -1,5 +1,5 @@
 """Loudness: measure integrated LUFS + true peak, normalise a wav to -16 LUFS / -1.5 dBTP (idea from makevoid/claude-make-an-anime, MIT)."""
-import os, re, subprocess, sys
+import re, subprocess, sys
 from ..safeio import atomic_replace
 from .. import env
 

@@ -1,5 +1,5 @@
 """best-of-k keyframes: scripted judge, FakeGen-style generator, no paid calls."""
-import json, os, pathlib, stat, sys, tempfile, unittest
+import json, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[1]

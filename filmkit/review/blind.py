@@ -3,7 +3,7 @@ Usage: python3 -m filmkit.review.blind spec.json --out dir --reviewers fable,opu
 spec: {"cuts": {name: {"video","beats": {beat:[t0,t1]},"cuts":[t,...]}}, "tiles": {beat or "_film": {"fps","cols","w"}},
  "reference": {"video","fps"}}. Writes dir/<reviewer>/<label>_<beat>.jpg, _film.jpg, _cuts.jpg, ref.jpg, README.txt; the
 label->cut mapping goes only to dir/KEY.json. No times are drawn on tiles. Jpgs are written with metadata stripped."""
-import sys, json, argparse, os, random, re, subprocess, tempfile, math
+import sys, json, argparse, os, random, shutil, subprocess, tempfile, math
 from fractions import Fraction
 import numpy as np
 from PIL import Image
@@ -55,6 +55,10 @@ def main(argv=None):
     p.add_argument("spec"); p.add_argument("--out", required=True)
     p.add_argument("--reviewers", required=True); p.add_argument("--seed", type=int, default=11)
     o = p.parse_args(argv)
+    cache, rendered = tempfile.mkdtemp(), {}
+    def cached(k, dst, make):   # each cut's tiles render once; every reviewer gets a copy under its blind label
+        if k not in rendered: rendered[k] = os.path.join(cache, f"{len(rendered)}.jpg"); make(rendered[k])
+        shutil.copyfile(rendered[k], dst)
     try:
         if os.path.islink(o.out): raise ValueError(f"refusing a symlinked out dir: {o.out}")
         with open(o.spec, encoding="utf-8") as fh: spec = json.load(fh)
@@ -90,23 +94,23 @@ def main(argv=None):
             for lb, n in labels.items():
                 c = spec["cuts"][n]; v = c["video"]; dur = probe(v)[2]
                 for beat, (t0, t1) in c.get("beats", {}).items():
-                    tile(v, t0, t1, tiles.get(beat, dflt), os.path.join(d, f"{lb}_{beat}.jpg"))
+                    cached(("cut", n, beat), os.path.join(d, f"{lb}_{beat}.jpg"), lambda o_: tile(v, t0, t1, tiles.get(beat, dflt), o_))
                     files.append(f"{lb}_{beat}.jpg: {lb}, beat {beat}")
-                if "_film" in tiles: tile(v, 0, dur, tiles["_film"], os.path.join(d, f"{lb}_film.jpg")); \
+                if "_film" in tiles: cached(("cut", n, "_film"), os.path.join(d, f"{lb}_film.jpg"), lambda o_: tile(v, 0, dur, tiles["_film"], o_)); \
                     files.append(f"{lb}_film.jpg: {lb}, whole film")
                 if c.get("cuts"):
-                    pairs(v, c["cuts"], tiles.get("_film", dflt)["w"], os.path.join(d, f"{lb}_cuts.jpg"))
+                    cached(("cut", n, "_cuts"), os.path.join(d, f"{lb}_cuts.jpg"), lambda o_: pairs(v, c["cuts"], tiles.get("_film", dflt)["w"], o_))
                     files.append(f"{lb}_cuts.jpg: {lb}, one row per cut: last frame before | first frame after")
             r = spec.get("reference")
-            if r: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"],
-                                                          "w": tiles.get("_film", dflt)["w"]},
-                       os.path.join(d, "ref.jpg")); files.append("ref.jpg: the reference film, whole duration")
+            if r: cached(("ref",), os.path.join(d, "ref.jpg"), lambda o_: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"],
+                                                          "w": tiles.get("_film", dflt)["w"]}, o_)); files.append("ref.jpg: the reference film, whole duration")
             with atomic_replace(os.path.join(d, "README.txt")) as tmp:
                 tmp.write_text(f"Reviewer {rv}. Candidates are labelled {', '.join(labels)}.\n" + "\n".join(files) + "\n")
             print(rv, "->", len(files), "files")
         with atomic_replace(os.path.join(o.out, "KEY.json")) as tmp: tmp.write_text(json.dumps(key, indent=1))
     except (OSError, ValueError, KeyError, TypeError, RecursionError, OverflowError, ZeroDivisionError, subprocess.CalledProcessError) as e:
         print(f"blind: {e}", file=sys.stderr); return 2
+    finally: shutil.rmtree(cache, ignore_errors=True)
     return 0
 
 if __name__ == "__main__": sys.exit(main())
