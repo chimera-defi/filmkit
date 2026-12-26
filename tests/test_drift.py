@@ -1,4 +1,5 @@
 import os, shutil, subprocess, tempfile, unittest
+from unittest import mock
 from filmkit.review import drift
 
 class Drift(unittest.TestCase):
@@ -18,6 +19,19 @@ class Drift(unittest.TestCase):
             drift.main([sheet, clip, out])
             from PIL import Image
             self.assertEqual(Image.open(out).size, (1280, 720))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_negative_time_clamps_to_start(self):
+        with tempfile.TemporaryDirectory() as d:
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x480", "-frames:v", "1", sheet], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=6:r=10", "-pix_fmt", "yuv420p", clip], check=True)
+            seen, orig = [], drift.sheet_cmd
+            def cap(sheet, clip, out, times=(1, 4, 7), *a, **k):
+                seen.extend(times); return orig(sheet, clip, out, times, *a, **k)
+            with mock.patch.object(drift, "sheet_cmd", cap):
+                drift.main([sheet, clip, out, "--times=-2,1,4"])
+            self.assertEqual(seen, [0.0, 1.0, 4.0])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_short_clip_still_writes(self):   # a 6 s clip with the default 1,4,7: the 7 s frame clamps to the end
