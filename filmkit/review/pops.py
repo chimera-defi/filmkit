@@ -81,7 +81,7 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
     for s, c in zip(shots[1:], cuts):  # a hard cut must spike over its own neighbourhood; a dissolve or fade must not
         nb = [j for j in range(max(c - 21, 0), min(c + 20, len(d))) if j not in cutset]
         m = float(np.median(d[nb])) if nb else 0.0
-        hard = s.get("in", {}).get("type", "cut") == "cut"
+        hard = (s.get("in") or {}).get("type", "cut") == "cut"
         v = float(d[c - 1])
         cutres.append(dict(shot=s["id"], t=s["start"], value=round(v, 2), type="cut" if hard else s["in"]["type"],
                            ratio=round(v / max(m, 1e-6), 1), ok=bool(v > max(k * m, floor)) == hard))

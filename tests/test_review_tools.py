@@ -254,6 +254,17 @@ class CamcheckPopsCli(unittest.TestCase):
             self.assertEqual(pops.main([str(short), "--timeline", str(st)]), 0)
         self.assertIn("5 fps pass", out.getvalue())
 
+    def test_null_in_transition_is_treated_as_a_hard_cut(self):
+        from filmkit import timeline
+        v = self.d / "cut.mp4"
+        write_video(v, solid(30, (100, 100, 100)) + solid(30, (200, 200, 200)))
+        shots = [dict(id="a", start=0, end=1, draw="."), dict(id="b", start=1, end=2, draw=".", **{"in": None})]
+        t = self.d / "cut.json"
+        t.write_text(json.dumps({"fps": 30, "w": 192, "h": 108, "duration": 2, "shots": shots}))
+        self.assertEqual(timeline.validate(json.loads(t.read_text()), self.d), [])
+        r = pops.analyse(str(v), str(t))
+        self.assertTrue(r["cuts"][0]["ok"], r["cuts"])
+
 
 if __name__ == "__main__": unittest.main()
 

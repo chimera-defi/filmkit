@@ -182,6 +182,17 @@ class Estimate(unittest.TestCase):
         with mock.patch.dict(sys.modules, {"fk_est_default": mod}), mock.patch.dict(os.environ, {"GEN_PROVIDER": "fk_est_default:Prov"}):
             self.assertEqual(route.image_price(None), 0.0265)
 
+    def test_shot_id_with_underscore_is_not_split_at_the_first_underscore(self):
+        d, p = self.plan()
+        p["shots"][0]["id"] = "shot_1"
+        ext = d / "ext_ref.png"; ext.write_bytes(b"v")
+        p["shots"][0]["refs"] = ["ext_ref.png"]
+        self.assertEqual([r.resolve() for r in estimate.char_ref(d, p, "shot_1_plate")], [ext.resolve()])
+        seen = []
+        estimate.table(d, p, k=lambda sid: seen.append(sid) or 1)
+        self.assertIn("shot_1", seen)
+        self.assertNotIn("shot", seen)
+
     def test_unknown_image_model_fails_closed_instead_of_being_priced_as_the_default(self):
         with self.assertRaises(LookupError):
             route.image_price("not-a-real-image-model")

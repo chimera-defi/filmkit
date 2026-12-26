@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, or under 9 px on a 390 px wide screen on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 9 px on a 390 px wide screen, or overlapping another text on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }

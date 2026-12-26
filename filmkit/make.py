@@ -768,7 +768,7 @@ def s_keys(f, p, o):
             cands = [c for g in (f"{tag}_c[0-9]*.png", f"{tag}_raw_c[0-9]*.png", f"{tag}.pick.json", f"{tag}_raw.pick.json") for c in sorted(art.glob(g))]
             stale.archive(png, "inputs changed", extra=raws + cands)
         if keyed: [x.unlink(missing_ok=True) for x in raws]       # a deleted keyed png means: generate it again
-        shot = next((s for s in p["shots"] if str(s["id"]) == tag.split("_")[0]), None); K = Kf(tag.split("_")[0]); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
+        sid, layer = estimate.split_tag(p, tag); shot = next((s for s in p["shots"] if str(s["id"]) == sid), None); K = Kf(sid); judged = K > 1 and not estimate.is_char_tag(tag) and not tag.startswith("gait_")
         if not keyed:
             if judged: pick.best_of(gen, tag, fp, K, _pick_questions(tag, shot, p), refs=refs, size=size, **kw)
             else: gen.image(tag, fp, refs=refs, size=size, **kw)
@@ -780,7 +780,7 @@ def s_keys(f, p, o):
         with atomic_replace(png) as tmp:   # the png appears only finished: a half-made one would be adopted as fresh
             key(raw, tmp)
             if re.search(r"_(fg|mid)$", tag):   # an edge layer: its off-screen sides may stay cut, the others fade out
-                sd = ((shot or {}).get(tag.rpartition("_")[2]) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
+                sd = ((shot or {}).get(layer) or {}).get("side", "left"); feather(tmp, tmp, keep=("bottom", sd))
         stale.stamp(png, k, mdl); print(f"  [keys] {tag} done", flush=True)
     jobs = estimate.key_jobs(p, shots)   # a gait subject has no sprite job: its frames are the cycle
     todo = sum(stale.state(art / f"{j[0]}.png", plan_of(*j)[2], adopt=False) != "fresh" for j in jobs)
@@ -790,11 +790,11 @@ def s_keys(f, p, o):
     errs = gerrs + [str(x.exception()) for x in futs if x.exception()]
     for tag, *_ in jobs:
         if (art / f"{tag}.png").exists():
-            sub = tag.endswith("_subj") or tag.partition("_")[2] in {k for k, _, _ in estimate.chars(p)}   # a character prop stands on its foot line
+            sub = estimate.split_tag(p, tag)[1] in {"subj"} | {k for k, _, _ in estimate.chars(p)}   # a character prop stands on its foot line
             prop = not sub and not re.search(r"_(plate|cast|fg|mid)$", tag)
             m["images"][tag] = {"file": f"art/{tag}.png", **({"fx": 0.5, "fy": 1} if sub else {"fx": .5, "fy": .5} if prop else {})}
     jt, cover = {j[0] for j in jobs}, set(shots or (s["id"] for s in p["shots"]))
-    for t in [t for t in m["images"] if t.partition("_")[0] in cover and t.partition("_")[2] in ("plate", "cast", "subj", "fg", "mid") and t not in jt]:
+    for t in [t for t in m["images"] if estimate.split_tag(p, t)[0] in cover and estimate.split_tag(p, t)[1] in ("plate", "cast", "subj", "fg", "mid") and t not in jt]:
         del m["images"][t]   # a re-plan drops a kit layer: the render must not load it (other names, e.g. s1_sky, stay)
     W(f / "manifest.json", m); sheet_keys(f); pick.contact_sheet(art, f / "review/picks.jpg")
     if errs: return False, "; ".join(errs) + ". Re-run `make --only keys` (finished art is kept)."

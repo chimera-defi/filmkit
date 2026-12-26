@@ -219,6 +219,18 @@ class Plan(unittest.TestCase):
             ok, msg = make.s_clips(d, make.load_plan(d), None); self.assertTrue(ok, msg)
             self.assertEqual(vids[0][0], "s2_clip"); self.assertTrue(vids[0][2].endswith("s2_cast.png")); self.assertTrue(vids[0][1].endswith(make.CAST))
 
+    def test_keys_manifest_cleanup_uses_the_whole_shot_id_with_underscore(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", FakeGen), redirect_stdout(io.StringIO()):
+            d = film(tmp)
+            plan = json.loads((d / "plan.json").read_text()); plan["shots"][0]["id"] = "shot_1"
+            (d / "plan.json").write_text(json.dumps(plan))
+            m = json.loads((d / "manifest.json").read_text()); m["images"]["shot_1_cast"] = {"file": "art/shot_1_cast.png"}
+            (d / "manifest.json").write_text(json.dumps(m))
+            with redirect_stdout(io.StringIO()): self.assertEqual(make.main([str(d), "--only", "keys"]), 0)
+            m = json.loads((d / "manifest.json").read_text())
+            self.assertNotIn("shot_1_cast", m["images"])
+            self.assertIn("shot_1_plate", m["images"])
+
     def test_plan_stage_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = film(tmp); self.assertFalse((d / "shots/open.js").exists()); self.assertTrue((d / "brief.md").exists())
