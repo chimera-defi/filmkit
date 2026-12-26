@@ -321,12 +321,13 @@ async function encode(source, outFile) {
       }
       const zeroSize = h => h.kind !== 'overlaps another text' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
       const parts = h => h.kind === 'overlaps another text' ? h.text.split(' | ') : [h.text];
+      const sameText = (q, p) => q.slice(0, 40) === p.slice(0, 40);
       for (let i = 0; i < samples.length; i++) {
         const { T, sh, hits } = samples[i];
         for (const h of hits) {
           if (zeroSize(h)) continue;   // a zero-size pop-in is never a finding on its own
           const later = samples.slice(i + 1).filter(s => s.sh === sh && s.T > T);
-          const settles = later.some(s => s.pres.some(p => parts(h).some(q => p.text === q)) && !s.hits.some(x => parts(x).some(p => parts(h).includes(p))));
+          const settles = later.some(s => s.pres.some(p => parts(h).some(q => sameText(q, p.text))) && !s.hits.some(x => parts(x).some(p => parts(h).some(q => sameText(q, p)))));
           if (settles) continue;   // entrance transient: the text reads fine once settled
           const key = [sh, h.kind, h.text, h.need, h.have].join('|');
           if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh, t: T, ...h });
