@@ -41,7 +41,7 @@
     tile('2', 550, 675 + bob(4), 165, 150, C.orange, 110, P(2.15, 2.58, 'outBack') * pls(1), 25, .02);
 
     // Equation under the tree
-    const eq = P(3.15, 3.7, 'out3'), eqSc = .92 + .08 * P(3.15, 3.75, 'outBack');
+    const eq = P(3.15, 3.7, 'out3'), eqSc = .92 + .08 * eq;
     if (eq > .01) {
       K.hl(g, 540, 882, 930, 118, C.mustard, eq, .6);
       K.txt(g, '12 = 2 × 2 × 3', 540, 916, 100, C.ink, { f: M, a: eq, sc: eqSc });

@@ -7,9 +7,9 @@
     const popL = P(0, .35, 'outBack'), xp = P(.25, .8, 'inOut3');
     g.save(); g.translate(275, 175 + bob * .7); g.rotate(-.042); g.scale(.9 + .1 * popL, .9 + .1 * popL);
     K.note(g, 0, 0, 380, 140, C.white, { lw: 8, id: 1001 });
-    K.txt(g, 'SOLVED', 0, 26, 76, C.ink);
     K.line(g, -155, -52, 155, 52, 15, C.coral, Math.min(1, xp * 2), 1005, { amp: 2.5 });
     K.line(g, 155, -52, -155, 52, 15, C.coral, Math.max(0, xp * 2 - 1), 1006, { amp: 2.5 });
+    K.txt(g, 'SOLVED', 0, 26, 76, C.ink);
     g.restore();
 
     // Centre big pen-drawn key (~530 px wide): ring bow + shaft + 3 teeth, offset mustard fill

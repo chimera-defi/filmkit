@@ -25,9 +25,9 @@
     K.txt(g, 'VS', 427, 190, 24, C.grey, { a: e3(cl((t - 0.5) / 0.4)), w: 900 });
     // Merging is optional
     const fp = e3(cl((t - 1.3) / 0.45));
-    K.note(g, 427, 330, 760, 66, C.green, { a: fp, border: 5 });
-    K.txt(g, 'Merging is not required. 64 validators at 32 ETH → 1 at 2048 ETH.', 427, 318, 18, C.dark, { a: fp, w: 740 });
-    K.txt(g, 'One leanXMSS signature takes about as many bytes as 23 BLS signatures.', 427, 340, 15, C.dark, { a: fp, w: 740 });
-    K.txt(g, 'Source: @jchaskin22 Dec 12 2026 · pq.ethereum.org', 427, 359, 12, C.dark, { a: fp * 0.8 });
+    K.note(g, 427, 330, 760, 86, C.green, { a: fp, border: 5 });
+    K.txt(g, 'Merging is not required. 64 validators at 32 ETH → 1 at 2048 ETH.', 427, 310, 18, C.dark, { a: fp, w: 740 });
+    K.txt(g, 'One leanXMSS signature takes about as many bytes as 23 BLS signatures.', 427, 338, 15, C.dark, { a: fp, w: 740 });
+    K.txt(g, 'Source: @jchaskin22 Dec 12 2026 · pq.ethereum.org', 427, 365, 12, C.dark, { a: fp * 0.8 });
   };
 })();

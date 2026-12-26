@@ -10,7 +10,8 @@ and what to do when a shot is wrong. For a tool by problem, see [INDEX.md](INDEX
 
 ```bash
 git clone https://github.com/chimera-defi/filmkit.git film-kit   # once; skip if you already have a checkout
-pip install -e film-kit      # once: installs Pillow, numpy, scipy, requests (or: uv pip install -e film-kit)
+uv sync --frozen --project film-kit  # once: installs Pillow, numpy, scipy, requests into film-kit/.venv
+export PATH="$PWD/film-kit/.venv/bin:$PATH"  # python3 finds the kit's dependencies
 FK=$PWD/film-kit/bin/filmkit # runs from any folder
 KIT=$PWD/film-kit            # use an absolute path for both KIT and FK
 export PYTHONPATH="$KIT${PYTHONPATH:+:$PYTHONPATH}"  # for module commands below
@@ -20,6 +21,7 @@ $FK doctor                   # Python modules, node, ffmpeg, Playwright, Chrome,
 - **Key:** `GEN_API_KEY`, else `~/secrets/apimart_api_key` (mode 600). It is never printed or logged.
 - **Playwright or Chrome not found:** set `PW` to a Playwright install and `CHROME` to a browser binary.
   On a machine without Playwright, run `bun add playwright`.
+- **Inter font missing (`doctor` reports `inter` `MISS`):** install it (`sudo apt install fonts-inter` on Debian/Ubuntu). Films that ask for Inter fail loudly at render without it.
 
 ## 2. Write a brief
 
@@ -105,7 +107,7 @@ Every film ends on the standard end card: the credited models, `github.com/chime
    - `filmkit.review.continuity`: palette jumps at cuts;
    - `filmkit.review.cues` on the effects stem: sound on cue.
 3. **Reviewers.** The three-reviewer loop and its stop rule: [filmkit/review/README.md](filmkit/review/README.md).
-4. **Finish.** `bash filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4` (grade, grain,
+4. **Finish.** `bash $KIT/filmkit/cut/finish.sh myfilm/out/film.mp4 myfilm/out/track.wav myfilm/out/final.mp4` (grade, grain,
    audio mux), plus a 720p copy and a poster frame. `make` does this for you.
 
 Posting anywhere public is your call.
@@ -128,7 +130,7 @@ For a film you build shot by shot (the hand-built method: [recipes/method.md](re
    overlays. Register art in `manifest.json` `"images"`.
 4. **Render.** `bash myfilm/render.sh` (a pool of 3 browser workers on 30-frame chunks, frame count checked; `JOBS=$(nproc)` is faster) writes `myfilm/out/film.mp4`;
    `bash myfilm/audio/make.sh` writes `out/track.wav` from the cue events.
-5. **Stills while working:** `bun filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (Bun drives it; `node` works too). Add `--sheet` for a
+5. **Stills while working:** `bun $KIT/filmkit/canvas/render.js --project myfilm --still s.jpg --t 2` (Bun drives it; `node` works too). Add `--sheet` for a
    contact sheet, `--shot ID` for one shot alone, `--lock` to hold the camera still when judging small motion.
 
 Starting points:
