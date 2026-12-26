@@ -38,8 +38,7 @@
       if (kind === 'merchant') { g.fillStyle = gray(30); g.fillRect(0, 318, 300, 18); g.fillStyle = gray(215); g.fillRect(138, 314, 24, 26); g.beginPath(); g.fillStyle = rg(g, 220, 350, 28, [[0, 200], [1, 90]]); g.arc(215, 360, 26, 0, 7); g.fill(); }
       if (kind === 'king') { g.fillStyle = gray(240); for (let i = 0; i < 20; i++) { g.beginPath(); g.ellipse(150, 200 + i * 6, 70 - i * 0.6 - sad * 8, 18, 0, 0, 7); g.fill(); } g.fillStyle = gray(20); for (let i = 0; i < 14; i++) g.fillRect(100 + hash(i, 1) * 100, 195 + hash(i, 2) * 60, 5, 12); }
       g.restore();
-      g.fillStyle = lg(g, 0, 190, 0, 390, [[0, robe + 20], [1, robe - 40]]);
-      for (const s of [-1, 1]) { g.beginPath(); g.roundRect(s < 0 ? 22 : 238, 192, 40, 190 - sad * 20, 20); g.fill(); g.beginPath(); g.fillStyle = rg(g, 150 + s * 108, 384 - sad * 20, 22, [[0, 235], [1, 150]]); g.arc(150 + s * 108, 384 - sad * 20, 22, 0, 7); g.fill(); g.fillStyle = gray(robe); }
+      for (const s of [-1, 1]) { g.fillStyle = lg(g, 0, 190, 0, 390, [[0, robe + 20], [1, robe - 40]]); g.beginPath(); g.roundRect(s < 0 ? 22 : 238, 192, 40, 190 - sad * 20, 20); g.fill(); g.beginPath(); g.fillStyle = rg(g, 150 + s * 108, 384 - sad * 20, 22, [[0, 235], [1, 150]]); g.arc(150 + s * 108, 384 - sad * 20, 22, 0, 7); g.fill(); }
       g.save(); g.translate(150 + sad * 8, 112 + sad * 26); g.rotate(sad * 0.28);
       if (kind !== 'sailor') { g.fillStyle = gray(70); g.beginPath(); g.moveTo(-36, 10); g.quadraticCurveTo(0, 90 + (kind === 'king' ? 20 : 0), 36, 10); g.fill(); }
       g.fillStyle = rg(g, 0, 0, 52, [[0, 240], [1, 160]]); g.beginPath(); g.ellipse(0, 0, 40, 47, 0, 0, 7); g.fill();
