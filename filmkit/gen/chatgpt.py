@@ -133,6 +133,8 @@ def main(argv=None):
     try: head, reqs = parse(pathlib.Path(a.requests).read_text())
     except (OSError, UnicodeDecodeError, ValueError) as e: sys.exit(f"chatgpt: {e}")
     if not a.dry and not INBOX: sys.exit("set CHATGPT_INBOX (where delivered PNGs land); see recipes/chatgpt-images.md")
+    if not a.dry and not pathlib.Path(INBOX).is_dir():
+        sys.exit(f"chatgpt: CHATGPT_INBOX is not a directory: {INBOX} (create it before spending credits)")
     if not a.dry and pathlib.Path(a.out).is_symlink(): sys.exit(f"chatgpt: refusing a symlinked out dir: {a.out}")
     try: stage(reqs, write=not a.dry)
     except (OSError, ValueError) as e: sys.exit(f"outbox export failed: {e}")
@@ -144,7 +146,8 @@ def main(argv=None):
     try: os.makedirs(a.out, exist_ok=True)
     except OSError as e: sys.exit(f"chatgpt: cannot create {a.out}: {e}")
     try: r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 300 * len(reqs), env=env.clean_env()); log = r.stdout
-    except subprocess.TimeoutExpired as e: log = (e.stdout or b"").decode(); print("worker timed out")   # TimeoutExpired keeps bytes
+    except subprocess.TimeoutExpired as e:
+        log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""); print("worker timed out")   # TimeoutExpired keeps bytes
     except OSError as e: sys.exit(f"chatgpt: worker failed: {e}")
     try:
         with atomic_replace(pathlib.Path(a.out, "chatgpt_worker.log")) as tmp:
