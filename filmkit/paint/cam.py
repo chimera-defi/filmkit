@@ -5,6 +5,9 @@ from PIL import Image
 
 class Camera:
     def __init__(s, eye, target, fov_deg, w, h, up=(0, 0, 1)):
+        try: ok_fov = not isinstance(fov_deg, bool) and bool(np.isfinite(fov_deg)) and 0 < fov_deg < 180
+        except TypeError: ok_fov = False
+        if not ok_fov: raise ValueError(f"fov_deg must be a finite number in (0, 180), got {fov_deg!r}")
         s.eye = np.array(eye, float); s.w, s.h = w, h
         f = np.array(target, float) - s.eye; fn = np.linalg.norm(f)
         f = f / fn if fn > 1e-12 else np.array([0, 1, 0.])
