@@ -38,3 +38,19 @@ test('t09 sweeps the track width at constant opacity', () => {
     assert.deepEqual(track, [[940 * FK.prog(t, .55, 2.15, 'inOut3'), .28 * .55]]);
   }
 });
+
+test('e13 crosses only the six repeated factors at full strength', () => {
+  const crosses = [], stack = [];
+  draw('e13', 3.4, {
+    hl() {},
+    cross(g, x, y, radius, width, color, progress) {
+      if (progress) crosses.push([x + g.x, y + g.y, g.globalAlpha]);
+    }
+  }, {
+    x: 0, y: 0, globalAlpha: 1,
+    save() { stack.push([this.x, this.y, this.globalAlpha]); },
+    restore() { [this.x, this.y, this.globalAlpha] = stack.pop(); },
+    translate(x, y) { this.x += x; this.y += y; }
+  });
+  assert.deepEqual(crosses, [235, 435].flatMap(y => [480, 620, 760].map(x => [x, y, 1])));
+});
