@@ -64,6 +64,13 @@ class EndFadeStartOptional(unittest.TestCase):
         t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": {"dur": 0.5},
              "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
         self.assertEqual(timeline.validate(t, "/tmp"), [])
+    def test_end_fade_starting_before_zero_is_rejected(self):
+        from filmkit import timeline
+        for ef in ({"start": -0.5, "dur": 0.2}, {"dur": 3}):
+            t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "end_fade": ef,
+                 "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+            with self.subTest(ef=ef):
+                self.assertTrue(any("end_fade" in m for m in timeline.validate(t, "/tmp")))
 
 
 class ReviewedEdges(unittest.TestCase):
