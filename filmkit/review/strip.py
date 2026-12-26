@@ -7,6 +7,8 @@ from .. import env
 from ..safeio import atomic_replace
 
 def _frames(video, n, w, d):
+    if type(n) is not int or type(w) is not int or n < 1 or w < 1 or n * w > 16384:
+        raise ValueError("--n and --w must be positive integers with n*w <= 16384")
     dur = probe(video)[2]
     out = pathlib.Path(d) / (pathlib.Path(video).stem + ".jpg")
     # n frames evenly spread over the whole video, tiled into one row
