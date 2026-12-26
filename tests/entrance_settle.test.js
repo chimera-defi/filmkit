@@ -32,7 +32,7 @@ test('text still wrong once settled, 6 px on a 390 px screen, is reported', { sk
     g.fillText('settled six',120,150);}});`);
   const r = audit(d);
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /settled six.*under 9 px on a 390 px wide screen/);
+  assert.match(r.stdout, /settled six.*under 11 px on a 390 px wide screen/);
 });
 
 test('text small for its whole short life, right up to the shot last sample, is reported', { skip }, () => {
@@ -45,6 +45,6 @@ test('text small for its whole short life, right up to the shot last sample, is 
       g.fillText('brief wide line here',110,430); }}});`);
   const r = audit(d);
   assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /late small.*under 9 px/);
+  assert.match(r.stdout, /late small.*under 11 px/);
   assert.match(r.stdout, /brief wide line here.*wider than its box/);
 });
