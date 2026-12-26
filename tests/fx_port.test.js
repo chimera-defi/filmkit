@@ -32,3 +32,10 @@ test('fx.blurred: a throwing fn still restores the caller ctx state and the save
     assert.deepStrictEqual(state(), want); assert.strictEqual(stack.length, 0);
   } finally { FK.mk = origMk; }
 });
+test('fx.water: rejects a non-positive or non-finite rowH instead of hanging', () => {
+  const g = { globalAlpha: 1, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {} };
+  const P = { id: 'p', x: 0, y: 0, s: 1, el: {} };
+  for (const rowH of [0, -3, NaN, Infinity, '3']) {
+    assert.throws(() => FK.water(g, P, { x: 0, y: 0, w: 10, h: 10 }, 0, { rowH }), /rowH/);
+  }
+});
