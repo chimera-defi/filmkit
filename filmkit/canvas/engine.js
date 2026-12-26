@@ -29,7 +29,7 @@
     return { id, el: im, s, x, y, w, h, pt: (px, py) => [x + px * s, y + py * s] };
   };
   function builtin(s) { // `src` + `move` (cover-fit still, smoothstep zoom/pan) or `clip`: no script needed
-    const key = s.src ? 'src:' + s.src : 's:' + s.id, mv = s.move || [1, 1, 0.5, 0.5, 0.5, 0.5];
+    const key = s.clip ? 's:' + s.id : 'src:' + s.src, mv = s.move || [1, 1, 0.5, 0.5, 0.5, 0.5];
     return { id: s.id, assets: [key], draw(g, t, u) {
       const e = FK.ease.inOut(FK.clamp(u)), l = (i, j) => FK.lerp(mv[i], mv[j], e);
       if (s.clip) return FK.clip(g, key, t, { zoom: l(0, 1) });
