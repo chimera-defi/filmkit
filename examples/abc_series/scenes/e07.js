@@ -39,7 +39,7 @@
     const tg = P(3.45, 3.85, 'outBack');
     if (tg > .01) {
       const tbob = Math.sin(t * 2.0) * 3;
-      K.tag(g, 'primes inside', 540, 865 + tbob, 560, 112, C.mustard, 60, { sc: FK.lerp(0.65, 1, tg), rot: -.014, id: 95 });
+      K.tag(g, 'primes inside', 540, 865 + tbob, 560, 112, C.mustard, 60, { sc: tg, rot: -.014, id: 95 });
     }
   };
 })();

@@ -1,0 +1,26 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const FK = require('../filmkit/canvas/core.js');
+
+function draw(scene, time, overrides, canvas = {}) {
+  const window = {};
+  const load = path => vm.runInNewContext(
+    fs.readFileSync(require.resolve('../examples/abc_series/' + path), 'utf8'), {window, FK});
+  load('lib/kit.js');
+  load('scenes/' + scene + '.js');
+  const noop = () => {};
+  const g = {save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+    beginPath: noop, roundRect: noop, fill: noop, clip: noop, fillRect: noop, ...canvas};
+  window.SCENES[scene](g, time, {...window.KIT, note: noop, txt: noop, arrow: noop,
+    line: noop, rect: noop, tag: noop, ...overrides});
+}
+
+test('e07 grows the primes tag from zero through the full entrance', () => {
+  for (const t of [3.45, 3.455, 3.5, 3.65, 3.85]) {
+    let scale = 0;
+    draw('e07', t, {tag: (...args) => { scale = args.at(-1).sc; }});
+    assert.equal(scale, t === 3.45 ? 0 : FK.prog(t, 3.45, 3.85, 'outBack'));
+  }
+});
