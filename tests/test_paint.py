@@ -1,4 +1,4 @@
-import json, pathlib, subprocess, sys, tempfile, unittest
+import json, pathlib, subprocess, sys, tempfile, types, unittest
 import numpy as np
 from PIL import Image
 from filmkit.paint import cam, finish, ink, scene, texture, strokes
@@ -118,6 +118,20 @@ class V05Round2(unittest.TestCase):
             for args in (("finish", str(t), d + "/o.png"), ("finish", str(a), d + "/o.xyz")):
                 r = run(*args); self.assertEqual(r.returncode, 2, args); self.assertNotIn("Traceback", r.stderr)
             self.assertEqual(run("finish", str(a), d + "/new/sub/o.png").returncode, 0)
+    def test_refuses_symlinked_output_and_layers_dirs(self):
+        from unittest import mock
+        run = lambda *a: subprocess.run([sys.executable, "-m", "filmkit", "image", *a], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); outside = d / "outside"; outside.mkdir()
+            link = d / "link"; link.symlink_to(outside, target_is_directory=True)
+            src = d / "a.png"; Image.new("RGB", (16, 16), (1, 2, 3)).save(src)
+            r = run("finish", str(src), str(link / "o.png"))
+            self.assertEqual(r.returncode, 2); self.assertIn("symlinked output dir", r.stderr); self.assertEqual(list(outside.iterdir()), [])
+            fake = types.SimpleNamespace(image=Image.new("RGB", (8, 8)), layers={"far": np.zeros((8, 8, 4), np.float32)}, seconds=0.0)
+            with mock.patch("filmkit.paint.scene.paint_scene", return_value=fake):
+                with self.assertRaises(SystemExit): image_cli.main(["paint-scene", "platform", str(d / "scene.png"), "--layers", str(link)])
+            self.assertFalse((d / "scene.png").exists()); self.assertEqual(list(outside.iterdir()), [])
+
     def test_crop_review_skip_is_info(self):
         from unittest import mock
         from filmkit import make
