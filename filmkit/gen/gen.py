@@ -249,7 +249,7 @@ class ApiMart(Provider):
     def poll(self, tid):
         resp = requests.get(f"{self.base}/v1/tasks/{tid}", headers=self.h, timeout=60)
         if resp.status_code == 404: return "failed", None, None      # expired/unknown task: never pending forever
-        if resp.status_code == 429 or resp.status_code >= 500: return "pending", None, None   # transient: retry, never fail a paid task
+        if resp.status_code in (408, 429) or resp.status_code >= 500: return "pending", None, None   # transient: retry, never fail a paid task
         if resp.status_code >= 400: return "failed", None, None
         try: data = resp.json()
         except ValueError: return "pending", None, None
