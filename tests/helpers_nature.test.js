@@ -70,6 +70,11 @@ test('cycle: distance mode without a positive stride falls back to time, never N
   assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 200, stride: 300 })).r, 2);
 });
 
+test('cycle: distance mode accounts for sprite scale', () => {
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 400, stride: 300, s: 2 })).r, 2);
+  assert.strictEqual(run(() => FK.cycle(g, 'b', 0, 0, 0, { dist: 400, stride: 300, sx: -2 })).r, 2);
+});
+
 test('warp: zero scale and zero-size sources stay finite; at() collapses to the anchor', () => {
   const y = run(() => FK.warp(g, 'r', 5, 9, 0.3, { n: 4, s: 0, amp: 10 }));
   assert.ok(y.calls.some(c => c[0] === 'drawImage') && allFinite(y.calls));
@@ -80,6 +85,17 @@ test('warp: zero scale and zero-size sources stay finite; at() collapses to the 
   const z = run(() => FK.warp(g, 'z', 5, 9, 0.3, { n: 2, amp: 10 }));
   assert.ok(allFinite(z.calls));
   assert.deepStrictEqual(z.r.at(0, 0), [5, 9]);
+});
+
+test('fold: non-finite progress and negative scale stay finite for the canvas', () => {
+  const orig = FK.shadow; let args;
+  FK.shadow = (...a) => { args = a; if (!(a[3] >= 0) || !(a[4] >= 0)) throw new Error('negative shadow radius'); };
+  try {
+    const inf = run(() => FK.fold(g, 0, 0, Infinity, { src: im, cycle: 'b' }));
+    assert.ok(allFinite(inf.calls) && args.every(finite) && inf.calls.some(c => c[0] === 'sprite'));
+    const neg = run(() => FK.fold(g, 0, 0, 0.8, { src: im, cycle: 'b', k: -1 }));
+    assert.ok(args[3] >= 0 && args[4] >= 0 && allFinite(neg.calls));
+  } finally { FK.shadow = orig; }
 });
 
 const spriteSy = (u, step) => {
@@ -115,6 +131,15 @@ test('petals, soft motes and glints keep finite geometry on zero-size rects', ()
   assert.ok(allFinite(gl.calls));
 });
 
+test('soft motes fade any CSS colour, not only rgba', () => {
+  const stops = [], oldMk = FK.mk;
+  const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
+    createRadialGradient: () => ({ addColorStop: (o, col) => stops.push(col) }), fillRect() {} };
+  FK.mk = () => ({ getContext: () => ctx });
+  try { run(() => FK.motes(g, 0, { soft: true, n: 1, c: '#abcdef' })); } finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
+});
+
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
   assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
   assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
@@ -129,6 +154,20 @@ new Function(fs.readFileSync(${JSON.stringify(water)},'utf8'))();
 FK.surf.wake(g, t=>[t,0], 1, {step:0});
 FK.surf.floater(g, 'bird', 0, 0, 1, {ringT:0, until:0});`;
   const r = spawnSync(process.execPath, ['-e', code], { timeout: 2000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
+test('dust and scraps bound particle counts and reject non-finite values', () => {
+  const flight = path.join(root, 'filmkit/helpers/flight.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+FK.mk=()=>({getContext:()=>g});
+new Function(fs.readFileSync(${JSON.stringify(flight)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 0]) {
+  FK.dust(g, 0, 0, 0, 0.1, { n }); FK.scraps(g, 0, 0, 0, 0.1, { n });
+}
+FK.dust(g, 0, 0, 0, 0.1, { n: 1e9 }); FK.scraps(g, 0, 0, 0, 0.1, { n: 1e9 });`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });
 

@@ -9,8 +9,9 @@
   // o.face 'left'|'right' flips when the art faces the other way (manifest "faces"). Other options as FK.sprite.
   FK.cycle = (g, id, t, x, y, o = {}) => {
     const a = FK.need(id), n = a.frames.length;
-    const stride = o.stride ?? a.m.stride,
-      k = o.dist != null && stride > 0 ? Math.floor(o.dist / stride * n + 1e-6)
+    const stride = o.stride ?? a.m.stride, step = stride * Math.abs(o.sx ?? o.s ?? 1),
+      k = o.dist != null && Number.isFinite(o.dist) && step > 0 && Number.isFinite(step)
+        ? Math.floor(o.dist / step * n + 1e-6)
         : Math.floor(t * (o.fps ?? a.m.fps ?? 12) + (o.phase || 0) + 1e-6);
     const frame = ((k % n) + n) % n, flip = !!o.flip !== !!(o.face && a.m.faces && o.face !== a.m.faces);
     FK.sprite(g, id, x, y, { ...o, frame, flip });

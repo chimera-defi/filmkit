@@ -968,6 +968,19 @@ class SymlinkedFilmDirs(unittest.TestCase):
             self.assertIn("symlinked out dir", str(cm.exception))
             self.assertEqual(list(outside.iterdir()), [])
 
+    def test_dream_refuses_symlinked_output_dir_before_work(self):
+        from filmkit.image import dream
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); outside = base / "outside"; outside.mkdir()
+            link = base / "link"; link.symlink_to(outside, target_is_directory=True)
+            with mock.patch.object(dream, "setup", side_effect=AssertionError("must not load model")):
+                for out in (link, link / "sub"):
+                    with self.subTest(out=str(out)), self.assertRaises(SystemExit) as cm:
+                        dream.main(["in.png", str(out)])
+                    self.assertIn("symlinked output dir", str(cm.exception))
+            self.assertEqual(list(outside.iterdir()), [])
+            self.assertTrue(dream.check_out(base / "fresh" / "out").is_dir())
+
 
 class MakeOutputSymlinks(unittest.TestCase):
     def test_w_and_brief_writes_replace_broken_symlinks_not_their_targets(self):

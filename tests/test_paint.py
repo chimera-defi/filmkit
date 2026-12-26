@@ -284,6 +284,12 @@ class PaintDefects(unittest.TestCase):
         s = light.shadow_on_floor(c, lambda x, y: np.ones_like(x, bool), light.sun(0, 0), 1, 0, 2)
         self.assertTrue(np.isfinite(s).all() and (s == 0).all())
 
+    def test_ink_rejects_invalid_dimensions_and_scale(self):
+        from filmkit.paint import ink
+        for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError): ink.Ink(*bad)
+        self.assertEqual(ink.Ink(int(np.int64(4)), 4).result().shape, (4, 4, 4))
+
     def test_zero_scene_and_scalar_lerp(self):
         from filmkit.paint import comp, scene
         r = scene.paint_scene("platform", 0, 0, 1)

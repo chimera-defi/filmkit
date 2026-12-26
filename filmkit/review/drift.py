@@ -40,7 +40,7 @@ def main(argv=None):
         try: dur = float(d.stdout.strip().rstrip(","))
         except ValueError: _fail(f"cannot read the clip's length: {d.stderr.strip()[-200:]}")
         if not math.isfinite(dur): _fail("cannot read the clip's length")
-        times = [min(t, max(0.0, dur - 0.1)) for t in times]   # a 6 s clip: 7 s becomes 5.9 s, not an empty frame
+        times = [min(max(0.0, t), max(0.0, dur - 0.1)) for t in times]   # clamp to 0..end-0.1: a 6 s clip turns 7 into 5.9, -1 into 0
         with atomic_replace(a.out) as tmp:
             r = subprocess.run(sheet_cmd(a.sheet, a.clip, str(tmp), times), capture_output=True, text=True, env=env.clean_env())
             if r.returncode: _fail(r.stderr.strip()[-300:])

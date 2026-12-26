@@ -1,4 +1,5 @@
 """Tapered cel ink (drawn at 2x, Lanczos-reduced) and disc bokeh."""
+import numbers
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -15,6 +16,10 @@ def catmull_rom(pts, n=10):
 class Ink:
     """Opaque shapes on a 2x RGBA canvas (no blending, so colours stay clean); result() = float32 straight RGBA."""
     def __init__(s, w, h, ss=2):
+        for label, v, lo in (("w", w, 0), ("h", h, 0), ("ss", ss, 1)):
+            if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{label} must be an integer, got {type(v).__name__}")
+            if v < lo: raise ValueError(f"{label} must be >= {lo}, got {v}")
+        w, h, ss = int(w), int(h), int(ss)
         s.w, s.h, s.ss = w, h, ss
         if w > 0 and h > 0: s.im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
         else: s.im = s.d = None

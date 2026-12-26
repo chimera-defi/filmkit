@@ -2,7 +2,7 @@
 Usage: python3 -m filmkit.review.same A.mp4 B.mp4 --times 1.0,2.5
 [--map "20.4:20.0,30:29.6"] [--tol 2.0] [--w 640] [--out j.json]
 Exit 1 when any diff > tol. Also holds probe() and frame(), reused by the other review tools."""
-import sys, io, json, argparse, subprocess, math
+import sys, io, json, argparse, subprocess, math, warnings
 import numpy as np
 from PIL import Image
 from .. import env
@@ -34,12 +34,18 @@ def probe(video):
 
 def frame(video, t=0.0, w=None, crop=None):
     """RGB uint8 array of the frame at t (an image file is loaded as is), scaled to width w, cropped (x,y,w,h) first."""
-    if video.lower().endswith(STILL): im = Image.open(video).convert("RGB")
-    else:
-        png = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
-                                       "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
-                                      env=env.clean_env())
-        im = Image.open(io.BytesIO(png)).convert("RGB")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            if video.lower().endswith(STILL):
+                with Image.open(video) as raw: im = raw.convert("RGB")
+            else:
+                png = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
+                                               "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                                              env=env.clean_env())
+                with Image.open(io.BytesIO(png)) as raw: im = raw.convert("RGB")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
+        raise ValueError(f"image too large: {e}") from e
     if crop: x, y, cw, ch = crop; im = im.crop((x, y, x + cw, y + ch))
     if w: im = im.resize((w, max(1, round(im.height * w / im.width))), Image.LANCZOS)
     return np.asarray(im)
@@ -63,6 +69,7 @@ def main(argv=None):
         pairs = [tuple(map(float, s.split(":"))) for s in o.map.split(",") if s]
         if any(len(x) != 2 for x in pairs): raise ValueError("--map needs comma-separated tA:tB pairs")
         pairs += [(float(t), float(t)) for t in o.times.split(",") if t]
+        if o.w < 1: raise ValueError("--w must be positive")
         if not math.isfinite(o.tol): raise ValueError("--tol must be finite")
         if not all(math.isfinite(t) for p in pairs for t in p): raise ValueError("times must be finite")
     except ValueError as e:

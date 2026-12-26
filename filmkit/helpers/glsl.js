@@ -46,7 +46,8 @@
       gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
       gl.deleteShader(vs); gl.deleteShader(fs); // the linked program keeps what it needs
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
-        gl.deleteProgram(pr); throw new Error(`glsl: ${url} does not link:\n${gl.getProgramInfoLog(pr)}`);
+        const log = gl.getProgramInfoLog(pr); gl.deleteProgram(pr);
+        throw new Error(`glsl: ${url} does not link:\n${log}`);
       }
       U = {};
       for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i < n; i++) {

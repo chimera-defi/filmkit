@@ -171,3 +171,17 @@ def test_sculpt_stills_rejects_malformed_or_huge_case_before_source(tmp_path, mo
         AssertionError('source must not be loaded for invalid case')))
     with pytest.raises(ValueError, match='case.json'):
         sculpt.stills(case, tmp_path / 'out')
+
+
+@pytest.mark.parametrize('every', [0, 1.5, True, '2'])
+def test_sculpt_stills_rejects_bad_every_before_source(tmp_path, monkeypatch, every):
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    (steps / '0000.npz').write_bytes(b'')
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 32, 32], 'center': [0, 2, 0]}}))
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: (_ for _ in ()).throw(
+        AssertionError('source must not be loaded for invalid every')))
+    with pytest.raises(ValueError, match='every'):
+        sculpt.stills(case, tmp_path / 'out', every=every)

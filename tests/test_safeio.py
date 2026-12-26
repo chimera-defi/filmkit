@@ -95,6 +95,18 @@ class AtomicReplace(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["cost.log"])
 
 
+    def test_append_to_fifo_replaces_it_without_blocking(self):
+        dest = self.dir / "log"
+        os.mkfifo(dest)
+        root = str(pathlib.Path(__file__).resolve().parents[1])
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); "
+                "from filmkit.safeio import append_text; append_text(sys.argv[2], 'x\\n')")
+        r = subprocess.run([sys.executable, "-c", code, root, str(dest)], timeout=10)
+        self.assertEqual(r.returncode, 0)
+        self.assertTrue(stat.S_ISREG(dest.lstat().st_mode))
+        self.assertEqual(dest.read_text(), "x\n")
+
+
 class LockHardening(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory(); self.dir = pathlib.Path(self._tmp.name)
