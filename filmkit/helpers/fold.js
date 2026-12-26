@@ -20,7 +20,9 @@
   // below the card centre), feet (px the sprite anchor sits above its feet), sh (shade of halves, crease dark, crease
   // light as 'r,g,b'), sha/shc (contact shadow), step (squash poses held on 4 steps), t (flap: the cycle runs at 12 fps once folded)
   FK.fold = (g, x, y, u, o) => {
-    const { src, k = 1, bs = 0.8, sh = ['80,70,60', '170,165,155', '40,36,32', '240,238,232'] } = o;
+    const { src, k: rawK = 1, bs = 0.8, sh = ['80,70,60', '170,165,155', '40,36,32', '240,238,232'] } = o;
+    const k = Number.isFinite(rawK) && rawK >= 0 ? rawK : 1;
+    u = typeof u !== 'number' || Number.isNaN(u) ? 0 : FK.clamp(u);
     const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, E = FK.ease;
     const close = FK.clamp(u / 0.55), pop = FK.clamp((u - 0.55) / 0.15), a = E.inOut(close) * 1.3;
     const ca = Math.cos(a), sa = Math.sin(a);

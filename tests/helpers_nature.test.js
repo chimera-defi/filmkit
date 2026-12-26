@@ -87,6 +87,17 @@ test('warp: zero scale and zero-size sources stay finite; at() collapses to the 
   assert.deepStrictEqual(z.r.at(0, 0), [5, 9]);
 });
 
+test('fold: non-finite progress and negative scale stay finite for the canvas', () => {
+  const orig = FK.shadow; let args;
+  FK.shadow = (...a) => { args = a; if (!(a[3] >= 0) || !(a[4] >= 0)) throw new Error('negative shadow radius'); };
+  try {
+    const inf = run(() => FK.fold(g, 0, 0, Infinity, { src: im, cycle: 'b' }));
+    assert.ok(allFinite(inf.calls) && args.every(finite) && inf.calls.some(c => c[0] === 'sprite'));
+    const neg = run(() => FK.fold(g, 0, 0, 0.8, { src: im, cycle: 'b', k: -1 }));
+    assert.ok(args[3] >= 0 && args[4] >= 0 && allFinite(neg.calls));
+  } finally { FK.shadow = orig; }
+});
+
 const spriteSy = (u, step) => {
   const { calls: cs } = run(() => FK.fold(g, 0, 0, u, { src: im, cycle: 'b', step }));
   return cs.find(c => c[0] === 'sprite')[6];
