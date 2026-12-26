@@ -9,6 +9,13 @@ def _make(): from . import make; return make        # make imports this module: 
 
 def is_char_tag(tag): return tag == "char" or tag.startswith("char_")
 
+def split_tag(p, tag):
+    """(shot_id, layer) for a key job tag, matching the longest plan shot id prefix (ids may contain '_')."""
+    for sid in sorted((str(s["id"]) for s in (p or {}).get("shots") or []), key=len, reverse=True):
+        if tag.startswith(sid + "_"):
+            return sid, tag[len(sid) + 1:]
+    return None, tag.partition("_")[2] if "_" in tag else tag
+
 def _refs(s):
     rs = (s or {}).get("refs") or []
     return [rs] if isinstance(rs, str) else list(rs)
@@ -76,7 +83,7 @@ def external_art_lines(f, p, shots=None):
 def char_ref(f, p, tag):
     """Reference PNG paths for a job tag: character sheet(s) (ALL `cast` sheets for cast clips; one sheet for subj/char prop)
     plus any external `shot.refs` on plate/cast keyframes."""
-    sid, _, kind = tag.partition("_"); s = next((x for x in p["shots"] if str(x["id"]) == sid), None)
+    sid, kind = split_tag(p, tag); s = next((x for x in p["shots"] if str(x["id"]) == sid), None)
     if s is None: return []
     refs = []
     char_ids = {k for k, _, _ in chars(p)}
@@ -175,9 +182,9 @@ def table(f, p, shots=None, redo=False, clips_only=False, k=1):
     plans = [(s["id"], *route.clip_plan(s, p)) for s in pend["clips"]]   # the same call s_clips sends: model, length and price
     t = {"images": len(pend["images"]), "image_price": ip, "image_usd": sum(prices),
          "keyed_retry_usd": sum(ip_of(j[0]) for j in pend["images"] if j[3]),
-         "k": max([kf(j[0].split("_")[0]) for j in judged] or [1]),
-         "pick_usd": sum((kf(j[0].split("_")[0]) - 1) * ip_of(j[0]) for j in judged),   # best-of-k: k-1 extra images per judged job
-         "pick_retry_usd": sum(kf(j[0].split("_")[0]) * ip_of(j[0]) for j in judged),   # second round (k more), only when every candidate fails a hard question
+         "k": max([kf(split_tag(p, j[0])[0]) for j in judged] or [1]),
+         "pick_usd": sum((kf(split_tag(p, j[0])[0]) - 1) * ip_of(j[0]) for j in judged),   # best-of-k: k-1 extra images per judged job
+         "pick_retry_usd": sum(kf(split_tag(p, j[0])[0]) * ip_of(j[0]) for j in judged),   # second round (k more), only when every candidate fails a hard question
          "clips": len(pend["clips"]), "clip_usd": sum(u for _, _, _, u in plans),
          "clip_plans": [(sid, m["model"], secs, u) for sid, m, secs, u in plans],
          "external_refs": external_refs(f, p, shots),
