@@ -330,7 +330,7 @@ const auditInit = () => {
     for (let i = 0; i < bits.length; i++) if (d[i * 4 + 3] >= 64) { bits[i] = 1; count++; }
     return { x: bx, y: by, w, h, bits, count };
   };
-  window.__fkInkAudit = T => {
+  window.__fkInkAudit = (T, adjacent) => {
     const ctx = ctxs.find(main); if (!ctx || !inkTexts.length) return;
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
     const hitBox = (a, b, m) => a && b && a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
@@ -350,11 +350,12 @@ const auditInit = () => {
       }
       const later = inkOps.filter(o => o.seq > t.seq && o.kind !== 'text' && o.seq !== (own && own.seq)
         && o.alpha >= 0.25 && !o.full && o.area > 4 && hitBox(o.bb, t.b, 2));
-      if (later.length && t.alpha < 1 && later.every(o => o.alpha < 1)) continue;   // fading text under a matching translucent transition
       if (later.length) cands.push({ t, later });
     }
     if (!cands.length) return;
     const full = ctx.getImageData(0, 0, cw, ch).data;
+    const sampledTexts = inkTexts;
+    let nearby;
     for (const { t, later } of cands) {
       const m = glyphMask(t); if (!m || m.count < 8) continue;
       const skip = new Set(later.map(o => o.seq));
@@ -369,6 +370,20 @@ const auditInit = () => {
         if (d > 24) changed++;
       }
       if (changed / m.count >= 0.05) {
+        // Static translucent labels still need coverage checks. Probe once per frame,
+        // keeping layout findings from the requested time only.
+        if (adjacent != null && t.alpha < 1 && later.every(o => o.alpha < 1)) {
+          if (!nearby) {
+            const count = out.length;
+            window.__fkInkReset();
+            window.FK.renderT(adjacent);
+            nearby = inkTexts;
+            out.length = count;
+          }
+          const matches = q => q.str === t.str && q.font === t.font && q.ink.stroke === t.ink.stroke;
+          const peers = nearby.filter(matches);
+          if (peers.length === 1 && sampledTexts.filter(matches).length === 1 && peers[0].alpha !== t.alpha) continue;
+        }
         out.push({ kind: 'covered by a later drawing', text: t.str.slice(0, 80), font: t.font,
           need: Math.round(100 * changed / m.count), have: 0,
           at: [Math.round(t.b[0]), Math.round(t.b[1]), Math.round(t.b[2]), Math.round(t.b[3])], cw, ch });
@@ -473,8 +488,9 @@ async function encode(source, outFile) {
       const seen = new Set(), rows = [];
       const samples = [];
       for (const T of times) {
-        const raw = await page.evaluate(T => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkText.slice(); window.__fkInkAudit(T); return [...window.__fkText]; }, T);
         const sh = TL.shots.find(s => T >= s.start - 1e-9 && T < s.end) || TL.shots[TL.shots.length - 1];
+        const adjacent = [T - 1 / fps, T + 1 / fps].find(t => t >= sh.start && t < sh.end);
+        const raw = await page.evaluate(([T, adjacent]) => { window.__fkText.length = 0; window.__fkInkReset(); FK.renderT(T); window.__fkInkAudit(T, adjacent); return [...window.__fkText]; }, [T, adjacent]);
         samples.push({ T, sh: sh.id, hits: raw.filter(h => h.kind), pres: raw.filter(h => !h.kind) });
       }
       const zeroSize = h => h.kind !== 'overlaps another text' && h.kind !== 'covered by a later drawing' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
