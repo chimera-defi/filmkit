@@ -1052,3 +1052,14 @@ class ReviewersScript(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue((real / "r1_pids.txt").is_file())
             self.assertTrue((real / "r1_opus.txt").is_file())
+
+
+class ScaffoldSymlink(unittest.TestCase):
+    def test_new_refuses_symlinked_film_dir(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); outside = t / "outside"; outside.mkdir()
+            link = t / "film"; link.symlink_to(outside)
+            r = subprocess.run([sys.executable, "-m", "filmkit", "new", str(link)],
+                               cwd=pathlib.Path(__file__).resolve().parents[1], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(list(outside.iterdir()), [])

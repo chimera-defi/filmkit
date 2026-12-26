@@ -37,6 +37,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     if name is None or not str(name).strip():
         sys.exit("film name must not be empty")
     d = pathlib.Path(name)
+    if d.is_symlink(): sys.exit(f"{d} must not be a symlink")
     if d.exists():
         if not d.is_dir(): sys.exit(f"{d} exists and is not a directory")
         if any(d.iterdir()): sys.exit(f"{d} exists and is not empty")
