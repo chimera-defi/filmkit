@@ -6,7 +6,7 @@ python -m filmkit blocking FILM: staging lint of plan.json (exit 1 on errors).
 python -m filmkit sheet FILM.mp4 [--out DIR] [--w 390]: cut Catchy Pass phone-width sheets (first3.png, all.png).
 python -m filmkit frames FILM.mp4 T1 T2 ... [--w 390] [--cols 4] [-o out.jpg]: one contact sheet of frames at those seconds, labelled with their times.
 python -m filmkit facts FILM.mp4: one line: duration, WxH, fps, frames, MB, LUFS/true peak (or no audio).
-python -m filmkit scan FILM.mp4 [--fps 30] [--still 2.5]: first-second motion, flashes, still stretches (exit 1 on a flash or still).
+python -m filmkit scan FILM.mp4 [--still 2.5]: first-second motion, flashes, still stretches (exit 1 on a flash or still).
 python -m filmkit ratchet OLD.mp4 NEW.mp4 OUT.png [--old t,t,..] [--new t,t,..] [--w 320]: side-by-side recut sheet.
 python -m filmkit tier FILM [--escalate SHOT]: show or raise per-shot tiers (hero|simple|still).
 python -m filmkit doctor | pw: what this machine has | the playwright path.
