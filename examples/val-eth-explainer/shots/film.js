@@ -4,7 +4,7 @@
   window.SCENES = window.SCENES || {};
   const idx = T => { let i = 0; F.shots.forEach((b, j) => { if (T >= b.s - 1e-9) i = j; }); return i; };
   function caption(g, sh, w, isFirst) {
-    const lines = sh.cap.split('|'), px = 24;
+    const lines = sh.cap.split('|'), px = 26;
     const pop = isFirst ? 1 : ob(cl(w / .18));
     const lineP = isFirst ? 1 : cl(w / .55);
     const y0 = H - 56 - (lines.length - 1) * 30;

@@ -16,7 +16,7 @@ test('overlapping texts fail the audit with a named reason', { skip }, () => {
   const bad = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
     g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
     g.fillStyle='#123';g.fillRect(100,100,300,60);
-    g.fillStyle='#fff';g.font='30px monospace';
+    g.fillStyle='#fff';g.font='40px monospace';
     g.fillText('OVERLAP ONE',120,130);
     g.fillText('OVERLAP TWO',120,130);}});`);
   const r = audit(bad, ['--times', '0.5']);
@@ -24,7 +24,7 @@ test('overlapping texts fail the audit with a named reason', { skip }, () => {
   assert.match(r.stdout, /overlaps another text/);
   const ok = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
     g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
-    g.fillStyle='#fff';g.font='30px monospace';
+    g.fillStyle='#fff';g.font='40px monospace';
     g.fillText('ONE LINE',120,130);
     g.fillText('SECOND LINE',120,170);}});`);
   const c = audit(ok, ['--times', '0.5']);

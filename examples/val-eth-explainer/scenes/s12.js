@@ -18,13 +18,13 @@
     // 8 entries: start y=78, spacing 42px, note h=38 → last entry bottom y=372+19=391 ✓
     people.forEach((p, i) => {
       const pp = e3(cl((t - 0.2 - i * 0.18) / 0.4));
-      const y = 78 + i * 42;
-      K.note(g, 427, y, 760, 38, p.col, { a: pp * 0.45, border: 3 });
+      const y = 92 + i * 42;
+      K.note(g, 427, y, 760, 44, p.col, { a: pp * 0.45, border: 2 });
       K.txt(g, p.handle, 60, y, 17, C.ink, { a: pp, w: 900, al: 'left' });
-      K.txt(g, p.name, 270, y - 4, 16, C.ink, { a: pp, al: 'left' });
-      K.txt(g, p.role, 270, y + 13, 14, C.ink, { a: pp, al: 'left' });
+      K.txt(g, p.name, 270, y - 5, 16, C.ink, { a: pp, al: 'left' });
+      K.txt(g, p.role, 270, y + 16, 14, C.ink, { a: pp, al: 'left' });
     });
     const fp = e3(cl((t - 1.7) / 0.35));
-    K.txt(g, 'pq.ethereum.org · EIP-8483 · EIP-8530 · consensus-specs #5975', 427, 406, 13, C.grey, { a: fp * 0.7 });
+    K.txt(g, 'pq.ethereum.org · EIP-8483 · EIP-8530 · consensus-specs #5975', 427, 64, 13, C.grey, { a: fp * 0.7 });
   };
 })();

@@ -243,7 +243,7 @@
     // Top mini-label pill if provided
     if (o.label) {
       const lw = o.labelW || Math.min(w + 10, 224);
-      tag(g, o.label, x, y - h / 2 - 44, lw, 52, o.labelFill || accent, 28, { border: 6, r: 12 });
+      tag(g, o.label, x, y - h / 2 - 44, lw, 52, o.labelFill || accent, 32, { border: 6, r: 12 });
     }
 
     g.restore();

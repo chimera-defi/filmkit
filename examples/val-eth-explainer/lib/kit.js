@@ -92,8 +92,15 @@
   function txt(g, s, x, y, px, col = C.ink, o = {}) {
     const on = SURF.some(([a, b, c, d]) => x >= a && x <= c && y - px * .3 >= b && y - px * .3 <= d);
     if (col === C.ink && on) col = C.dark; else if (!on && LIFT[col]) col = LIFT[col];
-    g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.sc || 1, o.sc || 1);
-    g.font = `${o.w || 900} ${px}px ${o.f || 'Inter, sans-serif'}`;
+    const drawPx = Math.max(px, o.minPx ?? 27);
+    let sx = 1;
+    if (drawPx > px) {
+      g.save(); g.font = `${o.w || 900} ${px}px ${o.f || 'Inter, sans-serif'}`; const w0 = g.measureText(s).width;
+      g.font = `${o.w || 900} ${drawPx}px ${o.f || 'Inter, sans-serif'}`; const w1 = g.measureText(s).width; g.restore();
+      if (w1 > 0) sx = w0 / w1;
+    }
+    g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale((o.sc || 1) * sx, o.sc || 1);
+    g.font = `${o.w || 900} ${drawPx}px ${o.f || 'Inter, sans-serif'}`;
     g.textAlign = o.al || 'center'; g.textBaseline = 'alphabetic';
     g.globalAlpha *= o.a ?? 1; g.fillStyle = col; g.fillText(s, 0, 0);
     g.restore();
@@ -104,7 +111,7 @@
     g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.sc || 1, o.sc || 1); g.globalAlpha *= o.a ?? 1;
     const c = o.tc || (fill ? ink(fill) : C.ink);
     const sv = SURF; SURF = [];
-    txt(g, s, 0, px * .36, px, c, { f: o.f, w: o.w });
+    txt(g, s, 0, Math.max(px, 27) * .36, px, c, { f: o.f, w: o.w });
     SURF = sv; g.restore();
   }
   function dust(g, t, n = 48) {
