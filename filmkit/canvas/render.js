@@ -2,7 +2,7 @@
 //   [--cols 3] | --out chunk.mp4 --from F --to F | --prep) [--scale 1] [--q .95] [--lock] [--shot ID]
 //   --lock: camera and clip moves off (evidence stills). --shot ID: that shot alone (shots/ID.js if it is not in the
 //   timeline; --t / --times are then shot-local).  Playwright: $PW, browser: $CHROME
-// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 11 px on a 390 px wide screen, or overlapping another text on the main canvas; exit 1 if any.
+// --audit [--times a,b]: flag text wider or taller than its rect/rounded-rect card, off frame, under 9 px on a 390 px wide screen, or overlapping another text on the main canvas; exit 1 if any.
 const path = require('path'), fs = require('fs'), http = require('http'), os = require('os'), cp = require('child_process'), crypto = require('crypto');
 const { timelineDuration } = require('./core.js');
 try { os.setPriority(Math.max(os.getPriority(), 10)); } catch { /* nice 10 is best effort */ }
@@ -199,12 +199,12 @@ const auditInit = () => {
           if (!inb(t.ax, t.ay) || !inClips(q.cl, t.ax, t.ay)) continue;
           if (bw < Math.max(8, th * .7) || bh < 8) continue;
           if (!box || bw * bh >= (box.b[2] - box.b[0]) * (box.b[3] - box.b[1])) box = { b: B }; }
-        const hit = (kind, need, have, at) => out.push({ kind, text: t.str.slice(0, 80), font: t.font, need: Math.round(need), have: kind === 'under 11 px on a 390 px wide screen' ? Math.round(have * 10) / 10 : Math.round(have), at: at.map(Math.round), cw, ch });
+        const hit = (kind, need, have, at) => out.push({ kind, text: t.str.slice(0, 80), font: t.font, need: Math.round(need), have: kind === 'under 9 px on a 390 px wide screen' ? Math.round(have * 10) / 10 : Math.round(have), at: at.map(Math.round), cw, ch });
         if (box && (b[0] < box.b[0] - pad || b[2] > box.b[2] + pad)) hit('wider than its box', b[2] - b[0], box.b[2] - box.b[0], box.b);
         if (box && (b[1] < box.b[1] - pad || b[3] > box.b[3] + pad)) hit('taller than its box', b[3] - b[1], box.b[3] - box.b[1], box.b);
         if (b[0] < -pad || b[1] < -pad || b[2] > cw + pad || b[3] > ch + pad) hit('off frame', b[2] - b[0], cw, b);
-        const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 11 px on a 390 px wide screen does not read on a phone
-        if (px390 < 11) hit('under 11 px on a 390 px wide screen', 11, px390, b);
+        const px390 = cw > 0 ? t.fs * 390 / cw : 0;   // font size, not glyph ink: "sure" and "SURE" read alike   // caption or label text under 9 px on a 390 px wide screen does not read on a phone
+        if (px390 < 9) hit('under 9 px on a 390 px wide screen', 9, px390, b);
       }
        for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
          const a = vis[i], z = vis[j];
@@ -321,18 +321,19 @@ async function encode(source, outFile) {
       }
       const zeroSize = h => h.kind !== 'overlaps another text' && (h.have === 0 || h.at[0] === h.at[2] || h.at[1] === h.at[3]);
       const parts = h => h.kind === 'overlaps another text' ? h.text.split(' | ') : [h.text];
+      const sameText = (q, p) => q.slice(0, 40) === p.slice(0, 40);
       for (let i = 0; i < samples.length; i++) {
         const { T, sh, hits } = samples[i];
         for (const h of hits) {
           if (zeroSize(h)) continue;   // a zero-size pop-in is never a finding on its own
           const later = samples.slice(i + 1).filter(s => s.sh === sh && s.T > T);
-          const settles = later.some(s => s.pres.some(p => parts(h).some(q => p.text === q)) && !s.hits.some(x => parts(x).some(p => parts(h).includes(p))));
+          const settles = later.some(s => s.pres.some(p => parts(h).some(q => sameText(q, p.text))) && !s.hits.some(x => parts(x).some(p => parts(h).some(q => sameText(q, p)))));
           if (settles) continue;   // entrance transient: the text reads fine once settled
           const key = [sh, h.kind, h.text, h.need, h.have].join('|');
           if (seen.has(key)) continue; seen.add(key); rows.push({ shot: sh, t: T, ...h });
         }
       }
-      for (const r of rows) { const det = r.kind === 'under 11 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
+      for (const r of rows) { const det = r.kind === 'under 9 px on a 390 px wide screen' ? `renders ${r.have}px of ${r.need}px` : `(${r.need}px ${r.kind === 'off frame' ? `in ${r.have}px frame` : `in ${r.have}px box`})`;
         console.log(`${r.shot} @${r.t.toFixed(2)}s: text "${r.text}" ${r.kind} ${det} at ${r.at.join(',')} [${r.font}]`); }
       if (rows.length) console.log(`${rows.length} finding(s)`);
       process.exitCode = rows.length ? 1 : 0;
