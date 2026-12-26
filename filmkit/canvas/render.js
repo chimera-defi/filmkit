@@ -476,7 +476,8 @@ async function encode(source, outFile) {
     if (A.audit) await page.addInitScript(auditInit);
     await initPage(page);
     if (A.audit) {
-      const sampled = TL.shots.flatMap(s => Array.from({ length: 8 }, (_, i) => s.start + (s.end - s.start) * (i + .5) / 8));
+      const sampled = TL.shots.flatMap(s => { const n = Math.max(8, Math.ceil((s.end - s.start) / 2));
+        return Array.from({ length: n }, (_, i) => s.start + (s.end - s.start) * (i + .5) / n); });
       let given = null;
       if (A.times !== undefined) { given = String(A.times).split(',');
         const local = A.shot && A.shot !== true, lone = local ? (TL.shots.find(s => s.id === A.shot) || { start: 0, end: 60 }) : null, lim = local ? lone.end - lone.start : duration;
