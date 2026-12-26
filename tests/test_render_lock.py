@@ -90,6 +90,27 @@ class ShellRenderLock(unittest.TestCase):
         probe = subprocess.run(["flock", "-n", str(lock), "true"], capture_output=True)
         self.assertEqual(probe.returncode, 0, "a render child still holds the render lock after render.sh exited")
 
+    def test_lock_file_is_not_followed_and_is_private(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = pathlib.Path(tmp.name)
+        for d in ("canvas", "tmp", "proj"):
+            (base / d).mkdir()
+        shutil.copy(ROOT / "filmkit" / "canvas" / "render.sh", base / "canvas" / "render.sh")
+        stub = base / "stub.sh"; stub.write_text("#!/usr/bin/env bash\nexit 0\n"); stub.chmod(0o755)
+        env = dict(CLEAN_ENV, TMPDIR=str(base / "tmp"), PW="/none", FK_JS=str(stub))
+        lock = base / "tmp" / f"filmkit-render-{os.getuid()}.lock"
+        victim = base / "victim"; victim.write_text("KEEP"); lock.symlink_to(victim)
+        r = subprocess.run(["bash", str(base / "canvas" / "render.sh"), str(base / "proj"),
+                            str(base / "out.mp4"), "1"], capture_output=True, text=True, env=env, timeout=120)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(victim.read_text(), "KEEP")
+        lock.unlink(); lock.write_text(""); lock.chmod(0o666)
+        r = subprocess.run(["bash", str(base / "canvas" / "render.sh"), str(base / "proj"),
+                            str(base / "out.mp4"), "1"], capture_output=True, text=True, env=env, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
+
 
 if __name__ == "__main__":
     unittest.main()
