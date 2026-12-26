@@ -150,8 +150,8 @@ def vhs(rgb, al, t=0.0, seed=0):
         bh = max(1, int(r.randint(6, 60) * k)); y = r.randint(0, max(1, h - bh)); s = int(r.randn() * 60 * k * (1 + 2 * (r.rand() > .7)))
         out[y:y + bh] = np.roll(out[y:y + bh], s, 1)
     out = sat(shift_ch(out, max(1, int(9 * k))), .8) * _c(.9, 1.0, 1.15)
-    yb = int(((t * 160 * k) % (h + 100 * k)) - 50 * k); nb = max(1, int(40 * k)); y0 = max(0, yb)
-    out[y0:yb + nb] += .35 * nz(al, 4, 9 + seed, kk * 200, 0)[y0:yb + nb, :, None]
+    yb = int(((t * 160 * k) % (h + 100 * k)) - 50 * k); nb = max(1, int(40 * k)); y0, y1 = max(0, yb), min(h, yb + nb)
+    if y0 < y1: out[y0:y1] += .35 * nz(al, 4, 9 + seed, kk * 200, 0)[y0:y1, :, None]
     out *= (.8 + .2 * (yy % max(2, 4 * k) < max(1, 2 * k)))[..., None]
     return np.clip(out + (r.rand(h, w, 1).astype(F) - .5) * .25, 0, 1)
 
