@@ -121,7 +121,12 @@ def append_text(dest, text, encoding="utf-8"):
     try:
         if lock_fd is not None:
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
-        old = dest.read_bytes() if dest.exists() and not dest.is_symlink() else b""
+        try:
+            st = os.lstat(dest)
+        except OSError:
+            old = b""
+        else:
+            old = dest.read_bytes() if stat.S_ISREG(st.st_mode) else b""
         with atomic_replace(dest) as tmp:
             tmp.write_bytes(old + text.encode(encoding))
     finally:
