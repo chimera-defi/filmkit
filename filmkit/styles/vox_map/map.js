@@ -51,7 +51,7 @@
       g.beginPath(); coastPath(g); // 4 coast-parallel lines: wide ink stroke, then a narrower board stroke
       g.lineWidth = 2 * (M.sea[3] + 10); g.strokeStyle = board; g.stroke();
       for (const d of [...M.sea].reverse()) { stroke(2 * d + M.sea_line, ink); stroke(2 * d - M.sea_line, board); }
-      g.fillStyle = board; g.fill(); // land
+      g.fillStyle = board; g.beginPath(); path(g, land.map(l => l.p)); g.fill(); // land
       g.save(); g.clip();
       g.beginPath(); // land hatch: diagonal every 22 px
       for (let o = -Hm; o < Wm; o += M.hatch) { g.moveTo(o, 0); g.lineTo(o + Hm, Hm); }

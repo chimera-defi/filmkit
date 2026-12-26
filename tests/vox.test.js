@@ -86,6 +86,21 @@ test('an empty border is skipped, not a crash', () => {
   const story = { ...base, map: { ...base.map, borders: [[]] } };
   assert.doesNotThrow(() => drawStory(story, 30));
 });
+test('a land polygon cut at the map edge still fills to the edge', () => {
+  let path = [], fills = [];
+  const ctx = { beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); },
+    closePath() {}, fill() { fills.push(path.slice()); }, stroke() {}, rect() {}, save() {}, restore() {}, clip() {},
+    translate() {}, rotate() {}, scale() {}, drawImage() {}, fillRect() {}, arc() {}, setLineDash() {}, fillText() {},
+    measureText: () => ({ width: 10 }) };
+  const story = { map: { bounds: [-180, -90, 180, 90], width: 360, land: [{ name: 'Ice', ne: true, featured: false,
+    cut: [1, 2, 3], pts: [[0, -70], [180, -80], [180, -90], [-180, -90], [-180, -80]] }] } };
+  const oldMk = FK.mk; FK.mk = (w, h) => ({ width: w, height: h, getContext: () => ctx });
+  try {
+    const M = FK.vox_.map(story, tokens, 1920, 1080);
+    M.draw(ctx, M.cam({ lon: 0, lat: 0, z: 0.5 }));
+    assert.ok(Math.max(...fills[0].map(p => p[1])) > 175, 'land fill reaches the south edge: ' + Math.max(...fills[0].map(p => p[1])));
+  } finally { FK.mk = oldMk; }
+});
 test('both arms of a figure use the same robe fill', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), fills = []; let fs;
   const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
