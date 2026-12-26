@@ -44,6 +44,17 @@ class SheetsCliTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     sheets._probe_duration("v.mp4")
 
+    def test_bad_sheet_widths_and_columns_are_rejected(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
+                                                                 return_value=Image.new("RGB", (8, 8))):
+            tmp = pathlib.Path(d); vid = tmp / "v.mp4"; vid.write_bytes(b"x")
+            for bad in (0, -1, 10**12):
+                with self.assertRaises(ValueError): sheets.make_sheet(vid, tmp / "o", bad)
+                with self.assertRaises(ValueError): sheets.make_ratchet("a", "b", tmp / "r.png", "0", "0", bad)
+                with self.assertRaises(ValueError): sheets.make_frames(vid, [0], tmp / "f.jpg", bad, 1)
+            with self.assertRaises(ValueError): sheets.make_frames(vid, [0], tmp / "f.jpg", 8, 10**12)
+            self.assertEqual(cli.main(["sheet", "v.mp4", "--out", str(tmp / "o"), "--w", "0"]), 2)
+
     def test_empty_ratchet_times_are_rejected(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
                                                                  return_value=Image.new("RGB", (8, 8))):
