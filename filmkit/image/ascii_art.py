@@ -75,6 +75,10 @@ def dots(photo, out, rows=48):
         raise ValueError('output must differ from the input photo')
     if resolved_out.is_dir():
         raise ValueError('output must be a file path, not a directory')
+    p = requested.parent
+    for q in (p, *p.parents):
+        if q.is_symlink():
+            raise ValueError(f'refusing a symlinked output dir: {q}')
     out = requested.parent.resolve() / requested.name
     with contextlib.ExitStack() as stack:
         input_photo, (width, height) = _photo_input(photo, stack)
