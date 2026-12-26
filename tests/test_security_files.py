@@ -1164,3 +1164,22 @@ class TemplateStripSymlink(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("symlink", r.stderr.lower())
             self.assertFalse((outside / "strip.jpg").exists())
+
+
+
+class TemplateRenderOutputValidation(unittest.TestCase):
+    def test_template_render_refuses_symlinked_output_path(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir(); (film / "out").mkdir()
+            script = film / "render.sh"; script.write_text((root / "filmkit/template/render.sh").read_text())
+            victim = d / "victim.mp4"; victim.write_bytes(b"KEEP")
+            env = dict(os.environ, FILMKIT_HOME=str(root), PW="/none", TMPDIR=str(d), FK_JS="/bin/false")
+            out = film / "out/film.mp4"; out.symlink_to(victim)
+            r = subprocess.run(["bash", str(script), str(out)], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            out.unlink(); (film / "out").rmdir(); (film / "out").symlink_to(d)
+            r = subprocess.run(["bash", str(script)], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
