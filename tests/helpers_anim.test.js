@@ -105,6 +105,27 @@ test('clipfx breathe clamps k to 0..1, ignores empty boxes, survives cw <= 0 and
   assert.strictEqual(ok.stack.length, 0);
 });
 
+test('clipfx breathe and track reject non-finite inputs instead of hanging or drawing NaN', () => {
+  const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
+  const run = (box, o, t = 0) => { const c = mkCtx({ imageSmoothingQuality: 'medium' }); FK.clipfx.breathe(c.g, 'take', P, box, t, o); return c; };
+  for (const box of [[0, 0, Infinity, 10], [-Infinity, 0, 10, 10], [0, 0, 10, Infinity], [0, -Infinity, 10, 10], [NaN, 0, 10, 10]]) {
+    const c = run(box, {});
+    assert.strictEqual(draws(c).length, 0, `box=${String(box)}`);
+    assert.strictEqual(c.state.imageSmoothingQuality, 'medium');
+    assert.strictEqual(c.stack.length, 0);
+  }
+  for (const o of [{ amp: NaN }, { amp: Infinity }, { k: NaN }, { ym: NaN }, { hz: NaN }, { cw: Infinity }]) {
+    const c = run([180, 200, 460, 322], { amp: 16, ...o }, 0.6);
+    assert.ok(draws(c).every(args => args.filter(v => typeof v === 'number').every(Number.isFinite)), `o=${JSON.stringify(o)}`);
+    assert.strictEqual(c.state.imageSmoothingQuality, 'medium');
+    assert.strictEqual(c.stack.length, 0);
+  }
+  assert.deepStrictEqual(FK.clipfx.track([[0, 40, 120], [71, NaN, 120]], 10), [40, 120]);
+  assert.deepStrictEqual(FK.clipfx.track([[NaN, 40, 120]], 10), [0, 0]);
+  assert.deepStrictEqual(FK.clipfx.track([[0, 40, 120], [71, 608, 120]], NaN), [0, 0]);
+  assert.deepStrictEqual(FK.clipfx.track([null, [0, 40, 120]], -1), [40, 120]);
+});
+
 test('auto gait with zero/negative seconds keeps a finite forward walk, and clamps progress passed to verbs', () => {
   const manifest = { images: { wneg_plate: {}, wneg2_plate: {}, v_plate: {}, v_subj: {} },
     cycles: { gait_walk: { frames: [0, 1, 2, 3, 4, 5, 6, 7], n: 8, stride: 300 } }, clips: {} };

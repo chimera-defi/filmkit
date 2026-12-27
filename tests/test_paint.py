@@ -291,6 +291,20 @@ class PaintDefects(unittest.TestCase):
         s = light.shadow_on_floor(c, lambda x, y: np.ones_like(x, bool), light.sun(0, 0), 1, 0, 2)
         self.assertTrue(np.isfinite(s).all() and (s == 0).all())
 
+    def test_light_rejects_bad_inputs(self):
+        from filmkit.paint import cam, light
+        c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36)
+        quad = [(-1.5, 5, 3.1), (2.6, 5, 3.1), (2.6, 5.7, 3.1), (-1.5, 5.7, 3.1)]
+        for bad in (float("nan"), float("inf"), True, "11", 91, -91):
+            with self.subTest(el=bad), self.assertRaises(ValueError): light.sun(0, bad)
+        s = light.sun(184, 11)
+        for bad in (float("nan"), float("inf"), [1, 2]):
+            with self.subTest(s=bad), self.assertRaises(ValueError): light.shadow_on_floor(c, lambda x, y: x, bad, 1)
+        for kw in (dict(n=0), dict(n=-1), dict(n=2.5), dict(n=True), dict(length=float("nan")), dict(length=-1),
+                   dict(quad=quad[:3]), dict(quad=[(float("nan"), 5, 3.1), *quad[1:]])):
+            args = {**dict(cam=c, quad=quad, s=s, length=16), **kw}
+            with self.subTest(kw=kw), self.assertRaises(ValueError): light.beam(**args)
+
     def test_ink_rejects_invalid_dimensions_and_scale(self):
         from filmkit.paint import ink
         for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True)):

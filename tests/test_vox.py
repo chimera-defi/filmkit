@@ -77,6 +77,19 @@ class Earth(unittest.TestCase):
     def test_unknown_featured_suggests(self):
         with self.assertRaisesRegex(ValueError, "Spain"): B.earth({"bounds": [-10, 30, 10, 50], "featured": ["Spian"]})
 
+    def test_malformed_map_fields_raise_value_error(self):
+        cases = [{"bounds": [0, 0, 10], "featured": []},
+                 {"bounds": [0, 0, float("nan"), 10], "featured": []},
+                 {"bounds": [10, 0, 0, 10], "featured": []},
+                 {"bounds": ["a", "b", "c", "d"], "featured": []},
+                 {"bounds": [0, 0, 10, 10], "featured": [["Spain"]]},
+                 {"bounds": [0, 0, 10, 10], "featured": "Spain"},
+                 {"bounds": [0, 0, 10, 10], "featured": None},
+                 {"bounds": [0, 0, 10, 10], "featured": [], "land": "oops", "natural_earth": True}]
+        for m in cases:
+            with self.subTest(m=m), self.assertRaisesRegex(ValueError, "map"):
+                B.earth(dict(m))
+
     def test_plain_region_name_when_the_biggest_ring_is_out_of_bounds(self):
         m = {"bounds": [8.5, 41.5, 9.6, 43], "featured": ["France"]}; B.earth(m)   # Corsica; the mainland ring is outside
         self.assertIn("France", [l["name"] for l in m["land"]])

@@ -2,7 +2,11 @@
 import http.server, threading, subprocess, sys, pathlib, tempfile, os, shutil
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from filmkit.safeio import atomic_replace
-out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); q = sys.argv[2]
+out = pathlib.Path(sys.argv[1])
+for _p in (out, *out.parents):
+    if _p.is_symlink(): sys.exit(f"bake: refusing a symlinked output dir: {_p}")
+if out.exists() and not out.is_dir(): sys.exit(f"bake: output is not a directory: {out}")
+out.mkdir(parents=True, exist_ok=True); q = sys.argv[2]
 here = pathlib.Path(__file__).parent; done = threading.Event(); err = []
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass

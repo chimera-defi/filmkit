@@ -250,6 +250,21 @@ class FfmpegRenderPaths(unittest.TestCase):
 
 
 
+class FinishOutputPermissions(unittest.TestCase):
+    def test_finish_keeps_existing_output_mode_and_private_temp(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            src = base / "in.mp4"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=gray:s=64x36:d=0.2", "-pix_fmt", "yuv420p", str(src)], check=True)
+            out = base / "out.mp4"; out.write_bytes(b"KEEP"); out.chmod(0o600)
+            r = subprocess.run(["bash", str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/cut/finish.sh"),
+                                str(src), "", str(out)], capture_output=True, text=True,
+                               preexec_fn=lambda: os.umask(0o022))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(out.stat().st_mode & 0o777, 0o600)
+
+
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
         with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
@@ -936,6 +951,15 @@ class MoreWriteSymlinks(unittest.TestCase):
 
 
 class SymlinkedFilmDirs(unittest.TestCase):
+    def test_rd_bake_refuses_symlinked_out_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); outside = base / "outside"; outside.mkdir()
+            link = base / "link"; link.symlink_to(outside, target_is_directory=True)
+            r = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/image/rd/bake.py"),
+                                str(link), "f=0.039&k=0.0585&spf=1&nf=1&seeds=[]"], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("symlinked output dir", r.stderr)
+            self.assertEqual(list(outside.iterdir()), [])
+
     def test_make_keys_sheet_and_loop_refuse_symlinked_review_dir(self):
         from PIL import Image
         from filmkit import make, loop
