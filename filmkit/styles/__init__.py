@@ -6,4 +6,6 @@ DEFAULT = "watercolour-anime"
 
 def look(name=None):
     """The named look (style, sprite, grade, fx); no name -> the default; an unknown name -> None (the brief text is used as a style)."""
-    return LOOKS.get((name or DEFAULT).strip().lower())
+    if name is None: return LOOKS.get(DEFAULT)
+    if not isinstance(name, str): return None
+    return LOOKS.get(name.strip().lower() or DEFAULT)
