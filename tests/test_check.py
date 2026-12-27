@@ -65,6 +65,22 @@ class ProbeFailures(unittest.TestCase):
         self.assertFalse(rows["duration"][0])          # recorded as FAIL, not a crash
         self.assertTrue(rows["video"][0])
 
+    def test_zero_r_frame_rate_falls_back_to_avg(self):
+        f = self.d / "x.mp4"; f.write_bytes(b"x")
+        info = {"streams": [{"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p",
+                             "r_frame_rate": "0/0", "avg_frame_rate": "24/1", "width": 640,
+                             "height": 360, "duration": "1.0", "nb_read_frames": "24"},
+                            {"codec_type": "audio", "codec_name": "aac", "sample_rate": "48000", "channels": "2"}],
+                "format": {"duration": "1.0"}}
+        r = _probe_json(**info)
+        with mock.patch.object(check, "_run", return_value=r), \
+             mock.patch.object(check, "_frame_stats", return_value=(48.0, 7.0)), \
+             mock.patch.object(check, "_ebur128_lufs", return_value=-16.0):
+            rows = dict((n, (ok, d)) for n, ok, d in check.check_mp4(f, fps=24))
+            p = check.probe(f)
+        self.assertTrue(rows["video"][0], rows["video"][1])
+        self.assertEqual(p["fps"], 24.0)
+
     def test_stream_duration_fallback(self):
         f = self.d / "x.mp4"; f.write_bytes(b"x")
         info = {"streams": [{"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p",
