@@ -116,8 +116,11 @@
   };
   FK.clip = (g, id, t, o = {}) => { // zoom >= 1 and fx/fy clamped (cover) so no clip edge shows; dx, dy after the clamp
     if (FK.lock) o = { ...o, zoom: 1, fx: 0.5, fy: 0.5, dx: 0, dy: 0 };
-    const n = FK.clipN(id, t, o);
-    return { ...cover(g, need(id).frames[n], id, { ...o, cover: Math.max(1, o.zoom || 1) }), n };
+    const n = FK.clipN(id, t, o), pa = g.globalAlpha;
+    if (o.a != null) g.globalAlpha = o.a;
+    try {
+      return { ...cover(g, need(id).frames[n], id, { ...o, cover: Math.max(1, o.zoom || 1) }), n };
+    } finally { if (o.a != null) g.globalAlpha = pa; }
   };
   const rgb = c => (Array.isArray(c) ? c
     : [1, 3, 5].map(i => parseInt(c.length < 5 ? c[(i + 1) >> 1].repeat(2) : c.substr(i, 2), 16)));

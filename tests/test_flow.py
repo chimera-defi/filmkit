@@ -43,6 +43,10 @@ class FlowTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=bad):
                 F.parse(bad)
 
+    def test_whitespace_only_frame_or_ingredient_bracket_is_rejected(self):
+        for t in ["H\na: x [frame   ]\n", "H\na: x [ingredients   ]\n"]:
+            with self.assertRaises(ValueError, msg=t): F.parse(t)
+
     def test_brief_guardrails_and_browser(self):
         reqs = [dict(name="boy", prompt="blinks", frames=["/tmp/boy.png"])]
         b = F.brief("Gouache.", reqs, credit_cap=20)
