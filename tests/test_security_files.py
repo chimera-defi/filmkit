@@ -1077,6 +1077,28 @@ class ReviewersScript(unittest.TestCase):
             self.assertTrue((real / "r1_pids.txt").is_file())
             self.assertTrue((real / "r1_opus.txt").is_file())
 
+    def test_reviewers_replaces_fifos_instead_of_blocking(self):
+        import stat
+        script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); out = t / "out"; out.mkdir()
+            prompt = t / "prompt.txt"; prompt.write_text("review\n")
+            bin_ = t / "bin"; bin_.mkdir(); claude = bin_ / "claude"
+            claude.write_text("#!/bin/sh\ncat >/dev/null\nprintf 'VERDICT PASS\\n'\n"); claude.chmod(0o755)
+            env = {**os.environ, "PATH": f"{bin_}:{os.environ.get('PATH', '')}", "FILMKIT_REVIEWERS": "opus"}
+            os.mkfifo(out / "r1_pids.txt")
+            os.mkfifo(out / "r1_opus.txt")
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(out)], env=env,
+                               capture_output=True, text=True, timeout=5)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertFalse(stat.S_ISFIFO(os.stat(out / "r1_pids.txt").st_mode))
+            self.assertFalse(stat.S_ISFIFO(os.stat(out / "r1_opus.txt").st_mode))
+            (out / "r1_pids.txt").unlink(); (out / "r1_opus.txt").unlink()
+            os.mkfifo(out / "r1_pids.txt"); os.mkfifo(out / "r1_opus.txt")
+            r = subprocess.run(["bash", str(script), "1", "--done", str(out)], env=env,
+                               capture_output=True, text=True, timeout=5)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
 
 class ScaffoldSymlink(unittest.TestCase):
     def test_new_refuses_symlinked_film_dir(self):

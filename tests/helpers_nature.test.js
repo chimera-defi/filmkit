@@ -75,6 +75,18 @@ test('rail: malformed and non-finite geometry stays finite', () => {
   assert.deepStrictEqual(E.at(1), [0, 0, 0]);
 });
 
+test('rail: huge coordinates do not overflow and sparse points do not throw', () => {
+  const H = rail([[1e308, 0], [-1e308, 0]]);
+  assert.ok(Number.isFinite(H.len));
+  assert.ok(H.at(0).every(Number.isFinite) && H.at(H.len).every(Number.isFinite));
+  assert.ok(Number.isFinite(H.dAt(0)) && Number.isFinite(H.yAt(0)));
+  assert.ok(Object.values(H.place(0, 1)).every(Number.isFinite));
+  const S = []; S[0] = [0, 0]; S[2] = [10, 10];
+  const R = rail(S);
+  assert.ok(Number.isFinite(R.len));
+  assert.ok(R.at(0).every(Number.isFinite) && R.at(R.len).every(Number.isFinite));
+});
+
 test('cycle: distance mode without a positive stride falls back to time, never NaN', () => {
   assert.strictEqual(run(() => FK.cycle(g, 'b', 2 / 12, 0, 0, { dist: 0 })).r, 2);
   assert.strictEqual(run(() => FK.cycle(g, 'b', 5 / 12, 0, 0, { dist: 10, stride: 0 })).r, 2);
