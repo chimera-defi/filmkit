@@ -95,7 +95,7 @@ def probe(path):
     dur = _dur(fmt.get("duration")) or _dur(vs and vs.get("duration"))
     return {
         "duration": dur,
-        "fps": _fps(vs.get("r_frame_rate") or vs.get("avg_frame_rate")) if vs else 0.0,
+        "fps": (_fps(vs.get("r_frame_rate")) or _fps(vs.get("avg_frame_rate"))) if vs else 0.0,
         "width": _int(vs.get("width")) if vs else 0,
         "height": _int(vs.get("height")) if vs else 0,
         "video_codec": vs.get("codec_name") if vs else None,
@@ -152,7 +152,7 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
 
     rec("duration", dur > 0, f"{dur:.2f}s")
     if vs:
-        vfps = _fps(vs.get("r_frame_rate") or vs.get("avg_frame_rate"))
+        vfps = _fps(vs.get("r_frame_rate")) or _fps(vs.get("avg_frame_rate"))
         v_ok = (vs.get("codec_name") == "h264" and vs.get("pix_fmt") == "yuv420p"
                 and abs(vfps - exp_fps) < 0.1)
         if w is not None and h is not None:
