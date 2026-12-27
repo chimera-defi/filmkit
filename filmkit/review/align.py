@@ -100,7 +100,7 @@ def track(g, box, follow):
 
 def strip(fr, times, c, path):
     from PIL import Image, ImageDraw
-    bs = [c["prop"], c["surface"]]
+    bs = [[int(v) for v in c["prop"]], [int(v) for v in c["surface"]]]
     x0, y0 = max(0, min(b[0] for b in bs) - 12), max(0, min(b[1] for b in bs) - 12)
     x1, y1 = max(b[0] + b[2] for b in bs) + 12, max(b[1] + b[3] for b in bs) + 12
     tw, th = min(x1, fr.shape[2]) - x0, min(y1, fr.shape[1]) - y0
