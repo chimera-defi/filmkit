@@ -66,7 +66,7 @@ test('card matching ignores draw order: many fills between, or text drawn before
   assert.equal(r2.status, 1, r2.stdout + r2.stderr);
   assert.match(r2.stdout, /wider than its box/);
   const fits = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
-    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#222';g.fillRect(0,0,FK.W,FK.H);
     g.fillStyle='#fff';g.font='70px monospace';g.textBaseline='alphabetic';
     g.fillText('short line',120,200);
     g.fillStyle='#123';g.fillRect(100,100,600,160);}});`);
@@ -118,7 +118,7 @@ test('clip() is tracked: text clipped out is ignored and a clipped shadow fillRe
   const h = audit(hidden, ['--times', '0.5']);
   assert.equal(h.status, 0, h.stdout + h.stderr);
   const shadow = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
-    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#222';g.fillRect(0,0,FK.W,FK.H);
     g.save();g.beginPath();g.rect(100,100,200,100);g.clip();
     g.fillStyle='#123';g.fillRect(50,50,300,200);g.restore();
     g.fillStyle='#fff';g.font='40px monospace';g.textBaseline='alphabetic';

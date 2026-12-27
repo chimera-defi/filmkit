@@ -24,7 +24,8 @@ FK.shot({id: 'a', assets: [], draw(g) {
   g.fillText('inside', 110, 150);
   g.fillText('this line is far too wide for its card', 110, 150);
   g.fillText('offscreen', FK.W - 30, 500);
-  g.fillRect(500, 100, 200, 80);
+  g.fillStyle = '#123'; g.fillRect(500, 100, 200, 80);
+  g.fillStyle = '#fff';
   g.fillText('narrowed to fit', 510, 150, 180);
 }});
 """

@@ -23,7 +23,7 @@ test('overlapping texts fail the audit with a named reason', { skip }, () => {
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /overlaps another text/);
   const ok = project(tmp(), `FK.shot({id:'a',assets:[],draw(g){
-    g.fillStyle='#fff';g.fillRect(0,0,FK.W,FK.H);
+    g.fillStyle='#222';g.fillRect(0,0,FK.W,FK.H);
     g.fillStyle='#fff';g.font='40px monospace';
     g.fillText('ONE LINE',120,130);
     g.fillText('SECOND LINE',120,170);}});`);
