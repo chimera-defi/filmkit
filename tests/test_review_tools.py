@@ -139,6 +139,20 @@ class Tools(unittest.TestCase):
         rows = json.loads(j.read_text())
         self.assertEqual([r["flags"] for r in rows], [[], [], []])
 
+    def test_short_shot_with_fade_margin_is_not_sampled_in_the_fade(self):
+        h, w, fps = 108, 192, 30
+        base = np.empty((h, w, 3), np.float32); base[:] = [175, 212, 232]
+        frames = []
+        for i in range(24):   # 0.8 s shot: 0.6 s fade in from black
+            frames.append(np.clip(base * min(1.0, (i / fps) / 0.6), 0, 255).astype(np.uint8))
+        frames += [base.astype(np.uint8)] * 30
+        v = self.d / "short_fade.mp4"; write_video(v, frames, fps=fps)
+        t = self.tl([{"id": "s1", "start": 0, "end": 0.8, "in": {"type": "fade", "dur": 0.6}},
+                     {"id": "s2", "start": 0.8, "end": 1.8, "in": {"type": "cut"}}], duration=1.8)
+        j = self.d / "short_fade.json"
+        self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
+        self.assertEqual([r["flags"] for r in json.loads(j.read_text())], [[], []])
+
     def test_no_resource_warnings_in_gen_continuity_blind(self):
         # Verify unclosed-file ResourceWarnings are gone in gen.total_cost, continuity.main, and blind.main.
         log = self.d / "cost.log"
