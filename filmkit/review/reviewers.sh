@@ -15,14 +15,15 @@ for m in $MODELS; do
 done
 if [ "$P" = "--done" ]; then
   for m in $MODELS; do
-    f="$D/r${N}_$m.txt"; pid=$(awk -v m=$m '$1==m{print $2}' "$D/r${N}_pids.txt")
-    if kill -0 "$pid" 2>/dev/null; then echo "$m running (pid $pid)"
-    elif grep -q '^VERDICT' "$f" 2>/dev/null; then echo "$m done: $(grep '^VERDICT' "$f")"
+    f="$D/r${N}_$m.txt"; p="$D/r${N}_pids.txt"; pid=
+    if [ -f "$p" ] && [ ! -L "$p" ]; then pid=$(awk -v m=$m '$1==m{print $2}' "$p"); fi
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$m running (pid $pid)"
+    elif [ -f "$f" ] && [ ! -L "$f" ] && grep -q '^VERDICT' "$f" 2>/dev/null; then echo "$m done: $(grep '^VERDICT' "$f")"
     else echo "$m ended without a VERDICT, see $D/r${N}_$m.err"; fi
   done; exit 0
 fi
 pids="$D/r${N}_pids.txt"
-prep() { local f=$1; if [ -L "$f" ] || { [ -e "$f" ] && [ "$(stat -c %h "$f")" -gt 1 ]; }; then rm -f "$f"; fi; }
+prep() { local f=$1; if [ -L "$f" ] || { [ -e "$f" ] && { [ ! -f "$f" ] || [ "$(stat -c %h "$f")" -gt 1 ]; }; }; then rm -f -- "$f"; fi; }
 prep "$pids"
 for m in $MODELS; do prep "$D/r${N}_$m.txt"; prep "$D/r${N}_$m.err"; done
 : > "$pids"
