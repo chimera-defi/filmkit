@@ -3,16 +3,21 @@ import re, subprocess, sys
 from ..safeio import atomic_replace
 from .. import env
 
-def measure(path):
-    """(I LUFS, true peak dBFS) of an audio or video file, or None for a genuinely silent track; RuntimeError when ffmpeg fails or the file is unreadable"""
+def levels(path):
+    """Return integrated LUFS (None below the gate) and true peak dBFS, even for short clips."""
     r = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True, env=env.clean_env())
     if r.returncode or "Summary:" not in r.stderr: raise RuntimeError(f"loudness unreadable: ffmpeg exit {r.returncode}: {r.stderr.strip()[-200:]}")
     s = r.stderr[r.stderr.rfind("Summary:"):]
     i, tp = re.search(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", s), re.search(r"Peak:\s+(-?[\d.]+|-inf)\s+dBFS", s)
     if not i or not tp: raise RuntimeError("loudness unreadable: no I/Peak in ffmpeg summary")
-    if i.group(1) == "-inf" or float(i.group(1)) <= -70: return None
-    return float(i.group(1)), float(tp.group(1))
+    integrated = float(i.group(1))
+    return (integrated if integrated > -70 else None), float(tp.group(1))
+
+def measure(path):
+    """Return (LUFS, true peak) or None when integrated loudness is unavailable."""
+    integrated, peak = levels(path)
+    return None if integrated is None else (integrated, peak)
 
 def normalise(src, dst=None, I=-16, TP=-1.5):
     """loudnorm to a temp file, then replace dst (default src). None and untouched when silent. -ar is explicit: loudnorm upsamples to 192k"""
