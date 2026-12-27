@@ -31,6 +31,8 @@ def parse(text):
             raise ValueError(f"bad request line (one [frame ...] or [ingredients ...] goes last): {l[:60]}")
         name = out_name(m[1])
         files = m[4].split() if m[4] else []
+        if m[3] and not files:
+            raise ValueError(f"{name}: [{m[3]}] needs at least one file path")
         frames = files if m[3] == "frame" else []
         ingredients = files if m[3] == "ingredients" else []
         if len(frames) > 2:

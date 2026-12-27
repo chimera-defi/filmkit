@@ -10,7 +10,7 @@ sprite sheets; for opaque full-bleed plates/keyframes (clear=0.0) HAZE is meanin
 Recipe: recipes/chatgpt-images.md."""
 import argparse, hashlib, io, json, os, pathlib, re, subprocess, sys, time
 from ..safeio import atomic_replace
-from .collect import assign, inbox_files
+from .collect import assign, inbox_files, out_name
 from .. import env
 # Host-specific (set in your environment): ChatGPT must be able to hand the PNG to your machine through a file connector.
 BROWSER = os.environ.get("CHATGPT_BROWSER", "")   # optional browser id from list_connected_browsers (the one signed in to ChatGPT)
@@ -78,7 +78,8 @@ def parse(text):
     for l in lines[1:]:
         m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[attach\s+([^\]]+)\])?", l)
         if not m or "[attach" in m[2]: raise ValueError(f"bad request line (attach goes last, with paths): {l[:60]}")
-        reqs.append(dict(name=m[1], prompt=m[2], attach=m[3].split() if m[3] else []))
+        name = out_name(m[1])
+        reqs.append(dict(name=name, prompt=m[2], attach=m[3].split() if m[3] else []))
     names = [r["name"] for r in reqs]
     if len(set(names)) != len(names): raise ValueError("duplicate names")
     return lines[0], reqs
