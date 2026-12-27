@@ -27,6 +27,11 @@ class Lint(unittest.TestCase):
         p = with_subject("a fox standing on the river bank", lint_ok="reflection needs water")
         self.assertEqual(lint(p), ([], []))
 
+    def test_clip_length_uses_plan_model_pin(self):
+        p = {"size": "1920x1080", "characters": {}, "clips": {"model": "kling-v4-flash"}, "shots": [
+            {"id": "s1", "seconds": 6.0, "beat": "a hill at dusk", "camera": {"move": "push"}, "clip": {"prompt": "wind"}}]}
+        self.assertIn("s1: shot is 6 s but kling-v4-flash clip is 5 s", " ".join(lint(p)[1]))
+
     def test_camera_speed(self):
         p = plan("examples/brief.md"); p["size"] = "1920x1080"
         p["shots"][0]["seconds"] = 1.5; p["shots"][0]["camera"] = {"move": "pan-right", "amount": 1}
