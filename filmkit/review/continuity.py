@@ -74,10 +74,12 @@ def frames_at(video, times, w=320):
     return _grab_frames(video, times, w, h, fps)
 
 def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
-    ml = max(margin, lo_margin or 0.0)
-    mh = max(margin, hi_margin or 0.0)
+    le, he = lo_margin or 0.0, hi_margin or 0.0
+    ml, mh = max(margin, le), max(margin, he)
     if a + ml < b - mh - 1e-6:
         lo, hi = a + ml, b - mh
+    elif (le > margin or he > margin) and a + le < b - he - 1e-6:
+        lo, hi = a + le, b - he
     else:
         lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
     return list(np.linspace(lo, hi, n))
