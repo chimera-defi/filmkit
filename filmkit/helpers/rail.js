@@ -4,8 +4,8 @@
 // A train that enters a tunnel: clip at the mouth with g.clip (inside g.save), never draw through the stone.
 (() => {
   const rail = pts => {
-    const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-    pts = (Array.isArray(pts) ? pts : []).map(p => (Array.isArray(p) ? [fin(p[0]), fin(p[1])] : [0, 0]));
+    const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e150 ? v : d);
+    pts = Array.from(Array.isArray(pts) ? pts : [], p => (Array.isArray(p) ? [fin(p[0]), fin(p[1])] : [0, 0]));
     const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : (v > 0 ? b : a))), n = pts.length;
     for (let i = 1; i < n; i++) {
       c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
