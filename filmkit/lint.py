@@ -47,7 +47,7 @@ def lint(p):
         if s.get("tier") == "still" and s.get("clip"): warn.append(f"{i}: paid clip on a still-tier shot; set tier hero or drop it")
         c = s.get("camera"); sec = s.get("seconds")
         if s.get("clip") and isinstance(sec, (int, float)) and not isinstance(sec, bool) and sec > 0:
-            try: cm_, csecs, _ = route.clip_plan(s)
+            try: cm_, csecs, _ = route.clip_plan(s, p)
             except (LookupError, ValueError, TypeError, KeyError, AttributeError): pass   # a bad clip pin is reported by check_plan
             else:
                 if sec > csecs + 1e-6:

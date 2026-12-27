@@ -112,6 +112,9 @@ class TestLoop(unittest.TestCase):
         self.assertTrue(loop.parse_findings('{"findings": {"s1": {"pass": true}}}', ["s1"])["s1"]["pass"])
         self.assertFalse(loop.parse_findings('{"findings": {"s1": {"pass": false, "fixable": "no"}}}', ["s1"])["s1"]["fixable"])   # fails closed: no redo
         with self.assertRaises(RuntimeError): loop.read_review("render", [], {"s1": []}, reader=lambda *a: '{"findings": {}}')
+    def test_numeric_shot_ids_match_reader_json_keys(self):
+        self.assertEqual(loop.parse_findings('{"findings": {"7": {"pass": true, "issues": []}}}', [7]), {7: {"pass": True, "issues": [], "fixable": True}})
+        self.assertEqual(loop.parse_findings('{"7": ["too dark"]}', [7]), {7: {"pass": False, "issues": ["too dark"], "fixable": True}})
     def test_unreadable_reply_after_redo_fails(self):
         d, n = self.film(), []
         def reader(stage, imgs, cl, prompt):

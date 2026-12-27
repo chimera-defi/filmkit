@@ -44,9 +44,15 @@ def diffs(g, box=None, tiles=0, chunk=64):
     for i in range(0, len(g) - 1, chunk):
         d = np.abs(np.diff(g[i:i + chunk + 1].astype(np.float32), axis=0))
         if tiles > 1:  # max over a tiles x tiles grid: one small tile changing for one frame is not averaged away
-            n, h, w = d.shape; th, tw = h // tiles, w // tiles
-            if th < 1 or tw < 1: raise ValueError(f"tiles {tiles} is too large for a {w}x{h} frame")
-            d = d[:, :th * tiles, :tw * tiles].reshape(n, tiles, th, tiles, tw).mean(axis=(2, 4)).reshape(n, -1).max(1)
+            _, h, w = d.shape
+            if tiles > min(h, w): raise ValueError(f"tiles {tiles} is too large for a {w}x{h} frame")
+            # Split the full frame into near-equal tiles, including partial edge rows and columns.
+            y = np.arange(tiles + 1) * h // tiles
+            x = np.arange(tiles + 1) * w // tiles
+            sums = np.add.reduceat(d, y[:-1], axis=1)
+            sums = np.add.reduceat(sums, x[:-1], axis=2)
+            areas = np.outer(np.diff(y), np.diff(x)).astype(np.float32)
+            d = (sums / areas).max(axis=(1, 2))
         else:
             d = d.mean(axis=(1, 2))
         out.append(d)

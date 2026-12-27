@@ -633,6 +633,7 @@ class Tiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp); fr = np.full((64, 270, 480), 100, np.uint8)
             fr[30, 100:112, 200:212] = 255                                             # a 12 px tile, one frame
+            fr[45, -6:, -24:] = 255  # bottom edge of a frame whose height is not divisible by eight
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "480x270",
                             "-r", "30", "-i", "-", "-c:v", "libx264", "-crf", "8", "-pix_fmt", "yuv420p",
                             str(tmp / "v.mp4")], input=fr.tobytes(), check=True)
@@ -640,8 +641,22 @@ class Tiles(unittest.TestCase):
             whole = pops.analyse(str(tmp / "v.mp4"), str(tmp / "t.json"))["flags"]
             tiled = pops.analyse(str(tmp / "v.mp4"), str(tmp / "t.json"), tiles=8)["flags"]
             self.assertEqual(whole, []); self.assertTrue(any(abs(f["frame"] - 30) <= 1 for f in tiled), tiled)
+            self.assertIn(45, [f["frame"] for f in tiled])
 
 class Env(unittest.TestCase):
+    def test_relative_pw_in_film_subprocess(self):
+        with tempfile.TemporaryDirectory(dir=".") as tmp:
+            pw = pathlib.Path(tmp) / "playwright"
+            film = pathlib.Path(tmp) / "film"
+            film.mkdir()
+            pw.mkdir()
+            (pw / "package.json").write_text("{}")
+            (pw / "index.js").write_text("module.exports = 42")
+            with mock.patch.dict(os.environ, {"PW": os.path.relpath(pw)}):
+                r = make.run(["node", "-p", "require(process.env.PW)"], film)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), "42")
+
     def test_playwright_found_without_pw(self):
         if env.playwright() is None: self.skipTest("no playwright on this machine")
         r = subprocess.run([sys.executable, "-c", "from filmkit import env; print(env.playwright())"], cwd=ROOT,

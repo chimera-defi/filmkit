@@ -83,12 +83,12 @@ def parse_findings(text, valid_ids):
         if cleaned[i] != "{": continue
         try: obj, _ = dec.raw_decode(cleaned, i)
         except ValueError: continue
-        if isinstance(obj, dict) and (isinstance(obj.get("findings"), dict) or (set(obj) & valid)):
-            found = obj["findings"] if isinstance(obj.get("findings"), dict) else obj; break
+        if isinstance(obj, dict) and (isinstance(obj.get("findings"), dict) or ({str(k) for k in obj} & {str(x) for x in valid})):
+            found = {str(k): v for k, v in (obj["findings"] if isinstance(obj.get("findings"), dict) else obj).items()}; break
     if found is None: raise RuntimeError("reader returned no usable findings JSON")
     out = {}
     for sid in valid_ids:   # a shot the reader skipped or answered in an unreadable shape FAILS (not redone: nothing says what to fix)
-        v = found.get(sid)
+        v = found.get(str(sid))
         if isinstance(v, dict) and type(v.get("pass")) is bool and isinstance(v.get("issues", []), (list, str, type(None))):
             iss = v.get("issues") or []; iss = [iss] if isinstance(iss, str) else [str(x) for x in iss]
             faults = [x for x in iss if not NOTE.search(x)]   # "... (pass)" notes say what is right; they are not faults
