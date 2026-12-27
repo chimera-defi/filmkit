@@ -21,6 +21,9 @@ test('hash, rand and noise are deterministic', () => {
   const a = FK.rand(3), b = FK.rand(3); assert.strictEqual(a(), b());
   for (let i = 0; i < 50; i++) assert.ok(Math.abs(FK.noise(i * 0.37, i * 0.11, 4)) <= 1);
   near(FK.spline([[0, 0, 0], [1, 10, 5], [2, 20, 0]], 1)[0], 10);
+  const path = [[0, 0, 0], [1, 1920, 1080]];
+  for (const t of [1, 2]) assert.deepStrictEqual(FK.spline(path, t), [1920, 1080]);
+  assert.deepStrictEqual(FK.spline([[0, 10, 5]], 1), [10, 5]);
 });
 test('camera: depth 0 ignores the move, depth 1 centres the target, toScreen inverts', () => {
   const cam = { x: 900, y: 300, zoom: 1.5, rot: 0.1 }, W = 1280, H = 720;

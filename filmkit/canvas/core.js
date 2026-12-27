@@ -47,7 +47,8 @@
   }
   function spline(pts, t) { // Catmull-Rom through [[t, x, y], ...] -> [x, y]; clamps outside
     const n = pts.length;
-    t = clamp(t, pts[0][0], pts[n - 1][0] - 1e-6);
+    if (t <= pts[0][0]) return [pts[0][1], pts[0][2]];
+    if (t >= pts[n - 1][0]) return [pts[n - 1][1], pts[n - 1][2]];
     let i = 0;
     while (i < n - 2 && t >= pts[i + 1][0]) i++;
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
