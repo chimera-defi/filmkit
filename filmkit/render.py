@@ -541,11 +541,11 @@ def synthesize_audio(spec):
         out = _normalise_two_pass(source)
     else:
         try:
-            loud.normalise(spec.track)
+            norm = loud.normalise(spec.track)
         except RuntimeError as e:
             raise RenderError(f"audio normalise failed: {e}")
-        out = spec.track
-    if spec.track.is_file():   # finish.sh and the draft remux mux with -shortest: pad so audio never truncates the picture
+        out = spec.track if norm is not None else None
+    if out is not None and spec.track.is_file():   # finish.sh and the draft remux mux with -shortest: pad so audio never truncates the picture
         _pad_track(spec.track, spec.frames / spec.fps + 0.05)
     return out
 
@@ -557,14 +557,19 @@ def _run_ffmpeg(cmd, what):
     return r
 
 
-def finish_film(spec, raw_mp4):
+_AUTO_TRACK = object()
+
+
+def finish_film(spec, raw_mp4, track_path=_AUTO_TRACK):
     """Draft: remux 540p raw with fast audio into out/draft/draft.mp4. Final: look finish, 720p copy, poster."""
     raw = pathlib.Path(raw_mp4)
     if not raw.is_file():
         raise RenderError(f"rendered picture not found: {raw}")
+    if track_path is _AUTO_TRACK:
+        track_path = spec.track if spec.track.is_file() else None
     spec.out.parent.mkdir(parents=True, exist_ok=True)
     if spec.preset == "draft":
-        track = spec.track if spec.track.is_file() else None
+        track = track_path
         with atomic_replace(spec.out) as tmp:
             if track:
                 _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", track,
@@ -576,7 +581,7 @@ def finish_film(spec, raw_mp4):
                              "-movflags", "+faststart", tmp], "draft remux")
         return spec.out
 
-    track = str(spec.track) if spec.track.is_file() else ""
+    track = str(track_path) if track_path is not None else ""
     grade = spec.grade or (styles.look() or {}).get("grade", "")
     with atomic_replace(spec.out) as tmp:
         _run_ffmpeg(["bash", env.kit() / "filmkit" / "cut" / "finish.sh",
@@ -1153,8 +1158,8 @@ def main(argv=None):
             try:
                 t = time.time(); prep(spec); timings["prep"] = time.time() - t
                 t = time.time(); render_picture(spec); timings["render"] = time.time() - t
-                t = time.time(); synthesize_audio(spec); timings["audio"] = time.time() - t
-                t = time.time(); finish_film(spec, spec.raw); timings["finish"] = time.time() - t
+                t = time.time(); track = synthesize_audio(spec); timings["audio"] = time.time() - t
+                t = time.time(); finish_film(spec, spec.raw, track); timings["finish"] = time.time() - t
                 t = time.time(); checks = check_film(spec, spec.out); timings["checks"] = time.time() - t
                 timings["total"] = time.time() - start
                 write_report(spec, checks, timings)
