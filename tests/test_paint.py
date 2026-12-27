@@ -60,6 +60,20 @@ class Paint(unittest.TestCase):
             o = finish.finish(im, 1); self.assertEqual((o.mode, o.size), (im.mode, im.size), m)
         bright = Image.new("RGB", (80, 60), (235, 225, 215)); o = np.asarray(finish.finish(bright, 1, .02), float) - np.asarray(bright, float)
         self.assertLess(np.abs(o).max(), 3)
+    def test_crop_review_single_column_detail_not_nan(self):
+        import warnings
+        with tempfile.TemporaryDirectory() as d:
+            a = np.zeros((600, 1, 3), np.uint8)
+            a[:100] = np.arange(100, dtype=np.uint8)[:, None, None] * 2   # detail in the top crop only
+            src = pathlib.Path(d, "thin.png"); Image.fromarray(a).save(src)
+            with warnings.catch_warnings(record=True) as ws:
+                warnings.simplefilter("always", RuntimeWarning)
+                size = image_cli.crop_review(src, pathlib.Path(d, "c.jpg"), 3, (600, 450))
+            self.assertEqual(ws, []); self.assertGreater(size[0], 0)
+            out = np.asarray(Image.open(pathlib.Path(d, "c.jpg")).convert("L"))
+            crop_row = out[600 + 20:600 + 20 + 450]
+            self.assertGreater(int(crop_row.max()) - int(crop_row.min()), 0)
+
     def test_crop_review_small_inputs(self):
         with tempfile.TemporaryDirectory() as d:
             for w, h in ((1280, 720), (160, 90)):

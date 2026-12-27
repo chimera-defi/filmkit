@@ -43,7 +43,7 @@ def crop_review(src, dst, n=3, size=(600, 450)):
     im = _open(src).convert("RGB"); a = np.asarray(im, np.float32).mean(-1); cw, ch = min(size[0], im.width), min(size[1], im.height)
     ax = lambda full, c: sorted({*range(0, full - c + 1, max(1, c // 2)), full - c})
     pos = [(x, y) for y in ax(im.height, ch) for x in ax(im.width, cw)]; cells = [a[y:y + ch, x:x + cw] for x, y in pos]
-    score = {"detail": [np.abs(np.diff(c, axis=1)).mean() + np.abs(np.diff(c, axis=0)).mean() if c.size > 2 else 0 for c in cells], "brightest": [c.mean() for c in cells], "darkest": [-c.mean() for c in cells]}
+    score = {"detail": [(float(np.abs(np.diff(c, axis=1)).mean()) if c.shape[1] > 1 else 0.0) + (float(np.abs(np.diff(c, axis=0)).mean()) if c.shape[0] > 1 else 0.0) for c in cells], "brightest": [c.mean() for c in cells], "darkest": [-c.mean() for c in cells]}
     picks, used = [], []
     for name in list(score)[:min(3, max(1, n))]:
         i = next((i for i in np.argsort(score[name], kind="stable")[::-1] if all(abs(pos[i][0] - u[0]) >= cw or abs(pos[i][1] - u[1]) >= ch for u in used)), None)
