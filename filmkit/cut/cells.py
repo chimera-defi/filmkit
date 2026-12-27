@@ -41,7 +41,9 @@ def feet(im, frac=0.1):                             # x range of opaque pixels i
 def contacts(im, frac=0.08, gap=6):
     """x centres (px) of the foot contact patches: runs of opaque columns in the bottom `frac` of the sprite, left to right."""
     import numpy as np
-    a = np.array(im.getchannel("A")) > 128; ys = np.where(a.any(1))[0]; h = ys[-1] - ys[0] + 1
+    a = np.array(im.getchannel("A")) > 128; ys = np.where(a.any(1))[0]
+    if not len(ys): return []
+    h = ys[-1] - ys[0] + 1
     cols = np.where(a[max(ys[0], ys[-1] - max(2, int(h * frac))):ys[-1] + 1].any(0))[0]
     runs = np.split(cols, np.where(np.diff(cols) > gap)[0] + 1)
     return [float(r.mean()) for r in runs if len(r)]
@@ -133,7 +135,8 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
     if check and keyhex.lower() == "ff00ff" and (g := grid_mismatch(sheet, cols, rows, tol)): raise ValueError(g)   # gutters are key-coloured only on a magenta sheet
     sh = Image.open(sheet).convert("RGB"); _check_grid(cols, rows, sh.width, sh.height); cw, ch = sh.width // cols, sh.height // rows; cells = []
     outdir = pathlib.Path(outdir)
-    if outdir.is_symlink(): raise ValueError(f"refusing a symlinked outdir: {outdir}")
+    for q in (outdir, *outdir.parents):
+        if q.is_symlink(): raise ValueError(f"refusing a symlinked outdir: {q}")
     outdir.mkdir(parents=True, exist_ok=True)
     for r in range(rows):
         for c in range(cols):
