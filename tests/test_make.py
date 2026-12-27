@@ -644,6 +644,19 @@ class Tiles(unittest.TestCase):
             self.assertIn(45, [f["frame"] for f in tiled])
 
 class Env(unittest.TestCase):
+    def test_relative_pw_in_film_subprocess(self):
+        with tempfile.TemporaryDirectory(dir=".") as tmp:
+            pw = pathlib.Path(tmp) / "playwright"
+            film = pathlib.Path(tmp) / "film"
+            film.mkdir()
+            pw.mkdir()
+            (pw / "package.json").write_text("{}")
+            (pw / "index.js").write_text("module.exports = 42")
+            with mock.patch.dict(os.environ, {"PW": os.path.relpath(pw)}):
+                r = make.run(["node", "-p", "require(process.env.PW)"], film)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.strip(), "42")
+
     def test_playwright_found_without_pw(self):
         if env.playwright() is None: self.skipTest("no playwright on this machine")
         r = subprocess.run([sys.executable, "-c", "from filmkit import env; print(env.playwright())"], cwd=ROOT,
