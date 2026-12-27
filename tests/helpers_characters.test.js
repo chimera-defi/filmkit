@@ -45,9 +45,9 @@ test('puppet.lid: skin defaults like FK.rig.lid when omitted', () => {
 });
 test('puppet.lid: at a half blink the lid fill ends at the lash line', () => {
   const g = newCtx({ width: 100, height: 100 });
-  FK.puppet.lid(g, { x: 50, y: 50, rx: 10, ry: 10, k: 0.5, skin: '#fff' });
+  FK.puppet.lid(g, { x: 50, y: 50, rx: 10, ry: 50, k: 0.5, skin: '#fff' });
   const rect = g.fillRects.at(-1), lashY = g.quads.at(-1)[3];
-  assert.ok(rect[1] + rect[3] <= lashY + 2, `fill bottom ${rect[1] + rect[3]} runs past lash ${lashY}`);
+  assert.ok(rect[1] + rect[3] <= lashY + 1e-6, `fill bottom ${rect[1] + rect[3]} runs past lash ${lashY}`);
   assert.ok(balances(g));
 });
 test('puppet.part: anchor defaults to bottom centre and honours manifest ax/ay', () => {

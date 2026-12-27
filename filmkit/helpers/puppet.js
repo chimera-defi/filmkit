@@ -117,7 +117,7 @@
     const skin = o.skin ?? '#e8b894', c = typeof skin === 'string' ? skin : `rgb(${skin.join(',')})`, rx = o.rx, ry = o.ry, h = ry * 2 * k;
     g.save(); g.translate(o.x, o.y); if (o.rot) g.rotate(o.rot); if (o.a != null) g.globalAlpha = o.a;
     g.beginPath(); g.ellipse(0, 0, rx * 1.08, ry * 1.12, 0, 0, 7); g.clip();
-    g.fillStyle = c; g.fillRect(-rx * 1.2, -ry * 1.3, rx * 2.4, ry * 1.3 + h - ry * 0.9); // lid slides down from the top
+    g.fillStyle = c; g.fillRect(-rx * 1.2, -ry * 1.3, rx * 2.4, ry * 1.3 + h - ry); // lid slides down from the top
     g.strokeStyle = o.ink || '#2a1812'; g.lineWidth = Math.max(1.5, ry * 0.28); g.lineCap = 'round'; g.beginPath();
     const yl = -ry * 0.1 + h - ry * 0.9; g.moveTo(-rx, yl); g.quadraticCurveTo(0, yl + ry * 0.45 * k, rx, yl); g.stroke(); // lash line
     g.restore();
