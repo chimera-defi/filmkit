@@ -34,6 +34,11 @@ class TestLooks(unittest.TestCase):
         p = make.parse_brief(BRIEF.format(look="look: charcoal sketch on grey paper\n"))
         self.assertNotIn("look", p); self.assertEqual(p["style"], "charcoal sketch on grey paper"); self.assertEqual(make.sprite(p), make.SPRITE)
 
+    def test_non_string_or_blank_look_is_safe(self):
+        self.assertIsNone(styles.look(123)); self.assertIsNone(styles.look(["papercut"]))
+        self.assertEqual(styles.look("   "), styles.look()); self.assertEqual(styles.look(None), styles.look())
+        self.assertEqual(make.look_of({"look": 123}), styles.look())
+
     def test_every_look_is_complete_and_its_grade_runs(self):
         for name, lk in styles.LOOKS.items():
             self.assertEqual(set(lk) >= {"style", "sprite", "grade", "fx"}, True, name)
