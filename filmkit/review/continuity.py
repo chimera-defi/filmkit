@@ -78,7 +78,7 @@ def _seg_times(a, b, n=6, margin=0.25, lo_margin=None, hi_margin=None):
     ml, mh = max(margin, le), max(margin, he)
     if a + ml < b - mh - 1e-6:
         lo, hi = a + ml, b - mh
-    elif a + le < b - he - 1e-6:
+    elif (le > margin or he > margin) and a + le < b - he - 1e-6:
         lo, hi = a + le, b - he
     else:
         lo, hi = a + min(margin, (b - a) / 4), b - min(margin, (b - a) / 4)
