@@ -1087,3 +1087,99 @@ class ScaffoldSymlink(unittest.TestCase):
                                cwd=pathlib.Path(__file__).resolve().parents[1], capture_output=True, text=True)
             self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertEqual(list(outside.iterdir()), [])
+
+
+class CameraInputValidation(unittest.TestCase):
+    def test_camera_rejects_bad_move_frame_count_and_depths(self):
+        from filmkit.cut import camera
+        for args in (((1, 1, .5, .5, .5, .5), 0, 64, 36, 30),
+                     (("1,drawtext=text=x", 1, .5, .5, .5, .5), 5, 64, 36, 30),
+                     ((0, 1, .5, .5, .5, .5), 5, 64, 36, 30),
+                     ((1, 1, .5, .5, .5, .5), 5, 64, 36, "30,drawtext=text=x")):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                camera.zoompan(*args)
+        for depths in ((0, 2, 4), (1, 2, 4, "x")):
+            with self.subTest(depths=depths), self.assertRaises(ValueError):
+                camera.parallax(depths)
+
+
+class OverlayInputValidation(unittest.TestCase):
+    def test_hf_overlay_refuses_option_paths_and_bad_start_time(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "bin" / "hf_overlay.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            cases = [("base.mp4", "ov.mov", "--suffix=EVIL"),
+                     ("-base.mp4", "ov.mov", "out.mp4"),
+                     ("base.mp4", "ov.mov", "out.mp4", "1;touch pwned"),
+                     ("base.mp4", "ov.mov", "out.mp4", "nan")]
+            for args in cases:
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(script), *args], cwd=d, capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertFalse((d / "pwned").exists())
+                    self.assertFalse((d / "out.mp4").exists())
+
+
+class StripInputValidation(unittest.TestCase):
+    def test_review_strip_refuses_numeric_filter_injection(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "filmkit" / "review" / "strip.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            marker = d / "pwned"
+            bads = [[str(d / "in.mp4"), "0", "1", "1", str(d / "out.jpg"),
+                     "a[$(touch " + str(marker) + ")]"],
+                    [str(d / "in.mp4"), "0", "1", "1,drawtext=text=x", str(d / "out.jpg")],
+                    [str(d / "in.mp4"), "0", "1", "1", str(d / "out.jpg"), "6", "480:-2"],
+                    ["-in.mp4", "0", "1", "1", str(d / "out.jpg")]]
+            for args in bads:
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(script), *args], cwd=d, capture_output=True, text=True,
+                                       env={**os.environ, "a": "1"})
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertFalse(marker.exists())
+                    self.assertFalse((d / "out.jpg").exists())
+
+
+class TemplateStripSymlink(unittest.TestCase):
+    def test_template_strip_refuses_symlinked_review_dir(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "review").mkdir(parents=True)
+            outside = d / "outside"; outside.mkdir()
+            (film / "review").rmdir(); (film / "review").symlink_to(outside)
+            (film / "out").mkdir(); (film / "out" / "film.mp4").write_bytes(b"x")
+            kit = d / "kit"; (kit / "filmkit" / "review").mkdir(parents=True)
+            inner = kit / "filmkit" / "review" / "strip.sh"
+            inner.write_text('#!/usr/bin/env bash\n: > "$5"\n')
+            fakebin = d / "bin"; fakebin.mkdir()
+            (fakebin / "ffprobe").write_text('#!/usr/bin/env bash\necho 1.0\n')
+            for f in (inner, fakebin / "ffprobe"): f.chmod(0o755)
+            script = film / "review" / "strip.sh"
+            script.write_text((root / "filmkit" / "template" / "review" / "strip.sh").read_text())
+            r = subprocess.run(["bash", str(script)],
+                               cwd=film, capture_output=True, text=True,
+                               env={**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"})
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("symlink", r.stderr.lower())
+            self.assertFalse((outside / "strip.jpg").exists())
+
+
+
+class TemplateRenderOutputValidation(unittest.TestCase):
+    def test_template_render_refuses_symlinked_output_path(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir(); (film / "out").mkdir()
+            script = film / "render.sh"; script.write_text((root / "filmkit/template/render.sh").read_text())
+            victim = d / "victim.mp4"; victim.write_bytes(b"KEEP")
+            env = dict(os.environ, FILMKIT_HOME=str(root), PW="/none", TMPDIR=str(d), FK_JS="/bin/false")
+            out = film / "out/film.mp4"; out.symlink_to(victim)
+            r = subprocess.run(["bash", str(script), str(out)], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            out.unlink(); (film / "out").rmdir(); (film / "out").symlink_to(d)
+            r = subprocess.run(["bash", str(script)], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
