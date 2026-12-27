@@ -1,4 +1,4 @@
-import os, tempfile, unittest
+import os, pathlib, tempfile, unittest
 from PIL import Image, ImageDraw
 from filmkit.cut import cells
 
@@ -54,6 +54,14 @@ class GridCheck2(unittest.TestCase):
             out = os.path.join(d, "out")
             with self.assertRaisesRegex(ValueError, "grid 900x2 does not fit a 800x400 sheet"): cells.build(p, out, "w", 900, 2)
             self.assertFalse(os.path.exists(out))
+
+class SymlinkOutdir(unittest.TestCase):
+    def test_symlinked_parent_outdir_is_refused_before_writing(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); outside = d / "outside"; outside.mkdir(); link = d / "link"; link.symlink_to(outside, target_is_directory=True)
+            p = figs(str(d / "s.png"), 4, 2)
+            with self.assertRaisesRegex(ValueError, "refusing a symlinked outdir"): cells.build(p, link / "sub", "w", 4, 2)
+            self.assertEqual(list(outside.iterdir()), [])
 
 if __name__ == "__main__": unittest.main()
 

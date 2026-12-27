@@ -66,6 +66,13 @@ class Align(unittest.TestCase):
                 align.analyse(str(self.d), [c], strips=s)
         self.assertEqual(list(out.iterdir()), [])
 
+    def test_float_boxes_still_write_strips(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46.0, 66.0, 28.0, 28.0], surface=[170.0, 20.0, 100.0, 100.0])
+        r = align.analyse(str(self.d), [c], strips=str(self.d / "s"))[0]
+        self.assertLess(r["max"], .25)
+        self.assertTrue((self.d / "s" / "c.jpg").exists())
+
     def test_roll_normal(self):
         render(self.d, lambda i: (0, 0), lambda i: (30 * i / (N - 1), 2 * i / (N - 1)))
         r = self.run_c(normal=90)
