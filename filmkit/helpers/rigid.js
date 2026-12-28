@@ -2,6 +2,7 @@
 // cam {f, cx, cy, vpx, rails, gauge}; S {id, F0, FC, gap, carLen, half, step, hBody, hBelt, rows}; docs/CANVAS.md.
 (() => {
   const FK = window.FK, cl = FK.clamp;
+  const cnt = (v, d, max) => Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : d; // bounded count
   const lin = (p, x) => { // piecewise-linear [[x, y], ...]
     let i = 0; while (i < p.length - 2 && x > p[i + 1][0]) i++;
     return p[i][1] + (p[i + 1][1] - p[i][1]) * (x - p[i][0]) / (p[i + 1][0] - p[i][0]);
@@ -80,7 +81,7 @@
           ctx.fillRect(r[0] - 0.5, -3000, r[1] + 1, 7000); ctx.restore();
         }
       };
-      for (const [xs, w, l] of sideCols(o.cars || 5, ST).reverse()) { // far to near
+      for (const [xs, w, l] of sideCols(cnt(o.cars, 5, 100), ST).reverse()) { // far to near
         const car = Math.floor(l / LC), lw = LC * w / (xs < g1 ? g1 - FC : g2 - g1), s = sN + l;
         put(s > portalS ? gin : gout, xs, w, pos(sN, xs, l), pos(sN, xs + w, l + lw), rock(car), s);
       }
@@ -114,7 +115,7 @@
         gout.fillStyle = o.tint.c; gout.fillRect(0, 0, gout.canvas.width, gout.canvas.height); gout.restore();
       }
       // approach ~ zoom about the vanishing point: n scaled copies
-      const zb = o.zoomBlur, n = zb && zb.eps > 0.002 ? zb.n || 6 : 1;
+      const zb = o.zoomBlur, n = zb && Number.isFinite(zb.eps) && zb.eps > 0.002 ? cnt(zb.n, 6, 32) : 1;
       if (n > 1) {
         const v = gout.getTransform().transformPoint({ x: zb.vp[0], y: zb.vp[1] });
         for (let k = 0; k < n; k++) {
