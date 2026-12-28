@@ -30,8 +30,15 @@
     const co = Math.cos(rot), si = Math.sin(rot);
     const p = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
       .map(([u, v]) => map(m, x + sc * (u * co - v * si), y + sc * (u * si + v * co)));
-    return [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])),
-      Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
+    // Resolve the text point along the two transformed edges, including mirrored cards.
+    const [[a, b], [c, d], , [e, f]] = p;
+    const det = (c - a) * (f - b) - (d - b) * (e - a);
+    return (tx, ty) => {
+      if (!det) return false;
+      const u = ((tx - a) * (f - b) - (ty - b) * (e - a)) / det;
+      const v = ((ty - b) * (c - a) - (tx - a) * (d - b)) / det;
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    };
   };
 
   function bg() {
@@ -109,7 +116,7 @@
   function txt(g, s, x, y, px, col = C.ink, o = {}) {
     o = opt(o);
     const [tx, ty] = map(mat(g), x, y - px * 0.3);
-    const on = SURF.some(([a, b, c, d]) => tx >= a && tx <= c && ty >= b && ty <= d);
+    const on = SURF.some(contains => contains(tx, ty));
     if (col === C.ink && on) col = C.dark;
     else if (!on && LIFT[col]) col = LIFT[col];
     g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.sc ?? 1, o.sc ?? 1);
