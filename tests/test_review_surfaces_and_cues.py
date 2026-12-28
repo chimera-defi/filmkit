@@ -89,3 +89,13 @@ def test_non_numeric_or_nonfinite_cue_times_rejected(monkeypatch):
     for bad in (True, float("nan"), float("inf"), "0.1", 10 ** 400):
         with pytest.raises(ValueError, match="cue"):
             cues.check("stem", {"hit": bad})
+
+
+def test_non_regular_media_rejected_before_ffmpeg(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(cues.subprocess, "run", lambda *a, **k: calls.append(a))
+    d = tmp_path / "media.wav"; d.mkdir()
+    for bad in (d, tmp_path / "missing.wav"):
+        with pytest.raises(ValueError, match="regular file"):
+            cues.onsets(str(bad))
+    assert calls == []
