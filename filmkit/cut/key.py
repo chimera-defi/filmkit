@@ -3,6 +3,7 @@
 python -m filmkit.cut.key in.png out.png [--key ff00ff] [--tol 70] [--pad 8] [--spill 40]
 --spill N also clears key-hued pixels in dark gaps (bike spokes, under an arm) that --tol cannot reach without eating
 skin: a pixel whose key channels beat its other channel by more than N. Off by default: it thins purple paint on magenta."""
+import numbers
 import pathlib
 import sys
 import numpy as np
@@ -15,26 +16,42 @@ def _check_dir(dst):
         if q.is_symlink():
             raise ValueError(f"refusing a symlinked output dir: {q}")
 
+def _rgb(key):
+    if not isinstance(key, str) or len(key) != 6 or any(c not in "0123456789abcdefABCDEF" for c in key):
+        raise ValueError(f"key must be 6 hex digits RRGGBB, got {key!r}")
+    return tuple(int(key[i:i + 2], 16) for i in (0, 2, 4))
+
+def _num(v, name, lo=None, hi=None):
+    if isinstance(v, bool) or not isinstance(v, numbers.Real) or not np.isfinite(v):
+        raise ValueError(f"{name} must be a finite number, got {v!r}")
+    if (lo is not None and v < lo) or (hi is not None and v > hi):
+        raise ValueError(f"{name} must be in [{lo if lo is not None else '-inf'}, {hi if hi is not None else 'inf'}], got {v!r}")
+
+def _uint(v, name):
+    if isinstance(v, bool) or not isinstance(v, numbers.Integral) or v < 0:
+        raise ValueError(f"{name} must be a non-negative integer, got {v!r}")
+
 def flat(src, key="ff00ff"):
     """Opaque RGB on the key colour. An image model given a keyed reference may answer with a transparent background;
     read as RGB that turns black, so transparent pixels become the key colour first."""
     im = Image.open(src)
     if im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info):
-        im = im.convert("RGBA"); bg = Image.new("RGB", im.size, tuple(int(key[i:i + 2], 16) for i in (0, 2, 4)))
+        im = im.convert("RGBA"); bg = Image.new("RGB", im.size, _rgb(key))
         bg.paste(im, mask=im.getchannel("A")); return bg
     return im.convert("RGB")
 
 def on_key(src, key="ff00ff", tol=70):
     """Fraction of the image near the key colour (128 px grid). Sprites on the key score .7-.9; a painted scene
     in a magenta vignette scored .43 (v0.2 smoke run), so under .55 means: generate it again."""
-    im = flat(src, key).resize((128, 128)); kc = np.array([int(key[i:i + 2], 16) for i in (0, 2, 4)], np.int32)
+    _num(tol, "tol", 0); im = flat(src, key).resize((128, 128)); kc = np.array(_rgb(key), np.int32)
     d = np.sqrt(((np.asarray(im, np.int32) - kc) ** 2).sum(2).astype(np.float64))
     return float((d < tol).mean())
 
 def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02):
     """require: least fraction of the image that must key out; an image with no key-colour background raises."""
     _check_dir(dst)
-    im = flat(src, key); kc = [int(key[i:i + 2], 16) for i in (0, 2, 4)]
+    kc = _rgb(key); _num(tol, "tol", 0); _uint(pad, "pad"); _uint(spill, "spill"); _num(require, "require", 0, 1)
+    im = flat(src, key)
     w, h = im.size; rgb = np.asarray(im, np.int32).copy(); alpha = np.full((h, w), 255, np.uint8)
     d = np.sqrt(((rgb - np.array(kc, np.int32)) ** 2).sum(2).astype(np.float64))
     key_m = d < tol; edge = (~key_m) & (d < tol * 2.2)

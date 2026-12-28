@@ -25,6 +25,13 @@ class KeyBed(unittest.TestCase):
         b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
         self.assertEqual(b.getpixel((17, 10))[3], 255); self.assertLess(c.getpixel((17, 10))[3], 170)
         self.assertEqual(c.getpixel((40, 10)), (236, 180, 150, 255))
+    def test_key_validates_colour_and_amounts(self):
+        d = temp_path(self); src = d / "a.png"; Image.new("RGB", (8, 8), (255, 0, 255)).save(src)
+        for bad in ("ff00f", "ff00ff00", "+f00ff", "ff00fg", 123):
+            with self.subTest(key=bad), self.assertRaises(ValueError): key.key(src, d / "b.png", key=bad, require=0)
+        for kw in (dict(tol=-1, require=0), dict(tol=float("inf"), require=0), dict(pad=-1, require=0),
+                   dict(spill=-2, require=0), dict(require=-1)):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): key.key(src, d / "b.png", **kw)
     def test_output_refuses_a_symlinked_directory(self):
         d = temp_path(self); src = d / "a.png"; Image.new("RGB", (8, 8), (9, 9, 9)).save(src)
         outside = d / "outside"; (outside / "sub").mkdir(parents=True); (d / "out").symlink_to(outside)
