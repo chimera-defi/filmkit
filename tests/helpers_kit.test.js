@@ -52,6 +52,15 @@ test('steel_kit: a light card under a transform does not darken text drawn elsew
   assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
 });
 
+test('steel_kit: a rotated light card darkens text drawn on it', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.note(g, 500, 500, 800, 100, K.C.white, { rot: Math.PI / 4 });
+  K.txt(g, 'on the tilted card', 747, 747, 40, K.C.ink);
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+});
+
 test('steel_kit: malformed options, points and negative radii do not throw', () => {
   const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
   load('filmkit/helpers/steel_kit.js', FK);
@@ -94,6 +103,16 @@ test('look: malformed options, lights and rects fall back instead of throwing or
   FK.formOverlay(g, 'k', { width: 4, height: 4 }, 0, 0, 0, 0, null, {});
   assert.deepStrictEqual(made.every(([w, h]) => w > 0 && h > 0), true);
   assert.ok(g.m.every(Number.isFinite));
+});
+
+test('look: shafts with a non-finite or huge n is bounded, not an endless loop', () => {
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], mk: () => canvas() };
+  load('filmkit/helpers/look.js', FK);
+  const shafts = n => { let fills = 0; const g = { save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, translate() {}, transform() {},
+    fillRect() { fills++; }, createLinearGradient() { return { addColorStop() {} }; }, set globalCompositeOperation(v) {}, set fillStyle(v) {} };
+    FK.shafts(g, 0, { n, rect: [0, 0, 200, 100] }); return fills; };
+  assert.strictEqual(shafts(Infinity), 2);   // non-finite falls back to the default, as elsewhere in look
+  assert.ok(shafts(1e9) <= 64);              // a finite but huge count is clamped
 });
 
 test('glsl: compiles once, deletes its shader objects, and deletes the program on a link error', () => {

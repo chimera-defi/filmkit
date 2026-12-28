@@ -67,8 +67,9 @@ def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None)
         try: np.broadcast_to(a, (h, w))
         except ValueError: raise ValueError(f"angle must broadcast to {h}x{w}, got {a.shape}") from None
         if not np.isfinite(a).all(): raise ValueError("angle must be finite")
-    radii = sorted((r for r in radii if r > 0), reverse=True)
+    radii = list(radii)
     if any(not np.isfinite(r) for r in radii): raise ValueError("radii must be finite")
+    radii = sorted((r for r in radii if r > 0), reverse=True)
     if h == 0 or w == 0 or not radii:
         out = np.clip(g, 0, 1).astype(np.float32)
         return out if mask is None else np.where(mask[..., None] > .5, out, np.clip(g, 0, 1)).astype(np.float32)

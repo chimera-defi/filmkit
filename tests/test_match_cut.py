@@ -1,5 +1,5 @@
 """Match-cut skill: circle detection and alignment on synthetic images (offline)."""
-import json, pathlib, subprocess, sys, tempfile, unittest
+import json, math, pathlib, subprocess, sys, tempfile, unittest
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -110,6 +110,17 @@ class MatchCut(unittest.TestCase):
             self.assertGreater(np.abs(a - b).mean(), 10)
             self.assertGreater(np.abs(mid - a).mean(), 4)     # mid-dissolve is a real blend
             self.assertGreater(np.abs(mid - b).mean(), 4)
+
+    def test_invalid_circle_override_falls_back_to_detection(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            make(t / "a.png", (900, 700), (300, 250, 120), (200, 60, 40), 0)
+            im = matchcut.load(t / "a.png")
+            self.assertEqual(matchcut.circle_for({"circle": [300, 250, 120]}, im), (300.0, 250.0, 120.0, 1.0))
+            for bad in ([0, 0, 0], [float("nan"), 250, 120], ["x", 250, 120], [1, 2], 5):
+                with self.subTest(circle=bad):
+                    cx, cy, r, _ = matchcut.circle_for({"circle": bad}, im)
+                    self.assertTrue(all(math.isfinite(v) for v in (cx, cy, r)) and r > 0)
 
     def test_mask_outside_only_outside(self):
         im = Image.new("RGB", (100, 100), (200, 200, 200))

@@ -128,6 +128,14 @@ class GoogleProvider(unittest.TestCase):
                 self.assertNotIn(key[:5], str(ctx.exception))
                 self.assertIn("[REDACTED]", str(ctx.exception))
 
+    def test_missing_reference_refused_without_posting_or_leaving_a_marker(self):
+        out = self.home / "missing_ref_out"
+        g = gmod.Gemini()
+        with mock.patch.object(gmod.requests, "post", side_effect=AssertionError("must not POST")):
+            with self.assertRaises(genmod.Refused):
+                genmod.Gen(provider=g, out=out).image("k", "p", refs=[self.home / "nope.png"], model="gemini-3.1-flash-image")
+        self.assertFalse((out / "k.png.inflight").exists())
+
     def test_empty_or_non_image_inline_body_rejected(self):
         bad = [
             ("whitespace-body", "image/png", "   "),

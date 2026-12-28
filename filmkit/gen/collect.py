@@ -5,9 +5,18 @@ Without --src it takes the newest PNG in $CHATGPT_INBOX (and its subfolders) aft
 Prints: 'NAME src=... size=(W, H) mode=... clear=C half=H PASS|HAZE'. PASS means a clean cut-out
 (clear > 0.4 and half < 0.03); opaque plates always read HAZE, so judge those by eye.
 This is the default CHATGPT_COLLECT for filmkit.gen.chatgpt."""
-import argparse, os, shutil, sys, tempfile, time
+import argparse, os, shutil, stat, sys, tempfile, time
 
 INBOX = os.environ.get("CHATGPT_INBOX", "")
+
+def _dest_mode(path):
+    """Mode a fresh output should get: keep a regular destination's mode, else 0666 & ~umask."""
+    try: st = os.lstat(path)
+    except FileNotFoundError: pass
+    else:
+        if stat.S_ISREG(st.st_mode): return stat.S_IMODE(st.st_mode)
+    mask = os.umask(0); os.umask(mask)
+    return 0o666 & ~mask
 
 def out_name(name):
     if not isinstance(name, str) or not name or name in (".", "..") or "/" in name or "\\" in name or any(ord(c) < 32 or ord(c) == 127 for c in name):
@@ -96,6 +105,7 @@ def main(argv=None):
     from PIL import Image
     try:
         if os.path.abspath(src) != dst:
+            mode = _dest_mode(dst)
             fd, tmp = tempfile.mkstemp(prefix=f".{a.name}.tmp.", dir=a.out); os.close(fd)
             try:
                 with open(src, "rb") as fh: png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
@@ -103,7 +113,7 @@ def main(argv=None):
                 else:                                      # the connector may deliver JPEG or WebP; outputs are always PNG
                     with Image.open(src) as im0:
                         im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(tmp, "PNG")
-                os.replace(tmp, dst)
+                os.chmod(tmp, mode); os.replace(tmp, dst)
             finally:
                 try: os.unlink(tmp)
                 except FileNotFoundError: pass
@@ -115,10 +125,11 @@ def main(argv=None):
             if a.preview:
                 prev = im.convert("RGBA"); prev.thumbnail((1200, 1200))
                 base = Image.new("RGBA", prev.size, bg + (255,)); base.alpha_composite(prev)
+                mode = _dest_mode(a.preview)
                 pdir = os.path.dirname(os.path.abspath(a.preview))
                 fd, tmp = tempfile.mkstemp(prefix=".preview.tmp.", suffix=os.path.splitext(a.preview)[1], dir=pdir); os.close(fd)
                 try:
-                    base.convert("RGB").save(tmp, quality=85); os.replace(tmp, a.preview)
+                    base.convert("RGB").save(tmp, quality=85); os.chmod(tmp, mode); os.replace(tmp, a.preview)
                 finally:
                     try: os.unlink(tmp)
                     except FileNotFoundError: pass

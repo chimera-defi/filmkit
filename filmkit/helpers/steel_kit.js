@@ -26,10 +26,19 @@
     return m && [m.a, m.b, m.c, m.d, m.e, m.f].every(v => typeof v === 'number' && isFinite(v)) ? m : null;
   };
   const map = (m, x, y) => (m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y]);
-  const box = (m, x0, y0, x1, y1) => { // the card in canvas space, so text drawn outside its transform is not darkened
-    const p = [map(m, x0, y0), map(m, x1, y0), map(m, x1, y1), map(m, x0, y1)];
-    return [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])),
-      Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))];
+  const box = (m, x, y, w, h, rot, sc) => { // the card in canvas space, so text drawn outside its transform is not darkened
+    const co = Math.cos(rot), si = Math.sin(rot);
+    const p = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
+      .map(([u, v]) => map(m, x + sc * (u * co - v * si), y + sc * (u * si + v * co)));
+    // Resolve the text point along the two transformed edges, including mirrored cards.
+    const [[a, b], [c, d], , [e, f]] = p;
+    const det = (c - a) * (f - b) - (d - b) * (e - a);
+    return (tx, ty) => {
+      if (!det) return false;
+      const u = ((tx - a) * (f - b) - (ty - b) * (e - a)) / det;
+      const v = ((ty - b) * (c - a) - (tx - a) * (d - b)) / det;
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    };
   };
 
   function bg() {
@@ -94,7 +103,7 @@
       rr(g, -w / 2 - b, -h / 2 - b, w + 2 * b, h + 2 * b, r + b); g.fill();
       g.fillStyle = fill;
       rr(g, -w / 2, -h / 2, w, h, r); g.fill();
-      if (LIGHT.has(fill)) SURF.push(box(m, x - w * sc / 2, y - h * sc / 2, x + w * sc / 2, y + h * sc / 2));
+      if (LIGHT.has(fill)) SURF.push(box(m, x, y, w, h, rot, sc));
     } else {
       g.strokeStyle = o.scol || C.ink;
       g.lineWidth = o.lw ?? 6;
@@ -107,7 +116,7 @@
   function txt(g, s, x, y, px, col = C.ink, o = {}) {
     o = opt(o);
     const [tx, ty] = map(mat(g), x, y - px * 0.3);
-    const on = SURF.some(([a, b, c, d]) => tx >= a && tx <= c && ty >= b && ty <= d);
+    const on = SURF.some(contains => contains(tx, ty));
     if (col === C.ink && on) col = C.dark;
     else if (!on && LIFT[col]) col = LIFT[col];
     g.save(); g.translate(x, y); g.rotate(o.rot || 0); g.scale(o.sc ?? 1, o.sc ?? 1);

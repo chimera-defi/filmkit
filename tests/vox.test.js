@@ -183,3 +183,17 @@ test('a long caption wraps onto two strips split between words', () => {
   assert.strictEqual(texts.join(' '), words.map(w => w.w).join(' '), 'split between words, nothing lost');
 });
 test('cleanup', () => fs.rmSync(tmp, { recursive: true, force: true }));
+test('malformed stroke points and options are skipped, not a crash', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
+  assert.doesNotThrow(() => {
+    ink.spline([[0, 0], null, [10, 10]]);
+    ink.line(q, [[0, 0], null, [10, 10]], 1, 0);
+    ink.line(q, null, 1, 0);
+    ink.line(q, [[0, 0], [10, 10]], 1, 0, null);
+    ink.line(q, [[0, 0], [10, 10]], 1, 0, { w: NaN, dash: 'bad' });
+    ink.arrow(q, [[0, 0], null, [10, 10]], 1, 0);
+  });
+  assert.ok(log.some(l => l[0] === 'arc'));
+  const bad = log.flatMap(([k, a]) => a.filter(v => typeof v === 'number' && !Number.isFinite(v)).map(() => [k, a]));
+  assert.deepStrictEqual(bad, []);
+});

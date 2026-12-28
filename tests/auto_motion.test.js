@@ -40,3 +40,9 @@ test('auto.sway: deterministic, bounded <= 0.6 deg, distinct layer phase, contin
   // non-zero at t=0 is intentional (continuous wind already in motion at shot start)
   assert.ok([1, 7, 42, 999].some(s => Math.abs(FK.auto.sway(0, s, 0)) > 1e-6));
 });
+
+test('FK.auto accepts a numeric shot id: a plan id may be a number', () => {
+  FK.auto({ id: 7, seconds: 4, camera: { move: 'push' }, subject: { motion: 'breathe', x: .5, y: .9, h: .4 } });
+  assert.ok(shots[7]);
+  shots[7].draw(g, 1, .25, FK);
+});

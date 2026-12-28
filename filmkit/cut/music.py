@@ -57,7 +57,7 @@ def compose(r, music=None):
         if st == 0: put(note(ch[0] - 12, .3), t, .2)
         if tense and st in (0, 3, 4, 6): put(drum(st in (0, 4), rng), t, .22)
         if kind == "tune" and st % 2 == 0:
-            tune_t0 = t if tune_t0 is None else tune_t0; put(note(TUNE[int((t - tune_t0) / (step * 2)) % len(TUNE)] + 12, .8), t, .13)
+            tune_t0 = t if tune_t0 is None else tune_t0; put(note(TUNE[int(round((t - tune_t0) / (step * 2))) % len(TUNE)] + 12, .8), t, .13)
         if kind != "tune": tune_t0 = None
         k += 1; t += step
     y = out[:n]; end = beats[-1] / fps if beats else dur

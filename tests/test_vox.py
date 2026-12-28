@@ -267,6 +267,16 @@ class Extras(unittest.TestCase):
             with self.assertRaises(ValueError): vox_map.scaffold(link)
             self.assertEqual(sorted(x.name for x in real.iterdir()), ["art", "shots"])
 
+    def test_scaffold_refuses_symlinked_subdir_before_writing_anything(self):
+        with tempfile.TemporaryDirectory() as t:
+            from filmkit.styles import vox_map
+            base = pathlib.Path(t); real = base / "real"; real.mkdir()
+            film = base / "film"; (film / "shots").mkdir(parents=True); (film / "art").symlink_to(real)
+            with self.assertRaises(ValueError): vox_map.scaffold(film)
+            self.assertEqual(sorted(x.name for x in film.iterdir()), ["art", "shots"])
+            self.assertEqual(list((film / "shots").iterdir()), [])
+            self.assertEqual(list(real.iterdir()), [])
+
     def test_paper_rejects_invalid_dimensions_and_mean(self):
         from filmkit.styles.vox_map.paper import paper
         for kw in ({"w": 0}, {"h": 0}, {"w": -4}, {"h": 8.5}, {"w": True},

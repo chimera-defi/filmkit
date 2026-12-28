@@ -66,11 +66,15 @@ def warp(panel, H, w, h, fl=None, levels=5):
         if hit.any(): x0, x1, y0, y1 = min(x0, xa), max(x1, xb), min(y0, ya), max(y1, yb)
         else: x0, x1, y0, y1 = xa, xb, ya, yb
     bw, bh = x1 - x0, y1 - y0
-    d = lambda a, ax: np.gradient(a, axis=ax) / st
-    ax = np.hypot(d(cu, 1), d(cv, 1)); ay = np.hypot(d(cu, 0), d(cv, 0))
+    def footprint(axis):
+        if uf.shape[axis] > 1:
+            return np.hypot(np.gradient(uf, axis=axis), np.gradient(vf, axis=axis))
+        # A single row or column has no neighbour. Differentiate the inverse projection directly.
+        du, dv, dq = Hi[:, 1 - axis]
+        return np.hypot(du - uf * dq, dv - vf * dq) / np.abs(qz)
+    ax, ay = footprint(1), footprint(0)
     m = np.sqrt(ax * ay) * (np.maximum(ax, ay) / np.maximum(np.minimum(ax, ay), 1e-6)) ** .25
-    lod = np.where(cok, np.clip(np.log2(np.maximum(m, 1)), 0, levels - 1), 0).astype(np.float32)
-    lod = np.asarray(Image.fromarray(lod, "F").resize((lod.shape[1] * st, lod.shape[0] * st), Image.BILINEAR))[y0:y1, x0:x1]
+    lod = np.where(ok, np.clip(np.log2(np.maximum(m, 1)), 0, levels - 1), 0).astype(np.float32)[y0:y1, x0:x1]
     pa = panel if panel.dtype == np.uint8 else (np.clip(panel, 0, 1) * 255 + .5).astype(np.uint8)
     base = Image.fromarray(pa, "RGBA").convert("RGBa"); T = np.array([[1, 0, x0], [0, 1, y0], [0, 0, 1.0]]); acc = None
     for k in range(int(np.ceil(lod.max())) + 1):

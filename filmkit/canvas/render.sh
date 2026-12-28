@@ -4,6 +4,14 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath "$1"); SCALE=${4:-1}
 CAP=$(python3 -c 'import os;print(min(3,max(1,os.cpu_count() or 1)))' 2>/dev/null || echo 3)
 JOBS=${3:-$CAP}
+if ! [[ "$JOBS" =~ ^0*[1-9][0-9]*$ ]]; then
+  echo "render.sh: jobs must be a positive integer: $JOBS" >&2
+  exit 2
+fi
+if ! [[ "$SCALE" =~ ^0*([1-9][0-9]*(\.[0-9]*)?|\.[0-9]*[1-9][0-9]*)$ ]]; then
+  echo "render.sh: scale must be a positive number: $SCALE" >&2
+  exit 2
+fi
 OUT=$(python3 - "$2" <<'PYOUT'
 import os, sys
 raw = sys.argv[1]

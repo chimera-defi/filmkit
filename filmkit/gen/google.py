@@ -60,9 +60,15 @@ class Gemini(Provider):
     def submit_image(self, model, prompt, refs, size):
         parts = []
         for p in refs or ():
-            path = pathlib.Path(p)
+            name = str(p)[:120]
+            try:
+                path = pathlib.Path(p)
+                name = path.name
+                raw = path.read_bytes()
+            except (OSError, TypeError) as e:
+                raise Refused(f"gemini: cannot read reference {name}: {getattr(e, 'strerror', None) or e}") from e
             mime = mimetypes.guess_type(path.name)[0] or "image/png"
-            parts.append({"inlineData": {"mimeType": mime, "data": base64.b64encode(path.read_bytes()).decode()}})
+            parts.append({"inlineData": {"mimeType": mime, "data": base64.b64encode(raw).decode()}})
         parts.append({"text": prompt})
         gen_cfg = {"responseModalities": ["IMAGE"]}
         ar = _aspect(size)

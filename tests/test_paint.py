@@ -27,6 +27,10 @@ class Paint(unittest.TestCase):
         for bad in ((64.5, 36, 1), (64.0, 36, 1), (float("nan"), 36, 1), (float("inf"), 36, 1), (True, 36, 1), (-1, 36, 1), (64, -1, 1)):
             with self.subTest(bad=bad), self.assertRaises(ValueError): scene.paint_scene("platform", *bad)
         self.assertEqual(scene.paint_scene("platform", int(np.int64(64)), 36, 1).image.size, (64, 36))
+    def test_scene_rejects_invalid_seed(self):
+        for bad in (1.5, "1", None, True, -1, np.nan):
+            with self.subTest(bad=bad), self.assertRaises(ValueError): scene.paint_scene("platform", 16, 16, bad)
+        self.assertEqual(scene.paint_scene("platform", 16, 16, int(np.int64(2))).image.size, (16, 16))
     def test_homography_and_behind(self):
         c = cam.Camera((1, -6, 1.6), (0, 4, 1), 55, 640, 360); H = c.plane_h((0, 5, 0), (4, 0, 0), (0, -10, 0), 400, 100)
         for uv, P in (((0, 0), (0, 5, 0)), ((400, 0), (4, 5, 0)), ((400, 100), (4, -5, 0)), ((0, 100), (0, -5, 0))):
@@ -39,6 +43,13 @@ class Paint(unittest.TestCase):
         c = cam.Camera((0, 0, 0), (0, 1, 0), 55, 640, 360); H = c.plane_h((0, 200, 0), (.5, 0, 0), (0, 0, .5), 64, 64)
         o, d = cam.warp(np.ones((64, 64, 4), np.float32), H, 640, 360, c.fl)
         self.assertGreater((o[..., 3] > .5).sum(), 0); self.assertGreater((d > 0).sum(), 0)
+    def test_warp_mip_level_matches_the_pixel_it_shades(self):
+        c = cam.Camera((0, 0, 1.6), (0, 10, 1.6), 60, 64, 64); H = c.plane_h((-50, .1, 0), (100, 0, 0), (0, 500, 0), 200, 200)
+        u, v = np.meshgrid(np.arange(200), np.arange(200)); p = np.zeros((200, 200, 4), np.float32)
+        p[..., 0] = (u // 8 + v // 8) % 2; p[..., 3] = 1
+        o, _ = cam.warp(p, H, 64, 64, c.fl); seen = o[32:34, 20:44]
+        self.assertTrue((seen[..., 3] > .99).all())
+        self.assertLess(float(seen[..., 0].std()), .05)     # the horizon rows are minified far past mip 4; a lod shifted from the coarse grid aliases
     def test_finish_types(self):
         rgb = Image.new("RGB", (80, 60), (200, 120, 90)); rgba = Image.new("RGBA", (80, 60), (200, 120, 90, 77))
         self.assertIs(finish.finish(rgb, 1, 0), rgb)
@@ -334,12 +345,19 @@ class PaintDefects(unittest.TestCase):
         l = comp.lerp((.2, .3, .4), (.8, .7, .6), .5)
         self.assertEqual(l.shape, (3,)); self.assertTrue(np.allclose(l, [.5, .5, .5]))
 
+    def test_gblur_large_sigma_keeps_impulse_energy(self):
+        from filmkit.paint import texture
+        a = np.zeros((64, 64), np.float32); a[32, 32] = 1
+        for sigma in (20, 32):
+            total = float(texture.gblur(a, sigma).sum())
+            self.assertTrue(.9 < total < 1.1, (sigma, total))
+
     def test_repaint_validates_shapes_and_finite_inputs(self):
         from filmkit.paint import strokes
         g = np.zeros((8, 8, 3), np.float32)
         for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
                    dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
-                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),))):
+                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
             with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
 
