@@ -60,6 +60,7 @@ def fetch():
         sys.exit(f"{d} is not a directory; set FILMKIT_SHADER_SKILLS to an empty directory")
     if not d.exists() or not any(d.iterdir()):
         d.mkdir(mode=0o700, parents=True, exist_ok=True)
+        d.chmod(0o700)
         git(d, "init", "-q")
     if not (d / ".git").exists():
         sys.exit(f"{d} is not a cache checkout; set FILMKIT_SHADER_SKILLS to an empty directory")

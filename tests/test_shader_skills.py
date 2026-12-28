@@ -179,6 +179,18 @@ def test_cache_is_private_and_refuses_world_writable_dir(tmp_path, monkeypatch):
             S.tree()
 
 
+def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cache.mkdir(); cache.chmod(0o775)
+    monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
+    def fake_git(d, *args):
+        if args[0] == "init": (d / ".git").mkdir()
+        return ""
+    with patch.object(S, "git", side_effect=fake_git), patch.object(S, "tree", return_value=cache):
+        assert S.fetch() == cache
+    assert (cache.stat().st_mode & 0o700) == 0o700 and (cache.stat().st_mode & 0o077) == 0
+
+
 def test_fetch_empty_and_interrupted_cache_without_network(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
