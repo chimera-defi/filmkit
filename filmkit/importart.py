@@ -100,7 +100,7 @@ def import_art(src, film, ids=(), all_=False, keep=False):
                 return _err(f"{mp}: film manifest section {k} must be an object")
         groups = sm.get("groups", {})
         if not isinstance(groups, dict): groups = {}
-        want = [i for k in ("images", "cycles") for i in sm.get(k, {})] if all_ else []
+        want = [i for k in ("images", "cycles", "clips") for i in sm.get(k, {})] if all_ else []
         for i in ids:
             i = i.split("=", 1)[0]
             if i in groups:
