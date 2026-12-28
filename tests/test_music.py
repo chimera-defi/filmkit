@@ -48,6 +48,17 @@ class Music(unittest.TestCase):
             a = np.frombuffer(raw, "<i2") / 32767; self.assertGreater(np.abs(a).max(), .05)   # the mix, not the film's silent track
             self.assertLessEqual(20 * np.log10(np.abs(a).max()), -1 + .3)
 
+    def test_tune_melody_does_not_repeat_from_float_drift(self):
+        from unittest import mock
+        calls = []; orig = M.pluck
+        def spy(f, dur, bright):
+            if bright == .8: calls.append(f)
+            return orig(f, dur, bright)
+        r = {"fps": 30, "frames": 180, "beats": [0]}
+        with mock.patch.object(M, "pluck", spy):
+            M.compose(r, {"bpm": 120, "sections": [[0, "tune"]]})
+        self.assertEqual(calls[:2], [M.hz(M.TUNE[0] + 12), M.hz(M.TUNE[1] + 12)])
+
     def test_bad_section(self):
         with self.assertRaises(ValueError): M.compose({"fps": 30, "frames": 90, "beats": [0]}, {"sections": [[0, "loud"]]})
 

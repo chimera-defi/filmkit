@@ -43,7 +43,7 @@ def image_price(model=None, min_quality=4.5):
 
 def pick(kind, min_quality=4.0, seconds=8, allow=None):
     """kind 'image'|'video' -> cheapest model dict with quality >= min_quality (ties: faster)."""
-    ok = [m for m in _DB[kind] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)
+    ok = [m for m in _DB[kind] if m.get("quality") is not None and m["quality"] >= min_quality and (allow is None or m["model"] in allow)
           and _priced(m, fit_seconds(m, seconds) if kind == "video" else 1)]
     if not ok:
         raise LookupError(f"no {kind} model with quality >= {min_quality}")
@@ -74,7 +74,7 @@ def video_plan(want, min_quality=4.0, allow=None, min_motion=None):
     (fit_seconds), cheapest wins (ties: faster). Optional `min_motion` (e.g. 3.5) excludes low-motion models on action clips.
     What s_clips sends and what estimate prices (one function, no drift)."""
     want = want if isinstance(want, (int, float)) and not isinstance(want, bool) and want > 0 else 4
-    ok = [m for m in _DB["video"] if m.get("quality") is not None and m["quality"] >= min_quality and (not allow or m["model"] in allow)
+    ok = [m for m in _DB["video"] if m.get("quality") is not None and m["quality"] >= min_quality and (allow is None or m["model"] in allow)
           and (min_motion is None or (_num(_motion(m)) and _motion(m) >= min_motion))
           and _priced(m, fit_seconds(m, want))]
     if not ok:

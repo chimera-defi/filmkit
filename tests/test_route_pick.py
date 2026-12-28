@@ -16,6 +16,11 @@ class Pick(unittest.TestCase):
                 route.clip_plan({"clip": {"model": bad}})
         self.assertEqual(route.clip_plan({"clip": {"model": "seedance-2.5@720p"}})[0]["model"], "seedance-2.5@720p")
 
+    def test_empty_allowlist_allows_nothing(self):
+        for fn in (lambda: route.pick("video", allow=set()), lambda: route.video_plan(4, allow=set())):
+            with self.subTest(fn=fn), self.assertRaises(LookupError):
+                fn()
+
 
 if __name__ == "__main__":
     unittest.main()

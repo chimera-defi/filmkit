@@ -48,6 +48,8 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
     from .paper import paper
     d = pathlib.Path(d); sents = SCRIPT
     if d.is_symlink(): raise ValueError(f"{d}: refusing to write through a symlinked film dir")
+    for sub in ("shots", "art"):
+        if (d / sub).is_symlink(): raise ValueError(f"{d / sub}: refusing to write through a symlinked directory")
     if script_text is not None:
         t = script_text.strip()
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
@@ -61,7 +63,6 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
         tmp.write_text(json.dumps({"helpers": ["styles/vox_map/vox"], "images": {"paper": {"file": "art/paper.png"}},
                                    "cycles": {}, "clips": {}}, indent=1) + "\n")
     for sub in ("shots", "art"):
-        if (d / sub).is_symlink(): raise ValueError(f"{d / sub}: refusing to write through a symlinked directory")
         (d / sub).mkdir(exist_ok=True)
     with atomic_replace(d / "shots/vox.js") as tmp:
         tmp.write_text("// the whole film: one engraved map, see story.json; extras: flip, captions, credit, label, endcard, cross_scale (docs/styles/vox-map)\nFK.vox({ extras: true });\n")
