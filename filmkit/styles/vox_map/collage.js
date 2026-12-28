@@ -147,8 +147,8 @@
         shadow(g); g.fillStyle = C.sheet; g.fillRect(0, 0, tt.w, h); g.shadowColor = 'transparent';
         g.strokeStyle = C.ink; g.lineWidth = 1.5; g.strokeRect(10, 10, tt.w - 20, h - 20); g.fillStyle = C.ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
         let left = n;
-        ls.forEach((l, i) => { const s = Math.min(tt.size, (tt.size * (tt.w - 70)) / (g.font = `${tt.size}px "${F.serif}"`, g.measureText(l).width)); g.font = `${s}px "${F.serif}"`; g.fillText(l.slice(0, Math.max(0, left)), 34, 94 + i * 82); left -= l.length; });
-        if (el.date && left > 0) { g.font = `30px "${F.type}"`; g.letterSpacing = '4px'; g.fillText(String(el.date).slice(0, left), 34, 94 + ls.length * 82 + 4); g.letterSpacing = '0px'; }
+        ls.forEach((l, i) => { const chars = [...l], s = Math.min(tt.size, (tt.size * (tt.w - 70)) / (g.font = `${tt.size}px "${F.serif}"`, g.measureText(l).width)); g.font = `${s}px "${F.serif}"`; g.fillText(chars.slice(0, Math.max(0, left)).join(''), 34, 94 + i * 82); left -= chars.length; });
+        if (el.date && left > 0) { const date = [...String(el.date)]; g.font = `30px "${F.type}"`; g.letterSpacing = '4px'; g.fillText(date.slice(0, left).join(''), 34, 94 + ls.length * 82 + 4); g.letterSpacing = '0px'; }
         g.restore(); tag(g, 'FIG. 0' + (el.fig || 1), 64 + 70, 62, k, 11, f, 22);
       },
       sheet(g, el, k, f) { // beige sheet bottom-centre: bold Caslon line + ransom word, each shrunk to fit; returns the word's rect

@@ -114,6 +114,13 @@ test('ransom measures and centres by code point, not UTF-16 unit', () => {
   const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);
   assert.ok(Math.abs((r.x1 - r.x0) - 2 * w) < 1e-9, 'two glyphs wide'); assert.ok(Math.abs((r.x0 + r.x1) / 2 - 100) < 1e-9, 'centred');
 });
+test('title types by code point, not UTF-16 unit', () => {
+  const C = FK.vox_.collage(tokens, 1920, 1080), { q, log } = rec();
+  for (const [k, want] of [[0, '\u{1F600}'], [1, '\u{1F600}A'], [2, '\u{1F600}AB']]) {
+    log.length = 0; C.title(q, { lines: ['\u{1F600}AB'], fig: 1 }, k, 0);
+    assert.strictEqual(log.find(l => l[0] === 'fillText')[1][0], want, 'frame ' + k);
+  }
+});
 test('a long sheet line and word shrink to stay on the sheet', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), fonts = [];
   const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 2040 }) : k === 'font' ? o.font : () => q), set: (o, k, v) => { if (k === 'font') fonts.push(v); o[k] = v; return true; } });
