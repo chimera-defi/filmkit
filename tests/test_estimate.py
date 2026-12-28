@@ -193,6 +193,17 @@ class Estimate(unittest.TestCase):
         self.assertIn("shot_1", seen)
         self.assertNotIn("shot", seen)
 
+    def test_redo_compares_a_non_default_character_sheet(self):
+        b = ("title: Boy\nseconds: 8\ncharacter: girl = a girl in yellow scarf\n"
+             "character: boy = a boy in red cap\n- Wide: a valley\n- Close: The boy waves.\n")
+        d, p = self.plan(b); art = d / "art"; art.mkdir(exist_ok=True)
+        (art / "char_boy.png").write_bytes(b"b1"); (art / "s2_subj.png").write_bytes(b"subj")
+        job = next(j for j in estimate.key_jobs(p, {"s2"}) if j[0] == "s2_subj")
+        stale.stamp(art / "s2_subj.png", estimate.input_key(d, p, job))
+        self.assertNotIn("s2_subj", [j[0] for j in estimate.pending(d, p, redo=True)["images"]])
+        (art / "char_boy.png").write_bytes(b"b2")
+        self.assertIn("s2_subj", [j[0] for j in estimate.pending(d, p, redo=True)["images"]])
+
     def test_unknown_image_model_fails_closed_instead_of_being_priced_as_the_default(self):
         with self.assertRaises(LookupError):
             route.image_price("not-a-real-image-model")
