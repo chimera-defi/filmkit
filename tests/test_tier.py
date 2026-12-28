@@ -69,6 +69,12 @@ class Tier(unittest.TestCase):
             f = film(tmp, KITE); p = make.load_plan(f); tier.assign(p); t = estimate.table(f, p)
             self.assertAlmostEqual(tier.cost_table(p)["total"], t["image_usd"] + t["clip_usd"], delta=1e-9)
 
+    def test_g_pinned_image_model_is_estimated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = film(tmp, KITE); p = make.load_plan(f); p["keys"] = {"models": {"s1_plate": "flux-2-max"}}
+            tier.assign(p); t = estimate.table(f, p)
+            self.assertAlmostEqual(tier.cost_table(p)["total"], t["image_usd"] + t["clip_usd"], delta=1e-9)
+
     def test_h_plan_stage(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print") as pr:
             f = film(tmp, KITE); p = make.load_plan(f); ok, msg = make.s_plan(f, p, argparse.Namespace(shots=None))

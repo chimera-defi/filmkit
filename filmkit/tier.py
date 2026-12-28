@@ -62,7 +62,8 @@ def _usd(p, shot):
     """Estimated keyframe and clip spend of one shot, at estimate.py's prices."""
     from . import estimate
     from .gen import route
-    ip = route.pick("image", 4.5)["cost"]; usd = len([j for j in estimate.key_jobs(p, {shot["id"]})]) * ip
+    ip = lambda tag: route.image_price(estimate.image_model(p, tag))
+    usd = sum(ip(j[0]) for j in estimate.key_jobs(p, {shot["id"]}))
     if shot.get("clip"):
         usd += (route.clip_plan(shot, p) if len(inspect.signature(route.clip_plan).parameters) >= 2 else route.clip_plan(shot))[2]
     return usd
@@ -73,7 +74,8 @@ def cost_table(p):
     from .gen import route
     rows = [(s["id"], s.get("tier") or "still", _usd(p, s)) for s in p["shots"]]
     tiers = {t: {"shots": sum(r[1] == t for r in rows), "usd": sum(r[2] for r in rows if r[1] == t)} for t in reversed(TIERS)}
-    shared = (int(estimate.needs_char(p)) + len(estimate.gait_jobs(p, {}))) * route.pick("image", 4.5)["cost"]
+    shared = sum(route.image_price(estimate.image_model(p, tag))
+                 for tag in estimate.needs_chars(p) + [j[0] for j in estimate.gait_jobs(p, {})])
     return {"tiers": tiers, "shared": shared, "total": sum(r[2] for r in rows) + shared, "rows": rows}
 
 def summary(ct):
