@@ -257,6 +257,7 @@ def main(a=None):
     film = pathlib.Path(a[0]); voice = a[a.index("--voice") + 1] if "--voice" in a else None
     if voice and not pathlib.Path(voice).is_absolute(): voice = film / voice if (film / voice).exists() else voice
     try:
+        if film.is_symlink(): raise ValueError(f"refusing a symlinked film dir: {film}")
         for sub in ("audio", "out", "review"):
             if (film / sub).is_symlink(): raise ValueError(f"refusing a symlinked {sub} dir: {film / sub}")
         story = json.loads((film / "story.json").read_text())
