@@ -103,8 +103,13 @@ def main(argv=None):
                 for k, im in enumerate(ims): im.save(frames[A + 1 + k])
             if a.hold is not None:
                 if not a.poly: sys.exit("--hold needs --poly")
+                end = len(frames) if a.until is None else a.until
+                if not 0 <= a.hold < end <= len(frames):
+                    sys.exit(f"--hold {a.hold} --until {end}: need 0 <= A < until <= {len(frames)}")
+                if a.src is not None and not 0 <= a.src < len(frames):
+                    sys.exit(f"--src {a.src}: need 0 <= src < {len(frames)}")
                 poly = [tuple(float(v) for v in q.split(",")) for q in a.poly.split(";")]
-                d = hold(frames, a.hold, a.until or len(frames), poly, [int(v) for v in a.track.split(",")] if a.track else None,
+                d = hold(frames, a.hold, end, poly, [int(v) for v in a.track.split(",")] if a.track else None,
                          a.src, a.keep_warm)
                 print(f"hold {a.hold}: drift (dx, dy) from {d[0] if d else None} to {d[-1] if d else None}")
             with atomic_replace(a.out) as tmp:

@@ -1,5 +1,6 @@
 // node --test: character helpers (face, puppet, rigid): edge cases and canvas-state balance (no browser)
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs');
+const { spawnSync } = require('node:child_process');
 const FK = require('../filmkit/canvas/core.js');
 global.window = { FK };
 let canvases = [];
@@ -156,4 +157,16 @@ test('rigid rejects steps that cannot advance the sprite columns', () => {
   for (const step of [0, -1, Number.MIN_VALUE, Infinity, '5']) {
     assert.throws(() => FK.rigid(cam, { F0: 20, FC: 40, gap: [60, 80], step }), RangeError);
   }
+});
+
+test('rigid.draw: bounds cars and zoom-blur samples so option counts cannot hang', () => {
+  const code = `const fs=require('fs'), FK=require('./filmkit/canvas/core.js');global.window={FK};
+const c=new Proxy({canvas:{width:640,height:360}}, {get:(t,k)=>k in t?t[k]:k==='getTransform'?()=>({transformPoint:({x,y})=>[x,y]}):()=>c,set:()=>true});
+FK.mk=()=>({width:640,height:360,getContext:()=>c});FK.need=id=>({el:{naturalWidth:100,naturalHeight:80}});
+new Function(fs.readFileSync('./filmkit/helpers/rigid.js','utf8'))();
+const R=FK.rigid({f:1000,cx:640,cy:300,vpx:900,rails:[549,351,620]},{id:'train0',F0:20,FC:40,gap:[60,80],carLen:12,rows:()=>({belt:20,bb:50,rail:70})});
+for (const cars of [Infinity, NaN, -3, 1e9]) R.draw(c,20,{cars});
+for (const n of [Infinity, NaN, -2, 1e9]) R.draw(c,20,{zoomBlur:{vp:[900,300],eps:0.1,n}});`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });

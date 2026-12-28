@@ -203,6 +203,11 @@ test('malformed outline points and clip details are skipped instead of throwing'
   assert.ok(calls.some(c => c[0] === 'moveTo' && c[1] === 0 && c[2] === 0));
 });
 
+test('a bad outline point is dropped, not the edges around it, with or without jitter', () => {
+  const P = load(), ok = [[0, 0], [100, 0], [100, 60]];
+  for (const amp of [2, 0]) assert.deepStrictEqual(P.jitter([...ok, null], 1, amp, 18), P.jitter(ok, 1, amp, 18));
+});
+
 test('a sheet with no outline paints nothing, so it cannot refill the previous path', () => {
   const calls = [], P = load(), g = makeCtx(calls);
   for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });
