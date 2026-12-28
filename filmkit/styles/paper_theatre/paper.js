@@ -126,6 +126,7 @@
     for (let i = 0; i < n; i++) {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
+      if (!a || typeof a !== 'object' || !b || typeof b !== 'object') continue;
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const dist = Math.hypot(dx, dy);
@@ -144,16 +145,21 @@
         out.push([px + nx * off, py + ny * off]);
       }
     }
-    if (!closed) out.push(pts[pts.length - 1]);
+    const last = pts[pts.length - 1];
+    if (!closed && last && typeof last === 'object') out.push(last);
     return out;
   }
 
   function polyPath(g, pts, closed = true) {
     g.beginPath();
     if (!Array.isArray(pts) || !pts.length) return;
-    g.moveTo(finite(pts[0][0]), finite(pts[0][1]));
-    for (let i = 1; i < pts.length; i++) g.lineTo(finite(pts[i][0]), finite(pts[i][1]));
-    if (closed) g.closePath();
+    let started = false;
+    for (const p of pts) {
+      if (!p || typeof p !== 'object') continue;
+      if (!started) { g.moveTo(finite(p[0]), finite(p[1])); started = true; }
+      else g.lineTo(finite(p[0]), finite(p[1]));
+    }
+    if (closed && started) g.closePath();
   }
 
   function rectPoly(x, y, w, h) {
@@ -184,6 +190,7 @@
     if (!Array.isArray(pts) || !pts.length) return []; // no outline: fill() would repaint whatever path was current
     const fibreAmt = finite(fibre), alphaAmt = finite(alpha, 1);
     const jpts = Number.isFinite(amp) && amp > 0.01 ? jitter(pts, seed, amp, step, true) : pts;
+    const clip = typeof clipFn === 'function' ? clipFn : null;
     const sc = FK.scale || 1;
     const paint = typeof fill === 'string' || (fill && typeof fill === 'object') ? fill : '#000';
     g.save();
@@ -202,10 +209,10 @@
     g.shadowBlur = 0;
     g.shadowOffsetX = 0;
     g.shadowOffsetY = 0;
-    if (fibreAmt > 0 || clipFn) {
+    if (fibreAmt > 0 || clip) {
       const alpha0 = g.globalAlpha;
       g.clip();
-      if (clipFn) clipFn(g);
+      if (clip) clip(g);
       if (fibreAmt > 0) {
         const pat = getFibrePattern(g);
         if (pat) {
