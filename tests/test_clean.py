@@ -65,6 +65,13 @@ class Clean(unittest.TestCase):
         self.assertFalse((self.film / "out" / "track.wav").exists())
         self.assertFalse((self.film / "review" / "gate").exists())
 
+    def test_apply_cleans_draft_output_without_a_final(self):
+        (self.film / "out" / "final.mp4").unlink()
+        rc = clean.main([str(self.film), "--apply"])
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.film / "out" / "draft").exists())
+        self.assertTrue((self.film / "out" / "film.mp4").is_file())
+
     def test_refuses_symlinked_paths_and_deletes_nothing(self):
         shutil.rmtree(self.film / "review" / "gate")
         (self.film / "review" / "gate").symlink_to("/tmp")
