@@ -193,6 +193,16 @@ test('a negative-scale boat clips to the same side of the waterline as a positiv
   assert.ok(pos[2] < 820 && pos[2] + pos[4] === 820, 'clip covers up to the waterline');
 });
 
+test('malformed outline points and clip details are skipped instead of throwing', () => {
+  const P = load(), calls = [], g = makeCtx(calls);
+  assert.doesNotThrow(() => {
+    P.jitter([[0, 0], [10, 0], null], 1, 2, 18);
+    P.polyPath(g, [[0, 0], null, [10, 0]]);
+    P.sheet(g, [[0, 0], null, [10, 0]], '#ffffff', { clipFn: 42 });
+  });
+  assert.ok(calls.some(c => c[0] === 'moveTo' && c[1] === 0 && c[2] === 0));
+});
+
 test('a sheet with no outline paints nothing, so it cannot refill the previous path', () => {
   const calls = [], P = load(), g = makeCtx(calls);
   for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });
