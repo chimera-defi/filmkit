@@ -5,13 +5,15 @@ The onset is the local peak of rising energy (>= floor) NEAREST the cue, not the
 --swell names cues whose sound fades in on purpose (no attack): they report "swell" and are not scored.
 Fix: a rising slope cut off at the window edge is no longer counted as an onset.
 --require-all scores every cue, including swells, and exits 1 if any onset is missing or out of tolerance."""
-import sys, json, argparse, subprocess
+import sys, json, argparse, pathlib, subprocess
 import math
 import numpy as np
 from .. import env
 from ..safeio import atomic_replace
 
 def onsets(media, hop=0.01, sr=16000):
+    if not pathlib.Path(media).is_file():
+        raise ValueError(f"media is not a regular file: {media}")
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", media, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
                          capture_output=True, check=True, env=env.clean_env()).stdout
     x = np.frombuffer(raw, np.float32); n = int(sr * hop); m = len(x) // n
