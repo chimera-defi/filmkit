@@ -47,6 +47,13 @@ def film(tmp, brief=BRIEF):
     return d
 
 class Plan(unittest.TestCase):
+    def test_contracted_pronoun_keeps_setting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp, "seconds: 4\ncharacter: a girl\n- She'll wait by the river.\n")
+            shot = make.load_plan(d)["shots"][0]
+            self.assertTrue(shot["subject"])
+            self.assertTrue(shot["plate"].endswith("by the river"), shot["plate"])
+
     def test_mid_set_takes_the_setting_named_first(self):   # cold run 5: "meadow above the sea" got river boulders
         self.assertEqual(make.mid_set("clifftop meadow above the sea"), make.MID_BY[2][1])
         self.assertEqual(make.mid_set("harbour by the old town"), make.MID_BY[0][1])
