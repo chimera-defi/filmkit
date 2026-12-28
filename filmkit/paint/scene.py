@@ -23,7 +23,9 @@ def paint_scene(name="platform", w=2048, h=1152, seed=1):
     for label, v in (("w", w), ("h", h)):
         if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{label} must be an integer, got {type(v).__name__}")
         if v < 0: raise ValueError(f"{label} must be >= 0, got {v}")
-    w, h = int(w), int(h)
+    if isinstance(seed, bool) or not isinstance(seed, numbers.Integral): raise ValueError(f"seed must be an integer, got {type(seed).__name__}")
+    if seed < 0: raise ValueError(f"seed must be >= 0, got {seed}")
+    w, h, seed = int(w), int(h), int(seed)
     if w == 0 or h == 0:
         a = np.zeros((h, w, 3), np.float32)
         return SimpleNamespace(array=a, image=Image.fromarray(np.zeros((h, w, 3), np.uint8)), layers={n: np.zeros((h, w, 4), np.float32) for n in ("far", "mid", "fg")}, seconds=0.0)
