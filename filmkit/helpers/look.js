@@ -60,7 +60,7 @@
     const [rx, ry, rw, rh] = rect;
     g.save(); g.beginPath(); g.rect(...rect); g.clip(); g.globalCompositeOperation = 'screen';
     for (let i = 0; i < count; i++) {
-      const cx = rx + (rw * (i + 0.5)) / n + 60 * Math.sin(t * 0.22 + i * 2.1) + 120 * FK.noise(i * 3.1, 7, seed);
+      const cx = rx + (rw * (i + 0.5)) / count + 60 * Math.sin(t * 0.22 + i * 2.1) + 120 * FK.noise(i * 3.1, 7, seed);
       const w = rw * (0.08 + 0.06 * FK.hash(i, seed + 4)), al = a * (0.75 + 0.25 * Math.sin(t * 0.35 + i * 1.7));
       const gr = g.createLinearGradient(cx - w, 0, cx + w, 0);
       for (const [p, m] of [[0, 0], [0.3, 0.5], [0.5, 1], [0.72, 0.5], [1, 0]]) gr.addColorStop(p, rgba(c, al * m));
