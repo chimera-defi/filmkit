@@ -97,6 +97,38 @@ test('city helper: zero or out-of-range fov never emits non-finite coordinates',
   }
 });
 
+test('city helper: malformed options, cameras and folds stay finite and restore the canvas', () => {
+  FK.W = 640; FK.H = 360;
+  const grad = { addColorStop() {} }, bad = [];
+  let saves = 0, restores = 0;
+  const g = new Proxy({}, {
+    get(_, k) {
+      if (k === 'canvas') return {};
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      if (k === 'save') return () => { saves++; };
+      if (k === 'restore') return () => { restores++; };
+      return (...a) => { for (const v of a) if (typeof v === 'number' && !Number.isFinite(v)) bad.push([k, ...a]); return g; };
+    },
+    set() { return true; },
+  });
+  const ok = { hx: 0, hz: 126, nx: 0, nz: 1, angle: 1.2, radius: 60 };
+  const cases = [null, { look: 'constructor' }, { look: '__proto__' }, { look: 'toString' },
+    { seed: Symbol('s') }, { folds: 42 }, { folds: () => 'nope' },
+    { folds: [ok, null, { ...ok, angle: NaN }, { ...ok, radius: 0 }, { ...ok, radius: Infinity }] },
+    { cam: { pos: [NaN, 46, -145], target: [Infinity, 42, 105], roll: Infinity } },
+    { cam: 'x', look: 'dusk', folds: ok }];
+  for (const o of cases) {
+    saves = 0; restores = 0; bad.length = 0;
+    assert.doesNotThrow(() => I.city(g, 1.5, o));
+    assert.strictEqual(saves, restores);
+    assert.deepStrictEqual(bad, [], JSON.stringify(typeof o === 'object' && o ? Object.keys(o) : o));
+  }
+  const p = { x: 0, y: 0, z: 10 }, basis = [{ x: 0, y: 1, z: 0 }];
+  I.foldPoint([ok, { ...ok, radius: NaN }, { ...ok, angle: NaN }], 0, 10, p, basis);
+  assert.ok([p.x, p.y, p.z, basis[0].x, basis[0].y, basis[0].z].every(Number.isFinite));
+  assert.deepStrictEqual(I.sortFolds(42), []);
+});
+
 test('city helper: straight-down and eye-at-target cameras still span the frame', () => {
   FK.W = 640; FK.H = 360;
   const grad = { addColorStop() {} }, calls = [];

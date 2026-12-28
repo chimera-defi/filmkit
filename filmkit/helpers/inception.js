@@ -12,9 +12,14 @@
     v.x = tx + rn * nx; v.y = vn * s + vu * c; v.z = tz + rn * nz;
   };
   // FoldShape: {hx, hz, nx, nz, angle, radius}; p and optional basis entries are {x, y, z}, mutated in place.
+  const isFold = f => f !== null && typeof f === 'object' &&
+    Number.isFinite(f.hx) && Number.isFinite(f.hz) && Number.isFinite(f.nx) && Number.isFinite(f.nz) &&
+    Number.isFinite(f.angle) && Number.isFinite(f.radius) && f.radius > 0;
   const foldPoint = (folds, fx, fz, p, basis) => {
+    if (!Array.isArray(folds)) return p;
     let cx = 0, cz = 0;
     for (const f of folds) {
+      if (!isFold(f)) continue;
       const d = (fx - f.hx) * f.nx + (fz - f.hz) * f.nz;
       if (d <= 0 || f.angle === 0) continue;
       if (cx !== 0 || cz !== 0) {
@@ -31,8 +36,8 @@
     return p;
   };
   const anchorDistance = f => -(f.hx * f.nx + f.hz * f.nz);
-  const sortFolds = folds => [...folds].sort((a, b) =>
-    anchorDistance(a) - anchorDistance(b) || (a.id ?? 0) - (b.id ?? 0));
+  const sortFolds = folds => (Array.isArray(folds) ? folds.filter(isFold) : []).sort((a, b) =>
+    anchorDistance(a) - anchorDistance(b) || (Number.isFinite(a.id) ? a.id : 0) - (Number.isFinite(b.id) ? b.id : 0));
 
   const LOOKS = {
     dusk: {
@@ -100,15 +105,20 @@
   }
 
   function makeCam(c) {
-    c = Object.assign({ pos: [0, 46, -145], target: [0, 42, 105], fov: 52, roll: 0 }, c || {});
-    const eye = { x: c.pos[0], y: c.pos[1], z: c.pos[2] };
-    const dx = c.target[0] - eye.x, dy = c.target[1] - eye.y, dz = c.target[2] - eye.z;
+    c = Object.assign({ pos: [0, 46, -145], target: [0, 42, 105], fov: 52, roll: 0 },
+      c && typeof c === 'object' ? c : {});
+    const vec3 = (v, d) => Array.isArray(v) && v.length >= 3 && Number.isFinite(v[0]) &&
+      Number.isFinite(v[1]) && Number.isFinite(v[2]) ? v : d;
+    const pos = vec3(c.pos, [0, 46, -145]), target = vec3(c.target, [0, 42, 105]);
+    const eye = { x: pos[0], y: pos[1], z: pos[2] };
+    const dx = target[0] - eye.x, dy = target[1] - eye.y, dz = target[2] - eye.z;
     let f = Math.hypot(dx, dy, dz) > 1e-9 ? norm({ x: dx, y: dy, z: dz }) : { x: 0, y: 0, z: 1 };
     let cr = cross({ x: 0, y: 1, z: 0 }, f);
     if (Math.hypot(cr.x, cr.y, cr.z) < 1e-6) cr = cross({ x: 0, y: 0, z: 1 }, f);
     let r = norm(cr), u = cross(f, r);
-    if (c.roll) {
-      const cr = Math.cos(c.roll), sr = Math.sin(c.roll);
+    const roll = Number.isFinite(c.roll) ? c.roll : 0;
+    if (roll) {
+      const cr = Math.cos(roll), sr = Math.sin(roll);
       const r2 = { x: r.x * cr + u.x * sr, y: r.y * cr + u.y * sr, z: r.z * cr + u.z * sr };
       const u2 = { x: u.x * cr - r.x * sr, y: u.y * cr - r.y * sr, z: u.z * cr - r.z * sr };
       r = r2; u = u2;
@@ -151,13 +161,15 @@
 
   const WALLS = [[0, 1], [1, 2], [2, 3], [3, 0]];
   function city(g, t, o = {}) {
-    g.save();
-    const look = LOOKS[o.look] || LOOKS.dusk;
-    const L = layout(o.seed ?? 527);
-    const raw = typeof o.folds === 'function' ? o.folds(t) : (o.folds || []);
+    if (!o || typeof o !== 'object') o = {};
+    const look = Object.prototype.hasOwnProperty.call(LOOKS, o.look) ? LOOKS[o.look] : LOOKS.dusk;
+    const seed = typeof o.seed === 'number' && Number.isFinite(o.seed) ? o.seed : 527;
+    const L = layout(seed);
+    const raw = typeof o.folds === 'function' ? o.folds(t) : o.folds;
     const folds = sortFolds(raw);
     const cam = makeCam(o.cam);
     const sunDir = norm({ x: look.sunDir[0], y: look.sunDir[1], z: look.sunDir[2] });
+    g.save();
     const faces = [];
     if (o.sky !== false) drawSky(g, look);
 
