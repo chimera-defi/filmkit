@@ -11,7 +11,7 @@ paint the result with filmkit.paint (gouache, finish) so it sits in the plate.
 `build()` makes the objects with sand3d verbs (millimetres) and returns the root object.
 Same build, same pixels (PNG bytes may differ by metadata).
 """
-import math, os, pathlib, shutil, tempfile
+import math, os, pathlib, shutil, stat, tempfile
 from .safeio import _dest_mode
 
 def _bpy():
@@ -34,18 +34,28 @@ def _scene(bpy, s3d, build, w, h, light, outline):
     return sc, root, cam, cd
 
 def _publish(pairs):
-    staged = []
+    staged, published = [], []
     try:
         for src, dst in pairs:
             dst = pathlib.Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                if stat.S_ISDIR(os.lstat(dst).st_mode):
+                    raise IsADirectoryError(f"model3d: output path is a directory: {dst}")
+            except FileNotFoundError:
+                pass
             fd, stage = tempfile.mkstemp(dir=dst.parent, prefix=".fk-", suffix=".part"); os.close(fd)
             shutil.copyfile(src, stage); os.chmod(stage, _dest_mode(dst))
             staged.append((stage, dst))
         outs = []
         for stage, dst in staged:
-            os.replace(stage, dst); outs.append(dst)
+            existed = os.path.lexists(dst)
+            os.replace(stage, dst); outs.append(dst); published.append((dst, existed))
         return outs
     except BaseException:
+        for dst, existed in reversed(published):
+            if not existed:
+                try: dst.unlink()
+                except OSError: pass
         for stage, _ in staged: pathlib.Path(stage).unlink(missing_ok=True)
         raise
 

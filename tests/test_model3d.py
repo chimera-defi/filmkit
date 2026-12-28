@@ -205,6 +205,16 @@ class Model3D(unittest.TestCase):
             model3d.render(lambda: _root(), existing, _cam())
             self.assertEqual(existing.stat().st_mode & 0o777, 0o640)
 
+    def test_turntable_publish_failure_leaves_no_partial_views(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            out_dir = pathlib.Path(d, "views"); out_dir.mkdir()
+            (out_dir / "view_01.png").mkdir()
+            with self.assertRaises(OSError):
+                model3d.turntable(lambda: _root(), out_dir, n=2, size=64)
+            self.assertFalse((out_dir / "view_00.png").exists())
+            self.assertEqual(_files(d), [])
+
     def test_clear_error_without_tools(self):
         from filmkit import model3d
         with mock.patch.dict(sys.modules, {"bpy": None, "sand3d": None}):
