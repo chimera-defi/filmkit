@@ -94,5 +94,15 @@ class Seam(unittest.TestCase):
         b = read(self.d / "b.mp4")
         self.assertGreater(b[1, 45, 54, 0], 80)      # 5 px left of the bar stays current (inside the 9 px outline)
 
+    def test_hold_rejects_bad_frame_indices(self):
+        """negative or out-of-range --hold/--src and --until 0 must be refused, not index from the end or mean 'end'"""
+        for extra in (["--hold", "-1"], ["--hold", "1", "--src", "-1"], ["--hold", "1", "--until", "0"],
+                      ["--hold", "1", "--until", str(len(self.frames) + 1)]):
+            with self.subTest(extra=extra):
+                out = self.d / "b.mp4"
+                with self.assertRaises(SystemExit):
+                    seam.main([str(self.source), str(out), "--poly", "0,0;192,0;192,108;0,108", *extra])
+                self.assertFalse(out.exists())
+
 if __name__ == "__main__":
     unittest.main()
