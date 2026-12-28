@@ -375,6 +375,20 @@ class FrameCount(unittest.TestCase):
         log = (film / "out" / "renders.log").read_text()
         self.assertIn("60 frames", log)
 
+    def test_silent_audio_events_render_without_an_audio_stream(self):
+        from filmkit import check
+        film = make_film(self.d, w=160, h=90, fps=30, duration=2.0)
+        (film / "audio").mkdir()
+        (film / "audio" / "events.json").write_text("[]")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = render.main([str(film), "--preset", "final", "--jobs", "1"])
+        self.assertEqual(rc, 0, out.getvalue() + err.getvalue())
+        p = check.probe(film / "out" / "final.mp4")
+        self.assertIsNotNone(p)
+        self.assertEqual(p["video_codec"], "h264")
+        self.assertIsNone(p["audio_codec"], out.getvalue() + err.getvalue())
+
 
 class JobsDefault(unittest.TestCase):
     def setUp(self):

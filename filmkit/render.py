@@ -537,17 +537,21 @@ def synthesize_audio(spec):
         source = spec.track
     if source is None or not pathlib.Path(source).is_file():
         return None
-    if spec.preset == "final":
-        out = _normalise_two_pass(source)
-    else:
-        try:
-            loud.normalise(spec.track)
-        except RuntimeError as e:
-            raise RenderError(f"audio normalise failed: {e}")
-        out = spec.track
-    if spec.track.is_file():   # finish.sh and the draft remux mux with -shortest: pad so audio never truncates the picture
-        _pad_track(spec.track, spec.frames / spec.fps + 0.05)
-    return out
+    normalise = _normalise_two_pass if spec.preset == "final" else loud.normalise
+    seconds = spec.frames / spec.fps + 0.05
+    try:
+        if normalise(source) is None:
+            # EBU R128 needs a 400 ms block. A shorter cue can still have a real peak.
+            if loud.levels(source)[1] == float("-inf"):
+                return None
+            _pad_track(source, seconds)
+            normalise(source)
+        else:
+            # Both muxers use -shortest. Keep the last picture frame.
+            _pad_track(source, seconds)
+    except RuntimeError as e:
+        raise RenderError(f"audio normalise failed: {e}") from e
+    return source
 
 
 def _run_ffmpeg(cmd, what):
@@ -557,14 +561,19 @@ def _run_ffmpeg(cmd, what):
     return r
 
 
-def finish_film(spec, raw_mp4):
+_AUTO_TRACK = object()
+
+
+def finish_film(spec, raw_mp4, track_path=_AUTO_TRACK):
     """Draft: remux 540p raw with fast audio into out/draft/draft.mp4. Final: look finish, 720p copy, poster."""
     raw = pathlib.Path(raw_mp4)
     if not raw.is_file():
         raise RenderError(f"rendered picture not found: {raw}")
+    if track_path is _AUTO_TRACK:
+        track_path = spec.track if spec.track.is_file() else None
     spec.out.parent.mkdir(parents=True, exist_ok=True)
     if spec.preset == "draft":
-        track = spec.track if spec.track.is_file() else None
+        track = track_path
         with atomic_replace(spec.out) as tmp:
             if track:
                 _run_ffmpeg(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-i", track,
@@ -576,7 +585,7 @@ def finish_film(spec, raw_mp4):
                              "-movflags", "+faststart", tmp], "draft remux")
         return spec.out
 
-    track = str(spec.track) if spec.track.is_file() else ""
+    track = str(track_path) if track_path is not None else ""
     grade = spec.grade or (styles.look() or {}).get("grade", "")
     with atomic_replace(spec.out) as tmp:
         _run_ffmpeg(["bash", env.kit() / "filmkit" / "cut" / "finish.sh",
@@ -607,12 +616,14 @@ def check_film(spec, final_mp4):
         _write_checks(spec, rows)
         return rows
 
-    expected_audio = False
+    expected_audio = measurable = False
     if spec.track.is_file():
         try:
-            expected_audio = loud.measure(spec.track) is not None
+            integrated, peak = loud.levels(spec.track)
+            expected_audio = peak != float("-inf")
+            measurable = integrated is not None
         except RuntimeError:
-            expected_audio = True
+            expected_audio = measurable = True
     rows = verify_output(spec, final_mp4, require_audio=expected_audio)
     if not expected_audio:
         rows.append(("audio", None, "silent film (no audio track)"))
@@ -628,7 +639,7 @@ def check_film(spec, final_mp4):
     for n, ok, d in cmp_rows:
         if n in seen or n in ("duration", "video", "frames", "audio"):
             continue
-        if n == "loudness" and not expected_audio:
+        if n == "loudness" and not measurable:
             continue
         if n == "frame0" and ok is False and shots:   # a planned fade-in opens on black: re-sample after it
             fade = shots[0].get("in") or {}
@@ -642,8 +653,8 @@ def check_film(spec, final_mp4):
                      else f"after the {fd:g}s fade-in: decode failed")
         rows.append((n, ok, d))
         seen.add(n)
-    if not expected_audio and "loudness" not in seen:
-        rows.append(("loudness", None, "silent film"))
+    if not measurable and "loudness" not in seen:
+        rows.append(("loudness", None, "below loudness gate" if expected_audio else "silent film"))
         seen.add("loudness")
 
     try:
@@ -1153,8 +1164,8 @@ def main(argv=None):
             try:
                 t = time.time(); prep(spec); timings["prep"] = time.time() - t
                 t = time.time(); render_picture(spec); timings["render"] = time.time() - t
-                t = time.time(); synthesize_audio(spec); timings["audio"] = time.time() - t
-                t = time.time(); finish_film(spec, spec.raw); timings["finish"] = time.time() - t
+                t = time.time(); track = synthesize_audio(spec); timings["audio"] = time.time() - t
+                t = time.time(); finish_film(spec, spec.raw, track); timings["finish"] = time.time() - t
                 t = time.time(); checks = check_film(spec, spec.out); timings["checks"] = time.time() - t
                 timings["total"] = time.time() - start
                 write_report(spec, checks, timings)
