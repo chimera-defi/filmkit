@@ -65,9 +65,15 @@ def detect_circle(im, work=320):
 
 
 def circle_for(entry, im):
-    if entry.get("circle"):
-        cx, cy, r = entry["circle"]
-        return float(cx), float(cy), float(r), 1.0
+    c = entry.get("circle")
+    if c:
+        try:
+            cx, cy, r = (float(v) for v in c[:3])
+        except (TypeError, ValueError, IndexError):
+            pass
+        else:
+            if math.isfinite(cx) and math.isfinite(cy) and math.isfinite(r) and r > 0:
+                return cx, cy, r, 1.0
     return detect_circle(im)
 
 

@@ -96,6 +96,16 @@ test('look: malformed options, lights and rects fall back instead of throwing or
   assert.ok(g.m.every(Number.isFinite));
 });
 
+test('look: shafts with a non-finite or huge n is bounded, not an endless loop', () => {
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], mk: () => canvas() };
+  load('filmkit/helpers/look.js', FK);
+  const shafts = n => { let fills = 0; const g = { save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, translate() {}, transform() {},
+    fillRect() { fills++; }, createLinearGradient() { return { addColorStop() {} }; }, set globalCompositeOperation(v) {}, set fillStyle(v) {} };
+    FK.shafts(g, 0, { n, rect: [0, 0, 200, 100] }); return fills; };
+  assert.strictEqual(shafts(Infinity), 2);   // non-finite falls back to the default, as elsewhere in look
+  assert.ok(shafts(1e9) <= 64);              // a finite but huge count is clamped
+});
+
 test('glsl: compiles once, deletes its shader objects, and deletes the program on a link error', () => {
   const gl = { VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ACTIVE_UNIFORMS: 5,
     FLOAT: 10, FLOAT_VEC2: 11, FLOAT_VEC3: 12, FLOAT_VEC4: 13, INT: 14, BOOL: 15, INT_VEC2: 16, INT_VEC3: 17,

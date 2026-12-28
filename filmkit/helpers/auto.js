@@ -58,7 +58,7 @@
     if (spec.scale && spec.subject) spec = { ...spec, subject: { ...spec.subject, h: spec.subject.h * spec.scale } }; // shot scale: figure size relative to the plate
     const m = manifest(), has = k => !!(m.images || {})[spec.id + k], light = spec.light || 'day';
     const hasClip = !!(m.clips || {})[spec.id + '_clip'], fxs = spec.fx || [];
-    const seed = [...spec.id].reduce((a, ch) => a + ch.charCodeAt(0), 1);
+    const seed = [...String(spec.id)].reduce((a, ch) => a + ch.charCodeAt(0), 1); // a plan id may be a number (make stringifies it when writing, but FK.auto takes a plan shot as read)
     const props = (spec.props || []).filter(p => has('_' + p.name));   // extra keyed sprites, art/<id>_<name>.png
     const gait = spec.subject && ['walk', 'run'].includes(spec.subject.motion) ? spec.subject.motion : null;
     const held = !!(spec.subject && !gait && !hasClip && !spec.clip && spec.subject.motion === 'breathe');
