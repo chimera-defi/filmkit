@@ -339,7 +339,7 @@ class PaintDefects(unittest.TestCase):
         g = np.zeros((8, 8, 3), np.float32)
         for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
                    dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
-                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),))):
+                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
             with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
 
