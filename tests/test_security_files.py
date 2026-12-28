@@ -1058,6 +1058,24 @@ class BlindTileConfigValidation(unittest.TestCase):
             self.assertFalse(out.exists())
 
 
+class BlindOutputSymlinks(unittest.TestCase):
+    def test_blind_copies_replace_output_symlinks_not_their_targets(self):
+        from unittest import mock
+        from filmkit.review import blind
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); out = d / "out"; victim = d / "victim.jpg"
+            victim.write_bytes(b"KEEP"); (out / "r").mkdir(parents=True)
+            (out / "r/A_b.jpg").symlink_to(victim)
+            spec = d / "spec.json"
+            spec.write_text(json.dumps({"cuts": {"c": {"video": "x.mp4", "beats": {"b": [0, 1]}}}}))
+            with mock.patch.object(blind, "probe", return_value=(1, 1, 1)), \
+                 mock.patch.object(blind, "tile", side_effect=lambda *a: pathlib.Path(a[-1]).write_bytes(b"JPG")):
+                self.assertEqual(blind.main([str(spec), "--out", str(out), "--reviewers", "r"]), 0)
+            self.assertEqual(victim.read_bytes(), b"KEEP")
+            self.assertFalse((out / "r/A_b.jpg").is_symlink())
+            self.assertEqual((out / "r/A_b.jpg").read_bytes(), b"JPG")
+
+
 class ReviewersScript(unittest.TestCase):
     def test_reviewers_launches_and_refuses_symlinked_outdir_with_trailing_slash(self):
         script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"

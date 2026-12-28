@@ -58,7 +58,7 @@ def main(argv=None):
     cache, rendered = tempfile.mkdtemp(), {}
     def cached(k, dst, make):   # each cut's tiles render once; every reviewer gets a copy under its blind label
         if k not in rendered: rendered[k] = os.path.join(cache, f"{len(rendered)}.jpg"); make(rendered[k])
-        shutil.copyfile(rendered[k], dst)
+        with atomic_replace(dst) as tmp: shutil.copyfile(rendered[k], tmp)
     try:
         if os.path.islink(o.out): raise ValueError(f"refusing a symlinked out dir: {o.out}")
         with open(o.spec, encoding="utf-8") as fh: spec = json.load(fh)
