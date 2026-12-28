@@ -198,7 +198,8 @@ def setting_of(beat, char, lt="", names=()):
     held = " ".join((re.findall(r"[a-z]{3,}", x) or [""])[-1] for y in re.findall(r"\b(?:holding|carrying|with)\b([^,]+)", (char or "").lower()) for x in re.split(r"\band\b", y))   # what the character carries, by its noun: "white" of "a white beard" can be the setting
     hw = re.findall(r"[a-z]{3,}", head)   # only the head noun names the figure: "lighthouse" in "an old lighthouse keeper" is the setting
     who = PRON | set(hw[-1:] + re.findall(r"[a-z]{3,}", held)) - {"the", "and", "small", "little", "young", "old"} | {n.lower() for n in names}   # names: the ids of a several-character brief ("Mira walks...")
-    isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who   # "girl's" is the character too
+    def isw(x):  # Match the same words in clauses and individual tokens, including "girl's" and "she'll".
+        return any(word in who for word in re.findall(r"[a-z]+", x.lower()))
     raw_chunks = [x.strip() for x in re.split(r",|;", beat) if x.strip()]
     obj_nouns = set()
     for ch in raw_chunks:
@@ -218,7 +219,8 @@ def setting_of(beat, char, lt="", names=()):
             if not pm: return ""
             c = rest[pm.start():].replace("__FK__", " ")
             return " ".join(w for w in c.split() if not isw(w))
-        w = c.split(); k = max(i for i, x in enumerate(w) if isw(x))
+        w = c.split(); k = max((i for i, x in enumerate(w) if isw(x)), default=None)
+        if k is None: return ""
         c = " ".join(w[k + 2:]) if not re.match(PLACE, w[k + 1] if k + 1 < len(w) else "", re.I) else " ".join(w[k + 1:])   # drop "sniffs", keep what it acts on
         return " ".join(w for w in c.split() if not isw(w))
     cl = []
