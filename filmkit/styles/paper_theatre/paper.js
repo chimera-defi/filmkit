@@ -116,9 +116,19 @@
     return fibrePat;
   }
 
+  const isPoint = p => p != null && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+  function outline(pts) {
+    if (!Array.isArray(pts)) return [];
+    for (const p of pts) {
+      if (!isPoint(p)) return pts.filter(isPoint);
+    }
+    return pts;
+  }
+
   // Deterministic edge jitter (fixed per sheet via seed, never boils per frame)
   function jitter(pts, seed = 1, amp = 1.6, step = 18, closed = true) {
-    if (!Array.isArray(pts) || !Number.isFinite(amp) || amp <= 0.01 || pts.length < 2) return pts || [];
+    pts = outline(pts);
+    if (!Number.isFinite(amp) || amp <= 0.01 || pts.length < 2) return pts;
     if (!(step > 0)) step = 18;
     seed = finite(seed, 1);
     const out = [];
@@ -126,7 +136,6 @@
     for (let i = 0; i < n; i++) {
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
-      if (!a || typeof a !== 'object' || !b || typeof b !== 'object') continue;
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const dist = Math.hypot(dx, dy);
@@ -145,8 +154,7 @@
         out.push([px + nx * off, py + ny * off]);
       }
     }
-    const last = pts[pts.length - 1];
-    if (!closed && last && typeof last === 'object') out.push(last);
+    if (!closed) out.push(pts[pts.length - 1]);
     return out;
   }
 
@@ -155,7 +163,7 @@
     if (!Array.isArray(pts) || !pts.length) return;
     let started = false;
     for (const p of pts) {
-      if (!p || typeof p !== 'object') continue;
+      if (!isPoint(p)) continue;
       if (!started) { g.moveTo(finite(p[0]), finite(p[1])); started = true; }
       else g.lineTo(finite(p[0]), finite(p[1]));
     }
@@ -187,9 +195,9 @@
   const FOLD_SH_SOFT = { dx: 4, dy: 7, blur: 11, c: 'rgba(10,18,30,0.26)' };
   function sheet(g, pts, fill, o = {}) {
     const { seed = 1, amp = 1.6, step = 20, shadow = DEF_SHADOW, fibre = 0.28, clipFn = null, alpha = 1 } = opt(o);
-    if (!Array.isArray(pts) || !pts.length) return []; // no outline: fill() would repaint whatever path was current
     const fibreAmt = finite(fibre), alphaAmt = finite(alpha, 1);
-    const jpts = Number.isFinite(amp) && amp > 0.01 ? jitter(pts, seed, amp, step, true) : pts;
+    const jpts = jitter(pts, seed, amp, step, true);
+    if (!jpts.length && !outline(pts).length) return [];
     const clip = typeof clipFn === 'function' ? clipFn : null;
     const sc = FK.scale || 1;
     const paint = typeof fill === 'string' || (fill && typeof fill === 'object') ? fill : '#000';
