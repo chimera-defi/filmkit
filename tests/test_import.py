@@ -57,6 +57,14 @@ class Import(unittest.TestCase):
         self.assertEqual(c, {"t": {"file": "art/takes/t.mp4", "fps": 24, "from": 0}})
         self.assertEqual((self.film / "art/takes/t.mp4").read_bytes(), b"not really a video")
 
+    def test_all_imports_clips(self):
+        (self.d / "src/takes").mkdir(); (self.d / "src/takes/t.mp4").write_bytes(b"clip")
+        m = json.loads(self.src.read_text()); m["clips"] = {"clip_t": {"file": "takes/t.mp4", "fps": 24}}
+        self.src.write_text(json.dumps(m))
+        r = run("import", self.src, self.film, "--all"); self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("clip_t", json.loads(self.mp.read_text())["clips"])
+        self.assertEqual((self.film / "art/takes/t.mp4").read_bytes(), b"clip")
+
     def test_path_escape_refused(self):
         for bad in ("../outside.png", "/etc/hostname"):
             fake_src(self.d / "src", bad=bad)
