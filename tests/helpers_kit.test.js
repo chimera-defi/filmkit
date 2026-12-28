@@ -52,6 +52,15 @@ test('steel_kit: a light card under a transform does not darken text drawn elsew
   assert.deepStrictEqual(g.s, before.s); assert.deepStrictEqual(g.m, before.m);
 });
 
+test('steel_kit: a rotated light card darkens text drawn on it', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.note(g, 500, 500, 800, 100, K.C.white, { rot: Math.PI / 4 });
+  K.txt(g, 'on the tilted card', 747, 747, 40, K.C.ink);
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+});
+
 test('steel_kit: malformed options, points and negative radii do not throw', () => {
   const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
   load('filmkit/helpers/steel_kit.js', FK);
