@@ -28,6 +28,8 @@ def _probe_duration(video):
 def make_sheet(video, out_dir=None, width=390):
     """Cut phone-width Catchy Pass sheets (`first3.png` and `all.png`) from `video`."""
     _check_px(w=width)
+    if 8 * width > MAX_SHEET_PX:
+        raise ValueError(f"--w {width} makes a {8 * width}px-wide all.png (max {MAX_SHEET_PX}px; use --w <= {MAX_SHEET_PX // 8})")
     vp = pathlib.Path(video)
     if not vp.is_file():
         raise FileNotFoundError(f"video not found: {vp}")
@@ -71,6 +73,8 @@ def _times(spec):
 def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
     """Side-by-side OLD vs NEW frame sheet for recut review."""
     _check_px(w=width)
+    if 2 * width + 6 > MAX_SHEET_PX:
+        raise ValueError(f"--w {width} makes a {2 * width + 6}px-wide sheet (max {MAX_SHEET_PX}px; use --w <= {(MAX_SHEET_PX - 6) // 2})")
     to, tn = _times(old_times), _times(new_times)
     if len(to) != len(tn) or not to:
         raise ValueError("same non-zero number of --old and --new times required")
@@ -117,10 +121,12 @@ def make_frames(video, times, out=None, width=390, cols=4):
     if not vp.is_file(): raise FileNotFoundError(f"video not found: {vp}")
     if not times: raise ValueError("at least one time required")
     _check_px(w=width, cols=cols)
+    pad, gap = 4, 2
+    if cols * (width + gap) - gap > MAX_SHEET_PX:
+        raise ValueError(f"{cols} columns at --w {width} make a {cols * (width + gap) - gap}px-wide sheet (max {MAX_SHEET_PX}px)")
     imgs = [_grab_frame(vp, float(t), width) for t in times]
     h = max(im.height for im in imgs)
     rows = math.ceil(len(imgs) / cols)
-    pad, gap = 4, 2
     sheet = Image.new("RGB", (cols * (width + gap) - gap, rows * (h + gap) - gap), (20, 20, 20))
     d = ImageDraw.Draw(sheet)
     for i, (im, t) in enumerate(zip(imgs, times)):

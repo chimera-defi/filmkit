@@ -55,6 +55,14 @@ class SheetsCliTests(unittest.TestCase):
             with self.assertRaises(ValueError): sheets.make_frames(vid, [0], tmp / "f.jpg", 8, 10**12)
             self.assertEqual(cli.main(["sheet", "v.mp4", "--out", str(tmp / "o"), "--w", "0"]), 2)
 
+    def test_sheet_width_bounds_include_the_tile_grid(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
+                                                                 return_value=Image.new("RGB", (8, 8))):
+            tmp = pathlib.Path(d); vid = tmp / "v.mp4"; vid.write_bytes(b"x")
+            with self.assertRaises(ValueError): sheets.make_sheet(vid, tmp / "o", 2049)
+            with self.assertRaises(ValueError): sheets.make_ratchet("a", "b", tmp / "r.png", "0", "0", 8190)
+            with self.assertRaises(ValueError): sheets.make_frames(vid, [0], tmp / "f.jpg", 8192, 2)
+
     def test_empty_ratchet_times_are_rejected(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
                                                                  return_value=Image.new("RGB", (8, 8))):
