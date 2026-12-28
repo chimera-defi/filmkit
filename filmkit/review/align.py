@@ -114,7 +114,7 @@ def strip(fr, times, c, path):
     with atomic_replace(path) as tmp: img.save(tmp, quality=92)
 
 def _safe_name(name):
-    if (not isinstance(name, str) or not name or name.startswith(".")
+    if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
             or any(ch in name for ch in "/\\\0") or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
         raise ValueError(f"bad contact name {name!r}: use a plain name, not a path")
     return name

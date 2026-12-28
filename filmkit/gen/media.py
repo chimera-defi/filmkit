@@ -285,7 +285,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
         except RuntimeError:                              # the task failed on the vendor side (billed nothing)
             safeio.append_text(out / "media.log", f"FAILED {time.strftime('%F %T')} {kind} {model} task={tid}\n")
             raise
-        with open_download(check_download_url(url), 300) as r:
+        with open_download(check_download_url(url), 300, stream=True) as r:
             r.raise_for_status()
             if isinstance(getattr(r, "url", None), str): check_download_url(r.url)
             n, sha = _save(r.iter_content(1 << 16), dest)
