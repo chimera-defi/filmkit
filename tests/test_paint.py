@@ -345,12 +345,19 @@ class PaintDefects(unittest.TestCase):
         l = comp.lerp((.2, .3, .4), (.8, .7, .6), .5)
         self.assertEqual(l.shape, (3,)); self.assertTrue(np.allclose(l, [.5, .5, .5]))
 
+    def test_gblur_large_sigma_keeps_impulse_energy(self):
+        from filmkit.paint import texture
+        a = np.zeros((64, 64), np.float32); a[32, 32] = 1
+        for sigma in (20, 32):
+            total = float(texture.gblur(a, sigma).sum())
+            self.assertTrue(.9 < total < 1.1, (sigma, total))
+
     def test_repaint_validates_shapes_and_finite_inputs(self):
         from filmkit.paint import strokes
         g = np.zeros((8, 8, 3), np.float32)
         for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
                    dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
-                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),))):
+                   dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
             with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
 

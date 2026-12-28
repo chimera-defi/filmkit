@@ -23,6 +23,7 @@ def gblur(a, sigma):
     if a.shape[0] == 0 or a.shape[1] == 0: return np.zeros_like(a, dtype=np.float32)
     if a.ndim == 3: return np.stack([gblur(a[..., c], sigma) for c in range(a.shape[2])], -1)
     h, w = a.shape; f = max(1, int(sigma // 4))
+    if min(h, w) < 8 * sigma: f = 1                 # a reduced copy this small folds boundary mass back into the frame
     if f > 1: a = _res(a, (max(1, w // f), max(1, h // f)), Image.BOX); sigma /= f
     pad = min(int(3 * sigma) + 1, min(a.shape) - 1); p = np.pad(a, pad, mode="reflect")
     g = np.exp(-2 * np.pi ** 2 * sigma ** 2 * (np.fft.fftfreq(p.shape[0])[:, None] ** 2 + np.fft.rfftfreq(p.shape[1])[None] ** 2))
