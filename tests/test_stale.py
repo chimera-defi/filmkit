@@ -40,6 +40,12 @@ class Stale(unittest.TestCase):
         keys(self.d); n = len(FakeGen.calls); c = self.d / "art/char.png"; c.write_bytes(c.read_bytes() + b"x")
         ok, msg = keys(self.d); self.assertFalse(ok); self.assertIn("s1_subj", msg); self.assertEqual(len(FakeGen.calls), n)
 
+    def test_state_normalizes_model_like_input_key(self):
+        a = pathlib.Path(self.t.name) / "n.png"; a.write_bytes(b"x")
+        dm = stale._default_model(); old = stale.input_key("p", [], "1:1"); new = stale.input_key("p", [], "1:1", dm)
+        stale.stamp(a, old)
+        self.assertEqual(stale.state(a, new, legacy=old, model=f"  {dm}  "), "fresh")
+
     def test_archive_numbering(self):
         a = pathlib.Path(self.t.name) / "a.png"
         for i in (1, 2):
