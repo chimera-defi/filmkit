@@ -1003,6 +1003,17 @@ class SymlinkedFilmDirs(unittest.TestCase):
             self.assertIn("symlinked out dir", str(cm.exception))
             self.assertEqual(list(outside.iterdir()), [])
 
+    def test_vox_build_refuses_symlinked_film_dir(self):
+        from filmkit.styles.vox_map import build as B
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); real = base / "real"; real.mkdir()
+            (real / "story.json").write_text(json.dumps({"script": ["Hi."], "fps": 30, "size": "64x36",
+                "map": {"bounds": [-180, -90, 180, 90], "land": [], "labels": []}, "camera": [], "elements": []}))
+            link = base / "film"; link.symlink_to(real)
+            with self.assertRaises(SystemExit) as cm: B.main([str(link)])
+            self.assertIn("symlinked film dir", str(cm.exception))
+            self.assertFalse((real / "timing.json").exists())
+
     def test_dream_refuses_symlinked_output_dir_before_work(self):
         from filmkit.image import dream
         with tempfile.TemporaryDirectory() as d:
