@@ -1,4 +1,4 @@
-import contextlib, io, os, pathlib, subprocess, sys, tempfile, time, unittest
+import contextlib, io, os, pathlib, stat, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 from PIL import Image
 from filmkit.gen import chatgpt, collect
@@ -76,6 +76,17 @@ class CollectCli(unittest.TestCase):
         self.assertIn("size=(40, 30)", text)
         same_dir = self.run_main(["--src", str(out / "picked.png"), "--name", "picked.png", "--out", str(out)])
         self.assertIn("PASS", same_dir)
+
+    def test_output_and_preview_honour_umask(self):
+        jpg = self.d / "flat.jpg"; Image.new("RGB", (40, 30), (10, 20, 30)).save(jpg)
+        out, prev = self.d / "art", self.d / "p.jpg"
+        old = os.umask(0o022)
+        try:
+            self.run_main(["--src", str(jpg), "--name", "flat.png", "--out", str(out), "--preview", str(prev)])
+        finally:
+            os.umask(old)
+        for p in (out / "flat.png", prev):
+            self.assertEqual(stat.S_IMODE(os.stat(p).st_mode), 0o644, p)
 
     def test_errors(self):
         with mock.patch.object(collect, "INBOX", ""):
