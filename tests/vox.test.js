@@ -101,6 +101,19 @@ test('a land polygon cut at the map edge still fills to the edge', () => {
     assert.ok(Math.max(...fills[0].map(p => p[1])) > 175, 'land fill reaches the south edge: ' + Math.max(...fills[0].map(p => p[1])));
   } finally { FK.mk = oldMk; }
 });
+test('the compass rose stays solid after a dashed border', () => {
+  let dash = [], arc = false, dashedRose = false;
+  const ctx = { beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() { if (arc && dash.length) dashedRose = true; arc = false; },
+    rect() {}, save() {}, restore() {}, clip() {}, translate() {}, rotate() {}, scale() {}, drawImage() {}, fillRect() {},
+    arc() { arc = true; }, setLineDash(d) { dash = d; }, fillText() {}, measureText: () => ({ width: 10 }) };
+  const story = { map: { bounds: [-75, 5, 25, 62], width: 7200, land: [], borders: [[[-10, 20], [10, 30]]], compass: [-45, 14] } };
+  const oldMk = FK.mk; FK.mk = (w, h) => ({ width: w, height: h, getContext: () => ctx });
+  try {
+    const M = FK.vox_.map(story, tokens, 1920, 1080);
+    M.draw(ctx, M.cam({ lon: -45, lat: 14, z: 0.5 }));
+  } finally { FK.mk = oldMk; }
+  assert.ok(!dashedRose, 'compass arcs stroked with the border dash');
+});
 test('both arms of a figure use the same robe fill', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), fills = []; let fs;
   const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })

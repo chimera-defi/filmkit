@@ -71,8 +71,9 @@
       g.fill();
       g.beginPath(); coastPath(g); stroke(M.coast, ink); // coastline
       for (const b of m.borders || []) { if (b.length < 2) continue; g.beginPath(); path(g, [chaikin(b.map(([a, c2]) => P(a, c2)), 2, false)], false); stroke(M.border, ink, M.dash); }
+      g.setLineDash([]); // borders are the only dashed element; the rose and labels are solid
       if (m.compass) compass(g, ...P(...m.compass), ink, board);
-      g.setLineDash([]); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const l of m.labels || []) {
         const [x, y] = P(l.lon, l.lat);
         g.save(); g.translate(x, y); g.rotate(((l.rot || 0) * Math.PI) / 180);
