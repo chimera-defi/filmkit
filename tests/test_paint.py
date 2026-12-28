@@ -39,6 +39,13 @@ class Paint(unittest.TestCase):
         c = cam.Camera((0, 0, 0), (0, 1, 0), 55, 640, 360); H = c.plane_h((0, 200, 0), (.5, 0, 0), (0, 0, .5), 64, 64)
         o, d = cam.warp(np.ones((64, 64, 4), np.float32), H, 640, 360, c.fl)
         self.assertGreater((o[..., 3] > .5).sum(), 0); self.assertGreater((d > 0).sum(), 0)
+    def test_warp_mip_level_matches_the_pixel_it_shades(self):
+        c = cam.Camera((0, 0, 1.6), (0, 10, 1.6), 60, 64, 64); H = c.plane_h((-50, .1, 0), (100, 0, 0), (0, 500, 0), 200, 200)
+        u, v = np.meshgrid(np.arange(200), np.arange(200)); p = np.zeros((200, 200, 4), np.float32)
+        p[..., 0] = (u // 8 + v // 8) % 2; p[..., 3] = 1
+        o, _ = cam.warp(p, H, 64, 64, c.fl); seen = o[32:34, 20:44]
+        self.assertTrue((seen[..., 3] > .99).all())
+        self.assertLess(float(seen[..., 0].std()), .05)     # the horizon rows are minified far past mip 4; a lod shifted from the coarse grid aliases
     def test_finish_types(self):
         rgb = Image.new("RGB", (80, 60), (200, 120, 90)); rgba = Image.new("RGBA", (80, 60), (200, 120, 90, 77))
         self.assertIs(finish.finish(rgb, 1, 0), rgb)
