@@ -43,6 +43,9 @@ def remap(a, mx, my):
     return a[y0, x0] * (1 - fx) * (1 - fy) + a[y0, x1] * fx * (1 - fy) + a[y1, x0] * (1 - fx) * fy + a[y1, x1] * fx * fy
 def shift_ch(a, dx, dy=0):
     o = a.copy(); o[..., 0] = np.roll(a[..., 0], (int(dy), int(dx)), (0, 1)); o[..., 2] = np.roll(a[..., 2], (-int(dy), -int(dx)), (0, 1)); return o
+def _premul(rgb, al): return np.dstack([rgb * al[..., None], al])
+def _warp(rgb, al, mx, my): return remap(_premul(rgb, al), mx, my)
+def _unpremul(w): return w[..., :3] / np.maximum(w[..., 3:], 1e-4)
 def nz(like, scale, seed, ox=0, oy=0):
     """seeded periodic value noise 0..1 (bicubic over a random grid), scrolled by ox,oy px"""
     h, w = like.shape[:2]; sc = max(2, int(scale * h / 720)); gw, gh = max(2, w // sc), max(2, h // sc)
@@ -213,17 +216,18 @@ def claymation(rgb, al, t=0.0, seed=0):
     h, w = al.shape; yy, xx = _yx(al); k = _k(al); n = int(t * 8); r = _rng(seed, n); jx, jy = r.randn(2) * 3 * k
     bg = vgrad(al, (.95, .62, .72), (.55, .85, .8)) * (.9 + .1 * nz(al, 8, 5 + seed))[..., None]
     melt = (38 * k) * (yy / h) ** 2.2 * min(1.0, t / 3) + 3 * k * np.sin(xx * .03 / k + n)
-    rgba = remap(np.dstack([rgb, al]), xx - jx, yy - jy - melt)
+    w = _warp(rgb, al, xx - jx, yy - jy - melt)
     thumb = (nz(al, 8, 11 + seed, n * 3, n * 5) - .5) * .12
-    return np.clip(over(bg, np.clip(rgba[..., :3] + thumb[..., None], 0, 1), rgba[..., 3]), 0, 1).astype(F)
+    return np.clip(over(bg, np.clip(_unpremul(w) + thumb[..., None], 0, 1), w[..., 3]), 0, 1).astype(F)
 
 def impressionist(rgb, al, t=0.0, seed=0):
     """blue-lilac-gold haze with soft colour blotches, 14 px jitter warp, light blur and bloom"""
     yy, xx = _yx(al); k = _k(al); bg = gmap(fbm(al, t * .4, 131 + seed, 12), [(0, (.3, .5, .75)), (.5, (.6, .55, .75)), (1, (.85, .7, .45))])
     for i, col in enumerate([(.3, .7, .5), (.8, .5, .7), (.9, .9, .6)]):
         m = (nz(al, 16, 140 + i + seed, t * 20 * (i + 1), 0) > .62)[..., None]; bg = bg * (1 - m * .5) + m * _c(*col) * .5
-    rgba = remap(np.dstack([rgb, al]), xx + (nz(al, 20, 150 + seed, t * 10, 0) - .5) * 28 * k, yy + (nz(al, 20, 151 + seed, 0, t * 10) - .5) * 28 * k)
-    f = over(bg, blur(rgba[..., :3], 1.6 * k), np.clip(blur(rgba[..., 3], 2 * k) * 1.2, 0, 1))
+    w = _warp(rgb, al, xx + (nz(al, 20, 150 + seed, t * 10, 0) - .5) * 28 * k, yy + (nz(al, 20, 151 + seed, 0, t * 10) - .5) * 28 * k)
+    a = blur(w[..., 3], 2 * k); col = blur(w[..., :3], 1.6 * k) / np.maximum(a[..., None], 1e-4)
+    f = over(bg, col, np.clip(a * 1.2, 0, 1))
     return np.clip(blur(f, 1.3 * k) * .9 + .1 * blur(f, 9 * k), 0, 1)
 
 def futurist(rgb, al, t=0.0, seed=0):
@@ -233,11 +237,11 @@ def futurist(rgb, al, t=0.0, seed=0):
     for i in range(14):
         y = r.rand() * h; a = (r.rand() * 300 + 100) * k; x0 = (r.rand() * w + t * 900 * k * (.5 + r.rand())) % (w + 400 * k) - 400 * k
         d.polygon([(x0, y), (x0 + a * 3, y - 40 * k), (x0 + a * 3, y + (40 + r.rand() * 80) * k), (x0, y + 60 * k)], fill=[(210, 30, 30), (20, 20, 20), (230, 150, 30), (40, 80, 160)][i % 4] + (255,))
-    f = np.asarray(Image.alpha_composite(im, ov).convert("RGB"), F) / 255; base = np.dstack([rgb, al])
+    f = np.asarray(Image.alpha_composite(im, ov).convert("RGB"), F) / 255; base = _premul(rgb, al)
     for i in range(7, -1, -1):
         tr = remap(base, xx + (i * 46 + 12 * math.sin(t * 6 + i)) * k, yy + 4 * i * k * math.sin(t * 8))
         tr = _box1d(tr, max(1, int(30 * k))) if i else tr
-        a = tr[..., 3] * (1 - i * .1); f = over(f, hue(tr[..., :3], i * .35), a)
+        a = tr[..., 3] * (1 - i * .1); f = over(f, hue(_unpremul(tr), i * .35), a)
     return np.clip(f, 0, 1).astype(F)
 
 LOOKS = {f.__name__: f for f in (halftone, dither, ascii, pixel8, pixeldoom, vhs, noir, found, holo, vaporwave, deepfried, claymation, impressionist, futurist)}
