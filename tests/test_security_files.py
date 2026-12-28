@@ -264,6 +264,22 @@ class FinishOutputPermissions(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(out.stat().st_mode & 0o777, 0o600)
 
+    def test_finish_does_not_truncate_video_to_a_short_track(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            src, wav, out = base / "in.mp4", base / "track.wav", base / "out.mp4"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=gray:s=64x36:d=1", "-pix_fmt", "yuv420p", str(src)], check=True)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "sine=frequency=440:duration=0.4", str(wav)], check=True)
+            r = subprocess.run(["bash", str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/cut/finish.sh"),
+                                str(src), str(wav), str(out)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            dur = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                        "stream=duration", "-of", "csv=p=0", str(out)],
+                                       capture_output=True, text=True, check=True).stdout.strip().rstrip(","))
+            self.assertAlmostEqual(dur, 1.0, delta=0.05)
+
 
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
