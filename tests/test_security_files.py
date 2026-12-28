@@ -585,6 +585,22 @@ class CanvasPrepWriteSafety(unittest.TestCase):
             self.assertTrue((film / ".fk_cache/clips.json").is_file())
 
 
+class CanvasGradeFilter(unittest.TestCase):
+    def test_render_refuses_unsafe_grade_filter(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            film = pathlib.Path(d) / "film"; film.mkdir()
+            (film / "timeline.json").write_text(json.dumps({"fps": 24, "w": 16, "h": 16, "duration": 1, "shots": []}))
+            out = pathlib.Path(d) / "out.mp4"
+            root = pathlib.Path(__file__).resolve().parents[1]
+            r = subprocess.run(["node", str(root / "filmkit/canvas/render.js"), "--project", str(film),
+                                "--out", str(out), "--grade", "movie=/etc/passwd;format=yuv420p"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("unsafe grade filter", r.stderr)
+            self.assertFalse(out.exists())
+
+
 class GenTempSymlinks(unittest.TestCase):
     def test_inflight_marker_and_download_temp_do_not_follow_symlinks(self):
         import base64
