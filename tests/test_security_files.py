@@ -1223,3 +1223,23 @@ class TemplateRenderOutputValidation(unittest.TestCase):
             r = subprocess.run(["bash", str(script)], cwd=str(film), capture_output=True, text=True, env=env)
             self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
             self.assertEqual(victim.read_bytes(), b"KEEP")
+
+
+class RenderArgValidation(unittest.TestCase):
+    def test_render_sh_refuses_option_like_jobs_and_scale_before_running_renderer(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            for name in ("proj", "tmp"):
+                (base / name).mkdir()
+            ran = base / "ran"
+            stub = base / "stub.sh"; stub.write_text('#!/usr/bin/env bash\n: > "$RAN"\n'); stub.chmod(0o755)
+            env = {**os.environ, "TMPDIR": str(base / "tmp"), "PW": "/none", "FK_JS": str(stub),
+                   "RAN": str(ran), "FK_RENDER_LOCK": "off"}
+            for args in (["--out", str(base / "victim.mp4"), "--scale", "1"], ["3", "--out"]):
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(root / "filmkit/canvas/render.sh"), str(base / "proj"),
+                                        str(base / "out.mp4"), *args], capture_output=True, text=True, env=env)
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn("render.sh:", r.stderr)
+                    self.assertFalse(ran.exists())
