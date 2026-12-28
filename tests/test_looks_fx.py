@@ -47,6 +47,17 @@ def test_vhs_rolling_noise_bar_stays_off_frame_when_above_it(monkeypatch):
     assert out.mean((1, 2)).max() < 0.2
 
 
+def test_warps_ignore_colour_under_transparent_pixels():
+    h, w = 64, 96
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    al = (((xx - 48) / 20) ** 2 + ((yy - 32) / 15) ** 2 < 1).astype(np.float32)
+    a, b = np.zeros((h, w, 3), np.float32), np.zeros((h, w, 3), np.float32)
+    a[al == 0], b[al == 0] = [1, 0, 1], [0, 1, 0]
+    a[al == 1] = b[al == 1] = [.8, .2, .2]
+    for name in ("claymation", "impressionist", "futurist"):
+        assert np.allclose(apply(name, a, al, 2.5, 1), apply(name, b, al, 2.5, 1)), name
+
+
 def test_out_of_range_seeds_are_deterministic():
     rgb, al = _sample(8, 8)
     for seed in (-1, -200, 2 ** 32, 10 ** 12):
