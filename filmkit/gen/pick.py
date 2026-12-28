@@ -155,12 +155,16 @@ def contact_sheet(art, dest):
     art = pathlib.Path(art); rows = [(p, _pick(p)) for p in sorted(art.glob("*.pick.json"))]
     rows = [(p, d) for p, d in rows if d and isinstance(d.get("candidates"), list)]
     if not rows: return None
-    c = (240, 135); n = max(len(d["candidates"]) for _, d in rows)
+    c = (240, 135); n = max(len(d["candidates"]) for _, d in rows); root = art.resolve()
     sheet = Image.new("RGB", (n * c[0], len(rows) * c[1]), (110,) * 3)
     for r, (p, d) in enumerate(rows):
         for i, name in enumerate(d["candidates"]):
-            if not isinstance(name, str) or not (art / f"{name}.png").exists(): continue
-            im = Image.open(art / f"{name}.png").convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
+            if not isinstance(name, str) or not name or name in (".", "..") or any(x in name for x in "/\\\0"): continue
+            fp = art / f"{name}.png"
+            try:
+                if fp.resolve().parent != root or not fp.exists(): continue
+            except (OSError, RuntimeError): continue
+            im = Image.open(fp).convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
             tile.paste(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2)); dr = ImageDraw.Draw(tile)
             dr.text((4, 4), name, fill=(255, 255, 0))
             if name == d.get("winner"): dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d.get("unresolved") else (40, 220, 60), width=4)

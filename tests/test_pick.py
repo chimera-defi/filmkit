@@ -104,6 +104,13 @@ class T(unittest.TestCase):
         self.go(scripted([OK, OK, OK])); (self.out / "s1_plate_c2.png").unlink()
         self.assertTrue(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg").exists())
 
+    def test_m_contact_sheet_ignores_candidates_outside_art(self):
+        Image.new("RGB", (8, 8), (255, 0, 0)).save(self.out / "secret.png")
+        art = self.out / "art"; art.mkdir()
+        (art / "x.pick.json").write_text(json.dumps({"candidates": ["../secret"], "winner": "../secret", "unresolved": False}))
+        im = Image.open(pick.contact_sheet(art, self.out / "review/picks.jpg")).convert("RGB")
+        self.assertEqual(im.getpixel((120, 67)), (110, 110, 110))
+
     def test_k_non_cap_error_propagates(self):
         class Boom(Gen):
             def image(self, *a, **k): raise RuntimeError("provider error mentioning cap in passing")
