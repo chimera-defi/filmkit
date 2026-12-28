@@ -20,7 +20,7 @@ def _fps(video):
 def frame_stats(video):
     """Stream the film once: per-step mean abs luma diff, and the block-mean luma grid per frame. Returns (diffs, blocks, fps)."""
     fps = _fps(video)
-    p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
+    p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-vf", f"scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
                          stdout=subprocess.PIPE, env=env.clean_env())
     n, prev, diffs, blocks = W * H, None, [], []
     while True:
