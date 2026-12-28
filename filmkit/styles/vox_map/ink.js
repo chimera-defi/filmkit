@@ -6,8 +6,10 @@
   V.ink = (T, W, H) => {
     const I = T.ink, C = T.palette, hash = FK.hash, noise = FK.noise;
     const cr = (a, b, c, d, t) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+    const pts = p => (Array.isArray(p) ? p : []).filter(q => q && typeof q === 'object' && Number.isFinite(q[0]) && Number.isFinite(q[1]));
     const spline = (p, n = 24) => { // Catmull-Rom through screen points -> dense polyline
-      if (p.length < 2) return p.slice();
+      p = pts(p);
+      if (p.length < 2) return p;
       const o = [];
       for (let i = 0; i < p.length - 1; i++) {
         const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
@@ -19,8 +21,10 @@
     const lens = p => p.reduce((c, q, i) => (c.push(i ? c[i - 1] + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), c), []);
     // stroke the first fraction u of polyline p: marker (5-6 px) + crayon (.32 width, 35 % dropouts); seed = boil seed
     const line = (g, p, u, seed = 0, o = {}) => {
+      p = pts(p); o = o && typeof o === 'object' ? o : {};
       if (u <= 0 || p.length < 2) return;
-      const c = lens(p), L = c[c.length - 1], end = L * Math.min(u, 1), w = o.w || I.w[1] - 0.5, dash = o.dash;
+      const c = lens(p), L = c[c.length - 1], end = L * Math.min(u, 1), w = Number.isFinite(o.w) && o.w > 0 ? o.w : I.w[1] - 0.5;
+      const dash = Array.isArray(o.dash) && o.dash.length === 2 && o.dash.every(v => Number.isFinite(v) && v >= 0) && o.dash[0] + o.dash[1] > 0 ? o.dash : null;
       const st = I.stamp; let j = 1;
       const pt = d => { // point and normal at arc length d
         while (j < p.length - 1 && c[j] < d) j++;
@@ -44,6 +48,7 @@
       g.restore();
     };
     const head = (g, p, seed) => { // arrowhead: 26 px strokes at +-.48 rad off the tangent
+      p = pts(p);
       if (p.length < 2) return;
       const b = p[p.length - 1]; let a = p[Math.max(0, p.length - 8)];
       if (a[0] === b[0] && a[1] === b[1]) { // a zero-length tail still points along the incoming stroke
