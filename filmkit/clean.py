@@ -64,10 +64,10 @@ def candidates(film):
     rej = film / "art" / "rejected"
     if rej.exists():
         rows.append(("regenerable caches", "art/rejected"))
+    draft = out / "draft"
+    if draft.exists():
+        rows.append(("raw outputs", "out/draft"))
     if final.exists() and not final.is_symlink():
-        draft = out / "draft"
-        if draft.exists():
-            rows.append(("raw outputs", "out/draft"))
         for name in ("out/film.mp4", "out/track.wav"):
             p = film / name
             if p.exists() and not p.is_symlink():
