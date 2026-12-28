@@ -13,7 +13,7 @@
     const { r0 = 6, r1 = 70, life = 1.6, n = 3, gap = 0.22, lw = 2.2, a = 1.25, sq = SQ, c = '#e4eeff',
       d = '#222c66' } = o;
     if (!(life > 0)) return;
-    for (let i = 0, c = cnt(n, 3, 64); i < c; i++) {
+    for (let i = 0, m = cnt(n, 3, 64); i < m; i++) {
       const q = (t - t0 - i * gap) / life; if (q <= 0 || q >= 1) continue;
       const r = r0 + (r1 - r0) * (1 - Math.pow(1 - q, 2.2)) * (1 - 0.12 * i), f = Math.pow(1 - q,
         1.3) * a * (1 - 0.22 * i), w = lw * (1.15 - 0.6 * q);
@@ -31,8 +31,8 @@
       g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 0.8, y - hh, x, y - hh - 6 * s);
       g.quadraticCurveTo(x + w * 0.8, y - hh, x + w, y); g.closePath(); g.fill(); g.stroke(); g.restore();
     }
-    for (let i = 0, c = cnt(n, 8, 64); i < c; i++) {
-      const a = -Math.PI * (0.12 + 0.76 * (i + 0.5 * h(i, seed)) / n), sp = (150 + 120 * h(i, seed + 3)) * s;
+    for (let i = 0, m = cnt(n, 8, 64); i < m; i++) {
+      const a = -Math.PI * (0.12 + 0.76 * (i + 0.5 * h(i, seed)) / m), sp = (150 + 120 * h(i, seed + 3)) * s;
       const vx = Math.cos(a) * sp * 0.8, vy = Math.sin(a) * sp * 1.4 - 40 * s, px = x + vx * tau,
         py = y + vy * tau + 520 * s * tau * tau;
       if (py > y + 4 && tau > 0.15) continue;
