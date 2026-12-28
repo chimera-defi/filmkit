@@ -43,7 +43,10 @@ def synth(kind, dur, seed=1):
 
 def read_wav(path):
     with wave.open(str(path)) as w:
-        ch, d = w.getnchannels(), w.readframes(w.getnframes())
+        ch, frames = w.getnchannels(), w.getnframes()
+        d = w.readframes(frames)
+        if len(d) != frames * ch * w.getsampwidth():
+            raise ValueError(f"truncated WAV data in {path}")
         s = struct.unpack("<%dh" % (len(d) // 2), d)
         return [sum(s[i:i + ch]) / ch / 32768 for i in range(0, len(s), ch)]  # assumes 44.1k 16-bit
 

@@ -676,7 +676,7 @@ class StandaloneCliErrorEdges(unittest.TestCase):
                 w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(b"\1\0" * 100)
             good = (d / "good.wav").read_bytes()
             root = pathlib.Path(__file__).resolve().parents[1]
-            for bad in (b"not a wav", b"", good[:-1]):      # wrong header, empty, cut mid-sample
+            for bad in (b"not a wav", b"", good[:-1], good[:-2]):  # wrong header, empty, partial or missing sample
                 with self.subTest(size=len(bad)):
                     (d / "bad.wav").write_bytes(bad)
                     # event files are relative to the working directory: run inside the film so the wav is really opened
