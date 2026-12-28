@@ -25,12 +25,13 @@ def state(dest, key, adopt=True, legacy=None, model=None):
     `legacy` (the key without a model) still counts as fresh when the sidecar names no model and `model` is unset or the route
     default, the model that made that art; naming any other model is a changed input."""
     if not dest.exists(): return "missing"
+    mdl = model.strip() or None if isinstance(model, str) else model
     s = side(dest)
     if not s.exists():
         if adopt: stamp(dest, key)
         return "fresh"
     l = s.read_text().split("\n"); got = l[0].strip()
-    if got == key or (legacy and got == legacy and model_of(dest) is None and model in (None, _default_model())): return "fresh"
+    if got == key or (legacy and got == legacy and model_of(dest) is None and mdl in (None, _default_model())): return "fresh"
     return "stale"
 
 def _default_model():
