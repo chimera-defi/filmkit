@@ -65,10 +65,10 @@ Measured on earlier films:
 - The orchestrator runs on a strong mid-cost model, not the top one. A top-tier main loop once spent most of a
   rebuild's budget.
 - The planner writes tasks with owned files, the frozen API and one acceptance still per task.
-- Builders run on a cheaper model: at most 3 at once, on disjoint files, with stills-only checks and short reports.
+- Builders run on a cheaper model: on disjoint files, with stills-only checks and short reports.
   Renders, re-rolls, strips and crop extraction are shell steps (`render.sh`, `strip.sh`), not model work.
 - Look at one contact sheet per check, not dozens of stills; every image read costs context.
-- One run per cut. A/B-test a single shot only, never two parallel full runs.
+- A/B-test a single shot.
 - Recycle a long-running orchestrator at a landed round (handoff, fresh session) once its context is large.
 
 Audio comes from a seeded Python script mixed to about -16 LUFS (`filmkit.cut.audio` places cue-locked sounds).
