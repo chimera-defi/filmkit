@@ -108,6 +108,14 @@ class Plan(unittest.TestCase):
         for bad in ("seconds: 5\n- (0:00-0:05) a\n- b", "- (0:05-0:02) a", "- Wide: (0:00-0:05)"):
             with self.assertRaises(ValueError): make.parse_brief(bad)
 
+    def test_huge_timed_range_is_a_brief_error_not_a_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            b = pathlib.Path(tmp) / "brief.md"; b.write_text("seconds: 5\n- (0:00-" + "9" * 400 + ":00) a hill\n")
+            d = pathlib.Path(tmp) / "f"
+            with self.assertRaises(SystemExit) as cm: cli.new(str(d), brief=str(b))
+            self.assertIn("brief: a beat's time range is too large", str(cm.exception))
+            self.assertFalse(d.exists())
+
     def test_gaits_and_cast_clips(self):
         P = make.parse_brief("character: a small girl in a raincoat\n- Wide: a valley at dusk\n- The girl walks left along the bridge\n"
                              "- Wide: she runs across the field\n- Close: she lifts the lantern (act: lifts the lantern, hair moves)\n")

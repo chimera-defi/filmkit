@@ -303,7 +303,9 @@ def parse_brief(text):
     span = [span_of(b) for b in beats]; beats = [re.sub(r"\s+", " ", b.replace(m[0], " ", 1)).strip() if m else b for b, m in zip(beats, span)]
     if any(m and not FRAMING.sub("", CLIP.sub("", b)).strip() for b, m in zip(beats, span)): raise ValueError("brief: a beat has a time range but no text")
     if any(span):   # timed beats keep their own length; untimed ones share what is left of `seconds`; all timed: they set it
-        dur = [round(int(m[3]) * 60 + float(m[4]) - int(m[1]) * 60 - float(m[2]), 2) if m else None for m in span]
+        try: dur = [round(int(m[3]) * 60 + float(m[4]) - int(m[1]) * 60 - float(m[2]), 2) if m else None for m in span]
+        except (ValueError, OverflowError): raise ValueError("brief: a beat's time range is too large")
+        if any(d is not None and not math.isfinite(d) for d in dur): raise ValueError("brief: a beat's time range is too large")
         if any(d is not None and d <= 0 for d in dur): raise ValueError("brief: a beat's time range ends before it starts")
         left, free = sec - sum(d for d in dur if d), dur.count(None)
         if free and left <= 0: raise ValueError(f"brief: timed beats fill {sec - left:g} s, nothing left of seconds: {sec:g} for untimed beats")
