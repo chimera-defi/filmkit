@@ -30,6 +30,7 @@ const timeline = fs.readFileSync(DIR + '/timeline.json'), TL = JSON.parse(timeli
 const MAN = fs.existsSync(DIR + '/manifest.json') ? JSON.parse(fs.readFileSync(DIR + '/manifest.json')) : {};
 const scale = parseFloat(A.scale || 1), q = parseFloat(A.q || 0.95), fps = TL.fps;
 if (!num(fps)) throw new Error('refusing unsafe timeline fps: ' + JSON.stringify(fps));
+if (A.grade !== undefined && !vfOk(A.grade)) throw new Error('refusing unsafe grade filter: ' + JSON.stringify(A.grade));
 const duration = timelineDuration(TL);
 const total = Math.max(duration > 0 ? 1 : 0, ~~(duration * fps + 0.5));
 // A shot-local preview can refer to a script outside the film.
