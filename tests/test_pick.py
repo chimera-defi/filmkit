@@ -151,6 +151,16 @@ class T(unittest.TestCase):
         self.assertEqual(pick.unresolved(self.out), [])
         self.assertTrue(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg").exists())
 
+    def test_o_contact_sheet_bounds_untrusted_candidate_columns(self):
+        art = self.out / "art"; art.mkdir()
+        (art / "empty.pick.json").write_text(json.dumps({"candidates": [], "winner": None, "unresolved": False}))
+        self.assertIsNone(pick.contact_sheet(art, self.out / "review/empty.jpg"))
+        (art / "empty.pick.json").unlink()
+        (art / "huge.pick.json").write_text(json.dumps({"candidates": [""] * 100000, "winner": None, "unresolved": False}))
+        p = pick.contact_sheet(art, self.out / "review/huge.jpg")
+        self.assertTrue(p.exists())
+        self.assertLessEqual(Image.open(p).width, pick.MAX_TILES * 240)
+
 class Make(unittest.TestCase):
     def test_keys_stage_judged(self):
         with tempfile.TemporaryDirectory() as t:
