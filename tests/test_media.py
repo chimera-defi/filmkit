@@ -35,6 +35,22 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(len(lines), 1); self.assertIn("ok.png", lines[0])
             self.assertFalse(any("DELIVERED x" in p.name for p in out.iterdir()))
 
+    def test_collect_skips_unicode_line_separators_that_would_inject_log_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); inbox = d / "in"; inbox.mkdir(); out = d / "out"; out.mkdir()
+            (out / "BUDGET").write_text("dollars=0.01 calls=5")
+            (out / "media.log").write_text("SUBMITTED 2026-12-15 10:00:00 still gpt-image-2 key=k task=t_pending est=0.009 x.png\n")
+            for bad in ("bad\u2028FAILED x still gpt-image-2 task=t_pending x.mp4",
+                        "bad\x85FAILED x still gpt-image-2 task=t_pending x.mp4"):
+                (inbox / bad).write_bytes(b"x")
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "y", {}))
+            self.assertEqual(M.collect(out, inbox, since=0, n=5), [])
+            self.assertEqual((out / "media.log").read_text().splitlines(),
+                             ["SUBMITTED 2026-12-15 10:00:00 still gpt-image-2 key=k task=t_pending est=0.009 x.png"])
+            with self.assertRaises(M.Refused):
+                M._budget(out, "still", "gpt-image-2", M._norm("still", "y", {}))
+
     def test_errors_never_carry_the_key(self):
         with mock.patch.object(M, "load_key", return_value="SECRETKEY"):
             self.assertEqual(M._red("HTTP 400 echo SECRETKEY end"), "HTTP 400 echo [KEY] end")

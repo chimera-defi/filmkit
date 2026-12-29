@@ -133,6 +133,13 @@ def _price(kind, model, p):
 
 def _lines(f): return f.read_text().splitlines() if f.exists() else []
 
+def _name(name):
+    """Plain output name that is also a single line for Python's splitlines() (rejects NEL/U+2028/U+2029 log injection)."""
+    name = out_name(name)
+    if name.splitlines() != [name]:
+        raise ValueError(f"bad output name {name!r}: use a plain file name, not a path")
+    return name
+
 def _budget(out, kind, model, p):
     """Refuse before submitting when DIR/BUDGET (`dollars=6 calls=40`) is missing or unreadable, the price is unknown, a delivery has no billed
     cost, or the call would overrun it. Dollars come from cost.log (every kit call); calls count `media` calls. One session per folder."""
@@ -178,7 +185,7 @@ def _cached(out, key, dest, kind, model):
     except (OSError, UnicodeDecodeError) as e: raise Refused(f"media.cache unreadable: {e}")
     for l in reversed(cache):
         cols = l.split("\t")
-        try: ok_row = len(cols) == 3 and bool(cols[1]) and out_name(cols[1]) == cols[1]
+        try: ok_row = len(cols) == 3 and bool(cols[1]) and _name(cols[1]) == cols[1]
         except ValueError: ok_row = False
         if not ok_row:
             raise Refused("media.cache has a malformed row: repair it before spending")
@@ -232,7 +239,7 @@ def make(kind, prompt, out, name=None, model=None, fresh=False, **kw):
     except OSError as e: raise Refused(f"cannot create output directory {out}: {e}")
     model = model or DEFAULT[kind]
     if name is None: name = re.sub(r"\W+", "_", prompt)[:32].strip("_") or kind
-    try: name = out_name(name)
+    try: name = _name(name)
     except ValueError as e: raise Refused(str(e))
     if kind == "clip" and kw.get("image") and not pathlib.Path(kw["image"]).is_file():
         raise Refused(f"image not found: {kw['image']}")
@@ -311,7 +318,7 @@ def collect(out, inbox=INBOX, since=0.0, n=1, wait=0):
         out_rows = []
         for p in inbox.iterdir():
             if not p.is_file() or p.is_symlink() or p.name.startswith(".") or p.suffix.lower() not in MEDIA: continue
-            try: out_name(p.name)
+            try: _name(p.name)
             except ValueError: continue
             try: st = p.stat()
             except OSError: continue
