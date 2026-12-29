@@ -9,6 +9,7 @@ from ..safeio import atomic_replace
 from .. import env
 
 HARD_W = 100   # a failed hard question outweighs any number of soft ones
+MAX_TILES = 16 # a real pick has at most 6 candidates (k<=3, one retry); bound a corrupt record
 
 # (text, wanted answer, hard)
 PLATE = [("is the scene empty of characters and animals", True, True), ("is there readable text or a watermark", False, True),
@@ -155,10 +156,11 @@ def contact_sheet(art, dest):
     art = pathlib.Path(art); rows = [(p, _pick(p)) for p in sorted(art.glob("*.pick.json"))]
     rows = [(p, d) for p, d in rows if d and isinstance(d.get("candidates"), list)]
     if not rows: return None
-    c = (240, 135); n = max(len(d["candidates"]) for _, d in rows); root = art.resolve()
+    c = (240, 135); n = min(MAX_TILES, max(len(d["candidates"]) for _, d in rows)); root = art.resolve()
+    if n <= 0: return None
     sheet = Image.new("RGB", (n * c[0], len(rows) * c[1]), (110,) * 3)
     for r, (p, d) in enumerate(rows):
-        for i, name in enumerate(d["candidates"]):
+        for i, name in enumerate(d["candidates"][:n]):
             if not isinstance(name, str) or not name or name in (".", "..") or any(x in name for x in "/\\\0"): continue
             fp = art / f"{name}.png"
             try:
