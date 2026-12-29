@@ -66,6 +66,12 @@ test('zero-length arrow and trail paths do not throw; spline keeps empty and sin
     assert.doesNotThrow(() => drawStory(story, 60));
   }
 });
+test('malformed arrow and trail points are skipped, not a crash', () => {
+  for (const pts of [[[0, 0], null, [10, 10]], [null], 'oops', { 0: [0, 0] }]) {
+    const story = { ...base, elements: [{ type: 'arrow', pts, at: 0, end: 100, mover: 'ship' }, { type: 'trail', pts, at: 0, end: 100 }] };
+    assert.doesNotThrow(() => drawStory(story, 60));
+  }
+});
 test('arrowhead follows the incoming stroke when the path ends in a repeated point', () => {
   const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
   ink.arrow(q, [[0, 96], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100]], 1, 0);
