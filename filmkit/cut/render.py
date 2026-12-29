@@ -31,7 +31,10 @@ def render(tl_path, out, workdir=None):
     with atomic_replace(lst) as tmp:
         tmp.write_text("".join(f"file '{p.name}'\n" for p in parts))
     vf = []
-    if t.get("end_fade"): vf = ["-vf", f"fade=t=out:st={t['end_fade'].get('start', t['duration'] - t['end_fade']['dur'])}:d={t['end_fade']['dur']}"]
+    if t.get("end_fade"):
+        ef = t["end_fade"]
+        st = ef.get("start") if ef.get("start") is not None else t["duration"] - ef["dur"]
+        vf = ["-vf", f"fade=t=out:st={st}:d={ef['dur']}"]
     aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
     with atomic_replace(out) as tmp:
         ff("-f", "concat", "-safe", 0, "-i", lst, *aud, *vf, "-c:v", "libx264", "-crf", "20", "-movflags", "+faststart", tmp)
