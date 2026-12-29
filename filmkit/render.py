@@ -1028,14 +1028,9 @@ def poll_status(swarm, job_id, interval=None, timeout=None):
         time.sleep(interval)
 
 
-def _collect_dest(rel, film):
+def _collect_dest(rel):
     parts = [p for p in rel.split("/") if p not in ("", ".")]
     if not parts or any(p == ".." for p in parts):
-        return None
-    if film.name in parts:
-        i = len(parts) - 1 - parts[::-1].index(film.name)
-        parts = parts[i + 1:]
-    if not parts:
         return None
     if parts[0] == "out":
         parts = parts[1:]
@@ -1049,6 +1044,13 @@ def collect_results(swarm, job_id, film):
     if not src.is_dir():
         raise RenderError(f"sandbox job {job_id} produced no collected files: {src}")
     film = pathlib.Path(film).resolve()
+    cwd, _ = _repo_context(film)
+    try:
+        prefix = film.relative_to(cwd).as_posix()
+    except ValueError:
+        prefix = ""
+    if prefix == ".":
+        prefix = ""
     out = film / "out"
     if out.is_symlink():
         raise RenderError(f"refusing to collect into symlinked output directory: {out}")
@@ -1065,7 +1067,8 @@ def collect_results(swarm, job_id, film):
         if not p.is_file() or p.is_symlink():
             continue
         rel = p.relative_to(src).as_posix()
-        sub = _collect_dest(rel, film)
+        mapped = rel[len(prefix) + 1:] if prefix and rel.startswith(prefix + "/") else rel
+        sub = _collect_dest(mapped)
         if sub is None:
             continue
         dest = out / sub

@@ -237,6 +237,25 @@ class SpecResolution(unittest.TestCase):
         self.assertIn(str(log), out.getvalue() + err.getvalue())
         self.assertFalse((film / "out" / "final.mp4").exists())
 
+    def test_sandbox_collect_keeps_nested_outputs_when_film_name_matches_out_subdir(self):
+        make_film(self.d)
+        film = self.d / "draft"
+        (self.d / "film").rename(film)
+        job_id = "render-draft-20261217-000000"
+        swarm = self._fake_swarm(
+            [["06:00Z", "devin", job_id, "ok"]],
+            files={
+                "draft/out/draft/draft.mp4": b"DRAFT",
+                "draft/out/draft/REPORT.md": b"# draft\n",
+                "draft/out/draft/checks.json": b"[]\n",
+            })
+        copied = render.collect_results(swarm, job_id, film)
+        self.assertEqual((film / "out/draft/draft.mp4").read_bytes(), b"DRAFT")
+        self.assertEqual((film / "out/draft/REPORT.md").read_bytes(), b"# draft\n")
+        self.assertEqual((film / "out/draft/checks.json").read_bytes(), b"[]\n")
+        self.assertFalse((film / "out/draft.mp4").exists())
+        self.assertEqual(len(copied), 3)
+
     def test_sandbox_without_runner_fails_fast_and_writes_no_queue(self):
         film = make_film(self.d)
         empty = self.d / "empty-swarm"
