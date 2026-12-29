@@ -153,6 +153,19 @@ class FlowTests(unittest.TestCase):
             finally:
                 F.INBOX = old_inbox
 
+    def test_worker_launch_failure_is_a_clean_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\n")
+            inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
+            old_inbox, F.INBOX = F.INBOX, str(inbox)
+            try:
+                with mock.patch.object(F.subprocess, "run", side_effect=FileNotFoundError("claude")):
+                    with self.assertRaises(SystemExit) as cm:
+                        F.main([str(req), "--out", str(pathlib.Path(d, "out"))])
+                self.assertIn("flow: worker failed", str(cm.exception))
+            finally:
+                F.INBOX = old_inbox
+
     def test_missing_inbox_is_refused_before_launching_worker(self):
         with tempfile.TemporaryDirectory() as d:
             req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\n")

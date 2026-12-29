@@ -154,15 +154,19 @@ def main(argv=None):
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low",
            *[x for d in dirs for x in ("--add-dir", d)],
            "--allowedTools", "ToolSearch", "mcp__claude-in-chrome__*", "Bash(date:*)"]
-    os.makedirs(a.out, exist_ok=True)
+    try: os.makedirs(a.out, exist_ok=True)
+    except OSError as e: sys.exit(f"flow: cannot create {a.out}: {e}")
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=300 + 360 * len(reqs), env=env.clean_env())
         log = r.stdout
     except subprocess.TimeoutExpired as e:
         log = (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
         print("worker timed out")
-    with atomic_replace(pathlib.Path(a.out, "flow_worker.log")) as tmp:
-        tmp.write_text(log)
+    except OSError as e: sys.exit(f"flow: worker failed: {e}")
+    try:
+        with atomic_replace(pathlib.Path(a.out, "flow_worker.log")) as tmp:
+            tmp.write_text(log)
+    except OSError as e: sys.exit(f"flow: cannot write worker log: {e}")
     ev = parse_log(log)
     for line in ev["notes"]:
         print(line)
