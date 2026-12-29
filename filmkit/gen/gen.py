@@ -21,12 +21,30 @@ def load_key(name):
     k = os.environ.get("GEN_API_KEY")
     if k and k.strip(): return k.strip()
     f = pathlib.Path.home() / "secrets" / f"{name}_api_key"
-    if f.exists() and f.read_text().strip():
-        mode = f.stat().st_mode & 0o777
-        if mode & 0o077:
-            raise RuntimeError(f"insecure key file {f}: mode {mode:o}, chmod 600 it")
-        return f.read_text().strip()
-    raise RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
+    missing = RuntimeError(f"no key: set GEN_API_KEY or write {f} (mode 600)")
+    try: st = os.lstat(f)
+    except FileNotFoundError: raise missing
+    except OSError as e: raise RuntimeError(f"key file {f} unreadable: {e}") from e
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        raise RuntimeError(f"insecure key file {f}: not a regular, singly-linked file")
+    if stat.S_IMODE(st.st_mode) & 0o077:
+        raise RuntimeError(f"insecure key file {f}: mode {stat.S_IMODE(st.st_mode):o}, chmod 600 it")
+    try: fd = os.open(f, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as e: raise RuntimeError(f"key file {f} unreadable: {e}") from e
+    try:
+        rst = os.fstat(fd)
+        if ((rst.st_dev, rst.st_ino) != (st.st_dev, st.st_ino) or not stat.S_ISREG(rst.st_mode)
+                or rst.st_nlink != 1 or stat.S_IMODE(rst.st_mode) & 0o077):
+            raise RuntimeError(f"insecure key file {f}: changed while opening")
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            fd = None
+            k = fh.read(1 << 20).strip()
+    except UnicodeDecodeError as e:
+        raise RuntimeError(f"insecure key file {f}: not UTF-8") from e
+    finally:
+        if fd is not None: os.close(fd)
+    if k: return k
+    raise missing
 
 class Refused(RuntimeError):
     """Raised by a provider when the submit was provably not accepted (HTTP 4xx, no task in the reply)."""
