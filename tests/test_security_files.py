@@ -117,6 +117,18 @@ class KeyPermissions(unittest.TestCase):
                 os.chmod(f, 0o600)
                 self.assertEqual(genmod.load_key("apimart"), "SECRET")
 
+    def test_symlinked_or_hardlinked_key_file_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            h = pathlib.Path(d); (h / "secrets").mkdir()
+            target = h / "private"; target.write_text("SECRET"); os.chmod(target, 0o600)
+            f = h / "secrets/apimart_api_key"
+            with mock.patch.dict(os.environ, {"HOME": str(h)}):
+                os.environ.pop("GEN_API_KEY", None)
+                f.symlink_to(target)
+                with self.assertRaises(RuntimeError): genmod.load_key("apimart")
+                f.unlink(); os.link(target, f)
+                with self.assertRaises(RuntimeError): genmod.load_key("apimart")
+
 
 class ManifestSymlinks(unittest.TestCase):
     def test_film_manifest_write_replaces_a_broken_symlink_not_its_target(self):
