@@ -71,6 +71,8 @@ def _word(n): return rf"(?i)\b{re.escape(n)}(?:s|es)?\b"
 def _stext(s):
     c = s.get("clip"); c = c if isinstance(c, str) else " ".join(str(v) for v in c.values()) if isinstance(c, dict) else ""
     return asserted(" ".join([s.get("beat") or ""] + [f"{x.get('name', '')} {x.get('prompt', '')}" for x in s.get("props") or []] + [c]))
+def _drawn(s):
+    return _stext(s) + " " + asserted(str((s.get("subject") or {}).get("prompt") or ""))
 def payoff(p):
     """Warnings: an object planted and never mentioned again; an object that leaves or ends and then returns unchanged."""
     ch = set(p["characters"]) if isinstance(p.get("characters"), dict) else set()
@@ -89,15 +91,15 @@ def payoff(p):
             if len(n) >= 3 and n not in _NOT and n not in _DET and n not in ch: objs.setdefault(n, k)
     out = []
     for n, k in objs.items():
-        later = [j for j in range(k + 1, len(ss)) if re.search(_word(n), _stext(ss[j]))]
+        later = [j for j in range(k + 1, len(ss)) if re.search(_word(n), _drawn(ss[j]))]
         if k < len(ss) - 1 and not later:
             out.append(f'{ss[k]["id"]}: plants "{n}"; no later shot brings it back (pay it off, show its new state, or cut it)')
         gone = next((j for j in range(k, len(ss)) if not ss[j].get("lint_ok") and re.search(_word(n) + r"[^.;]{0,40}?(?:" + _GONE.pattern[4:] + ")", asserted(ss[j].get("beat")))), None)
         if gone is None: continue
         for j in later:
             if j <= gone or ss[j].get("lint_ok"): continue
-            if _BACK.search(_stext(ss[j])): break                    # it came back: later shots may show it again
-            if not _GONE.search(_stext(ss[j])):
+            if _BACK.search(_drawn(ss[j])): break                    # it came back: later shots may show it again
+            if not _GONE.search(_drawn(ss[j])):
                 out.append(f'{ss[j]["id"]}: "{n}" is back unchanged after {ss[gone]["id"]} ended it (show it returning, found, eaten or in pieces, or cut it)'); break
     return out
 
@@ -114,7 +116,7 @@ def permanence(p):
         if k is None: continue
         b, between = ss[k], " ".join(_stext(x) for x in ss[i + 1:k])
         if a.get("lint_ok") or b.get("lint_ok") or _PUT.search(asserted(a.get("beat"))) or _PUT.search(_stext(b)): continue
-        drawn = _stext(b) + " " + str(b["subject"].get("prompt") or "")   # the next cut-out is drawn from these words
+        drawn = _drawn(b)   # the next cut-out is drawn from these words
         for m in _HELD.finditer(asserted(a.get("beat"))):
             n = m[2].lower()
             if len(n) >= 3 and n not in _DET and n not in _NOT and not re.search(_word(n), drawn) and not re.search(_word(n), between):

@@ -129,3 +129,6 @@ def test_lint_review_probes():
                            ("girl", "girl holds the lantern.")])) == []
     assert lint.payoff(mk([("girl", "girl holds a lantern."), ("girl", "the lantern flies away."), ("girl", "girl holds the lantern.")]))
     assert lint.permanence(mk([("girl", "girl holds a lantern."), ("fox", "fox runs."), ("girl", "girl walks home.")]))
+    held = {"shots": [{"id": "s1", "beat": "girl holds a lantern.", "subject": {"char": "girl"}},
+                      {"id": "s2", "beat": "girl walks home.", "subject": {"char": "girl", "prompt": "a girl holding a lantern"}}]}
+    assert lint.payoff(held) == []
