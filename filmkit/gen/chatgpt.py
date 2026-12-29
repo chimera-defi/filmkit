@@ -79,7 +79,9 @@ def parse(text):
         m = re.fullmatch(r"([\w.-]+):\s*(.+?)\s*(?:\[attach\s+([^\]]+)\])?", l)
         if not m or "[attach" in m[2]: raise ValueError(f"bad request line (attach goes last, with paths): {l[:60]}")
         name = out_name(m[1])
-        reqs.append(dict(name=name, prompt=m[2], attach=m[3].split() if m[3] else []))
+        files = m[3].split() if m[3] else []
+        if m[3] is not None and not files: raise ValueError(f"{name}: [attach] needs at least one file path")
+        reqs.append(dict(name=name, prompt=m[2], attach=files))
     names = [r["name"] for r in reqs]
     if len(set(names)) != len(names): raise ValueError("duplicate names")
     return lines[0], reqs

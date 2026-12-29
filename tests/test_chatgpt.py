@@ -12,7 +12,7 @@ class Parse(unittest.TestCase):
     def test_errors(self):
         for t in ["only header\n", "H\nno colon here\n", "H\na: x\na: y\n"]:
             with self.assertRaises(ValueError): C.parse(t)
-        for t in ["H\na: x [attach /p.png] and y\n", "H\na: x [attach]\n"]:
+        for t in ["H\na: x [attach /p.png] and y\n", "H\na: x [attach]\n", "H\na: x [attach  ]\n"]:
             with self.assertRaises(ValueError): C.parse(t)
     def test_dot_and_parent_names_are_rejected(self):
         for bad in (".", ".."):
