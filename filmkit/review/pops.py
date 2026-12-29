@@ -7,7 +7,7 @@ box is in 1080p px (scaled to the video). Exit 0 always; --strict exits 1 when a
 a flag. Read the event list; a real pop can sit on a cue. Cuts: every hard cut must itself tower over its neighbours and
 a dissolve or fade must not ("cuts" in the result). Takes that move on threes under a moving camera only double the
 difference: scan them with --k 1.7 --floor 3 and run an older cut as a control (docs: filmkit/review/README.md)."""
-import sys, json, subprocess, argparse
+import sys, json, subprocess, argparse, math
 from bisect import bisect_left, bisect_right
 import numpy as np
 from .. import env
@@ -16,9 +16,17 @@ from ..safeio import atomic_replace
 def probe(video):
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                  "stream=width,height,r_frame_rate", "-of", "csv=p=0", video],
-                                env=env.clean_env()).decode().split(",")
-    n, d = o[2].split("/")
-    return int(o[0]), int(o[1]), float(n) / float(d)
+                                env=env.clean_env()).decode(errors="replace").strip().rstrip(",")
+    parts = [x.strip() for x in o.split(",")]
+    try:
+        if len(parts) != 3: raise ValueError
+        w, h = int(parts[0]), int(parts[1])
+        n, d = parts[2].split("/", 1)
+        fps = float(n) / float(d)
+        if w <= 0 or h <= 0 or not math.isfinite(fps) or fps <= 0: raise ValueError
+        return w, h, fps
+    except (ValueError, ZeroDivisionError, OverflowError):
+        raise ValueError(f"no readable video frame info for {video}: {o[:120]!r}") from None
 
 def read_gray(video, width=480, rgb=False):
     """All frames as uint8 (N,h,w) gray or (N,h,w,3) rgb at reduced width."""

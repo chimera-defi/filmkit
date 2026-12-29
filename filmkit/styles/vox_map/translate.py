@@ -10,6 +10,7 @@ def translate(story, script, text, cue):
     if not isinstance(cue, dict): raise ValueError("cue: expected a JSON object")
     def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
         if not isinstance(v, str) or v.startswith("beat:"): return v
+        if v in cue: return cue[v]                              # a real cue word may end in -digits ("Covid-19")
         m = re.fullmatch(r"(.*?)([+-]\d+)?", v); return cue[m[1]] + (m[2] or "")
     cf = story.get("cue_fields", [])
     def cl(v):                                                  # a cue, ["cue", ...] or [["cue", ...], ...]
