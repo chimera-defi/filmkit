@@ -3,11 +3,11 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const FK = require('../filmkit/canvas/core.js');
 global.window = { FK };
 const im = { naturalWidth: 300, naturalHeight: 200 }, calls = [], cams = [], shots = {};
-global.XMLHttpRequest = class { open() {} send() { this.responseText = JSON.stringify({ cycles: { gait_walk: { frames: [0, 1, 2, 3, 4, 5, 6, 7], n: 8, stride: 300, fx: .5, fy: 1 } } }); } };
+global.XMLHttpRequest = class { open() {} send() { this.responseText = JSON.stringify({ images: { eL_fg: {}, eR_fg: {} }, cycles: { gait_walk: { frames: [0, 1, 2, 3, 4, 5, 6, 7], n: 8, stride: 300, fx: .5, fy: 1 } } }); } };
 const g = new Proxy({}, { get: (_, k) => (...a) => g, set: () => true });
 Object.assign(FK, { W: 1920, H: 1080, shot: d => { shots[d.id] = d; }, A: { gait_walk: { frames: Array(8).fill(im), m: {} } }, LIGHT: { day: {} },
   camera: (g, c) => { cams.push(c); return { layer: (d, fn) => fn(g) }; }, plate: () => {}, haze: () => {}, motes: () => {}, shadow: () => {},
-  grade: () => {}, vignette: () => {}, sprite: (g, id, x, y, o) => calls.push({ id, x, y, frame: o.frame, sx: o.sx }) });
+  grade: () => {}, vignette: () => {}, sprite: (g, id, x, y, o) => calls.push({ id, x, y, ...o }) });
 new Function(fs.readFileSync('filmkit/rig/rig.js', 'utf8'))(); new Function(fs.readFileSync('filmkit/helpers/auto.js', 'utf8'))();
 
 test('walk subject: cycle frame advances with distance, camera tracks the walker', () => {
@@ -45,4 +45,22 @@ test('FK.auto accepts a numeric shot id: a plan id may be a number', () => {
   FK.auto({ id: 7, seconds: 4, camera: { move: 'push' }, subject: { motion: 'breathe', x: .5, y: .9, h: .4 } });
   assert.ok(shots[7]);
   shots[7].draw(g, 1, .25, FK);
+});
+
+test('foreground overlap grows the layer inward without bringing its cut outer edge into frame', () => {
+  FK.img = () => ({ el: { naturalWidth: 1600, naturalHeight: 900 } });
+  FK.blurred = (lg, px, fn) => fn(lg);
+  const baseK = 1080 * .95 / 900, baseW = 1600 * baseK;
+  for (const [id, side] of [['eL', 'left'], ['eR', 'right']]) {
+    FK.auto({ id, seconds: 4, camera: { move: 'push' }, fg: { side, overlap: .12 }, subject: null });
+    calls.length = 0; shots[id].draw(g, 0, 0, FK);
+    const s = calls.find(c => c.id === id + '_fg'), w = 1600 * s.s;
+    if (side === 'left') {
+      assert.ok(s.x <= 0, `left outer edge at ${s.x} is in frame`);
+      assert.ok(s.x + w >= -1920 * .05 + baseW + .12 * 1920 - 1e-6);
+    } else {
+      assert.ok(s.x >= 1920, `right outer edge at ${s.x} is in frame`);
+      assert.ok(s.x - w <= 1920 * 1.05 - baseW - .12 * 1920 + 1e-6);
+    }
+  }
 });
