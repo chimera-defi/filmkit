@@ -252,6 +252,7 @@ def _stage_plan(film, plan):
 def _flat(film, p):
     """A cut-out as the reader sees it: on grey. Image readers drop alpha, so a keyed PNG shows its magenta and gets failed."""
     from PIL import Image
+    if p.is_symlink(): raise ValueError(f"refusing symlinked image: {p}")
     im = Image.open(p)
     if im.mode in ("P", "LA"): im = im.convert("RGBA")
     if im.mode != "RGBA": return p

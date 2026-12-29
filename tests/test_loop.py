@@ -182,6 +182,15 @@ class TestLoop(unittest.TestCase):
         self.assertFalse([c for c in FakeGen.calls if c.startswith("s2_plate")])   # the plate the reader passed is not paid for again
         self.assertTrue([c for c in FakeGen.calls if c.startswith("s2_subj")])
         self.assertFalse(json.loads((d / "plan.json").read_text()).get("keys", {}).get("models"))   # no model change for a cut-out
+    def test_symlinked_art_is_never_given_to_reader(self):
+        d = self.film(); outside = pathlib.Path(self.tmp.name) / "outside.png"
+        Image.new("RGB", (8, 8), (255, 0, 0)).save(outside)
+        (d / "art").mkdir(exist_ok=True); (d / "art/s1_plate.png").symlink_to(outside)
+        with mock.patch.dict(os.environ, {"FILMKIT_READER": "claude"}), \
+             mock.patch.object(loop.subprocess, "run", return_value=mock.Mock(returncode=0, stdout='{"findings": {"s1": {"pass": true}, "s2": {"pass": true}}}')) as r:
+            self.assertEqual(run(d, stage="keys"), 1)
+        self.assertFalse(r.called)
+        self.assertIn("refusing symlinked image", (d / "loop.log").read_text())
     def test_issue_routing_and_pass_notes(self):
         plan = {"shots": [{"id": "s1", "plate": "p", "props": [{"name": "lamp", "prompt": "a"}, {"name": "lamp_shade", "prompt": "b"}]}]}
         self.assertEqual(loop._tag_issues(plan, "s1", ["s1_lamp_shade flickers", "ok (pass)", "sky too dark"]), {"s1_lamp_shade": ["s1_lamp_shade flickers"], "s1_plate": ["sky too dark"]})
