@@ -2,6 +2,7 @@
 // x, y live in whatever space g is in (draw inside the plate transform to stay glued to the water).
 (() => {
   const FK = window.FK, E = Math.PI * 2, SQ = 0.28, h = FK.hash;
+  const cnt = (v, d, max) => Number.isFinite(v) ? Math.max(0, Math.min(Math.floor(v), max)) : d; // bounded loop count
   const ell = (g, x, y, rx, ry, dy, col, mode, a, lw) => { // one stroked ellipse
     g.save(); g.globalCompositeOperation = mode; g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = lw;
     g.lineCap = 'round';
@@ -12,7 +13,7 @@
     const { r0 = 6, r1 = 70, life = 1.6, n = 3, gap = 0.22, lw = 2.2, a = 1.25, sq = SQ, c = '#e4eeff',
       d = '#222c66' } = o;
     if (!(life > 0)) return;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0, m = cnt(n, 3, 64); i < m; i++) {
       const q = (t - t0 - i * gap) / life; if (q <= 0 || q >= 1) continue;
       const r = r0 + (r1 - r0) * (1 - Math.pow(1 - q, 2.2)) * (1 - 0.12 * i), f = Math.pow(1 - q,
         1.3) * a * (1 - 0.22 * i), w = lw * (1.15 - 0.6 * q);
@@ -30,8 +31,8 @@
       g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 0.8, y - hh, x, y - hh - 6 * s);
       g.quadraticCurveTo(x + w * 0.8, y - hh, x + w, y); g.closePath(); g.fill(); g.stroke(); g.restore();
     }
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI * (0.12 + 0.76 * (i + 0.5 * h(i, seed)) / n), sp = (150 + 120 * h(i, seed + 3)) * s;
+    for (let i = 0, m = cnt(n, 8, 64); i < m; i++) {
+      const a = -Math.PI * (0.12 + 0.76 * (i + 0.5 * h(i, seed)) / m), sp = (150 + 120 * h(i, seed + 3)) * s;
       const vx = Math.cos(a) * sp * 0.8, vy = Math.sin(a) * sp * 1.4 - 40 * s, px = x + vx * tau,
         py = y + vy * tau + 520 * s * tau * tau;
       if (py > y + 4 && tau > 0.15) continue;
@@ -51,6 +52,7 @@
     if (!(life > 0) || !(step > 0)) return;
     const k0 = Math.ceil((t - life) / step), k1 = Math.floor(t / step),
       grow = q => w0 + (w1 - w0) * (1 - Math.pow(1 - q, 1.7));
+    if (!Number.isFinite(k0) || !Number.isFinite(k1) || k1 - k0 > 4096) return;
     const arm = (tau, sg) => {
       const q = (t - tau) / life, w = grow(q), [px, py] = path(tau), dir = path(tau + 0.04)[0] >= px ? 1 : -1;
       return [px - dir * w * 0.5, py + sg * w * sq * spread, Math.pow(1 - q, 1.25) * a];
@@ -80,7 +82,7 @@
       a = 1 } = o, wy = y + wl * s;
     const first = Math.floor((t - 1.7) / ringT) - 1, last = Math.floor(t / ringT);
     const rings = Number.isFinite(ringT) && ringT > 0 && Number.isSafeInteger(first) && Number.isSafeInteger(last);
-    for (let k = first; rings && k <= last; k++) {
+    for (let k = Math.max(first, last - 63); rings && k <= last; k++) {
       const t0 = k * ringT + ph * ringT; if (t0 >= until || t0 > t) continue;
       ring(g, x, wy - 1, t0, t, { r0: 5 * s / 0.3, r1: ringR * s / 0.3 * 1.25, life: 1.7, n: 2, gap: 0.3,
         a: 0.9 * a, lw: 1.5 });
@@ -100,7 +102,7 @@
   const glints = (g, P, r, t, o = {}) => { // twinkling sparkles in plate rect r = {x, y, w, h} (image px)
     const { n = 18, seed = 1, size = 5, c = '#ffffff', a = 0.8, rate = 0.8 } = o;
     g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = c; g.lineWidth = 1.6;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0, c2 = cnt(n, 18, 128); i < c2; i++) {
       const cyc = t * rate * (0.6 + h(i, seed + 3)) + h(i, seed + 4) * 10, k = Math.floor(cyc),
         tw = Math.sin(Math.PI * (cyc - k));
       const x = r.x + h(i * 31 + k, seed) * r.w, y = r.y + Math.pow(h(i * 17 + k, seed + 1), 0.8) * r.h;

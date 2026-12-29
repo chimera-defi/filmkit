@@ -180,6 +180,23 @@ FK.surf.floater(g, 'bird', 0, 0, 1, {ringT:0, until:0});`;
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });
 
+test('water bounds option counts and sampling intervals so hostile values cannot hang', () => {
+  const water = path.join(root, 'filmkit/helpers/water.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const im={naturalWidth:40,naturalHeight:60};FK.A={b:{frames:[im,im],m:{}}};FK.need=id=>FK.A[id];FK.sprite=()=>{};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+new Function(fs.readFileSync(${JSON.stringify(water)},'utf8'))();
+const P={pt:(x,y)=>[x,y]};
+for (const n of [Infinity, -Infinity, NaN, -3, 1e9]) {
+  FK.surf.ring(g, 0, 0, 0, 0.5, {n}); FK.surf.crown(g, 0, 0, 0, 0.2, {n});
+  FK.surf.glints(g, P, {x:0,y:0,w:9,h:9}, 1, {n});
+}
+FK.surf.wake(g, t=>[t,0], 1, {step:1e-9});
+FK.surf.floater(g, 'b', 0, 0, 1, {ringT:1e-9, until:2});`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
 test('dust and scraps bound particle counts and reject non-finite values', () => {
   const flight = path.join(root, 'filmkit/helpers/flight.js');
   const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
