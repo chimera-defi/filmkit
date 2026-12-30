@@ -116,6 +116,22 @@ class Plan(unittest.TestCase):
             self.assertIn("brief: a beat's time range is too large", str(cm.exception))
             self.assertFalse(d.exists())
 
+    def test_control_and_line_separator_ids_are_rejected_before_writing_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp); before = sorted(p.name for p in (d / "shots").iterdir())
+            for bad in ("s1\nforged\trow", "s1\u2028forged"):
+                with self.subTest(bad=bad):
+                    raw = json.loads((d / "plan.json").read_text()); raw["shots"][0]["id"] = bad
+                    (d / "plan.json").write_text(json.dumps(raw)); (d / "tier_curve.tsv").unlink(missing_ok=True)
+                    with redirect_stdout(io.StringIO()) as out:
+                        rc = cli.main(["make", str(d), "--only", "plan"])
+                    self.assertEqual(rc, 1, out.getvalue())
+                    self.assertEqual(sorted(p.name for p in (d / "shots").iterdir()), before)
+                    self.assertFalse((d / "tier_curve.tsv").exists())
+                    self.assertIn("shot id", out.getvalue())
+            p = make.parse_brief("character: a girl\n- a hill\n"); p["characters"] = {"bad\nid": "a girl"}
+            self.assertTrue(any("character id" in e for e in make.check_plan(p)))
+
     def test_gaits_and_cast_clips(self):
         P = make.parse_brief("character: a small girl in a raincoat\n- Wide: a valley at dusk\n- The girl walks left along the bridge\n"
                              "- Wide: she runs across the field\n- Close: she lifts the lantern (act: lifts the lantern, hair moves)\n")
