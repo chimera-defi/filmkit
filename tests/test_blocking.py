@@ -37,6 +37,14 @@ class Blocking(unittest.TestCase):
         e, _ = lint({"shots": [shot("s9", props=[train()], fg={"prompt": "mossy stone hill edge", "side": "left"})]})
         self.assertEqual(len(e), 1); self.assertIn("fg prompt does not name", e[0])
 
+    def test_arch_plural_is_an_occluder(self):
+        moving = {"name": "train", "prompt": "a toy train rolls along", "motion": "drift-right", "y": .8}
+        s = shot("s9", beat="the train passes under the stone arches", props=[moving])
+        self.assertEqual(len(lint({"shots": [s]})[0]), 1)
+        s = shot("s9", beat="the fox runs into the arch", fg={"prompt": "stone arches", "side": "left"},
+                 subject={"prompt": "a fox", "motion": "run"})
+        self.assertEqual(lint({"shots": [s]})[0], [])
+
     def test_nulls_do_not_crash(self):
         s = shot("s9", beat=None, camera={"move": "push", "amount": None}, props=[{"name": "cart", "prompt": "a wooden cart", "motion": None, "y": None}])
         lint({"shots": [s, {**s, "id": "s8"}]})

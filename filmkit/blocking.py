@@ -31,7 +31,7 @@ def _near(t):
     for i, w in enumerate(ws):
         if re.fullmatch(VERB, w):
             for j in range(i + 1, min(i + GAP + 2, len(ws))):
-                m = re.fullmatch(rf"({OCCLUDER})s?", ws[j])
+                m = re.fullmatch(rf"({OCCLUDER})(?:s|es)?", ws[j])
                 if m: return w, m[1]
     return None
 
@@ -48,7 +48,7 @@ def occlusion(s):
         if not hit: continue
         v, o = hit
         if s.get("fg"):
-            if re.search(rf"(?i)\b{o}s?\b", asserted((s["fg"] or {}).get("prompt"))): continue
+            if re.search(rf"(?i)\b{o}(?:s|es)?\b", asserted((s["fg"] or {}).get("prompt"))): continue
             return [("error", f"{s['id']}: {tag} {v} a {o} but the fg prompt does not name it; make the fg the {o} (docs/CANVAS.md:119)")]
         return [("error" if _moves(s) else "warn",
                  f"{s['id']}: {tag} {v} a {o} but nothing is drawn in front of it; add fg {{prompt, side}} "
