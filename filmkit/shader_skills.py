@@ -97,7 +97,7 @@ def wrap(source):
     code = re.sub(r"/\*.*?\*/|//[^\n]*", " ", source, flags=re.S)
     if re.search(r"^\s*#\s*version\b|\bvoid\s+main\s*\(", code, re.M):
         raise ValueError("scene must provide mainImage, without #version or main()")
-    if not re.search(r"\bvoid\s+mainImage\s*\(\s*out\s+vec4\s+\w+\s*,\s*in\s+vec2\s+\w+\s*\)", code):
+    if not re.search(r"\bvoid\s+mainImage\s*\(\s*out\s+vec4\s+\w+\s*,\s*in\s+vec2\s+\w+\s*\)\s*\{", code):
         raise ValueError("scene needs void mainImage(out vec4 color, in vec2 coord)")
     declared = dict(uniforms(code))
     prelude = ["#version 300 es", "precision highp float;", "precision highp int;",
