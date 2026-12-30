@@ -544,13 +544,14 @@ def check_plan(p):
     def safe_id(v):
         if v is None or isinstance(v, (bool, dict, list, tuple, set)): return False
         text = str(v)
-        return bool(text) and not text.startswith(".") and not any(c in text for c in "/\\\0*?[]")   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
+        if not text or text.startswith(".") or any(c in text for c in "/\\\0*?[]"): return False   # no path separators, glob characters or leading dot; spaces, unicode and numbers stay legal
+        return text.splitlines() == [text] and not any(ord(c) < 32 or ord(c) == 127 for c in text)   # one line, no control characters in file names or logs
     bad_chars = [c for c in (p.get("characters") or {}) if not safe_id(c)]
-    if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
+    if bad_chars: e.append(f"character id {bad_chars[0]!r} must not be empty, start with '.', contain '/', '\\', '*', '?', '[', ']' or control characters")
     if set(p.get("characters") or {}) & set(LAYER_NAMES): e.append("a character id cannot be named subj, fg, mid, plate, cast or clip: its art would share a layer's file name")
     for s in sh:
         if not safe_id(s.get("id")):
-            e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', or contain '/', '\\', '*', '?', '[' or ']'")
+            e.append(f"{s.get('id')!r}: shot id must not be empty, start with '.', contain '/', '\\', '*', '?', '[', ']' or control characters")
         if str(s.get("id")).startswith("char"): e.append(f"{s.get('id')}: shot ids starting with `char` are reserved for character art (art/char*.png)")
         if not num(s.get("seconds")): e.append(f"{s.get('id')}: seconds must be a number")
         elif s["seconds"] <= 0: e.append(f"{s.get('id')}: seconds must be > 0")   # load_plan refuses a 0 s shot, so the check must too
