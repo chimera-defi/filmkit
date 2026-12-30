@@ -180,6 +180,18 @@ class Sfx(unittest.TestCase):
             self.assertAlmostEqual(B.hash32(a, b), want, places=12)
 
 class Scaffold(unittest.TestCase):
+    def test_story_and_scaffold_reject_malformed_inputs_before_writing(self):
+        from filmkit.styles import vox_map
+        for bad in ("text", [], [1], [""]):
+            with self.subTest(script=bad), self.assertRaises(ValueError): vox_map.story(bad)
+        for kw in ({"size": (0, 720)}, {"size": (True, 720)}, {"fps": 0}, {"fps": True}):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): vox_map.story(SCRIPT, **kw)
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t)
+            for kw in ({"script_text": 123}, {"size": (0, 720)}, {"fps": 0}, {"script": 123}, {"script": "a\0b"}):
+                with self.subTest(kw=kw), self.assertRaises(ValueError): vox_map.scaffold(d, **kw)
+            self.assertEqual(list(d.iterdir()), [])
+
     def test_new_and_build(self):
         with tempfile.TemporaryDirectory() as t:
             d = pathlib.Path(t) / "f"
