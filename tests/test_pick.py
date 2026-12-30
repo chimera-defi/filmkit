@@ -104,6 +104,12 @@ class T(unittest.TestCase):
         self.go(scripted([OK, OK, OK])); (self.out / "s1_plate_c2.png").unlink()
         self.assertTrue(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg").exists())
 
+    def test_p_contact_sheet_skips_unreadable_candidate(self):
+        self.go(scripted([OK, OK]), k=2)
+        (self.out / "s1_plate_c2.png").write_bytes(b"\x89PNG\r\n\x1a\nbroken")
+        im = Image.open(pick.contact_sheet(self.out, self.out / "review" / "picks.jpg")).convert("RGB")
+        self.assertEqual(im.getpixel((360, 67)), (110, 110, 110))
+
     def test_m_contact_sheet_ignores_candidates_outside_art(self):
         Image.new("RGB", (8, 8), (255, 0, 0)).save(self.out / "secret.png")
         art = self.out / "art"; art.mkdir()
