@@ -397,10 +397,13 @@
     x0 = finite(x0); x1 = finite(x1); yTop = finite(yTop); yBot = finite(yBot);
     seed = finite(seed); amp = finite(amp, 14); freq = finite(freq, 0.0045);
     const pts = [];
+    const edgeY = x => yTop + amp * FK.noise(x * freq, 1.3, seed) + amp * 0.35 * FK.noise(x * freq * 3.1, 4.7, seed + 2);
+    let lastX = null;
     for (let x = x0; x <= x1; x += step) {
-      const y = yTop + amp * FK.noise(x * freq, 1.3, seed) + amp * 0.35 * FK.noise(x * freq * 3.1, 4.7, seed + 2);
-      pts.push([x, y]);
+      lastX = x;
+      pts.push([x, edgeY(x)]);
     }
+    if (lastX !== null && x1 - lastX > 1e-9) pts.push([x1, edgeY(x1)]);
     pts.push([x1, yBot], [x0, yBot]);
     return pts;
   }
