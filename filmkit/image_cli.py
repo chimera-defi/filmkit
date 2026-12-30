@@ -58,8 +58,9 @@ def crop_review(src, dst, n=3, size=(600, 450)):
 def _chatgpt(o, d):                                   # the chatgpt route drives your signed-in Chrome via gen/chatgpt.py (one request, refs attached); d = scratch dir
     from .gen import chatgpt
     name = "img"; prompt = " ".join(o.prompt.replace("[attach", "(attach").split())
-    if any(re.search(r"\s", str(r)) for r in o.ref): _die("--ref paths with spaces are not supported on the chatgpt route")
-    refs = f" [attach {' '.join(str(pathlib.Path(r).resolve()) for r in o.ref)}]" if o.ref else ""
+    resolved = [str(pathlib.Path(r).resolve()) for r in o.ref]
+    if any(re.search(r"\s", r) for r in resolved): _die("--ref paths with spaces are not supported on the chatgpt route")
+    refs = f" [attach {' '.join(resolved)}]" if resolved else ""
     req = pathlib.Path(d, "req.txt"); req.write_text(f"Generate one image.\n{name}: {prompt}{refs}\n"); chatgpt.main([str(req), "--out", str(d)])
     got = pathlib.Path(d) / f"{name}.png"
     if not got.is_file(): _die(f"chatgpt route produced no {got.name} (see messages above)")
