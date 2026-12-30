@@ -77,6 +77,16 @@ class Cells(unittest.TestCase):
         im = Image.new("RGB", (8, 8), (255, 0, 255)); im.putpixel((4, 4), (200, 100, 30)); im.putpixel((3, 4), (255, 70, 255))   # distance 70 == tol
         im.save(d / "e.png"); key.key(d / "e.png", d / "e_out.png", trim=False); self.assertTrue((d / "e_out.png").exists())
 
+    def test_ref_scale_and_alignfx_must_be_valid(self):
+        d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0)); ref.paste((200, 100, 30, 255), (0, 10, 120, 80)); ref.save(d / "ref.png")
+        sh = Image.new("RGB", (200, 100), (255, 0, 255))
+        for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20, i * 50 + 40, 70))
+        sh.save(d / "s.png")
+        for kw in (dict(scale=0), dict(scale=-1), dict(scale=float("inf")), dict(scale=float("nan")),
+                   dict(scale=1.0, align=d / "ref.png", alignfx=float("nan")), dict(scale=1.0, align=d / "ref.png", alignfx=float("inf")),
+                   dict(scale=1.0, align=d / "ref.png", alignfx=-0.1), dict(scale=1.0, align=d / "ref.png", alignfx=1.5)):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): cells.build(d / "s.png", d / "o", "p", cols=4, rows=1, ref=d / "ref.png", **kw)
+
     def test_align_feet_on_hind_paw(self):
         d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
         ref.paste((100, 60, 20, 255), (20, 60, 32, 80)); ref.paste((200, 100, 30, 255), (10, 10, 110, 60)); ref.save(d / "ref.png")
