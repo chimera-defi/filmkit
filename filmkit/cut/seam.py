@@ -47,8 +47,9 @@ def inbetween(fr, A, B, tmp):
 
 def hard(frames, ims, A, B, box, feather):
     """in-betweens ims (for frames A+1..B-1) take box from frame A (first half) or B (second half), feathered."""
-    x, y, w, h = box; f = max(2, min(feather, w // 4, h // 4))
-    m = Image.new("L", (w, h), 0); m.paste(255, (f, f, w - f, h - f)); m = m.filter(ImageFilter.GaussianBlur(f / 2))
+    x, y, w, h = box; f = max(0, min(feather, w // 4, h // 4))
+    m = Image.new("L", (w, h), 0); m.paste(255, (f, f, w - f, h - f))
+    if f > 1: m = m.filter(ImageFilter.GaussianBlur(f / 2))
     for k, im in enumerate(ims):
         src = Image.open(frames[A if k < len(ims) / 2 else B]).convert("RGB").crop((x, y, x + w, y + h)); im.paste(src, (x, y), m)
     return ims
