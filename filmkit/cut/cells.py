@@ -58,6 +58,10 @@ def _bb(im): return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getb
 def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
     """Pose cells (head dip, turn) registered to an existing cycle: cell 0 is scaled to the reference frame's width (or by `scale`, e.g. the `scale` a sibling sheet printed, when cell 0 is not a full-body pose) and put on
     its bottom-left, every other cell keeps its place relative to cell 0 (the model keeps hind legs fixed), one shared canvas."""
+    if scale is not None:
+        K._num(scale, "scale", 0)
+        if scale <= 0: raise ValueError(f"scale must be > 0, got {scale!r}")
+    K._num(alignfx, "alignfx", 0, 1)
     b0 = _bb(cells[0]); sc = scale or ref.width / (b0[2] - b0[0]); rw, rh = ref.size
     cells = [c.resize((round(c.width * sc), round(c.height * sc)), Image.LANCZOS) for c in cells]
     b0 = _bb(cells[0]); ox, oy = -b0[0], rh - b0[3]                      # shift that puts cell 0's bbox bottom-left at (0, rh)
