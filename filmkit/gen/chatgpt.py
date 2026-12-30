@@ -161,7 +161,7 @@ def main(argv=None):
         try: sent.append((m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))))
         except (ValueError, OverflowError): pass
     for m in re.finditer(r"^(STOP .*|FAIL .*|CHAT .*)$", log, re.M): print(m[1])
-    files = inbox_files(INBOX, (".png", ".jpg", ".jpeg", ".webp"), t0 - 5)
+    files = inbox_files(INBOX, (".png", ".jpg", ".jpeg", ".webp"), t0 - 5, skip_hidden=True)
     got = assign(sent, files)
     for q in reqs:
         n = q["name"]
