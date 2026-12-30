@@ -26,18 +26,22 @@
     return m && [m.a, m.b, m.c, m.d, m.e, m.f].every(v => typeof v === 'number' && isFinite(v)) ? m : null;
   };
   const map = (m, x, y) => (m ? [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f] : [x, y]);
-  const box = (m, x, y, w, h, rot, sc) => { // the card in canvas space, so text drawn outside its transform is not darkened
+  const box = (m, x, y, w, h, rot, sc, r = 0) => { // the card in canvas space, so text drawn outside its transform is not darkened
     const co = Math.cos(rot), si = Math.sin(rot);
     const p = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
       .map(([u, v]) => map(m, x + sc * (u * co - v * si), y + sc * (u * si + v * co)));
     // Resolve the text point along the two transformed edges, including mirrored cards.
     const [[a, b], [c, d], , [e, f]] = p;
     const det = (c - a) * (f - b) - (d - b) * (e - a);
+    const rad = Math.max(0, Math.min(Number.isFinite(r) ? r : 0, w / 2, h / 2));
     return (tx, ty) => {
       if (!det) return false;
       const u = ((tx - a) * (f - b) - (ty - b) * (e - a)) / det;
       const v = ((ty - b) * (c - a) - (tx - a) * (d - b)) / det;
-      return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+      const px = u * w, py = v * h;
+      if (px < 0 || px > w || py < 0 || py > h) return false;
+      const cx = Math.min(Math.max(px, rad), w - rad), cy = Math.min(Math.max(py, rad), h - rad);
+      return (px - cx) ** 2 + (py - cy) ** 2 <= rad * rad;
     };
   };
 
@@ -103,7 +107,7 @@
       rr(g, -w / 2 - b, -h / 2 - b, w + 2 * b, h + 2 * b, r + b); g.fill();
       g.fillStyle = fill;
       rr(g, -w / 2, -h / 2, w, h, r); g.fill();
-      if (LIGHT.has(fill)) SURF.push(box(m, x, y, w, h, rot, sc));
+      if (LIGHT.has(fill)) SURF.push(box(m, x, y, w, h, rot, sc, r));
     } else {
       g.strokeStyle = o.scol || C.ink;
       g.lineWidth = o.lw ?? 6;
