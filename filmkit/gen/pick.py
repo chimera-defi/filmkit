@@ -166,7 +166,10 @@ def contact_sheet(art, dest):
             try:
                 if fp.resolve().parent != root or not fp.exists(): continue
             except (OSError, RuntimeError): continue
-            im = Image.open(fp).convert("RGB"); im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
+            try:
+                with Image.open(fp) as im0: im = im0.convert("RGB")
+            except (OSError, ValueError): continue
+            im.thumbnail(c); tile = Image.new("RGB", c, (110,) * 3)
             tile.paste(im, ((c[0] - im.width) // 2, (c[1] - im.height) // 2)); dr = ImageDraw.Draw(tile)
             dr.text((4, 4), name, fill=(255, 255, 0))
             if name == d.get("winner"): dr.rectangle([0, 0, c[0] - 1, c[1] - 1], outline=(220, 40, 40) if d.get("unresolved") else (40, 220, 60), width=4)
