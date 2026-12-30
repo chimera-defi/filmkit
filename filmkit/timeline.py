@@ -82,8 +82,8 @@ def validate(t, base=".", allow_missing_audio=False):
             try: rp = (base / aud).resolve(strict=True)
             except FileNotFoundError:
                 try: rp = (base / aud).resolve()
-                except (OSError, RuntimeError): rp = None
-            except (OSError, RuntimeError): rp = None
+                except (OSError, RuntimeError, ValueError): rp = None
+            except (OSError, RuntimeError, ValueError): rp = None
             if not exists and not (allow_missing_audio and not present):
                 e.append(f"file not found: {aud}")
             if rp is None or rp == base_root or base_root not in rp.parents:
