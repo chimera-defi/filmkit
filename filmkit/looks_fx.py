@@ -247,11 +247,19 @@ def futurist(rgb, al, t=0.0, seed=0):
 LOOKS = {f.__name__: f for f in (halftone, dither, ascii, pixel8, pixeldoom, vhs, noir, found, holo, vaporwave, deepfried, claymation, impressionist, futurist)}
 
 def apply(name, rgb, al, t=0.0, seed=0):
+    if name not in LOOKS: raise ValueError(f"unknown look {name!r}; try --list")
+    try: t = float(t)
+    except (TypeError, ValueError): raise ValueError(f"bad time {t!r}")
+    if not math.isfinite(t): raise ValueError(f"time must be finite, got {t!r}")
     return np.clip(LOOKS[name](np.asarray(rgb, F), np.asarray(al, F), t, seed), 0, 1).astype(F)
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--list"] or len(a) < 3: print("\n".join(LOOKS)); sys.exit(0 if a[:1] == ["--list"] else 2)
-    im = np.asarray(Image.open(a[1]).convert("RGBA"), F) / 255
-    with atomic_replace(a[2]) as tmp:
-        Image.fromarray(_u8(apply(a[0], im[..., :3], im[..., 3], float(a[3]) if len(a) > 3 else 0.0))).save(tmp)
+    try:
+        t = float(a[3]) if len(a) > 3 else 0.0
+        with Image.open(a[1]) as src: im = np.asarray(src.convert("RGBA"), F) / 255
+        with atomic_replace(a[2]) as tmp:
+            Image.fromarray(_u8(apply(a[0], im[..., :3], im[..., 3], t))).save(tmp)
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"looks_fx: {e}")

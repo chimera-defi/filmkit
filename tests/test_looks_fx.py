@@ -64,3 +64,19 @@ def test_out_of_range_seeds_are_deterministic():
         for name in LOOKS:
             a, b = apply(name, rgb, al, 0.5, seed), apply(name, rgb, al, 0.5, seed)
             assert np.isfinite(a).all() and np.array_equal(a, b), (name, seed)
+
+
+def test_cli_and_apply_reject_bad_look_name_and_non_finite_time(tmp_path):
+    import subprocess, sys
+    from PIL import Image
+    import pytest
+    rgb, al = _sample(8, 8)
+    for name, time in (("bogus", 0.0), ("halftone", float("nan")), ("halftone", float("inf"))):
+        with pytest.raises(ValueError):
+            apply(name, rgb, al, time, 1)
+    src = tmp_path / "in.png"; Image.new("RGB", (8, 8), (100, 50, 20)).save(src)
+    for args in (["bogus", str(src), str(tmp_path / "a.png")],
+                 ["halftone", str(src), str(tmp_path / "b.png"), "nan"],
+                 ["halftone", str(tmp_path / "missing.png"), str(tmp_path / "c.png")]):
+        r = subprocess.run([sys.executable, "-m", "filmkit.looks_fx", *args], capture_output=True, text=True)
+        assert r.returncode != 0 and "Traceback" not in r.stderr and r.stderr.startswith("looks_fx: "), (args, r.stderr)
