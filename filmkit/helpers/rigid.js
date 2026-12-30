@@ -3,6 +3,7 @@
 (() => {
   const FK = window.FK, cl = FK.clamp;
   const cnt = (v, d, max) => Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : d; // bounded count
+  const MAX_COLS = 8192; // bounded columns per draw
   const lin = (p, x) => { // piecewise-linear [[x, y], ...]
     let i = 0; while (i < p.length - 2 && x > p[i + 1][0]) i++;
     return p[i][1] + (p[i + 1][1] - p[i][1]) * (x - p[i][0]) / (p[i + 1][0] - p[i][0]);
@@ -26,6 +27,10 @@
     const { F0, FC, gap: [g1, g2], half = 1.3, step: ST = 5, hBody = 1, hBelt = 2 } = S, LC = S.carLen ?? 12;
     if (!Number.isFinite(ST) || ST <= 0 || ![F0, FC, g1, g2].every(x => Number.isFinite(x) && x + ST > x)) {
       throw new RangeError("rigid: step must advance finite column coordinates");
+    }
+    const cols = (a, b) => Math.max(0, Math.ceil((b - a) / ST));
+    if ([cols(F0, FC), cols(FC, g1), cols(g1, g2)].some(n => !Number.isFinite(n) || n > MAX_COLS)) {
+      throw new RangeError("rigid: step too small for column span");
     }
     // A half-ULP step can advance an odd significand once, then round back to the even one.
     const advance = x => {
@@ -81,7 +86,11 @@
           ctx.fillRect(r[0] - 0.5, -3000, r[1] + 1, 7000); ctx.restore();
         }
       };
-      for (const [xs, w, l] of sideCols(cnt(o.cars, 5, 100), ST).reverse()) { // far to near
+      const cars = cnt(o.cars, 5, 100);
+      if (cols(F0, FC) + cols(FC, g1) + Math.max(0, cars - 1) * cols(g1, g2) > MAX_COLS) {
+        throw new RangeError("rigid: step too small for column span");
+      }
+      for (const [xs, w, l] of sideCols(cars, ST).reverse()) { // far to near
         const car = Math.floor(l / LC), lw = LC * w / (xs < g1 ? g1 - FC : g2 - g1), s = sN + l;
         put(s > portalS ? gin : gout, xs, w, pos(sN, xs, l), pos(sN, xs + w, l + lw), rock(car), s);
       }

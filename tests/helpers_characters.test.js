@@ -97,6 +97,19 @@ test('puppet.part: invalid parents fall back to the root pose and follow the dra
   assert.strictEqual(canvases[1]._ctx.fills, 1); // cut0 erases part 2
   assert.strictEqual(canvases[2]._ctx.fills, 0); // cut1 erases nothing
 });
+test('puppet.part: inherited or non-index part parents fall back to the root pose', () => {
+  FK.A.pq0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
+  const tri = [[5, 5], [35, 5], [35, 35], [5, 35]];
+  const parts = [{ poly: tri }, { poly: tri, of: '__proto__' }, { poly: tri, of: 'length' }, { poly: tri, of: 0 }];
+  canvases = [];
+  const g = newCtx({ width: 100, height: 100 });
+  const mats = [];
+  g.setTransform = (...a) => { mats.push(a[0]); g.calls.push(['setTransform', ...a]); };
+  FK.puppet.part(g, 'pq0', 50, 50, { key: 'pq0' }, parts);
+  assert.strictEqual(mats.length, 1);
+  assert.strictEqual(typeof mats[0].transformPoint, 'function');
+  assert.ok(balances(g));
+});
 test('puppet.blink: keeps blinking after the first 200 cached times', () => {
   let hit = 0;
   for (let t = 1000; t < 1010; t += 1 / 60) if (FK.puppet.blink(t, { seed: 3, every: 4 }) > 0) hit++;
@@ -157,6 +170,15 @@ test('rigid rejects steps that cannot advance the sprite columns', () => {
   for (const step of [0, -1, Number.MIN_VALUE, Infinity, '5']) {
     assert.throws(() => FK.rigid(cam, { F0: 20, FC: 40, gap: [60, 80], step }), RangeError);
   }
+});
+
+test('rigid rejects steps too small for the column span', () => {
+  FK.A.train0 = { el: { naturalWidth: 100, naturalHeight: 80 }, m: {} };
+  const cam = { f: 1000, cx: 640, cy: 300, vpx: 900, rails: [549, 351, 620] };
+  assert.throws(() => FK.rigid(cam, { F0: 20, FC: 40, gap: [60, 80], step: 1e-14 }), RangeError);
+  const R = FK.rigid(cam, { id: 'train0', F0: 20, FC: 40, gap: [60, 80], step: 0.03, rows: () => ({ belt: 20, bb: 50, rail: 70 }) });
+  const g = newCtx({ width: 640, height: 360 });
+  assert.throws(() => R.draw(g, 20, { cars: 100 }), RangeError);
 });
 
 test('rigid.draw: bounds cars and zoom-blur samples so option counts cannot hang', () => {
