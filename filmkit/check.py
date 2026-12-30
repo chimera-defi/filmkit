@@ -77,8 +77,17 @@ def _parse_probe_json(stdout):
 
 
 def _dur(v):
-    try: return float(str(v).strip().rstrip(","))
+    try:
+        x = float(str(v).strip().rstrip(","))
+        return x if math.isfinite(x) else 0.0
     except (TypeError, ValueError): return 0.0
+
+
+def _finite(v, name):
+    x = float(v)
+    if not math.isfinite(x):
+        raise ValueError(f"{name} must be finite")
+    return x
 
 
 def probe(path):
@@ -120,7 +129,7 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
             if not isinstance(tl, dict):
                 raise ValueError("timeline must be a JSON object")
             if fps is None and tl.get("fps") is not None:
-                fps = float(tl["fps"])
+                fps = _finite(tl["fps"], "fps")
             if w is None and tl.get("w") is not None:
                 w = int(tl["w"])
             if h is None and tl.get("h") is not None:
@@ -128,7 +137,11 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
         except (OSError, json.JSONDecodeError, ValueError, TypeError, OverflowError, RecursionError) as e:
             rec("timeline", False, f"cannot read timeline: {e}")
             return results
-    exp_fps = 30.0 if fps is None else float(fps)
+    try:
+        exp_fps = 30.0 if fps is None else _finite(fps, "fps")
+    except (TypeError, ValueError, OverflowError) as e:
+        rec("fps", False, f"invalid fps: {e}")
+        return results
     exp_rate = 48000 if audio_rate is None else int(audio_rate)
     exp_ch = 2 if audio_channels is None else int(audio_channels)
 

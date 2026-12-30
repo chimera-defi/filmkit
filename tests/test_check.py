@@ -178,6 +178,14 @@ class MalformedProbe(unittest.TestCase):
             self.assertFalse(rows["audio"])
             self.assertTrue(rows["duration"])
 
+    def test_non_finite_fps_is_a_clean_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "x.mp4"; f.write_bytes(b"x")
+            rows = dict((n, ok) for n, ok, _ in check.check_mp4(f, timeline={"fps": float("inf")}))
+            self.assertFalse(rows["timeline"])
+            rows = dict((n, ok) for n, ok, _ in check.check_mp4(f, fps=float("nan")))
+            self.assertFalse(rows["fps"])
+
     def test_malformed_format_and_stream_entries_report_error(self):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d) / "x.mp4"; f.write_bytes(b"x")
