@@ -58,6 +58,8 @@ class Gemini(Provider):
         return text.replace(self._k, "[REDACTED]") if self._k else text
 
     def submit_image(self, model, prompt, refs, size):
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+            raise Refused("gemini: invalid model name: " + self._red(str(model))[:120])
         parts = []
         for p in refs or ():
             name = str(p)[:120]
