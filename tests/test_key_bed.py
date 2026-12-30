@@ -17,6 +17,11 @@ class KeyBed(unittest.TestCase):
         self.assertLessEqual(size[0], 44); self.assertEqual(out.getpixel((size[0] // 2, size[1] // 2))[3], 255)
         Image.new("RGB", (10, 10), (9, 9, 9)).save(d / "c.png"); key.fade_alpha(d / "c.png", d / "d.png", 0.2, 0.6)
         o = Image.open(d / "d.png"); self.assertEqual(o.getpixel((5, 0))[3], 0); self.assertEqual(o.getpixel((5, 9))[3], 255)
+    def test_fade_alpha_rejects_non_finite_bounds(self):
+        d = temp_path(self); src = d / "a.png"; Image.new("RGB", (10, 10), (9, 9, 9)).save(src)
+        for args in ((float("nan"), 0.6), (0.2, float("inf")), (0.2, 0.6, (0, float("nan"))), (0.2, 0.6, (0,))):
+            with self.subTest(args=args), self.assertRaises(ValueError): key.fade_alpha(src, d / "b.png", *args)
+        self.assertFalse((d / "b.png").exists())
     def test_spill(self):
         """A dark gap tinted by the key (90,20,90) keeps full alpha by default and is cleared with spill; skin is kept."""
         d = temp_path(self); im = Image.new("RGB", (60, 20), (255, 0, 255))

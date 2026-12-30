@@ -114,6 +114,10 @@ def fade_alpha(src, dst, y0, y1, keep_x=None):
     """Make the top of an opaque plate transparent (alpha 0 above y0, ramp to 1 at y1, fractions of height) so a farther
     plate shows through: how a one-image keyframe is split into depth layers. keep_x=(x0,x1) fractions stay opaque."""
     _check_dir(dst)
+    _num(y0, "y0"); _num(y1, "y1")
+    if keep_x is not None:
+        if not isinstance(keep_x, (tuple, list)) or len(keep_x) != 2: raise ValueError(f"keep_x must be a pair of finite numbers, got {keep_x!r}")
+        _num(keep_x[0], "keep_x[0]"); _num(keep_x[1], "keep_x[1]")
     im = Image.open(src).convert("RGBA"); w, h = im.size
     if y1 == y0 or (keep_x and keep_x[1] == keep_x[0]): raise ZeroDivisionError("fade_alpha: zero-width gradient")
     v = np.clip((np.arange(h) / h - y0) / (y1 - y0), 0, 1)
