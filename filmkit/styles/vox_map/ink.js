@@ -88,7 +88,7 @@
         let n = Math.floor(k * T.note.letters_per_frame) + 1;
         g.save(); g.translate(x + (hash(seed, 1) - 0.5) * 3, y + (hash(seed, 2) - 0.5) * 3); g.rotate(((-2.5 + (hash(seed, 3) - 0.5) * 0.8) * Math.PI) / 180);
         g.font = `${size}px "${T.fonts.marker}"`; g.fillStyle = C.ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-        text.split('\n').forEach((l, i) => { g.fillText(l.slice(0, Math.max(0, n)), 0, i * size * 1.1); n -= l.length; });
+        text.split('\n').forEach((l, i) => { const chars = [...l]; g.fillText(chars.slice(0, Math.max(0, n)).join(''), 0, i * size * 1.1); n -= chars.length; });
         g.restore();
       },
     };
