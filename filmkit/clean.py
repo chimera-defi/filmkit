@@ -21,7 +21,8 @@ def _dir_bytes(root):
     total = 0
     for p in pathlib.Path(root).rglob("*"):
         try:
-            total += p.lstat().st_size if not p.is_symlink() else 0
+            if not p.is_symlink() and p.is_file():
+                total += p.lstat().st_size
         except OSError:
             pass
     return total
