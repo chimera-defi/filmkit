@@ -159,6 +159,15 @@ test('rigid rejects steps that cannot advance the sprite columns', () => {
   }
 });
 
+test('rigid rejects steps too small for the column span', () => {
+  FK.A.train0 = { el: { naturalWidth: 100, naturalHeight: 80 }, m: {} };
+  const cam = { f: 1000, cx: 640, cy: 300, vpx: 900, rails: [549, 351, 620] };
+  assert.throws(() => FK.rigid(cam, { F0: 20, FC: 40, gap: [60, 80], step: 1e-14 }), RangeError);
+  const R = FK.rigid(cam, { id: 'train0', F0: 20, FC: 40, gap: [60, 80], step: 0.03, rows: () => ({ belt: 20, bb: 50, rail: 70 }) });
+  const g = newCtx({ width: 640, height: 360 });
+  assert.throws(() => R.draw(g, 20, { cars: 100 }), RangeError);
+});
+
 test('rigid.draw: bounds cars and zoom-blur samples so option counts cannot hang', () => {
   const code = `const fs=require('fs'), FK=require('./filmkit/canvas/core.js');global.window={FK};
 const c=new Proxy({canvas:{width:640,height:360}}, {get:(t,k)=>k in t?t[k]:k==='getTransform'?()=>({transformPoint:({x,y})=>[x,y]}):()=>c,set:()=>true});
