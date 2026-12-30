@@ -19,7 +19,7 @@ MIST = np.array([.84, .74, .72], np.float32); SCENES = {}
 def scene(f): SCENES[f.__name__] = f; return f
 def paint_scene(name="platform", w=2048, h=1152, seed=1):
     """-> SimpleNamespace(image=PIL RGB, array=float32 HxWx3, layers={'far','mid','fg'} RGBA, seconds)."""
-    if name not in SCENES: raise KeyError(f"unknown scene {name!r}; have {sorted(SCENES)}")
+    if not isinstance(name, str) or name not in SCENES: raise KeyError(f"unknown scene {name!r}; have {sorted(SCENES)}")
     for label, v in (("w", w), ("h", h)):
         if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{label} must be an integer, got {type(v).__name__}")
         if v < 0: raise ValueError(f"{label} must be >= 0, got {v}")

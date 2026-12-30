@@ -27,6 +27,9 @@ class Paint(unittest.TestCase):
         for bad in ((64.5, 36, 1), (64.0, 36, 1), (float("nan"), 36, 1), (float("inf"), 36, 1), (True, 36, 1), (-1, 36, 1), (64, -1, 1)):
             with self.subTest(bad=bad), self.assertRaises(ValueError): scene.paint_scene("platform", *bad)
         self.assertEqual(scene.paint_scene("platform", int(np.int64(64)), 36, 1).image.size, (64, 36))
+    def test_scene_rejects_invalid_name(self):
+        for bad in ([], {}, None, 1, "nope"):
+            with self.subTest(bad=bad), self.assertRaises(KeyError): scene.paint_scene(bad, 16, 16, 1)
     def test_scene_rejects_invalid_seed(self):
         for bad in (1.5, "1", None, True, -1, np.nan):
             with self.subTest(bad=bad), self.assertRaises(ValueError): scene.paint_scene("platform", 16, 16, bad)
