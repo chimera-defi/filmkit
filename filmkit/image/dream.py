@@ -62,8 +62,19 @@ def save(x, p):
 def main(argv=None):
     a = list(sys.argv[1:] if argv is None else argv)
     if len(a) < 2: raise SystemExit('usage: dream.py IN.png OUTDIR [stills=5]')
-    src, out = a[0], check_out(a[1])
-    n = int(a[2]) if len(a) > 2 else 5
+    src = a[0]
+    if len(a) > 2:
+        try:
+            n = int(a[2])
+        except ValueError:
+            raise SystemExit(f'dream: stills must be a positive integer, got {a[2]!r}')
+    else:
+        n = 5
+    if n < 1:
+        raise SystemExit(f'dream: stills must be a positive integer, got {n}')
+    out = check_out(a[1])
+    if not pathlib.Path(src).is_file():
+        raise SystemExit(f'dream: input image not found: {src}')
     setup()
     torch.manual_seed(1); np.random.seed(1)
     cur, log = load(src), []
