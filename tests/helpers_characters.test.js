@@ -133,6 +133,12 @@ test('face.stroke: frac .25 draws a quarter of the 28-step path', () => {
   assert.strictEqual(g.calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').length, 16);
   assert.ok(balances(g));
 });
+test('face.stroke: frac above 1 clamps to the full path', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  assert.doesNotThrow(() => FK.face.stroke(g, [[0, 0], [10, 0], [20, 0]], 4, [0, 0, 0], 1, 1.5));
+  assert.strictEqual(g.calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').length, 58);
+  assert.ok(balances(g));
+});
 test('face.stroke and tear: a one-point path does not crash', () => {
   const g = newCtx({ width: 100, height: 100 });
   assert.doesNotThrow(() => FK.face.stroke(g, [[5, 5]], 4, [0, 0, 0]));
