@@ -305,7 +305,7 @@ class PaintDefects(unittest.TestCase):
 
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
-        for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, "55"):
+        for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array([55.0]), "55"):
             with self.subTest(fov=fov), self.assertRaises(ValueError):
                 cam.Camera((1, 0, 1), (0, 1, 1), fov, 64, 36)
         o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
