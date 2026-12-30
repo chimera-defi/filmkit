@@ -366,6 +366,10 @@ class PaintDefects(unittest.TestCase):
                    dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
             with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
+        for kw in (dict(mask=np.full((8, 8), np.nan, np.float32)), dict(mask=np.full((8, 8), np.inf, np.float32))):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+        for bad in (np.nan, np.inf):
+            with self.subTest(guide=bad), self.assertRaises(ValueError): strokes.repaint(np.full((8, 8, 3), bad, np.float32))
 
     def test_texture_rejects_invalid_scales_shapes_and_nonfinite(self):
         from filmkit.paint import texture
