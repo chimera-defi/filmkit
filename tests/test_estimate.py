@@ -204,6 +204,15 @@ class Estimate(unittest.TestCase):
         (art / "char_boy.png").write_bytes(b"b2")
         self.assertIn("s2_subj", [j[0] for j in estimate.pending(d, p, redo=True)["images"]])
 
+    def test_redo_checks_a_subject_without_a_character(self):
+        b = "title: Heron\nseconds: 8\n- Wide: a valley\n- Close: a bird on the lake\n"
+        d, p = self.plan(b); p.pop("character", None); p.pop("characters", None)
+        p["shots"][1]["subject"] = {"prompt": "a heron, full body, pose: standing", "h": .4, "y": .9, "motion": "breathe"}
+        p["shots"][1].pop("char", None); art = d / "art"; art.mkdir(exist_ok=True)
+        (art / "s2_subj.png").write_bytes(b"subj"); stale.stamp(art / "s2_subj.png", "old-key")
+        self.assertEqual(estimate.char_ref(d, p, "s2_subj"), [])
+        self.assertIn("s2_subj", [j[0] for j in estimate.pending(d, p, redo=True)["images"]])
+
     def test_unknown_image_model_fails_closed_instead_of_being_priced_as_the_default(self):
         with self.assertRaises(LookupError):
             route.image_price("not-a-real-image-model")

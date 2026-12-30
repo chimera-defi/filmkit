@@ -161,7 +161,7 @@ def pending(f, p, shots=None, redo=False):
         if not png.exists(): return not tag.startswith("gait_") or tag not in cycle_tags   # a complete cycle already exists: make skips its sheet
         if not redo: return False
         if not is_char_tag(tag) and (tag.startswith("gait_") or tag.endswith(("_subj", "_cast"))):
-            if not ([art / "char.png"] if tag.startswith("gait_") else char_ref(f, p, tag)): return False   # no reference sheet to compare against
+            if chars(p) and not ([art / "char.png"] if tag.startswith("gait_") else char_ref(f, p, tag)): return False   # no reference sheet to compare against
         k, lg = keys(j)
         return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, tag)) == "stale"
     return {"images": [j for j in jobs if need(j)],
