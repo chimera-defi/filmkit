@@ -120,3 +120,5 @@ class InboxScan(unittest.TestCase):
             os.symlink(d / "missing.png", d / "broken.png")
             got = sorted(pathlib.Path(f).name for f in C.inbox_pngs(str(d)))
             self.assertEqual(got, ["b.png", "c.png", "top.PNG"])
+            (d / ".hidden").mkdir(); (d / ".hidden" / "h.png").write_bytes(b"x")
+            self.assertEqual(sorted(pathlib.Path(f).name for f, _ in C.inbox_files(str(d), (".png",), skip_hidden=True)), ["c.png", "top.PNG"])
