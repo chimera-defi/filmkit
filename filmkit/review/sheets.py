@@ -42,8 +42,8 @@ def make_sheet(video, out_dir=None, width=390):
     rows = max(5, math.ceil((dur / step + 1) / 8))
     tile = f"8x{rows}"
     cmds = [
-        (["ffmpeg", "-y", "-v", "error", "-i", str(vp), "-t", "3.05",
-          "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,0.499)',scale={width}:-2,tile=7x1",
+        (["ffmpeg", "-y", "-v", "error", "-t", "3.05", "-i", str(vp),
+          "-vf", f"select='isnan(prev_selected_t)+gte(t\\,floor(prev_selected_t*2+1)/2)',scale={width}:-2,tile=7x1",
           "-frames:v", "1"], first3),
         (["ffmpeg", "-y", "-v", "error", "-i", str(vp),
           "-vf", f"select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,{step})',scale={width}:-2,tile={tile}",
