@@ -151,3 +151,28 @@ test('city helper: straight-down and eye-at-target cameras still span the frame'
     assert.ok(xs.size > 50, `${JSON.stringify(cam)}: only ${xs.size} distinct x`);
   }
 });
+
+test('city helper: crease lines span the full city sheet', () => {
+  FK.W = 640; FK.H = 640;
+  const grad = { addColorStop() {} };
+  const run = creases => {
+    const calls = [];
+    const g = new Proxy({}, {
+      get(_, k) {
+        if (k === 'canvas') return {};
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+        return (...a) => { calls.push([k, ...a]); return g; };
+      },
+      set() { return true; },
+    });
+    I.city(g, 0, { seed: 527, folds: [{ hx: 126, hz: 0, nx: 1, nz: 0, angle: 1.2, radius: 60 }],
+      cam: { pos: [0, 500, 0], target: [0, 0, 0], fov: 120 }, sky: false, creases });
+    return calls;
+  };
+  const plain = run(false), extra = run(true).slice(plain.length);
+  const ys = extra.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').map(c => c[2]);
+  assert.ok(ys.length > 10, `only ${ys.length} crease points`);
+  const focal = (FK.H / 2) / Math.tan((120 * Math.PI / 180) / 2);
+  const farY = FK.H / 2 - focal * 462 / (500 - 0.35);
+  assert.ok(Math.min(...ys) <= farY + 1, `crease stops at y=${Math.min(...ys)}, far edge y=${farY}`);
+});

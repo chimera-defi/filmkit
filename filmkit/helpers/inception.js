@@ -99,7 +99,7 @@
       const dash = road && Math.abs(x) < 1e-6 && Math.abs(cz) > 12 && mod(cz / tile, 3) < 1;
       tiles.push({ x, z, s: tile, road, dash, hsh });
     }
-    const out = { buildings, tiles, seed };
+    const out = { buildings, tiles, seed, bounds: { x0, x1, z0, z1 } };
     LAYOUTS.set(seed, out);
     return out;
   }
@@ -299,8 +299,13 @@
       g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
       for (const f of folds) {
         if (Math.abs(f.angle) < 0.03) continue;
-        const tx = -f.nz, tz = f.nx, pts = [];
-        for (let s = -320; s <= 320; s += 28) {
+        const tx = -f.nz, tz = f.nx, pts = [], B = L.bounds;
+        const ss = [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]]
+          .map(([px, pz]) => (px - f.hx) * tx + (pz - f.hz) * tz);
+        const s0 = Math.min(...ss), s1 = Math.max(...ss);
+        const steps = Math.max(1, Math.ceil((s1 - s0) / 28));
+        for (let i = 0; i <= steps; i++) {
+          const s = s0 + (s1 - s0) * i / steps;
           const x = f.hx + tx * s, z = f.hz + tz * s;
           const p = foldPt(x, z, x, 0.35, z), c = toCam(p, cam);
           if (c[2] < 1) { pts.push(null); continue; }
