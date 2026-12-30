@@ -36,6 +36,10 @@ class Music(unittest.TestCase):
             self.assertLess(r(mm[i:j] - fx[i:j]), r(y[i:j]) * .75)                                                      # music is ducked under the effect
             for f in ("music.wav", "mix.wav"): self.assertEqual((d / "out" / f).read_bytes(), (pathlib.Path(b) / "out" / f).read_bytes())
 
+    def test_mix_silent_effects_leaves_music_unattenuated_at_edges(self):
+        y = np.ones(M.SR); m = M.mix(y, np.zeros(M.SR))
+        self.assertTrue(np.allclose(m, M.CEIL))
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_mux_takes_the_mix_and_keeps_peaks(self):
         with tempfile.TemporaryDirectory() as t:

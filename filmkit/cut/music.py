@@ -80,7 +80,8 @@ def mix(y, fx):
     n = len(y); z = np.zeros(n); z[:min(n, len(fx))] = fx[:n]
     w = SR // 20; env = np.sqrt(np.convolve(z ** 2, np.ones(w) / w, "same"))       # 50 ms effects loudness
     duck = 1 - (1 - 10 ** (-6 / 20)) * np.clip(env / .05, 0, 1)                      # up to -6 dB under loud effects
-    duck = np.convolve(duck, np.ones(w) / w, "same")
+    pad = (w - 1) // 2
+    duck = np.convolve(np.pad(duck, (pad, w - 1 - pad), mode="edge"), np.ones(w) / w, "valid")
     m = y * duck + z
     return m * min(1, CEIL / (np.abs(m).max() or 1))                                 # sample peak <= -1 dBFS
 
