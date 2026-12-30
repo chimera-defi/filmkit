@@ -48,16 +48,12 @@ def pick(kind, min_quality=4.0, seconds=8, allow=None):
     if not ok:
         raise LookupError(f"no {kind} model with quality >= {min_quality}")
     if kind == "video":
-        exact = [m for m in ok if any(abs(d - seconds) < 1e-9 for d in _durations(m))]
-        if exact:
-            ok = exact
+        cover = [m for m in ok if fit_seconds(m, seconds) >= seconds - 1e-9]
+        if cover:
+            ok = cover
         else:
-            cover = [m for m in ok if fit_seconds(m, seconds) >= seconds - 1e-9]
-            if cover:
-                ok = cover
-            else:
-                best = max(fit_seconds(m, seconds) for m in ok)
-                ok = [m for m in ok if fit_seconds(m, seconds) == best]
+            best = max(fit_seconds(m, seconds) for m in ok)
+            ok = [m for m in ok if fit_seconds(m, seconds) == best]
     return min(ok, key=lambda m: (_price(m, fit_seconds(m, seconds)) if kind == "video" else _cost(m, seconds), m["secs"]))
 
 def fit_seconds(m, want):
