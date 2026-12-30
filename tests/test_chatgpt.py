@@ -95,4 +95,26 @@ class Parse(unittest.TestCase):
             finally:
                 C.INBOX = old
 
+    def test_hidden_inbox_files_are_ignored(self):
+        import os, subprocess, tempfile, time
+        from unittest import mock
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); inbox = d / "inbox"; inbox.mkdir(); out = d / "out"
+            real = inbox / "real.png"; Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(real)
+            hidden = inbox / ".hidden.png"; Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(hidden)
+            now = int(time.time()); os.utime(real, (now - 2, now - 2)); os.utime(hidden, (now - 1, now - 1))
+            log = f"SENT cat {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now - 3))}\n"
+            req = d / "req.txt"; req.write_text("H\ncat: x\n")
+            real_run = subprocess.run
+            def run(cmd, **kw):
+                return mock.Mock(stdout=log) if cmd[0] == "claude" else real_run(cmd, **kw)
+            old = C.INBOX; C.INBOX = str(inbox)
+            try:
+                with mock.patch.object(C.subprocess, "run", side_effect=run):
+                    C.main([str(req), "--out", str(out)])
+            finally:
+                C.INBOX = old
+            with Image.open(out / "cat.png") as im: self.assertEqual(im.size, (16, 16))
+
 if __name__ == "__main__": unittest.main()
