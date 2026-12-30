@@ -153,6 +153,15 @@ class Model3D(unittest.TestCase):
             self.assertFalse(out.exists())
             self.assertEqual(_files(d), [])
 
+    def test_render_copy_failure_leaves_no_temp_parts(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            out = pathlib.Path(d, "prop.png")
+            with mock.patch("filmkit.model3d.shutil.copyfile", side_effect=OSError("copy boom")):
+                with self.assertRaises(OSError):
+                    model3d.render(lambda: _root(), out, _cam())
+            self.assertEqual(_files(d), [])
+
     def test_render_hash_in_output_path_is_literal(self):
         from filmkit import model3d
         with tempfile.TemporaryDirectory() as d, fake_tools() as ctl:
