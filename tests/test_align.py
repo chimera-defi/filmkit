@@ -66,6 +66,15 @@ class Align(unittest.TestCase):
                 align.analyse(str(self.d), [c], strips=s)
         self.assertEqual(list(out.iterdir()), [])
 
+    def test_symlinked_parent_of_strips_dir_is_refused(self):
+        render(self.d, lambda i: (0, 0), lambda i: (0, 0))
+        out = self.d / "outside"; out.mkdir()
+        link = self.d / "link"; link.symlink_to(out)
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        with self.assertRaisesRegex(ValueError, "symlinked strips"):
+            align.analyse(str(self.d), [c], strips=str(link / "sub"))
+        self.assertEqual(list(out.iterdir()), [])
+
     def test_float_boxes_still_write_strips(self):
         render(self.d, lambda i: (0, 0), lambda i: (0, 0))
         c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46.0, 66.0, 28.0, 28.0], surface=[170.0, 20.0, 100.0, 100.0])

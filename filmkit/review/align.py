@@ -113,6 +113,18 @@ def strip(fr, times, c, path):
         d.text((px + 3, py + 2), f"{times[i]:.3f}s", fill=(255, 255, 0))
     with atomic_replace(path) as tmp: img.save(tmp, quality=92)
 
+def _safe_dir(path):
+    p = os.path.normpath(path)
+    if os.path.isabs(p):
+        cur, parts = os.sep, [x for x in p.split(os.sep) if x]
+    else:
+        cur, parts = os.curdir, [x for x in p.split(os.sep) if x]
+    for part in parts:
+        cur = os.path.join(cur, part)
+        if os.path.islink(cur):
+            raise ValueError(f"refusing a symlinked strips dir: {path}")
+    return p
+
 def _safe_name(name):
     if (not isinstance(name, str) or not name or name in (".", "..") or name.startswith(".")
             or any(ch in name for ch in "/\\\0") or any(ord(ch) < 32 or ord(ch) == 127 for ch in name)):
@@ -150,9 +162,9 @@ def analyse(src, contacts, fps=30.0, off=0.0, tol=1.5, strips=None):
                         mean=round(float(m.mean()), 3), over=[i for i in range(len(m)) if m[i] > tol],
                         slip=[round(float(v), 3) for v in slip]))
         if strips:
-            if os.path.islink(os.path.normpath(strips)): raise ValueError(f"refusing a symlinked strips dir: {strips}")
-            os.makedirs(strips, exist_ok=True)
-            strip(fr, times, c, os.path.join(strips, name + ".jpg"))
+            sd = _safe_dir(strips)
+            os.makedirs(sd, exist_ok=True)
+            strip(fr, times, c, os.path.join(sd, name + ".jpg"))
     return res
 
 def main(argv=None):
