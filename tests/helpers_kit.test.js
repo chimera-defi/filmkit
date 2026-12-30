@@ -89,6 +89,19 @@ test('look: dapple reuses one layer canvas and draws the same calls every time',
   assert.deepStrictEqual(run(1, [0, 0, 200, 100], { seed: 1 }), a);   // other sizes did not poison it
 });
 
+test('look: form shadow mirrors with negative sx as well as flip', () => {
+  let made = 0;
+  const FK = { W: 100, H: 100, rgb: () => [1, 2, 3], place() {},
+    mk: (w, h) => { made++; const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const g = ctx(), el = { width: 10, height: 10 };
+  const sh = o => FK.formOverlay(g, 's', el, 0, 0, 0, 0, o, FK.LIGHT.day);
+  sh({}); const plain = made;
+  sh({ sx: -1 }); assert.strictEqual(made, plain + 1);          // mirrored by sx uses the opposite light
+  sh({ flip: true }); assert.strictEqual(made, plain + 1);      // same shadow as flip
+  sh({ flip: true, sx: -1 }); assert.strictEqual(made, plain + 1); // double mirror matches plain
+});
+
 test('look: malformed options, lights and rects fall back instead of throwing or sizing a canvas badly', () => {
   const made = [];
   const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], place() {},
