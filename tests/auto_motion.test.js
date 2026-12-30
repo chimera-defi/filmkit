@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const FK = require('../filmkit/canvas/core.js');
 global.window = { FK };
 const im = { naturalWidth: 300, naturalHeight: 200 }, calls = [], cams = [], shots = {};
-global.XMLHttpRequest = class { open() {} send() { this.responseText = JSON.stringify({ images: { eL_fg: {}, eR_fg: {} }, cycles: { gait_walk: { frames: [0, 1, 2, 3, 4, 5, 6, 7], n: 8, stride: 300, fx: .5, fy: 1 } } }); } };
+global.XMLHttpRequest = class { open() {} send() { this.responseText = JSON.stringify({ images: { eL_fg: {}, eR_fg: {}, m1_mid: {} }, cycles: { gait_walk: { frames: [0, 1, 2, 3, 4, 5, 6, 7], n: 8, stride: 300, fx: .5, fy: 1 } } }); } };
 const g = new Proxy({}, { get: (_, k) => (...a) => g, set: () => true });
 Object.assign(FK, { W: 1920, H: 1080, shot: d => { shots[d.id] = d; }, A: { gait_walk: { frames: Array(8).fill(im), m: {} } }, LIGHT: { day: {} },
   camera: (g, c) => { cams.push(c); return { layer: (d, fn) => fn(g) }; }, plate: () => {}, haze: () => {}, motes: () => {}, shadow: () => {},
@@ -63,4 +63,20 @@ test('foreground overlap grows the layer inward without bringing its cut outer e
       assert.ok(s.x - w <= 1920 * 1.05 - baseW - .12 * 1920 + 1e-6);
     }
   }
+});
+
+test('mid edge layers keep their cut outer edge off-screen when the camera pans at full amount', () => {
+  FK.img = () => ({ el: { naturalWidth: 1920, naturalHeight: 1080 } });
+  FK.blurred = (lg, px, fn) => fn(lg);
+  const oldCam = FK.camera; let c, d;
+  FK.camera = (gg, cc) => { c = cc; return { layer: (dd, fn) => { d = dd; fn(gg); } }; };
+  try {
+    for (const [side, move] of [['right', 'pan-right'], ['left', 'pan-left']]) {
+      FK.auto({ id: 'm1', seconds: 4, camera: { move, amount: 1 }, mid: { side }, subject: null });
+      calls.length = 0; shots.m1.draw(g, 4, 1, FK);
+      const s = calls.find(k => k.id === 'm1_mid'), outer = s.x + (960 - c.x) * d;
+      if (side === 'right') assert.ok(outer >= 1920, `right mid edge at ${outer} is in frame`);
+      else assert.ok(outer <= 0, `left mid edge at ${outer} is in frame`);
+    }
+  } finally { FK.camera = oldCam; }
 });

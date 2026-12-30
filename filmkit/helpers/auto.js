@@ -106,7 +106,7 @@
           FK.haze(g, { y: H * 0.64, h: H * 0.16, a: 0.16, t }); g.restore();
         });
       }
-      if (spec.mid && has('_mid')) cam.layer(0.8, g => edge(g, '_mid', spec.mid, 2, 0, held ? windSway(t, seed, 0) : 0));
+      if (spec.mid && has('_mid')) cam.layer(0.8, g => edge(g, '_mid', spec.mid, 2, 0.8 * 0.8, held ? windSway(t, seed, 0) : 0)); // 80% of the .8 depth shift, like fg at 1.5
       cam.layer(1, g => {
         const s = spec.subject;
         if (s && gait) {
