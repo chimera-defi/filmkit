@@ -106,6 +106,9 @@ class Paint(unittest.TestCase):
             with mock.patch("filmkit.gen.chatgpt.main", fake):
                 self.assertEqual(image_cli.main(["gen", "a fox", d + "/fox.jpg", "--route", "chatgpt", "--ref", str(a)]), 0)
             self.assertEqual(pathlib.Path(d, "fox.jpg").read_bytes()[:2], b"\xff\xd8")
+            spaced = pathlib.Path(d, "my ref.png"); Image.new("RGB", (8, 8)).save(spaced); link = pathlib.Path(d, "ref.png"); link.symlink_to(spaced)
+            with mock.patch("filmkit.gen.chatgpt.main", fake):
+                with self.assertRaises(SystemExit): image_cli.main(["gen", "a fox", d + "/fox.jpg", "--route", "chatgpt", "--ref", str(link)])
 
 
 class Model3D(unittest.TestCase):
