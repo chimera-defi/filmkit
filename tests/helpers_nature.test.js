@@ -192,6 +192,7 @@ for (const n of [Infinity, -Infinity, NaN, -3, 1e9]) {
   FK.surf.glints(g, P, {x:0,y:0,w:9,h:9}, 1, {n});
 }
 FK.surf.wake(g, t=>[t,0], 1, {step:1e-9});
+FK.surf.wake(g, t=>[t,0], 1e16);
 FK.surf.floater(g, 'b', 0, 0, 1, {ringT:1e-9, until:2});`;
   const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
