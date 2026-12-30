@@ -1,5 +1,5 @@
 """Engine features: manifest libs order and escape, clip vf stamp, clip map/clipN, render --lock, new --size/--fps."""
-import json, pathlib, subprocess, sys, tempfile, unittest
+import json, pathlib, shutil, subprocess, sys, tempfile, unittest
 from PIL import Image
 from pwskip import no_pw
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -39,6 +39,16 @@ class Prep(unittest.TestCase):  # ffmpeg only, no browser
             self.assertEqual(rj(d, "--prep").returncode, 0)
             self.assertNotEqual(st.read_text(), s0)
             self.assertEqual(Image.open(d / ".fk_cache/clip_c/00001.jpg").size, (64, 36))
+
+    def test_prep_rebuilds_missing_clip_cache_dir(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = film(pathlib.Path(t) / "f", "FK.shot({id:'open',assets:[],draw(){}});",
+                     {"clips": {"c": {"file": "c.mp4", "fps": 10}}}); clip_mp4(d)
+            self.assertEqual(rj(d, "--prep").returncode, 0)
+            shutil.rmtree(d / ".fk_cache/clip_c")
+            r = rj(d, "--prep")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue((d / ".fk_cache/clip_c/00001.jpg").is_file())
 
 @unittest.skipIf(SKIP, SKIP or "")
 class Browser(unittest.TestCase):
