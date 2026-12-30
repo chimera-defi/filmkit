@@ -73,6 +73,16 @@ def test_dots_rejects_huge_rows_before_sampler(tmp_path, monkeypatch):
         ascii_art.dots(photo, tmp_path / 'o.txt', rows=10**9)
 
 
+def test_dots_rejects_dotdot_output_without_creating_dirs(tmp_path, monkeypatch):
+    _fake_source(tmp_path, monkeypatch)
+    photo = tmp_path / 'photo.png'
+    Image.new('L', (40, 40), 255).save(photo)
+    monkeypatch.setattr(ascii_art.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a[0], 0))
+    with pytest.raises(ValueError, match='file path'):
+        ascii_art.dots(photo, tmp_path / 'missing' / 'deeper' / '..')
+    assert not (tmp_path / 'missing').exists()
+
+
 def test_dots_refuses_symlinked_output_dir(tmp_path, monkeypatch):
     _no_source(monkeypatch)
     photo = tmp_path / 'photo.png'
