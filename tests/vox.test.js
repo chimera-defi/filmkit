@@ -146,6 +146,11 @@ test('a long sheet line and word shrink to stay on the sheet', () => {
   const r = C.sheet(q, { line: 'L', word: 'A'.repeat(18) }, 200, 0);
   assert.ok(r.x0 >= 960 - 530 && r.x1 <= 960 + 530, `word ${r.x0}..${r.x1}`); assert.ok(fonts.some(x => x.startsWith('bold 26px')), 'line at half size');
 });
+test('paper text with missing or non-string fields is skipped, not a crash', () => {
+  const els = ['ransom', 'tag', 'title', 'sheet'].map(type => ({ type, lon: -6, lat: 38, at: 0, end: 100 }));
+  els.push({ type: 'ransom', text: ['x'], lon: -6, lat: 38, at: 0, end: 100 }, { type: 'title', lines: 'oops', at: 0, end: 100 }, { type: 'sheet', line: 5, word: ['x'], at: 0, end: 100 });
+  assert.doesNotThrow(() => drawStory({ ...base, elements: els }, 30));
+});
 test('a note with missing or non-string text is skipped, not a crash', () => {
   const ink = FK.vox_.ink(tokens, 1920, 1080), { q } = rec();
   for (const text of [undefined, null, 123, ['x']]) assert.doesNotThrow(() => ink.note(q, text, 10, 20, 40, 5, 0));
