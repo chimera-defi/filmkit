@@ -216,7 +216,7 @@ def merge(ev, gap=MERGE):
 
 def audio_events(r, voice=None, base="."):
     """events.json for filmkit.cut.audio; sfx scaled to REL x voice peak, or to PEAK dB with no voice"""
-    fps, ev = r["fps"], sfx(r); cues = {f"e{i}": min(f / fps, r["frames"] / fps) for i, (f, k) in enumerate(ev)}
+    fps, ev = r["fps"], sfx(r); cues = {f"e{i}": max(0, min(f / fps, r["frames"] / fps)) for i, (f, k) in enumerate(ev)}
     evs = [{"cue": f"e{i}", "kind": k, "gain": 1, "dur": DUR[k]} for i, (f, k) in enumerate(ev)]
     tl = {"duration": r["frames"] / fps, "cues": cues, "shots": []}
     vp = 0

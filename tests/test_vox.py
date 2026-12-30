@@ -150,6 +150,12 @@ class Sfx(unittest.TestCase):
         for k, d in B.DUR.items():
             s = audio.synth(k, d); self.assertGreater(max(map(abs, s)), .05, k); self.assertEqual(len(s), int(audio.SR * d))
 
+    def test_negative_sfx_frame_is_clamped_to_the_start(self):
+        s = example(SCRIPT); s["elements"].append({"type": "tag", "text": "X", "at": "beat:0-10"})
+        r = B.resolve(s, B.model_timing(SCRIPT)); evs, cu = B.audio_events(r)
+        tl = B.timeline(r, cu)
+        self.assertTrue(all(0 <= t <= tl["duration"] for t in tl["cues"].values()), tl["cues"])
+
     def test_no_voice_peak(self):
         r = B.resolve(example(SCRIPT), B.model_timing(SCRIPT)); evs, cu = B.audio_events(r)
         tl = B.timeline(r, cu); pk = max(map(abs, audio.mix(tl, evs))); self.assertAlmostEqual(pk, 10 ** (-.3 / 20), delta=.01)
