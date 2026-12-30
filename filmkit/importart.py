@@ -176,8 +176,10 @@ def import_art(src, film, ids=(), all_=False, keep=False):
         for n, gr in groups.items():
             members = gr.get("members") if isinstance(gr, dict) else None
             if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
-            if any(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in members):
-                dm.setdefault("groups", {})[n] = gr
+            mapped = [ren.get(m, m) for m in members]
+            if mapped and all(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in mapped):
+                gr = dict(gr, members=mapped)
+                dm.setdefault("groups", {})[ren.get(n, n)] = gr
         try:
             film.mkdir(parents=True, exist_ok=True)
             new = json.dumps(dm, indent=1) + "\n"

@@ -65,6 +65,17 @@ class Import(unittest.TestCase):
         self.assertIn("clip_t", json.loads(self.mp.read_text())["clips"])
         self.assertEqual((self.film / "art/takes/t.mp4").read_bytes(), b"clip")
 
+    def test_group_imported_only_when_members_present_and_renamed(self):
+        film = self.d / "film_a"
+        self.assertEqual(run("import", self.src, film, "a").returncode, 0)
+        m = json.loads((film / "manifest.json").read_text())
+        self.assertEqual(sorted(m["images"]), ["a"]); self.assertNotIn("g", m.get("groups", {}))
+        film = self.d / "film_g"
+        r = run("import", self.src, film, "g=g2"); self.assertEqual(r.returncode, 0, r.stderr)
+        m = json.loads((film / "manifest.json").read_text())
+        self.assertEqual(m["groups"], {"g2": {"members": ["a", "b"], "note": "pair"}})
+        self.assertNotIn("g", m["groups"])
+
     def test_path_escape_refused(self):
         for bad in ("../outside.png", "/etc/hostname"):
             fake_src(self.d / "src", bad=bad)
