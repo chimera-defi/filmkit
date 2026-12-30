@@ -94,12 +94,12 @@ def main(argv=None):
             for lb, n in labels.items():
                 c = spec["cuts"][n]; v = c["video"]; dur = probe(v)[2]
                 for beat, (t0, t1) in c.get("beats", {}).items():
-                    cached(("cut", n, beat), os.path.join(d, f"{lb}_{beat}.jpg"), lambda o_: tile(v, t0, t1, tiles.get(beat, dflt), o_))
+                    cached(("beat", n, beat), os.path.join(d, f"{lb}_{beat}.jpg"), lambda o_: tile(v, t0, t1, tiles.get(beat, dflt), o_))
                     files.append(f"{lb}_{beat}.jpg: {lb}, beat {beat}")
-                if "_film" in tiles: cached(("cut", n, "_film"), os.path.join(d, f"{lb}_film.jpg"), lambda o_: tile(v, 0, dur, tiles["_film"], o_)); \
+                if "_film" in tiles: cached(("film", n), os.path.join(d, f"{lb}_film.jpg"), lambda o_: tile(v, 0, dur, tiles["_film"], o_)); \
                     files.append(f"{lb}_film.jpg: {lb}, whole film")
                 if c.get("cuts"):
-                    cached(("cut", n, "_cuts"), os.path.join(d, f"{lb}_cuts.jpg"), lambda o_: pairs(v, c["cuts"], tiles.get("_film", dflt)["w"], o_))
+                    cached(("cuts", n), os.path.join(d, f"{lb}_cuts.jpg"), lambda o_: pairs(v, c["cuts"], tiles.get("_film", dflt)["w"], o_))
                     files.append(f"{lb}_cuts.jpg: {lb}, one row per cut: last frame before | first frame after")
             r = spec.get("reference")
             if r: cached(("ref",), os.path.join(d, "ref.jpg"), lambda o_: tile(r["video"], 0, probe(r["video"])[2], {"fps": r["fps"], "cols": tiles.get("_film", dflt)["cols"],
