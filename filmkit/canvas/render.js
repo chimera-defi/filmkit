@@ -83,7 +83,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
     const cut = from == null && to == null ? []
       : ['-ss', String(from || 0), ...(to == null ? [] : ['-to', String(to)])];
     const stamp = `${st.size}:${st.mtimeMs}:${r}:${vf}` + (cut.length ? ':' + cut.join(' ') : '');
-    if (!fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
+    if (!fs.existsSync(d) || !fs.existsSync(d + '.stamp') || fs.readFileSync(d + '.stamp', 'utf8') !== stamp) { // extract aside, then swap
       const tmp = tempName(d);
       try {
         fs.mkdirSync(tmp);
