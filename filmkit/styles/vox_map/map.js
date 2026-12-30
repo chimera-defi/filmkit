@@ -32,8 +32,8 @@
       return out;
     };
     const land = m.land.map(l => ({ ...l, p: poly(l.pts, l.ne), runs: l.cut && l.cut.length ? runs(l) : null }));
-    const R = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
-    land.forEach(l => { R[l.name] = l; });
+    const R = {}, RG = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
+    land.forEach(l => { R[l.name] = l; const b = String(l.name).split('#')[0]; (RG[b] = RG[b] || []).push(l); });
     const path = (g, ps, close = true) => ps.forEach(p => {
       p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       if (close) g.closePath();
@@ -111,13 +111,13 @@
         g.drawImage(mips[level(c.z)], W / 2 - c.x * c.z, H / 2 - c.y * c.z, Wm * c.z, Hm * c.z);
       },
       sweep(g, c, name, u) { // yellow multiply at 90 %, revealed south to north
-        const l = R[name]; if (!l) throw new Error('unknown region ' + name);
-        if (!l.p.length) return;
-        const ys = l.p.map(p => p[1]), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(Hm, Math.max(...ys)), top = y1 - u * (y1 - y0);
+        const ls = RG[name] || (R[name] ? [R[name]] : null); if (!ls) throw new Error('unknown region ' + name);
+        const ps = ls.map(l => l.p).filter(p => p.length); if (!ps.length) return;
+        const ys = ps.flatMap(p => p.map(q => q[1])), y0 = Math.max(0, Math.min(...ys)), y1 = Math.min(Hm, Math.max(...ys)), top = y1 - u * (y1 - y0);
         g.save(); g.translate(W / 2 - c.x * c.z, H / 2 - c.y * c.z); g.scale(c.z, c.z);
         g.beginPath(); g.rect(-9e3, top, 3e4, 9e3); g.clip();
         g.globalCompositeOperation = 'multiply'; g.globalAlpha = T.anim.yellow_mult; g.fillStyle = C.yellow;
-        g.beginPath(); path(g, [l.p]); g.fill(); g.restore();
+        g.beginPath(); path(g, ps); g.fill(); g.restore();
       },
     };
   };
