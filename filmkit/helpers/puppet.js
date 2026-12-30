@@ -49,7 +49,7 @@
     const T = [];
     parts.forEach((p, i) => {
       g.save();
-      const pm = p.of != null ? T[p.of] : null; // a missing, forward or cyclic parent falls back to the root pose
+      const pm = Number.isInteger(p.of) && p.of >= 0 && p.of < i ? T[p.of] : null; // a missing, forward or cyclic parent falls back to the root pose
       if (pm) g.setTransform(pm); // the parent's final matrix (already holds the sprite placement)
       const [px, py] = p.pivot || [0, 0];
       g.translate((p.dx || 0) + px, (p.dy || 0) + py); if (p.rot) g.rotate(p.rot); g.scale(p.sx ?? 1, p.sy ?? 1); g.translate(-px, -py);

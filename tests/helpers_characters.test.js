@@ -97,6 +97,19 @@ test('puppet.part: invalid parents fall back to the root pose and follow the dra
   assert.strictEqual(canvases[1]._ctx.fills, 1); // cut0 erases part 2
   assert.strictEqual(canvases[2]._ctx.fills, 0); // cut1 erases nothing
 });
+test('puppet.part: inherited or non-index part parents fall back to the root pose', () => {
+  FK.A.pq0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
+  const tri = [[5, 5], [35, 5], [35, 35], [5, 35]];
+  const parts = [{ poly: tri }, { poly: tri, of: '__proto__' }, { poly: tri, of: 'length' }, { poly: tri, of: 0 }];
+  canvases = [];
+  const g = newCtx({ width: 100, height: 100 });
+  const mats = [];
+  g.setTransform = (...a) => { mats.push(a[0]); g.calls.push(['setTransform', ...a]); };
+  FK.puppet.part(g, 'pq0', 50, 50, { key: 'pq0' }, parts);
+  assert.strictEqual(mats.length, 1);
+  assert.strictEqual(typeof mats[0].transformPoint, 'function');
+  assert.ok(balances(g));
+});
 test('puppet.blink: keeps blinking after the first 200 cached times', () => {
   let hit = 0;
   for (let t = 1000; t < 1010; t += 1 / 60) if (FK.puppet.blink(t, { seed: 3, every: 4 }) > 0) hit++;
