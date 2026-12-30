@@ -305,7 +305,7 @@ class PaintDefects(unittest.TestCase):
 
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
-        for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, "55"):
+        for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array([55.0]), "55"):
             with self.subTest(fov=fov), self.assertRaises(ValueError):
                 cam.Camera((1, 0, 1), (0, 1, 1), fov, 64, 36)
         o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
@@ -353,10 +353,10 @@ class PaintDefects(unittest.TestCase):
 
     def test_gblur_large_sigma_keeps_impulse_energy(self):
         from filmkit.paint import texture
-        a = np.zeros((64, 64), np.float32); a[32, 32] = 1
-        for sigma in (20, 32):
+        for h, w, sigma in ((64, 64, 20), (64, 64, 32), (256, 256, 12), (256, 256, 20), (100, 300, 12)):
+            a = np.zeros((h, w), np.float32); a[h // 2, w // 2] = 1
             total = float(texture.gblur(a, sigma).sum())
-            self.assertTrue(.9 < total < 1.1, (sigma, total))
+            self.assertTrue(.9 < total < 1.1, (h, w, sigma, total))
 
     def test_repaint_validates_shapes_and_finite_inputs(self):
         from filmkit.paint import strokes

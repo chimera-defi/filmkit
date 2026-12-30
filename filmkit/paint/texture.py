@@ -15,6 +15,18 @@ def _real(v, name):
 def _res(a, size, how):
     return np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize(size, how))
 
+def _box_down(a, rh, rw):
+    def one(x, m, axis):
+        n = x.shape[axis]
+        if m == n: return x.astype(np.float32)
+        y = np.arange(m + 1, dtype=np.float64) * (n / m); i = np.minimum(y.astype(int), n - 1); fr = y - i
+        P = np.cumsum(x, axis=axis, dtype=np.float64)
+        P = np.concatenate([np.zeros_like(np.take(P, [0], axis=axis)), P], axis=axis)
+        sh = [1] * x.ndim; sh[axis] = m + 1; fr = fr.reshape(sh)
+        Q = np.take(P, i, axis=axis) * (1 - fr) + np.take(P, i + 1, axis=axis) * fr
+        return (np.diff(Q, axis=axis) * (m / n)).astype(np.float32)
+    return one(one(a, rh, 0), rw, 1)
+
 def gblur(a, sigma):
     """Gaussian blur of an HxW or HxWxC float array: reflect-padded FFT; big sigmas run on a reduced copy."""
     sigma = _real(sigma, "sigma")
@@ -24,7 +36,7 @@ def gblur(a, sigma):
     if a.ndim == 3: return np.stack([gblur(a[..., c], sigma) for c in range(a.shape[2])], -1)
     h, w = a.shape; f = max(1, int(sigma // 4))
     if min(h, w) < 8 * sigma: f = 1                 # a reduced copy this small folds boundary mass back into the frame
-    if f > 1: a = _res(a, (max(1, w // f), max(1, h // f)), Image.BOX); sigma /= f
+    if f > 1: a = _box_down(a, max(1, h // f), max(1, w // f)); sigma /= f
     pad = min(int(3 * sigma) + 1, min(a.shape) - 1); p = np.pad(a, pad, mode="reflect")
     g = np.exp(-2 * np.pi ** 2 * sigma ** 2 * (np.fft.fftfreq(p.shape[0])[:, None] ** 2 + np.fft.rfftfreq(p.shape[1])[None] ** 2))
     o = np.fft.irfft2(np.fft.rfft2(p) * g, s=p.shape)[pad:p.shape[0] - pad, pad:p.shape[1] - pad]
