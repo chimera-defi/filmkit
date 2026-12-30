@@ -92,6 +92,18 @@ test('an empty border is skipped, not a crash', () => {
   const story = { ...base, map: { ...base.map, borders: [[]] } };
   assert.doesNotThrow(() => drawStory(story, 30));
 });
+test('a reveal fills every ring of a multi-ring region', () => {
+  let starts = [];
+  const ctx = { beginPath() { starts = []; }, moveTo(x, y) { starts.push([x, y]); }, lineTo() {}, closePath() {}, fill() {},
+    stroke() {}, rect() {}, save() {}, restore() {}, translate() {}, scale() {}, clip() {}, setLineDash() {}, arc() {},
+    drawImage() {}, fillRect() {}, rotate() {}, fillText() {}, measureText: () => ({ width: 10 }) };
+  const story = { map: { bounds: [0, 0, 10, 10], width: 100, land: [
+    { name: 'France', ne: true, featured: true, region: true, pts: [[1, 1], [2, 1], [2, 2], [1, 2]] },
+    { name: 'France#0.1', ne: true, featured: true, region: true, pts: [[5, 5], [6, 5], [6, 6], [5, 6]] }] } };
+  const M = FK.vox_.map(story, tokens, 100, 100);
+  M.sweep(ctx, M.cam({ lon: 5, lat: 5, z: 1 }), 'France', 1);
+  assert.strictEqual(starts.length, 2, 'both rings in the reveal fill');
+});
 test('a land polygon cut at the map edge still fills to the edge', () => {
   let path = [], fills = [];
   const ctx = { beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); },

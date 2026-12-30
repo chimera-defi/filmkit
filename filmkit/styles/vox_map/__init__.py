@@ -16,6 +16,12 @@ LAND = [("Iberia", True, [[-9, 37], [-9, 43.5], [-1.5, 43.5], [3, 42.5], [3, 39]
 
 def story(script, size=(1920, 1080), fps=30):
     """A small drawable template (a true voyage); cues are beat numbers so any script fits."""
+    if not isinstance(script, (list, tuple)) or not script or any(not isinstance(s, str) or not s.strip() for s in script):
+        raise ValueError("script must be a non-empty list of strings")
+    if not (isinstance(size, (tuple, list)) and len(size) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size)):
+        raise ValueError("size must be two positive integers")
+    if not (isinstance(fps, int) and not isinstance(fps, bool) and fps > 0):
+        raise ValueError("fps must be a positive integer")
     n = len(script); b = lambda k, o=0: f"beat:{k}" + (f"{o:+d}" if o else "")
     live = lambda e: int(e["at"].split(":")[1].split("+")[0].split("-")[0]) < n      # beats the script lacks drop their elements
     return {"title": "Five ships west", "fig": 1, "size": f"{size[0]}x{size[1]}", "fps": fps, "captions": True, "script": script,
@@ -51,11 +57,12 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
     for sub in ("shots", "art"):
         if (d / sub).is_symlink(): raise ValueError(f"{d / sub}: refusing to write through a symlinked directory")
     if script_text is not None:
+        if not isinstance(script_text, str): raise ValueError("script_text must be a string")
         t = script_text.strip()
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
     elif script:
         try: t = pathlib.Path(script).read_text().strip()
-        except (OSError, UnicodeError) as e: raise ValueError(f"cannot read script {script}: {e}")
+        except (OSError, UnicodeError, ValueError, TypeError) as e: raise ValueError(f"cannot read script {script}: {e}")
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
     with atomic_replace(d / "story.json") as tmp: tmp.write_text(json.dumps(story(sents, size, fps), indent=1) + "\n")
     with atomic_replace(d / "script.txt") as tmp: tmp.write_text("\n".join(sents) + "\n")
