@@ -61,6 +61,19 @@ test('steel_kit: a rotated light card darkens text drawn on it', () => {
   assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
 });
 
+test('steel_kit: text outside the rounded corners of a light card stays ink off the card', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.note(g, 500, 500, 200, 200, K.C.white, { border: 0, r: 22 });
+  K.txt(g, 'corner gap', 596, 608, 40, K.C.ink);     // sample point (596,596) is outside the rounded fill, inside its bounding rect
+  assert.strictEqual(g.texts.at(-1).fill, K.C.ink);
+  K.txt(g, 'on the card', 580, 592, 40, K.C.ink);     // sample point (580,580) is inside the rounded rect near the corner
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+  K.txt(g, 'middle', 500, 500, 40, K.C.ink);
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+});
+
 test('steel_kit: malformed options, points and negative radii do not throw', () => {
   const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
   load('filmkit/helpers/steel_kit.js', FK);
