@@ -209,3 +209,16 @@ def test_source_cache_is_private_and_refuses_writable_dirs(tmp_path, monkeypatch
     dest.chmod(0o775)
     with pytest.raises(ValueError, match='writable by other users'):
         source.tree(['LICENSE'])
+
+
+def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
+    origin = tmp_path / 'origin'
+    commit_license(origin)
+    sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
+    source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
+    dest = tmp_path / 'cache'
+    dest.mkdir()
+    dest.chmod(0o755)
+    monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(dest))
+    assert source.fetch() == dest
+    assert (dest.stat().st_mode & 0o700) == 0o700 and (dest.stat().st_mode & 0o077) == 0
