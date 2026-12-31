@@ -77,6 +77,14 @@ class Earth(unittest.TestCase):
     def test_unknown_featured_suggests(self):
         with self.assertRaisesRegex(ValueError, "Spain"): B.earth({"bounds": [-10, 30, 10, 50], "featured": ["Spian"]})
 
+    def test_invalid_map_is_left_untouched(self):
+        m = {"bounds": [0, 0, 10, 10], "featured": ["Spian"]}
+        with self.assertRaisesRegex(ValueError, "Spain"): B.earth(m)
+        self.assertEqual(m, {"bounds": [0, 0, 10, 10], "featured": ["Spian"]})
+        m = {"bounds": [0, 0, 10, 10], "natural_earth": "false"}
+        with self.assertRaisesRegex(ValueError, "natural_earth"): B.earth(m)
+        self.assertNotIn("land", m)
+
     def test_malformed_map_fields_raise_value_error(self):
         cases = [{"bounds": [0, 0, 10], "featured": []},
                  {"bounds": [0, 0, float("nan"), 10], "featured": []},
@@ -301,6 +309,12 @@ class Extras(unittest.TestCase):
                    {"mean": float("nan")}, {"mean": float("inf")}, {"mean": -0.2}, {"mean": 1.5}, {"mean": True}):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 paper(**{"w": 8, "h": 8, **kw})
+
+    def test_paper_rejects_invalid_seed(self):
+        from filmkit.styles.vox_map.paper import paper
+        for seed in (-1, True, 1.5, "7"):
+            with self.subTest(seed=seed), self.assertRaises(ValueError):
+                paper(w=8, h=8, seed=seed)
 
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"

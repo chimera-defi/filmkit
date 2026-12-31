@@ -73,7 +73,7 @@ def dots(photo, out, rows=48):
         raise ValueError('output name is reserved for NOTICE.md')
     if resolved_out == photo:
         raise ValueError('output must differ from the input photo')
-    if resolved_out.is_dir():
+    if requested.name in ('', '.', '..') or resolved_out.is_dir():
         raise ValueError('output must be a file path, not a directory')
     p = requested.parent
     for q in (p, *p.parents):

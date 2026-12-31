@@ -34,6 +34,13 @@ def test_particle_clip_reports_point_and_partial_overhang():
     ]
 
 
+def test_huge_integer_coordinates_rejected_as_value_error():
+    with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [10 ** 400, 1], "water": [[0, 0, 5, 5]]}])
+    with pytest.raises(ValueError):
+        surfaces.check_particle_clip([{"frame": 1, "surface": [0, 0, 10 ** 400, 5], "particles": [[1, 1]]}])
+
+
 def test_malformed_geometry_and_nonfinite_values_rejected():
     with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[5, 0, 0, 5]]}])
@@ -82,6 +89,16 @@ def test_rising_slope_at_window_edge_isnt_an_onset(monkeypatch):
     monkeypatch.setattr(cues, "onsets", lambda media: (np.array([0, 0, 1, 2, 0]), 0.1))
     rows = cues.check("stem", {"hit": 0.1}, fps=10, tol=1, window=0.1, require_all=True)
     assert rows[0]["status"] == "no onset"
+
+
+def test_zero_energy_rise_is_not_an_onset_at_any_floor(monkeypatch):
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.zeros(100), 0.01))
+    for floor in (0, -1):
+        rows = cues.check("stem", {"hit": 0.2}, floor=floor, require_all=True)
+        assert rows[0]["status"] == "no onset"
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.array([0, 0, 1, 0]), 0.1))
+    rows = cues.check("stem", {"hit": 0.1}, fps=10, tol=1, floor=0, window=0.1, require_all=True)
+    assert rows[0]["status"] == "PASS"
 
 
 def test_non_numeric_or_nonfinite_cue_times_rejected(monkeypatch):

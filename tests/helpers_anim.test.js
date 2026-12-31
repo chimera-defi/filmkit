@@ -105,6 +105,19 @@ test('clipfx breathe clamps k to 0..1, ignores empty boxes, survives cw <= 0 and
   assert.strictEqual(ok.stack.length, 0);
 });
 
+test('clipfx breathe draws narrow boxes and never redraws past the box right edge', () => {
+  const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
+  const run = (box) => { const c = mkCtx(); FK.clipfx.breathe(c.g, 'take', P, box, 0.08, { amp: 5, k: 1 }); return draws(c); };
+  const narrow = run([10, 10, 12, 30]);
+  assert.ok(narrow.length > 0, 'narrow box drew nothing');
+  for (const box of [[10, 10, 12, 30], [10, 10, 110, 30]]) {
+    for (const a of run(box)) {
+      assert.ok(a[2] >= box[0] && a[2] + a[4] <= box[2] + 1e-9, `source x ${a[2]} w ${a[4]} box ${box}`);
+      assert.ok(a[6] >= 100 + box[0] * 2 && a[6] + a[8] <= 100 + box[2] * 2 + 1e-9, `dest x ${a[6]} w ${a[8]} box ${box}`);
+    }
+  }
+});
+
 test('clipfx breathe and track reject non-finite inputs instead of hanging or drawing NaN', () => {
   const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
   const run = (box, o, t = 0) => { const c = mkCtx({ imageSmoothingQuality: 'medium' }); FK.clipfx.breathe(c.g, 'take', P, box, t, o); return c; };

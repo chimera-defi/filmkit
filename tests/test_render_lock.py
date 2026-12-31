@@ -1,5 +1,5 @@
 """Host-wide render lock: two processes queue behind one flock, and the opt-outs skip it."""
-import os, pathlib, select, shutil, subprocess, sys, tempfile, unittest
+import os, pathlib, select, shutil, stat, subprocess, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOLD = f"""
@@ -110,6 +110,25 @@ class ShellRenderLock(unittest.TestCase):
                             str(base / "out.mp4"), "1"], capture_output=True, text=True, env=env, timeout=120)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
+
+    def test_lock_file_hardlink_is_refused_without_chmod(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = pathlib.Path(tmp.name)
+        for d in ("canvas", "tmp", "proj"):
+            (base / d).mkdir()
+        shutil.copy(ROOT / "filmkit" / "canvas" / "render.sh", base / "canvas" / "render.sh")
+        stub = base / "stub.sh"; stub.write_text("#!/usr/bin/env bash\nexit 0\n"); stub.chmod(0o755)
+        env = dict(CLEAN_ENV, TMPDIR=str(base / "tmp"), PW="/none", FK_JS=str(stub))
+        lock = base / "tmp" / f"filmkit-render-{os.getuid()}.lock"
+        victim = base / "victim"; victim.write_text("KEEP"); victim.chmod(0o644)
+        os.link(victim, lock)
+        r = subprocess.run(["bash", str(base / "canvas" / "render.sh"), str(base / "proj"),
+                            str(base / "out.mp4"), "1"], capture_output=True, text=True, env=env, timeout=120)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("unsafe render lock file", r.stderr)
+        self.assertEqual(victim.read_text(), "KEEP")
+        self.assertEqual(stat.S_IMODE(victim.stat().st_mode), 0o644)
 
 
 if __name__ == "__main__":

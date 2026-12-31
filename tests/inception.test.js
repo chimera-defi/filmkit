@@ -176,3 +176,30 @@ test('city helper: crease lines span the full city sheet', () => {
   const farY = FK.H / 2 - focal * 462 / (500 - 0.35);
   assert.ok(Math.min(...ys) <= farY + 1, `crease stops at y=${Math.min(...ys)}, far edge y=${farY}`);
 });
+
+test('city helper: oblique crease lines stay inside the city sheet', () => {
+  FK.W = 640; FK.H = 640;
+  const grad = { addColorStop() {} };
+  const run = creases => {
+    const calls = [];
+    const g = new Proxy({}, {
+      get(_, k) {
+        if (k === 'canvas') return {};
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+        return (...a) => { calls.push([k, ...a]); return g; };
+      },
+      set() { return true; },
+    });
+    const n = Math.hypot(1, 0.2);
+    I.city(g, 0, { seed: 527, folds: [{ hx: 0, hz: 168, nx: 1 / n, nz: 0.2 / n, angle: 0.6, radius: 80 }],
+      cam: { pos: [0, 500, 0], target: [0, 0, 0], fov: 120 }, sky: false, creases });
+    return calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').map(c => [c[1], c[2]]);
+  };
+  const plain = run(false).length, extra = run(true).slice(plain);
+  assert.ok(extra.length > 5, `only ${extra.length} crease points`);
+  const focal = (FK.H / 2) / Math.tan((120 * Math.PI / 180) / 2), s = focal / (500 - 0.35);
+  for (const [x, y] of extra) {
+    assert.ok(x >= FK.W / 2 - 315 * s - 1 && x <= FK.W / 2 + 315 * s + 1, `crease x=${x} outside sheet`);
+    assert.ok(y >= FK.H / 2 - 462 * s - 1 && y <= FK.H / 2 + 126 * s + 1, `crease y=${y} outside sheet`);
+  }
+});

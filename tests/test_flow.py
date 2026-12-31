@@ -208,6 +208,32 @@ class FlowTests(unittest.TestCase):
             finally:
                 F.INBOX = old_inbox
 
+    def test_bare_done_line_does_not_swallow_the_next_log_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\nwolf: pushes in\n")
+            inbox = pathlib.Path(d, "inbox"); inbox.mkdir()
+            out_dir = pathlib.Path(d, "out")
+            now = int(time.time())
+            ts = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now + 1))
+            fake_log = f"SENT boy {ts}\nDONE boy\nSENT wolf {ts}\nDONE wolf credits=240->230\n"
+            def fake_run(cmd, **kw):
+                for i, n in enumerate(("boy.mp4", "wolf.mp4")):
+                    mp4 = inbox / n; mp4.write_bytes(b"FAKE_MP4_DATA")
+                    os.utime(mp4, (now + 5 + i, now + 5 + i))
+                return mock.Mock(stdout=fake_log, stderr="", returncode=0)
+            old_inbox, F.INBOX = F.INBOX, str(inbox)
+            try:
+                buf = io.StringIO()
+                with mock.patch.object(F.subprocess, "run", side_effect=fake_run), contextlib.redirect_stdout(buf):
+                    self.assertEqual(F.main([str(req), "--out", str(out_dir)]), 0)
+                text = buf.getvalue()
+                self.assertNotIn("COUNTS DIFFER", text)
+                self.assertIn("boy ->", text); self.assertIn("wolf ->", text)
+                self.assertEqual((out_dir / "boy.mp4").read_bytes(), b"FAKE_MP4_DATA")
+                self.assertEqual((out_dir / "wolf.mp4").read_bytes(), b"FAKE_MP4_DATA")
+            finally:
+                F.INBOX = old_inbox
+
     def test_names_cannot_traverse_and_dot_names_are_rejected(self):
         with self.assertRaises(ValueError): F.parse("H\n..: bad\n")
         with self.assertRaises(ValueError): F.parse("H\n.: bad\n")

@@ -22,8 +22,9 @@ class Pick(unittest.TestCase):
         self.assertEqual((p["model"], route.fit_seconds(p, 5)), (m["model"], secs))
 
     def test_empty_allowlist_allows_nothing(self):
-        for fn in (lambda: route.pick("video", allow=set()), lambda: route.video_plan(4, allow=set())):
-            with self.subTest(fn=fn), self.assertRaises(LookupError):
+        for name, fn in (("pick", lambda: route.pick("video", allow=set())),
+                         ("video_plan", lambda: route.video_plan(4, allow=set()))):
+            with self.subTest(fn=name), self.assertRaises(LookupError):
                 fn()
 
 

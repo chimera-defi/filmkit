@@ -41,7 +41,13 @@ def stroke(ink, pts, w0, w1, color, seed=0, tremor=.5, taper=.2):
     if tremor: c = c + nr * (np.convolve(rng.standard_normal(m), np.ones(9) / 3, "same") * tremor)[:, None]
     ink.poly(np.vstack([c + nr * wd[:, None] / 2, (c - nr * wd[:, None] / 2)[::-1]]), color)
 
+def _real(v, name):
+    if isinstance(v, bool) or not isinstance(v, numbers.Real) or not np.isfinite(v): raise ValueError(f"{name} must be a finite number, got {v!r}")
+    return float(v)
+
 def disc_kernel(r):
+    r = _real(r, "r")
+    if r <= 0: raise ValueError(f"r must be > 0, got {r}")
     rad = max(1, int(round(r))); y, x = np.mgrid[-rad:rad + 1, -rad:rad + 1].astype(np.float32); kr = np.hypot(x, y) / max(r, 1)
     k = np.clip((1.04 - kr) / .16, 0, 1) * (.86 + .24 * np.exp(-(kr - .84) ** 2 / .016)); return (k / k.sum()).astype(np.float32)
 
@@ -50,7 +56,11 @@ def _shift(a, dx):
 
 def bokeh(rgba, r, fringe=1.0):
     """Straight RGBA -> out-of-focus straight RGBA: premultiplied FFT convolution with a disc, then R/B pushed ~1 px apart."""
+    r = _real(r, "r")
+    if r <= 0: raise ValueError(f"r must be > 0, got {r}")
+    fringe = _real(fringe, "fringe")
     rgba = np.asarray(rgba)
+    if rgba.ndim != 3 or rgba.shape[2] != 4: raise ValueError(f"rgba must be HxWx4, got shape {rgba.shape}")
     if rgba.shape[0] == 0 or rgba.shape[1] == 0: return np.zeros(rgba.shape, np.float32)
     k = disc_kernel(r); rad = k.shape[0] // 2; a = np.asarray(rgba, np.float32).copy(); a[..., :3] *= a[..., 3:]
     p = np.pad(a, ((rad, rad), (rad, rad), (0, 0))); K = np.zeros(p.shape[:2], np.float32); K[:k.shape[0], :k.shape[1]] = k

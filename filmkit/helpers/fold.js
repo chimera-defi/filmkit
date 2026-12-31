@@ -51,7 +51,7 @@
       const SQ = [[0, [0.4, 0.5]], [0.33, [0.85, 1.2]], [0.67, [1.28, 0.85]], [1, [1.06, 1 / 1.06]]];
       const SQ4 = SQ.map(q => q[1]); // o.step: the same poses held on 4 steps (on twos feel)
       const st = u >= 0.7 ? [e, 1 / e] : o.step ? SQ4[Math.min(3, Math.floor(pop * 4))] : FK.keys(SQ, pop);
-      const n = (FK.A[o.cycle].frames || []).length || 1, fr = o.t != null && u >= 1 ? Math.floor(o.t * 12) % n : 0;
+      const n = (FK.A[o.cycle].frames || []).length || 1, fr = o.t != null && u >= 1 ? ((Math.floor(o.t * 12) % n) + n) % n : 0;
       FK.sprite(g, o.cycle, x, y + (o.by ?? 8 * k) - (o.feet || 0) * st[1],
         { sx: bs * st[0], sy: bs * st[1], flip: !!o.flip, frame: fr, a: FK.clamp(pop * 2.2) });
     }

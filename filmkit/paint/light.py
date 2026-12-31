@@ -37,9 +37,14 @@ def beam(cam, quad, s, length, n=20):
     m = Image.new("L", (cam.w, cam.h), 0)
     for i in range(n):
         a, b = q + s * length * i / n, q + s * length * (i + 1) / n; lay = Image.new("L", m.size, 0); d = ImageDraw.Draw(lay)
-        pa, pb = [np.stack(cam.project(v)[:2], -1) for v in (a, b)]
-        if np.any(cam.cam(a)[:, 2] < .1) or np.any(cam.cam(b)[:, 2] < .1): continue
+        if np.all(cam.cam(np.r_[a, b])[:, 2] < .1): continue
+        fill = int(255 * (1 - i / n) ** 1.3)
         for j in range(4):
-            k = (j + 1) % 4; d.polygon([tuple(pa[j]), tuple(pa[k]), tuple(pb[k]), tuple(pb[j])], fill=int(255 * (1 - i / n) ** 1.3))
+            k = (j + 1) % 4; poly = np.array([a[j], a[k], b[k], b[j]]); z = cam.cam(poly)[:, 2]; out = []
+            for u in range(4):
+                v = (u + 1) % 4; zu, zv = z[u], z[v]
+                if zu >= .1: out.append(poly[u])
+                if (zu >= .1) != (zv >= .1): out.append(poly[u] + (poly[v] - poly[u]) * (.1 - zu) / (zv - zu))
+            if len(out) >= 3: d.polygon([tuple(p) for p in np.stack(cam.project(np.array(out))[:2], -1)], fill=fill)
         m = ImageChops.lighter(m, lay)
     return gblur(np.asarray(m, np.float32) / 255, 3)

@@ -153,6 +153,20 @@ class Tools(unittest.TestCase):
         self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
         self.assertEqual([r["flags"] for r in json.loads(j.read_text())], [[], []])
 
+    def test_end_fade_without_duration_does_not_trim_earlier_shots(self):
+        v = self.d / "ef_nodur.mp4"
+        frames = solid(45, (40, 40, 40)) + solid(15, (220, 220, 220)) + solid(60, (220, 220, 220))
+        write_video(v, frames)
+        shots = [{"id": "s1", "start": 0, "end": 2, "in": {"type": "cut"}},
+                 {"id": "s2", "start": 2, "end": 4, "in": {"type": "cut"}}]
+        out = []
+        for name, kw in (("nodur", {}), ("dur", {"duration": 4})):
+            t = self.tl(shots, end_fade={"dur": 0.5}, **kw)
+            j = self.d / f"ef_{name}.json"
+            self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
+            out.append(json.loads(j.read_text()))
+        self.assertEqual(out[0], out[1])
+
     def test_no_resource_warnings_in_gen_continuity_blind(self):
         # Verify unclosed-file ResourceWarnings are gone in gen.total_cost, continuity.main, and blind.main.
         log = self.d / "cost.log"
@@ -248,6 +262,18 @@ class CamcheckPopsCli(unittest.TestCase):
             self.assertEqual(im.mode, "RGB")
         frame = camcheck._frame(str(v), 0.5, str(self.d / "f.jpg"))
         self.assertEqual(frame.size, (camcheck.W, camcheck.H))
+
+    def test_camcheck_last_frame_sampling_handles_low_fps_end(self):
+        v = self.d / "lowfps.mp4"
+        write_video(v, [np.full((108, 192, 3), i * 20, np.uint8) for i in range(10)], fps=10)
+        tl = self.d / "lowfps.json"
+        tl.write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 1}]}))
+        out = self.d / "lowfps.jpg"
+        camcheck.camcheck(str(v), str(tl), str(out))
+        from PIL import Image
+        with Image.open(out) as im:
+            r, g, b = im.getpixel((camcheck.W + camcheck.PAD + 5, 5))
+        self.assertGreater(max(r, g, b), 100)
 
     def test_camcheck_pads_non_16_9_frame_to_sheet_size(self):
         v = self.d / "portrait.mp4"

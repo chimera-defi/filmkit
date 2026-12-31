@@ -18,8 +18,15 @@ def _dim(v, name):
         raise ValueError(f"{name} must be > 0, got {v}")
     return int(v)
 
+def _seed(v):
+    if isinstance(v, bool) or not isinstance(v, numbers.Integral):
+        raise ValueError(f"seed must be an integer, got {type(v).__name__}")
+    if v < 0:
+        raise ValueError(f"seed must be >= 0, got {v}")
+    return int(v)
+
 def paper(w=1920, h=1080, seed=7, mean=0.93):
-    w, h = _dim(w, "w"), _dim(h, "h")
+    w, h, seed = _dim(w, "w"), _dim(h, "h"), _seed(seed)
     if isinstance(mean, bool) or not isinstance(mean, numbers.Real) or not (0 <= mean <= 1):
         raise ValueError(f"mean must be between 0 and 1, got {mean!r}")
     r = np.random.default_rng(seed)

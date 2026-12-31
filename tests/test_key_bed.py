@@ -90,7 +90,7 @@ class Cells(unittest.TestCase):
         for kw in (dict(scale=0), dict(scale=-1), dict(scale=float("inf")), dict(scale=float("nan")),
                    dict(scale=1.0, align=d / "ref.png", alignfx=float("nan")), dict(scale=1.0, align=d / "ref.png", alignfx=float("inf")),
                    dict(scale=1.0, align=d / "ref.png", alignfx=-0.1), dict(scale=1.0, align=d / "ref.png", alignfx=1.5)):
-            with self.subTest(kw=kw), self.assertRaises(ValueError): cells.build(d / "s.png", d / "o", "p", cols=4, rows=1, ref=d / "ref.png", **kw)
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): cells.build(d / "s.png", d / "o", "p", cols=4, rows=1, ref=d / "ref.png", **kw)
 
     def test_align_feet_on_hind_paw(self):
         d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))

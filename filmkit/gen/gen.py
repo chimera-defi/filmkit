@@ -427,6 +427,11 @@ class Gen:
     def _run(self, tag, model, submit, ext, timeout, every, est=0.0, prov=None):
         p = prov or self.p
         tag = out_name(tag)
+        if tag.splitlines() != [tag]:
+            raise ValueError(f"bad output name {tag!r}: use a plain file name, not a path")
+        if (not isinstance(model, str) or not model or model.splitlines() != [model] or "\t" in model
+                or any(ord(c) < 32 or ord(c) == 127 for c in model)):
+            raise ValueError(f"bad model name {model!r}: use a plain single-line model name")
         dest = self.out / f"{tag}.{ext}"
         if dest.exists(): return dest                       # idempotent: never pay twice
         mark, tid, recorded = self._claim(dest, timeout)

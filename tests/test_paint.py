@@ -232,6 +232,16 @@ class PaintDefects(unittest.TestCase):
         white = np.ones((16, 16, 3), np.float32)
         self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
 
+    def test_finish_preserves_transparency_key_alpha(self):
+        from filmkit.paint import finish
+        rgb = Image.new("RGB", (2, 2), (0, 0, 0)); rgb.putpixel((1, 1), (200, 100, 50)); rgb.info["transparency"] = (0, 0, 0)
+        gray = Image.new("L", (2, 2), 0); gray.putpixel((1, 1), 200); gray.info["transparency"] = 0
+        for im in (rgb, gray):
+            out = finish.finish(im, 1)
+            self.assertEqual(out.mode, "RGBA")
+            a = np.asarray(out)[..., 3]
+            self.assertEqual(int(a[0, 0]), 0); self.assertEqual(int(a[1, 1]), 255)
+
     def test_finish_16bit_endian_modes_keep_full_range(self):
         from filmkit.paint import finish
         ref = finish.finish(Image.fromarray(np.full((16, 16), 40000, np.uint16)), 1)
@@ -240,6 +250,16 @@ class PaintDefects(unittest.TestCase):
             out = finish.finish(im, 1)
             self.assertEqual(out.mode, mode)
             np.testing.assert_array_equal(np.asarray(out, dtype=np.uint16), np.asarray(ref, dtype=np.uint16))
+
+    def test_prism_shadow_rejects_malformed_inputs(self):
+        from filmkit.paint import comp, light
+        c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36); S = light.sun(184, 11)
+        for rect, z0, z1, sun in (((0, 1, 0, 1), 0, 1, [np.nan, 0, -1]), ((0, 1, 0, 1), 0, 1, [1, 2, np.inf]),
+                                  ((0, 1, 0), 0, 1, S), ((0, np.nan, 0, 1), 0, 1, S), ((0, 1, 0, 1), 0, np.inf, S)):
+            with self.subTest(rect=repr(rect), sun=repr(sun)), self.assertRaises(ValueError):
+                comp.prism_shadow(c, ink.Ink(64, 36), rect, z0, z1, sun)
+        ik = ink.Ink(64, 36); comp.prism_shadow(c, ik, (0, 1, 0, 1), 0, 1, S)
+        self.assertGreater(float(ik.result()[..., 3].sum()), 0)
 
     def test_over_preserves_straight_rgb_at_tiny_alpha(self):
         from filmkit.paint import comp
@@ -306,7 +326,7 @@ class PaintDefects(unittest.TestCase):
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
         for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array([55.0]), "55"):
-            with self.subTest(fov=fov), self.assertRaises(ValueError):
+            with self.subTest(fov=repr(fov)), self.assertRaises(ValueError):
                 cam.Camera((1, 0, 1), (0, 1, 1), fov, 64, 36)
         o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
         self.assertLess(abs(int(o[0, 0, 0]) - 128), 30)
@@ -336,11 +356,28 @@ class PaintDefects(unittest.TestCase):
             args = {**dict(cam=c, quad=quad, s=s, length=16), **kw}
             with self.subTest(kw=kw), self.assertRaises(ValueError): light.beam(**args)
 
+    def test_beam_clips_quad_at_near_plane(self):
+        from filmkit.paint import cam, light
+        c = cam.Camera((0, 0, .5), (0, 1, .5), 60, 64, 36)
+        quad = [(-.5, 3, 0), (.5, 3, 0), (.5, -1, 1), (-.5, -1, 1)]
+        m = light.beam(c, quad, [0, -1, 0], .5, 5)
+        self.assertTrue(np.isfinite(m).all() and m.max() > .2)
+
     def test_ink_rejects_invalid_dimensions_and_scale(self):
         from filmkit.paint import ink
         for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True)):
             with self.subTest(bad=bad), self.assertRaises(ValueError): ink.Ink(*bad)
         self.assertEqual(ink.Ink(int(np.int64(4)), 4).result().shape, (4, 4, 4))
+
+    def test_bokeh_rejects_bad_shape_and_nonfinite_params(self):
+        from filmkit.paint import ink
+        rgba = np.zeros((8, 8, 4), np.float32)
+        for bad in (np.zeros((8, 8), np.float32), np.zeros((8, 8, 3), np.float32), np.zeros((8, 8, 5), np.float32)):
+            with self.subTest(shape=bad.shape), self.assertRaises(ValueError): ink.bokeh(bad, 1)
+        for kw in (dict(r=0), dict(r=-2), dict(r=float("nan")), dict(r=float("inf")), dict(r=True),
+                   dict(r=1, fringe=float("nan")), dict(r=1, fringe=float("inf")), dict(r=1, fringe="1")):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): ink.bokeh(rgba, **kw)
+        self.assertTrue(np.isfinite(ink.bokeh(rgba, 1, fringe=0)).all())
 
     def test_zero_scene_and_scalar_lerp(self):
         from filmkit.paint import comp, scene
@@ -364,8 +401,12 @@ class PaintDefects(unittest.TestCase):
         for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
                    dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
                    dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
-            with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
+        for kw in (dict(mask=np.full((8, 8), np.nan, np.float32)), dict(mask=np.full((8, 8), np.inf, np.float32))):
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+        for bad in (np.nan, np.inf):
+            with self.subTest(guide=bad), self.assertRaises(ValueError): strokes.repaint(np.full((8, 8, 3), bad, np.float32))
 
     def test_texture_rejects_invalid_scales_shapes_and_nonfinite(self):
         from filmkit.paint import texture

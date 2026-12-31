@@ -10,6 +10,10 @@
   const img = url => load(new Image(), url);
   FK.mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }); // scratch canvas
   const blurUrl = (id, s) => `/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${s}.jpg`; // render.js --prep writes these
+  const relPath = (p, what) => { // film-relative path only: no origin-relative //host, absolute, .. or backslash
+    if (typeof p !== 'string' || !p || /^\/|(^|\/)\.\.(\/|$)|\\/.test(p)) throw new Error('bad ' + what + ' path ' + p);
+    return p;
+  };
   FK.wait = []; // helpers push promises (fonts, sub-scripts); FK.init awaits them before any shot
   FK.shot = d => { SHOTS[d.id] = d; };
   function setScale(s) { // canvas pixels = logical size * s
@@ -48,15 +52,14 @@
     }
     await Promise.all(FK.wait);
     for (const l of m.libs || []) { // film-local scripts (paths inside the film dir), after helpers, before shots
-      if (/^\/|(^|\/)\.\.(\/|$)|\\/.test(l)) throw new Error('bad lib path ' + l);
-      await load(document.createElement('script'), '/' + l);
+      await load(document.createElement('script'), '/' + relPath(l, 'lib'));
     }
     if (o.shot && !TL.shots.some(s => s.id === o.shot)) { // shot alone, not in the timeline: script shots/ID.js
-      await load(document.createElement('script'), `/shots/${o.shot}.js`);
+      await load(document.createElement('script'), `/shots/${relPath(o.shot, 'script')}.js`);
     }
     ONLY = o.shot && (TL.shots.find(s => s.id === o.shot) || { id: o.shot, start: 0, end: 60, in: { type: 'cut' } });
     for (const s of TL.shots) {
-      if (s.draw) await load(document.createElement('script'), '/' + s.draw); else SHOTS[s.id] = builtin(s);
+      if (s.draw) await load(document.createElement('script'), '/' + relPath(s.draw, 'script')); else SHOTS[s.id] = builtin(s);
     }
     canvas = document.getElementById('c'); off = document.createElement('canvas');
     g = canvas.getContext('2d'); offg = off.getContext('2d');
@@ -72,8 +75,8 @@
     for (const id of ids) {
       if (A[id]) continue;
       const im = MAN.images[id], cy = MAN.cycles[id], cp = CL[id], a = (A[id] = { m: im || cy || {} });
-      if (id.startsWith('src:') || im) jobs.push(img('/' + (im ? im.file : id.slice(4))).then(e => { a.el = e; }));
-      else if (cy) frames(a, cy.frames.map(f => '/' + f));
+      if (id.startsWith('src:') || im) jobs.push(img('/' + relPath(im ? im.file : id.slice(4), 'asset')).then(e => { a.el = e; }));
+      else if (cy) frames(a, cy.frames.map(f => '/' + relPath(f, 'asset')));
       else if (cp) {
         const dir = '/.fk_cache/clip_' + id.replace(/\W/g, '_') + '/';
         a.m = { fps: cp.fps };
@@ -81,7 +84,7 @@
       } else throw new Error('asset not in manifest: ' + id);
       if (im && im.blur) { // [8, 24]: copies made by render.js --prep; {"8": "f.jpg"}: files used as they are
         const bl = Array.isArray(im.blur) ? im.blur.map(s => [s, blurUrl(id, s)])
-          : Object.entries(im.blur).map(([s, f]) => [+s, '/' + f]);
+          : Object.entries(im.blur).map(([s, f]) => [+s, '/' + relPath(f, 'asset')]);
         jobs.push(Promise.all(bl.map(([s, u]) => img(u).then(e => [s, e])))
           .then(r => { a.bl = r.sort((p, q) => p[0] - q[0]); }));
       }

@@ -73,6 +73,16 @@ def test_dots_rejects_huge_rows_before_sampler(tmp_path, monkeypatch):
         ascii_art.dots(photo, tmp_path / 'o.txt', rows=10**9)
 
 
+def test_dots_rejects_dotdot_output_without_creating_dirs(tmp_path, monkeypatch):
+    _fake_source(tmp_path, monkeypatch)
+    photo = tmp_path / 'photo.png'
+    Image.new('L', (40, 40), 255).save(photo)
+    monkeypatch.setattr(ascii_art.subprocess, 'run', lambda *a, **k: subprocess.CompletedProcess(a[0], 0))
+    with pytest.raises(ValueError, match='file path'):
+        ascii_art.dots(photo, tmp_path / 'missing' / 'deeper' / '..')
+    assert not (tmp_path / 'missing').exists()
+
+
 def test_dots_refuses_symlinked_output_dir(tmp_path, monkeypatch):
     _no_source(monkeypatch)
     photo = tmp_path / 'photo.png'
@@ -187,6 +197,24 @@ def test_sculpt_stills_rejects_bad_every_before_source(tmp_path, monkeypatch, ev
         sculpt.stills(case, tmp_path / 'out', every=every)
 
 
+def test_sculpt_refuses_symlinked_output_dir(tmp_path, monkeypatch):
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    (steps / '0000.npz').write_bytes(b'')
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 32, 32], 'center': [0, 2, 0]}}))
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: (_ for _ in ()).throw(
+        AssertionError('source must not be loaded for symlinked output dir')))
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match='symlinked output dir'):
+        sculpt.stills(case, link)
+    assert list(outside.iterdir()) == []
+
+
 def test_cli_reports_symlink_loop_cleanly(tmp_path, capsys):
     from filmkit.image import main
     photo = tmp_path / 'photo.png'
@@ -198,3 +226,25 @@ def test_cli_reports_symlink_loop_cleanly(tmp_path, capsys):
     assert e.value.code == 1
     err = capsys.readouterr().err
     assert 'filmkit image:' in err and 'Traceback' not in err
+
+
+def test_sculpt_refuses_symlinked_output_dir_through_cli(tmp_path, monkeypatch, capsys):
+    from filmkit.image import main
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    (steps / '0000.npz').write_bytes(b'')
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 32, 32], 'center': [0, 2, 0]}}))
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: (_ for _ in ()).throw(
+        AssertionError('source must not be loaded for invalid output')))
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(SystemExit) as e:
+        main(['sculpt-stills', str(case), str(link)])
+    assert e.value.code == 1
+    err = capsys.readouterr().err
+    assert 'symlinked output dir' in err and 'Traceback' not in err
+    assert list(outside.iterdir()) == []

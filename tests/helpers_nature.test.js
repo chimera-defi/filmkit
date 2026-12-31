@@ -64,6 +64,14 @@ test('rail: place with zero half keeps the local tangent', () => {
   assert.ok(Math.abs(p.a - t[2]) < 1e-12);
 });
 
+test('rail: repeated start point keeps the outgoing tangent', () => {
+  const R = rail([[0, 0], [0, 0], [0, 10]]);
+  const a = R.at(0), p = R.place(0, 0);
+  assert.ok(Math.abs(a[2] - Math.PI / 2) < 1e-12);
+  assert.ok(Math.abs(p.a - Math.PI / 2) < 1e-12);
+  assert.deepStrictEqual([a[0], a[1], p.x, p.y], [0, 0, 0, 0]);
+});
+
 test('rail: malformed and non-finite geometry stays finite', () => {
   const R = rail([[0, 0], [NaN, 10], [Infinity, 20]]);
   assert.ok(Number.isFinite(R.len));
@@ -110,6 +118,22 @@ test('warp: zero scale and zero-size sources stay finite; at() collapses to the 
   assert.deepStrictEqual(z.r.at(0, 0), [5, 9]);
 });
 
+test('wheel bounds warp strips and spoke counts and tolerates bad frames so hostile options cannot hang', () => {
+  const wheel = path.join(root, 'filmkit/helpers/wheel.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const im={naturalWidth:40,naturalHeight:60}, huge={naturalWidth:1e9,naturalHeight:1e9};
+FK.A={r:{el:im,m:{}}, h:{el:huge,m:{}}, b:{frames:[im,im],m:{wheels:[[10,10,5]]}}};FK.need=id=>FK.A[id];
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+new Function(fs.readFileSync(${JSON.stringify(wheel)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 1e9]) {
+  FK.warp(g, 'r', 5, 9, 0.3, { n }); FK.spokes(g, 'b', 0.2, 0, 0, { n, frame: n });
+}
+FK.warp(g, 'h', 5, 9, 0.3, {});
+FK.spokes(g, 'b', 0.2, 0, 0, { frame: 1e9 });`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
 test('fold: non-finite progress and negative scale stay finite for the canvas', () => {
   const orig = FK.shadow; let args;
   FK.shadow = (...a) => { args = a; if (!(a[3] >= 0) || !(a[4] >= 0)) throw new Error('negative shadow radius'); };
@@ -131,6 +155,11 @@ test('fold: step poses end on the settle pose (no pop at u = 0.7)', () => {
   assert.ok(Math.abs(held - settle) < 1e-3, `${held} vs ${settle}`);
   assert.ok(Math.abs(settle - smooth) < 1e-12);
   assert.ok(Math.abs(spriteSy(0.6, true) - 0.8 * 1.2) < 1e-12);
+});
+
+test('fold: negative flap time wraps the frame instead of indexing before frame 0', () => {
+  const frame = t => { calls.length = 0; FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', t }); return calls.find(c => c[0] === 'sprite')[3]; };
+  assert.strictEqual(frame(-0.1), 1);
 });
 
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
@@ -160,6 +189,15 @@ test('soft motes fade any CSS colour, not only rgba', () => {
     createRadialGradient: () => ({ addColorStop: (o, col) => stops.push(col) }), fillRect() {} };
   FK.mk = () => ({ getContext: () => ctx });
   try { run(() => FK.motes(g, 0, { soft: true, n: 1, c: '#abcdef' })); } finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
+});
+
+test('dust fades any CSS colour, not only rgba', () => {
+  const stops = [], oldMk = FK.mk;
+  const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
+    createRadialGradient: () => ({ addColorStop: (o, col) => stops.push(col) }), fillRect() {} };
+  FK.mk = () => ({ getContext: () => ctx });
+  try { run(() => FK.dust(g, 0, 0, 0, 0.1, { n: 1, c: '#abcdef' })); } finally { FK.mk = oldMk; }
   assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
 });
 
@@ -228,4 +266,18 @@ test('helpers restore canvas state and are independent of frame order', () => {
   }
   const snap = order => order.map(t => ops.map(f => { calls.length = 0; f(t); return calls.slice(); }));
   assert.deepStrictEqual(snap([...frames].reverse()).reverse(), snap(frames));
+});
+
+test('petals, motes and splash bound option counts so hostile values cannot hang', () => {
+  const helpers = path.join(root, 'filmkit/helpers/particles.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+FK.mk=()=>({getContext:()=>g});
+new Function(fs.readFileSync(${JSON.stringify(helpers)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 0, 1e9]) {
+  FK.petals(g, 0, { n }); FK.motes(g, 0, { n }); FK.motes(g, 0, { n, soft: true });
+  FK.splash(g, 0, 0, 0, 0.5, { rings: n, drops: n });
+}`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });

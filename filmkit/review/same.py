@@ -11,7 +11,7 @@ from ..safeio import atomic_replace
 STILL = (".png", ".jpg", ".jpeg", ".bmp", ".webp")
 
 def probe(video):
-    """(width, height, duration seconds) of a video; falls back to the stream duration when the container has none."""
+    """(width, height, duration seconds) of a video; prefers the video stream duration, falling back to the container."""
     o = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                  "stream=width,height,duration:format=duration", "-of", "json", video],
                                 env=env.clean_env())
@@ -26,8 +26,11 @@ def probe(video):
     def _val(v, cast):
         try: return cast(str(v).strip().rstrip(","))
         except (TypeError, ValueError): return cast(0)
-    dur = _val(fmt.get("duration"), float) or _val(s.get("duration"), float)
-    if not (math.isfinite(dur) and dur > 0): raise ValueError(f"no readable duration for {video}")
+    def _dur(v):
+        d = _val(v, float)
+        return d if math.isfinite(d) and d > 0 else 0.0
+    dur = _dur(s.get("duration")) or _dur(fmt.get("duration"))
+    if not dur: raise ValueError(f"no readable duration for {video}")
     w, h = _val(s.get("width"), int), _val(s.get("height"), int)
     if w <= 0 or h <= 0: raise ValueError(f"no readable size for {video}")
     return w, h, dur

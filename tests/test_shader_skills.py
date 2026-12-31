@@ -149,7 +149,10 @@ def test_cli_wired():
 
 
 def test_cache_requires_pin_and_clean_inputs(tmp_path, monkeypatch):
-    monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(FIXTURE))
+    fixture = tmp_path / "shader-fixture"
+    shutil.copytree(FIXTURE, fixture)
+    fixture.chmod(0o700)
+    monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(fixture))
     with patch.object(S, "git", return_value="wrong"):
         with pytest.raises(SystemExit, match="not the pinned commit"):
             S.tree()

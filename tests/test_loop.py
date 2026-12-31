@@ -85,6 +85,16 @@ class TestLoop(unittest.TestCase):
         with self.assertRaises(ValueError): make.parse_brief("title: T\ncaps: lots\n- a hill")
         pc = make.parse_brief(BRIEF_CLIP); pc["caps"]["video"] = 0.01
         self.assertRegex(" ".join(make.check_plan(pc)), r"clips cost \$0\.\d\d, more than caps\.video \$0\.01")
+    def test_null_keys_plan_uses_default_k(self):
+        d = self.film()
+        p = json.loads((d / "plan.json").read_text()); p["keys"] = None; (d / "plan.json").write_text(json.dumps(p))
+        self.assertEqual(run(d, stage="plan"), 0)
+        self.assertEqual(json.loads((d / "plan.json").read_text()).get("keys"), None)   # default k stays in memory, not written
+        self.assertEqual((d / "loop.log").read_text().splitlines()[-1].split("\t"), ["plan", "0.0000", "1", "pass"])
+        plan = json.loads((d / "plan.json").read_text())
+        self.assertEqual(loop._redo_tags(d, plan, "s2", ["no tunnel"]), ["s2_plate"])
+        written = json.loads((d / "plan.json").read_text())
+        self.assertIn("s2_plate", written["keys"]["models"]); self.assertNotIn("k", written["keys"])
     def test_default_judge_and_k(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             with loop._with_judge(): self.assertEqual(os.environ["FILMKIT_JUDGE"], loop.DEFAULT_JUDGE)

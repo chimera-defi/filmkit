@@ -15,7 +15,10 @@
     if (r.status !== 200) throw new Error(`ascii: ${url} not found (${r.status})`);
     return r.responseText;
   };
-  FK.ascii = (url, text = read(url)) => {
+  FK.ascii = (url, text) => {
+    if (typeof url !== 'string') throw new Error('ascii: map url must be a string');
+    if (text === undefined) text = read(url);
+    if (typeof text !== 'string') throw new Error('ascii: map text must be a string');
     const rows = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
     if (rows.some(row => /[^ #.@rq]/.test(row))) throw new Error('ascii: unsupported map character');
     const cols = rows.reduce((m, row) => Math.max(m, row.length), 0), dots = [];

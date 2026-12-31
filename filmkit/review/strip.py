@@ -10,7 +10,8 @@ def _frames(video, n, w, d):
     if type(n) is not int or type(w) is not int or n < 1 or w < 1 or n * w > 16384:
         raise ValueError("--n and --w must be positive integers with n*w <= 16384")
     dur = probe(video)[2]
-    out = pathlib.Path(d) / (pathlib.Path(video).stem + ".jpg")
+    with tempfile.NamedTemporaryFile(dir=d, suffix=".jpg", delete=False) as f:
+        out = pathlib.Path(f.name)
     # n frames evenly spread over the whole video, tiled into one row
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vf",
                     f"fps={n / dur:.6f},scale={w}:-2,tile={n}x1", "-frames:v", "1", out], check=True, env=env.clean_env())

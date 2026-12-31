@@ -57,6 +57,15 @@ class AtomicReplace(unittest.TestCase):
         self.assertEqual(dest.read_text(), "old")
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["plan.json"])
 
+    def test_long_destination_name_still_replaces(self):
+        dest = self.dir / ("a" * 240 + ".png")
+        with atomic_replace(dest) as tmp:
+            self.assertLessEqual(len(tmp.name.encode()), 255)
+            tmp.write_text("x")
+        self.assertEqual(dest.read_text(), "x")
+        append_text(dest, "y")
+        self.assertEqual(dest.read_text(), "xy")
+
     def test_missing_directory_raises(self):
         with self.assertRaises(FileNotFoundError):
             with atomic_replace(self.dir / "nope" / "x.txt"):

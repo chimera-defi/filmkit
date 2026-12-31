@@ -46,6 +46,7 @@ class Source:
             if d.exists() and any(d.iterdir()):
                 raise ValueError(f'{self.name}: cache is not empty; choose a fresh {self.env}')
             d.mkdir(mode=0o700, parents=True, exist_ok=True)
+            d.chmod(0o700)
             for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
                          ['fetch', '-q', '--depth', '1', 'origin', self.sha],
                          ['checkout', '-q', '--detach', 'FETCH_HEAD']):

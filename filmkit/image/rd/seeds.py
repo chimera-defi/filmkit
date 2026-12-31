@@ -5,7 +5,13 @@ SIMH = 338
 def sim(d): return [round((540+d[0])/4,1), round(SIMH-1-(675+d[1])/4,1), d[2]]
 SEEDS = [sim(d) for d in D]
 def _num(name, value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a positive finite number")
+    try:
+        ok = math.isfinite(value) and value > 0
+    except OverflowError:
+        ok = False
+    if not ok:
         raise ValueError(f"{name} must be a positive finite number")
     return value
 def _int(name, value):

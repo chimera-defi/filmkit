@@ -52,6 +52,14 @@ test('cue lookup and fadeAlpha', () => {
   near(FK.fadeAlpha(TL, 0), 1); near(FK.fadeAlpha(TL, 0.15), 0.5); near(FK.fadeAlpha(TL, 1), 0);
   near(FK.fadeAlpha(TL, 3.75), 0.5); near(FK.fadeAlpha(TL, 4), 1);
 });
+test('fadeAlpha treats a fade without a positive dur as no fade', () => {
+  const T = { fps: 30, duration: 2, shots: [{ id: 'a', start: 0, end: 2, draw: 'x', in: { type: 'fade' } }] };
+  assert.strictEqual(FK.fadeAlpha(T, 0), 0);
+  near(FK.fadeAlpha(T, 1), 0);
+  const Z = { ...T, shots: [{ ...T.shots[0], in: { type: 'fade', dur: 0 } }] };
+  assert.strictEqual(FK.fadeAlpha(Z, 0), 0);
+  near(FK.fadeAlpha(Z, 1), 0);
+});
 test('fadeAlpha infers the last shot end when duration is omitted', () => {
   const inferred = { shots: [{ id: 'a', start: 0, end: 2 }], end_fade: { dur: 1 } };
   near(FK.fadeAlpha(inferred, 1.5), 0.5); near(FK.fadeAlpha(inferred, 2), 1);

@@ -91,6 +91,13 @@ class Clean(unittest.TestCase):
         self.assertTrue((other / "art" / "rejected" / "keep.png").is_file())
         self.assertTrue((other / "out" / "draft" / "d.mp4").is_file())
 
+    def test_dir_bytes_counts_file_contents_only(self):
+        cache = pathlib.Path(self.tmp.name) / "empty"
+        (cache / "nested").mkdir(parents=True)
+        self.assertEqual(clean._entry_bytes(cache), 0)
+        (cache / "nested" / "f").write_bytes(b"x" * 10)
+        self.assertEqual(clean._entry_bytes(cache), 10)
+
     def test_missing_film_is_an_error(self):
         rc = clean.main([str(self.tmp.name) + "/nope"])
         self.assertNotEqual(rc, 0)

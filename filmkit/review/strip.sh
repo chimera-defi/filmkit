@@ -15,11 +15,16 @@ N=$(awk -v a="$T0" -v b="$T1" -v f="$FPS" 'BEGIN{n=int((b-a)*f+0.5); if(n<1)n=1;
 ROWS=$(( (N + COLS - 1) / COLS ))
 DUR=$(awk -v a="$T0" -v b="$T1" 'BEGIN{print b-a}')
 b=${OUT##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
+if [[ -f "$OUT" && ! -L "$OUT" ]]; then
+  MODE=$(stat -c '%a' -- "$OUT")
+else
+  MODE=$(printf '%o' $(( 0666 & ~8#$(umask) )))
+fi
 TMP=$(mktemp -- "${OUT}.tmp.XXXXXX$ext")
 trap 'rm -f "$TMP"' EXIT
-chmod "$(printf '%o' $(( 0666 & ~8#$(umask) )))" "$TMP"
 ffmpeg -nostdin -y -loglevel error -ss "$T0" -t "$DUR" -i "$IN" \
  -vf "fps=$FPS,scale=$W:-2,drawtext=text='%{pts\:hms\:$T0}':x=6:y=6:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=${COLS}x${ROWS}" \
  -frames:v 1 -q:v 4 "$TMP"
+chmod "$MODE" "$TMP"
 mv -f -- "$TMP" "$OUT"
 trap - EXIT

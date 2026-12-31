@@ -1,5 +1,5 @@
 """Where things are: the kit, Playwright, Chrome, the API key. `doctor()` lists them; `env()` is for subprocesses."""
-import importlib.util, os, pathlib, shutil, subprocess
+import importlib.util, os, pathlib, shutil, stat, subprocess
 from .safeio import atomic_replace
 
 CACHE = pathlib.Path.home() / ".cache" / "filmkit" / "pw"
@@ -64,8 +64,16 @@ def doctor():
     out.append(("chrome", True, ch or "playwright chromium"))
     ik, idet = inter_font(); out.append(("inter", ik, idet))
     f = pathlib.Path.home() / "secrets" / "apimart_api_key"
-    ok = bool(os.environ.get("GEN_API_KEY")) or f.is_file()
-    warn = "; WARNING file mode is not 600" if f.is_file() and f.stat().st_mode & 0o077 else ""
+    try: st = os.lstat(f)
+    except OSError: st = None
+    file_ok = st is not None and (stat.S_ISREG(st.st_mode) or f.is_file())
+    warn = ""
+    if file_ok:
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+            warn = "; WARNING key file is not a regular, singly-linked file"
+        elif st.st_mode & 0o077:
+            warn = "; WARNING file mode is not 600"
+    ok = bool(os.environ.get("GEN_API_KEY")) or file_ok
     out.append(("api key", ok, ("present" if ok else "missing") + warn))
     return out
 

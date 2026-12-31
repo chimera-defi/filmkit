@@ -23,6 +23,21 @@ test('hold lifts and settles, wave arm stays inside the rig.cut limit, look turn
   assert.deepStrictEqual(FK.verbs.names.sort(), ['hold', 'look', 'ride', 'wave']);
 });
 
+test('draw keeps the shadow on the ground while hold lifts and ride bobs the sprite', () => {
+  const sp = [], sh = [], g = new Proxy({}, { get: () => () => g, set: () => true });
+  Object.assign(FK, { img: () => ({ el: { naturalWidth: 300, naturalHeight: 500 } }),
+    shadow: (...a) => sh.push(a), sprite: (g_, id, x, y, p) => sp.push({ x, y, ...p }) });
+  const o = { k: .8, dir: 1, u: .5, W: 1920, shadow: { w: 216, h: 26, a: .4 } };
+  FK.verbs.draw(g, 's1_subj', 900, 800, 2, { ...o, motion: 'hold' });
+  assert.strictEqual(sp.length, 1); assert.ok(sp[0].y < 800);
+  assert.strictEqual(sh.length, 1); assert.deepStrictEqual([sh[0][1], sh[0][2]], [900, 800]);
+  assert.strictEqual(sp[0].shadow, undefined);
+  sh.length = 0; sp.length = 0;
+  FK.verbs.draw(g, 's1_subj', 900, 800, .13, { ...o, motion: 'ride' });
+  assert.strictEqual(sh.length, 1); assert.strictEqual(sh[0][2], 800);
+  assert.ok(sp[0].y < 800);
+});
+
 test('draw: ride places the sprite and strokes spokes; wave and look cut one part; shot scale shrinks the subject', () => {
   const sp = [], cuts = [], strokes = [], g = new Proxy({}, { get: (_, k) => k === 'stroke' ? () => strokes.push(1) : () => g, set: () => true });
   Object.assign(FK, { shadow: () => {}, img: () => ({ el: { naturalWidth: 300, naturalHeight: 500 } }), sprite: (g, id, x, y, p) => sp.push({ x, y, ...p }) });
