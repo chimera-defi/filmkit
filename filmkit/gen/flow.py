@@ -117,7 +117,7 @@ def parse_log(log):
     for m in re.finditer(r"^SENT (\S+) (\S+ \S+)", log, re.M):
         try: sent.append((m[1], time.mktime(time.strptime(m[2], "%Y-%m-%d %H:%M:%S"))))
         except (ValueError, OverflowError): pass
-    done = {m[1]: m[2] for m in re.finditer(r"^DONE (\S+)\s*(.*)$", log, re.M)}
+    done = {m[1]: m[2] for m in re.finditer(r"^DONE (\S+)[ \t]*(.*)$", log, re.M)}
     notes = [m[1] for m in re.finditer(r"^(PROJECT .*|STOP .*|FAIL .*)$", log, re.M)]
     return dict(sent=sent, done=done, notes=notes)
 
