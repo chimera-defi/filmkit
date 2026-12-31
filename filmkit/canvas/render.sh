@@ -46,7 +46,7 @@ except OSError as e:
     raise SystemExit(f"filmkit: unsafe render lock file {path}: {e.strerror}")
 try:
     st = os.fstat(fd)
-    if st.st_uid != uid or not stat.S_ISREG(st.st_mode):
+    if st.st_uid != uid or not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
         raise SystemExit(f"filmkit: unsafe render lock file {path}")
     if stat.S_IMODE(st.st_mode) & 0o077:
         os.fchmod(fd, 0o600)
