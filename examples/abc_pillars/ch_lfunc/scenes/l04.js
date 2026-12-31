@@ -11,7 +11,7 @@
     const fields = [
       { x: 240, y: 315, lbl: 'ℚ(√2)',  col: C.cobalt,  t0: 0.2 },
       { x: 540, y: 285, lbl: 'ℚ(i)',   col: C.green,   t0: 0.45 },
-      { x: 840, y: 315, lbl: 'ℚ(∛2)',  col: C.orange,  t0: 0.7 },
+      { x: 840, y: 315, lbl: 'ℚ(³√2)',  col: C.orange,  t0: 0.7 },
       { x: 240, y: 505, lbl: 'ℚ(ζ_p)', col: C.mustard, t0: 0.95 },
       { x: 540, y: 505, lbl: 'F / ℚ',  col: C.violet,  t0: 1.2 },
       { x: 840, y: 505, lbl: 'EVERY F', col: C.coral,  t0: 1.45 },
