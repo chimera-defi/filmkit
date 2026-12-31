@@ -48,7 +48,11 @@ def _post(path, body):
         raise Refused(_red(f"HTTP {r.status_code} " + r.text[:300]))
     if r.status_code >= 500:
         raise RuntimeError(_red(f"submit may have been accepted: HTTP {r.status_code} " + r.text[:300]))
-    try: return r.json()["data"][0]["task_id"]
+    try:
+        tid = r.json()["data"][0]["task_id"]
+        if not isinstance(tid, str) or not tid or tid.split() != [tid] or any(ord(c) < 32 or ord(c) == 127 for c in tid):
+            raise ValueError
+        return tid
     except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
 def _wait(tid, kind, timeout=900, poll_interval=5):
