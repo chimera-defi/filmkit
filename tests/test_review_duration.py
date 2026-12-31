@@ -9,6 +9,13 @@ class DurationProbe(unittest.TestCase):
             strip._frames("v.mp4", 8, 64, d)
             self.assertIn("fps=2.000000,", run.call_args[0][0][7])
 
+    def test_strip_same_stem_inputs_get_distinct_temp_files(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(strip, "probe", return_value=(64, 36, 4.0)), \
+             mock.patch.object(strip.subprocess, "run") as run:
+            strip.compare("a/cut.mp4", "b/cut.mp4", d + "/o.jpg", 4, 64)
+            outs = [c[0][0][-1] for c in run.call_args_list[:2]]
+            self.assertNotEqual(outs[0], outs[1])
+
     def test_strip_rejects_bad_frame_count_or_width(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(strip, "probe", return_value=(64, 36, 4.0)), \
              mock.patch.object(strip.subprocess, "run") as run:
