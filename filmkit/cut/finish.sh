@@ -18,10 +18,10 @@ b=${OUT##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
 TMP=$(mktemp "${OUT}.tmp.XXXXXX$ext")
 trap 'rm -f "$TMP"' EXIT
 if [[ -f "$WAV" ]]; then
-  ffmpeg -y -loglevel error -i "$IN" -i "$WAV" -filter_complex "$FC" -map "[v]" -map 1:a -af apad -c:v libx264 -crf 19 -preset medium -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 192k -shortest "$TMP"
+  ffmpeg -nostdin -y -loglevel error -i "$IN" -i "$WAV" -filter_complex "$FC" -map "[v]" -map 1:a -af apad -c:v libx264 -crf 19 -preset medium -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -c:a aac -b:a 192k -shortest "$TMP"
 else
   echo "no wav ($WAV): writing silent video" >&2
-  ffmpeg -y -loglevel error -i "$IN" -filter_complex "$FC" -map "[v]" -c:v libx264 -crf 19 -preset medium -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "$TMP"
+  ffmpeg -nostdin -y -loglevel error -i "$IN" -filter_complex "$FC" -map "[v]" -c:v libx264 -crf 19 -preset medium -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "$TMP"
 fi
 chmod "$MODE" "$TMP"
 mv -f "$TMP" "$OUT"
