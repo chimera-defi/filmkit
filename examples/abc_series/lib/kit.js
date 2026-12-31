@@ -15,8 +15,8 @@
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
   // a crisp polyline drawn up to fraction p of its length. o: {a, cap, dash}. (amp / id kept for API compatibility, ignored)
   function stroke(g, pts, w, col, p = 1, id = 0, o = {}) {
-    if (p <= 0) return; let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    let lim = tot * Math.min(1, p); g.save(); g.globalAlpha *= o.a ?? 1; g.lineCap = o.cap || 'round'; g.lineJoin = 'round'; g.strokeStyle = LIFT[col] || col; g.lineWidth = w; if (o.dash) g.setLineDash(o.dash);
+    let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    let lim = tot * Math.min(1, p); if (lim < .5) return; g.save(); g.globalAlpha *= o.a ?? 1; g.lineCap = o.cap || 'round'; g.lineJoin = 'round'; g.strokeStyle = LIFT[col] || col; g.lineWidth = w; if (o.dash) g.setLineDash(o.dash);
     g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (L <= lim) { g.lineTo(pts[i][0], pts[i][1]); lim -= L; } else { const f = lim / L; g.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f); break; } }
     g.stroke(); g.restore(); }
