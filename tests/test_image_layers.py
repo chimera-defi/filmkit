@@ -209,3 +209,15 @@ def test_source_cache_is_private_and_refuses_writable_dirs(tmp_path, monkeypatch
     dest.chmod(0o775)
     with pytest.raises(ValueError, match='writable by other users'):
         source.tree(['LICENSE'])
+
+
+def test_dream_validates_stills_and_source_before_setup(tmp_path):
+    from filmkit.image import dream
+    src = tmp_path / 'in.png'; Image.new('RGB', (8, 8)).save(src)
+    with mock.patch.object(dream, 'setup', side_effect=AssertionError('must not load model')):
+        for args in (['missing.png', str(tmp_path / 'a')], [str(src), str(tmp_path / 'b'), 'abc'],
+                     [str(src), str(tmp_path / 'c'), '0'], [str(src), str(tmp_path / 'd'), '-1']):
+            with pytest.raises(SystemExit) as cm:
+                dream.main(args)
+            assert 'dream:' in str(cm.value)
+    assert not any((tmp_path / d).exists() for d in ('b', 'c', 'd'))
