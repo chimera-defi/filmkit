@@ -61,6 +61,19 @@ test('steel_kit: a rotated light card darkens text drawn on it', () => {
   assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
 });
 
+test('steel_kit: text outside the rounded corners of a light card stays ink off the card', () => {
+  const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/steel_kit.js', FK);
+  const K = FK.steel, g = ctx();
+  K.note(g, 500, 500, 200, 200, K.C.white, { border: 0, r: 22 });
+  K.txt(g, 'corner gap', 596, 608, 40, K.C.ink);     // sample point (596,596) is outside the rounded fill, inside its bounding rect
+  assert.strictEqual(g.texts.at(-1).fill, K.C.ink);
+  K.txt(g, 'on the card', 580, 592, 40, K.C.ink);     // sample point (580,580) is inside the rounded rect near the corner
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+  K.txt(g, 'middle', 500, 500, 40, K.C.ink);
+  assert.strictEqual(g.texts.at(-1).fill, K.C.dark);
+});
+
 test('steel_kit: malformed options, points and negative radii do not throw', () => {
   const FK = { W: 1080, H: 1350, hash: () => 0.5, mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
   load('filmkit/helpers/steel_kit.js', FK);
@@ -87,6 +100,19 @@ test('look: dapple reuses one layer canvas and draws the same calls every time',
   for (let i = 0; i < 40; i++) FK.dapple(ctx(), i / 10, [0, 0, 100 + i, 80 + i], { seed: 7 });
   assert.ok(made <= 3, `one blot plus one layer canvas, made ${made}`);
   assert.deepStrictEqual(run(1, [0, 0, 200, 100], { seed: 1 }), a);   // other sizes did not poison it
+});
+
+test('look: form shadow mirrors with negative sx as well as flip', () => {
+  let made = 0;
+  const FK = { W: 100, H: 100, rgb: () => [1, 2, 3], place() {},
+    mk: (w, h) => { made++; const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const g = ctx(), el = { width: 10, height: 10 };
+  const sh = o => FK.formOverlay(g, 's', el, 0, 0, 0, 0, o, FK.LIGHT.day);
+  sh({}); const plain = made;
+  sh({ sx: -1 }); assert.strictEqual(made, plain + 1);          // mirrored by sx uses the opposite light
+  sh({ flip: true }); assert.strictEqual(made, plain + 1);      // same shadow as flip
+  sh({ flip: true, sx: -1 }); assert.strictEqual(made, plain + 1); // double mirror matches plain
 });
 
 test('look: malformed options, lights and rects fall back instead of throwing or sizing a canvas badly', () => {
