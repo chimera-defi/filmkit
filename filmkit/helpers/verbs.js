@@ -14,8 +14,9 @@
   const poly = (w, h, [a, b, c, d]) => [[a * w, b * h], [c * w, b * h], [c * w, d * h], [a * w, d * h]];
   const draw = (g, id, x, y, t, o) => {
     const el = FK.img(id).el, w = el.naturalWidth, h = el.naturalHeight, p = POSE[o.motion](t, { ...o, h: o.h ?? h * o.k }), k = o.k;
-    const base = { sx: o.dir * k, sy: k * (p.sy || 1) * (1 + FK.rig.breath(t)), rot: p.rot, form: o.form, shadow: o.shadow, fx: 0.5, fy: 1 };
+    const base = { sx: o.dir * k, sy: k * (p.sy || 1) * (1 + FK.rig.breath(t)), rot: p.rot, form: o.form, fx: 0.5, fy: 1 };
     const X = x + p.dx, Y = y + p.dy;
+    if (o.shadow) FK.shadow(g, X, y, o.shadow.w, o.shadow.h, { a: o.shadow.a });
     if (p.arm != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.58, 0.18, 1, 0.5]), pivot: [0.62 * w, 0.3 * h], rot: p.arm }]);
     else if (p.head != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.25, 0, 0.75, 0.24]), pivot: [0.5 * w, 0.22 * h], rot: p.head }]);
     else FK.sprite(g, id, X, Y, base);
