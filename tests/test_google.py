@@ -70,6 +70,14 @@ class GoogleProvider(unittest.TestCase):
         self.assertIn("estimate", note)
         self.assertAlmostEqual(genmod.total_cost(self.home / "cost.log"), 0.04)
 
+    def test_model_name_validated_before_posting(self):
+        out = self.home / "bad_model_out"
+        g = gmod.Gemini()
+        with mock.patch.object(gmod.requests, "post", side_effect=AssertionError("must not POST")):
+            with self.assertRaises(genmod.Refused):
+                genmod.Gen(provider=g, out=out).image("k", "p", model="../other?x=1")
+        self.assertFalse((out / "k.png.inflight").exists())
+
     def test_aspect_mapping(self):
         self.assertEqual(gmod._aspect("16:9"), "16:9")
         self.assertEqual(gmod._aspect("1024x1024"), "1:1")
