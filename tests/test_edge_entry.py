@@ -52,6 +52,12 @@ class NewEdges(unittest.TestCase):
             with redirect_stdout(io.StringIO()): cli.new(str(target), seconds=2.006, size=(64, 36), fps=30)
             self.assertEqual(timeline.validate(json.loads((target / "timeline.json").read_text()), target), [])
 
+    def test_new_tiny_seconds_keeps_chime_inside_duration(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = pathlib.Path(d, "film")
+            with redirect_stdout(io.StringIO()): cli.new(str(target), seconds=0.009, size=(64, 36), fps=30)
+            self.assertEqual(timeline.validate(json.loads((target / "timeline.json").read_text()), target), [])
+
 class CollectEdges(unittest.TestCase):
     def test_missing_inbox_is_clean_and_negative_n_rejected(self):
         with tempfile.TemporaryDirectory() as d:
