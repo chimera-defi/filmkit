@@ -3,9 +3,10 @@
 FK.shot({
   id: 'open', assets: [],
   draw(g, t, u, FK) {
-    const kx = FK.W / 1280, ky = FK.H / 720;                         // art is drawn in 1280x720 units, scaled to any size
+    const k = Math.max(FK.W / 1280, FK.H / 720);                    // 1280x720 art, cover-scaled to any size
+    const ox = (FK.W - 1280 * k) / 2, oy = (FK.H - 720 * k) / 2;     // cover keeps shapes undistorted on other aspects
     const cam = FK.camera(g, { x: FK.W / 2, y: FK.H / 2, zoom: FK.lerp(1, 1.15, FK.prog(t, 0, __SECONDS__, 'inOut3')), t });
-    const L = (d, fn) => cam.layer(d, g => { g.scale(kx, ky); fn(g); });
+    const L = (d, fn) => cam.layer(d, g => { g.translate(ox, oy); g.scale(k, k); fn(g); });
     L(0, g => {                                              // sky, infinitely far
       const s = g.createLinearGradient(0, 0, 0, 720); s.addColorStop(0, '#9cc3e6'); s.addColorStop(1, '#f6dcc0');
       g.fillStyle = s; g.fillRect(-200, -200, 1680, 1120);
