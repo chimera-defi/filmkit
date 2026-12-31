@@ -130,6 +130,23 @@ class KeyPermissions(unittest.TestCase):
                 with self.assertRaises(RuntimeError): genmod.load_key("apimart")
 
 
+    def test_doctor_warns_on_symlinked_or_hardlinked_key_file(self):
+        from filmkit import env
+        with tempfile.TemporaryDirectory() as d:
+            h = pathlib.Path(d); (h / "secrets").mkdir()
+            target = h / "private"; target.write_text("SECRET"); os.chmod(target, 0o600)
+            f = h / "secrets/apimart_api_key"; f.symlink_to(target)
+            with mock.patch.dict(os.environ, {"HOME": str(h)}), \
+                 mock.patch.object(env, "playwright", return_value=None), \
+                 mock.patch.object(env, "inter_font", return_value=(True, "x")):
+                os.environ.pop("GEN_API_KEY", None)
+                detail = dict((n, det) for n, ok, det in env.doctor())["api key"]
+                self.assertIn("not a regular, singly-linked file", detail)
+                f.unlink(); os.link(target, f)
+                detail = dict((n, det) for n, ok, det in env.doctor())["api key"]
+                self.assertIn("not a regular, singly-linked file", detail)
+
+
 class ManifestSymlinks(unittest.TestCase):
     def test_film_manifest_write_replaces_a_broken_symlink_not_its_target(self):
         with tempfile.TemporaryDirectory() as d:
