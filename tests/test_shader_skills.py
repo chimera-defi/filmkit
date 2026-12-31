@@ -243,3 +243,8 @@ def test_listing_by_module_and_signatures():
     assert S.listing(lib, "noise") == ["float fbm(vec2 p, int o)", "snoise"]
     with pytest.raises(ValueError, match="unknown module: nope"):
         S.listing(lib, "nope")
+
+
+def test_wrap_rejects_mainimage_prototype_without_body():
+    with pytest.raises(ValueError, match="mainImage"):
+        S.wrap("void mainImage(out vec4 c, in vec2 xy);\n")
