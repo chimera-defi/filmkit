@@ -26,6 +26,23 @@ def _dest_mode(dest):
     return stat.S_IMODE(st.st_mode) if stat.S_ISREG(st.st_mode) else _default_mode()
 
 
+def _temp_affixes(dest):
+    limit = 255
+    try:
+        limit = os.pathconf(dest.parent, "PC_NAME_MAX") or 255
+    except (OSError, ValueError):
+        pass
+    budget = max(limit - 8, 1)  # mkstemp appends 8 random characters
+    suffix = os.fsencode(dest.suffix)
+    if len(suffix) > budget:
+        suffix = suffix[-budget:]
+    prefix = os.fsencode(f".{dest.name}.tmp.")
+    room = max(budget - len(suffix), 0)
+    if len(prefix) > room:
+        prefix = prefix[:room]
+    return os.fsdecode(prefix), os.fsdecode(suffix)
+
+
 @contextlib.contextmanager
 def atomic_replace(dest):
     """Yield a private temp path beside `dest`; replace `dest` with it only when the block succeeds.
@@ -36,7 +53,8 @@ def atomic_replace(dest):
     """
     dest = pathlib.Path(dest)
     mode = _dest_mode(dest)
-    fd, tmpname = tempfile.mkstemp(prefix=f".{dest.name}.tmp.", suffix=dest.suffix, dir=dest.parent)
+    prefix, suffix = _temp_affixes(dest)
+    fd, tmpname = tempfile.mkstemp(prefix=prefix, suffix=suffix, dir=dest.parent)
     os.close(fd)
     tmp = pathlib.Path(tmpname)
     try:
