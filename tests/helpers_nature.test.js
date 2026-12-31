@@ -133,6 +133,11 @@ test('fold: step poses end on the settle pose (no pop at u = 0.7)', () => {
   assert.ok(Math.abs(spriteSy(0.6, true) - 0.8 * 1.2) < 1e-12);
 });
 
+test('fold: negative flap time wraps the frame instead of indexing before frame 0', () => {
+  const frame = t => { calls.length = 0; FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', t }); return calls.find(c => c[0] === 'sprite')[3]; };
+  assert.strictEqual(frame(-0.1), 1);
+});
+
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0.9)).calls.filter(c => c[0] === 'drawImage').length, 0);
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
