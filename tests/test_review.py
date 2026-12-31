@@ -54,4 +54,14 @@ class Review(unittest.TestCase):
             txt = open(f"{o}/{r}/README.txt").read(); self.assertNotIn("cut", txt.replace("_cuts", "").replace("one row per cut", "").lower().replace("cuts.jpg", ""))
             self.assertNotIn(self.d, txt)
 
+    def test_blind_reserved_beat_names_do_not_collide(self):
+        from PIL import Image
+        sp = f"{self.d}/sp_reserved.json"; o = f"{self.d}/blind_reserved"
+        cut = {"video": self.a, "beats": {"_film": [0, 1], "_cuts": [0, 1]}, "cuts": [1.5]}
+        json.dump({"cuts": {"c": cut}, "tiles": {"_film": {"fps": 1, "cols": 1, "w": 16}}}, open(sp, "w"))
+        self.assertEqual(blind.main([sp, "--out", o, "--reviewers", "r"]), 0)
+        r = f"{o}/r"
+        self.assertNotEqual(Image.open(f"{r}/A__film.jpg").size, Image.open(f"{r}/A_film.jpg").size)
+        self.assertNotEqual(open(f"{r}/A__cuts.jpg", "rb").read(), open(f"{r}/A_cuts.jpg", "rb").read())
+
 if __name__ == "__main__": unittest.main()
