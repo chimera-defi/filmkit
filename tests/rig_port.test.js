@@ -48,11 +48,12 @@ test('rig.strips: honours manifest ax/ay anchors like FK.sprite', () => {
   assert.strictEqual(right[6], 140); assert.strictEqual(right[7], 30);
 });
 test('rig.cut: missing, forward, self and cyclic parents fall back to the root pose', () => {
-  const strict = new Proxy(g, { get: (t, k) => (k === 'setTransform' ? m => { if (!m) throw new TypeError('setTransform undefined'); } : t[k]) });
+  const strict = new Proxy(g, { get: (t, k) => (k === 'setTransform' ? m => { if (!m || typeof m !== 'object') throw new TypeError('setTransform !matrix'); } : t[k]) });
   const p = [[0, 0], [20, 0], [20, 20]];
   const cases = {
     missing: [{ poly: p, of: 5 }], forward: [{ poly: p, of: 1 }, { poly: p }],
     self: [{ poly: p, of: 0 }], cyclic: [{ poly: p, of: 1 }, { poly: p, of: 0 }],
+    strKey: [{ poly: p }, { poly: p, of: 'constructor' }], proto: [{ poly: p }, { poly: p, of: '__proto__' }],
   };
   for (const [name, parts] of Object.entries(cases)) assert.doesNotThrow(() => FK.rig.cut(strict, 's', 0, 0, { key: 'bad-' + name }, parts), name);
 });
