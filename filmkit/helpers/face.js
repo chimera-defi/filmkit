@@ -38,7 +38,7 @@
   const stroke = (g, P, w, col, a = 1, frac = 1, taper = 0.35) => { // tapered pen line along a Catmull-Rom path
     if (!P.length) return;
     const S = curve(P, 28);
-    const m = Math.max(2, Math.round((S.length - 1) * frac) + 1), A = [], B = [];
+    const m = Math.max(2, Math.min(S.length, Math.round((S.length - 1) * frac) + 1)), A = [], B = [];
     for (let i = 0; i < m; i++) {
       const p = S[i], q = S[Math.min(28, i + 1)], r = S[Math.max(0, i - 1)], dx = q[0] - r[0], dy = q[1] - r[1];
       const d = Math.hypot(dx, dy) || 1, k = Math.min(1, i / 28 / taper, (1 - i / 28) / taper);
