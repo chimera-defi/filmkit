@@ -1,7 +1,7 @@
 """End-to-end tests for `filmkit sheet` and `filmkit ratchet` CLI commands."""
 import pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
-from PIL import Image
+from PIL import Image, ImageStat
 from filmkit import __main__ as cli
 from filmkit.review import sheets
 
@@ -68,6 +68,23 @@ class SheetsCliTests(unittest.TestCase):
                                                                  return_value=Image.new("RGB", (8, 8))):
             with self.assertRaises(ValueError):
                 sheets.make_ratchet("old.mp4", "new.mp4", pathlib.Path(d) / "r.png", "", "")
+
+    def test_first3_stops_at_three_seconds_for_low_fps(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = pathlib.Path(d); vid = tmp / "slow.mp4"
+            r = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x240:d=8:r=1",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p", str(vid)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            first3, _ = sheets.make_sheet(vid, tmp / "o", 80)
+            with Image.open(first3) as im:
+                self.assertEqual(im.size, (7 * 80, 60))
+                means = [ImageStat.Stat(im.crop((i * 80, 0, (i + 1) * 80, 60)).convert("RGB")).mean[0]
+                         for i in range(7)]
+            self.assertTrue(all(m > 1 for m in means[:4]))
+            self.assertTrue(all(m == 0 for m in means[4:]))
 
 if __name__ == "__main__":
     unittest.main()
