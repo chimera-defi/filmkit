@@ -18,17 +18,118 @@ RULES = [  # (regex, replacement), in order; the catch-all L. -> FK. is last
     (r"\bL\.train3d\.", "FK.vehicle."),
     (r"\bL\.shot\b", "FK.shotNow"),
     (r"\bL\.rig\.part\(", "FK.rig.cut("),                        # the kit's rig.part is a different function
-    (r"\bL\.plate\(\s*([^(){};]*?[^(){};,\s])\s*,?\s*\)", r"FK.plate(\1, { free: true })"),
-    (r"\bL\.plate\(([^{}();]*?[,(]\s*)\{", r"FK.plate(\1{ free: true, "),   # old plates were not clamped to the frame
     (r"\bRail\.make\(", "FK.rail("),
-    (r"\bL\.motes\(\s*([^(){};]*?[^(){};,\s])\s*,?\s*\)", r"FK.motes(\1, { soft: true })"),
-    (r"\bL\.motes\(([^{}();]*?[,(]\s*)\{", r"FK.motes(\1{ soft: true, "),   # the old motes were soft blobs
     (r"\bL\.", "FK."),
     (r"(?<![\w.$'\"])L(?![\w'\"])", "FK"),                        # L passed around as a value or a parameter
 ]
 KIT = pathlib.Path(__file__).resolve().parent
 
+_WRAP_CALL = re.compile(r"\bL\.(plate|motes)\(")
+_WRAP_OPT = {"plate": " free: true, ", "motes": " soft: true, "}
+_WRAP_MISSING = {"plate": "{ free: true }", "motes": "{ soft: true }"}
+
+def _atom_end(src, i):
+    """End of a string/template/comment starting at i, plus whether it is code."""
+    c = src[i]
+    if c in "'\"":  # string
+        q, j = c, i + 1
+        while j < len(src):
+            if src[j] == "\\": j += 2; continue
+            if src[j] == q: return j + 1, True
+            j += 1
+        return j, True
+    if c == "`":  # template literal, including ${...}
+        j = i + 1
+        while j < len(src):
+            if src[j] == "\\": j += 2; continue
+            if src[j] == "`": return j + 1, True
+            if src[j] == "$" and j + 1 < len(src) and src[j + 1] == "{":
+                j = _braced_end(src, j + 2)
+            else:
+                j += 1
+        return j, True
+    if c == "/" and i + 1 < len(src):
+        if src[i + 1] == "/":
+            j = src.find("\n", i + 2)
+            return (len(src) if j < 0 else j), False
+        if src[i + 1] == "*":
+            j = src.find("*/", i + 2)
+            return (len(src) if j < 0 else j + 2), False
+    return i, False
+
+def _braced_end(src, i):
+    depth = 1
+    while i < len(src):
+        j, _ = _atom_end(src, i)
+        if j > i: i = j; continue
+        if src[i] == "{": depth += 1
+        elif src[i] == "}":
+            depth -= 1
+            if depth == 0: return i + 1
+        i += 1
+    return i
+
+def _call_info(src, i):
+    """Scan a call from just after '(' to its ')'. Returns (close, insert_at, has_brace, has_nested_call)."""
+    paren = 1; brace = 0; bracket = 0
+    arg_has_code = False; insert_at = None
+    has_brace = False; nested = False
+    while i < len(src):
+        j, code = _atom_end(src, i)
+        if j > i:
+            if code and paren == 1 and brace == 0 and bracket == 0: arg_has_code = True
+            i = j; continue
+        c = src[i]
+        if paren == 1 and brace == 0 and bracket == 0:
+            if c in " \t\r\n": i += 1; continue
+            if c == ")": return i, insert_at, has_brace, nested
+            if c == ",": arg_has_code = False; i += 1; continue
+            if c == "{" and not arg_has_code and insert_at is None:
+                insert_at = i + 1; has_brace = True; arg_has_code = True; brace += 1; i += 1; continue
+            if c == "{":
+                has_brace = True; arg_has_code = True; brace += 1; i += 1; continue
+            if c == "(":
+                nested = True; arg_has_code = True; paren += 1; i += 1; continue
+            arg_has_code = True
+            if c == "[": bracket += 1
+            i += 1; continue
+        if c == "(": paren += 1
+        elif c == ")": paren -= 1
+        elif c == "{": brace += 1
+        elif c == "}": brace -= 1
+        elif c == "[": bracket += 1
+        elif c == "]": bracket -= 1
+        i += 1
+    return None, insert_at, has_brace, nested
+
+def _rewrite_wrappers(src):
+    out = []; i = 0
+    while i < len(src):
+        j, _ = _atom_end(src, i)
+        if j > i:
+            out.append(src[i:j]); i = j; continue
+        m = _WRAP_CALL.match(src, i)
+        if not m:
+            out.append(src[i]); i += 1; continue
+        name = m.group(1); open_at = m.end()
+        close, insert_at, has_brace, nested = _call_info(src, open_at)
+        if close is None:
+            out.append(src[i]); i += 1; continue
+        inner = src[open_at:close]
+        if insert_at is not None:
+            k = insert_at - open_at
+            inner = inner[:k] + _WRAP_OPT[name] + inner[k:]
+        elif not has_brace and not nested and not any(ch in inner for ch in "(){};"):
+            body = inner.strip()
+            if body.endswith(","): body = body[:-1].rstrip()
+            if body:
+                inner = body + ", " + _WRAP_MISSING[name]
+        out.append(f"FK.{name}({inner})")
+        i = close + 1
+    return "".join(out)
+
 def port(src):
+    src = _rewrite_wrappers(src)
     for pat, rep in RULES:
         src = re.sub(pat, rep, src)
     return src

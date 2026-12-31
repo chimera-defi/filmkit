@@ -220,7 +220,7 @@ def test_dream_validates_stills_and_source_before_setup(tmp_path):
             with pytest.raises(SystemExit) as cm:
                 dream.main(args)
             assert 'dream:' in str(cm.value)
-    assert not any((tmp_path / d).exists() for d in ('b', 'c', 'd'))
+    assert not any((tmp_path / d).exists() for d in ('a', 'b', 'c', 'd'))
 
 def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
     origin = tmp_path / 'origin'

@@ -39,5 +39,5 @@ def parallax(depths=(1, 2, 4), speed=0.06):
     depths = [_num(d, "depth") for d in depths]
     if any(d <= 0 for d in depths):
         raise ValueError("camera: depths must be positive")
-    _num(speed, "speed")
+    speed = _num(speed, "speed")
     return [d * speed / depths[0] for d in depths]

@@ -72,9 +72,9 @@ def main(argv=None):
         n = 5
     if n < 1:
         raise SystemExit(f'dream: stills must be a positive integer, got {n}')
-    out = check_out(a[1])
     if not pathlib.Path(src).is_file():
         raise SystemExit(f'dream: input image not found: {src}')
+    out = check_out(a[1])
     setup()
     torch.manual_seed(1); np.random.seed(1)
     cur, log = load(src), []
