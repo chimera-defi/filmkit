@@ -310,6 +310,12 @@ class Extras(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 paper(**{"w": 8, "h": 8, **kw})
 
+    def test_paper_rejects_invalid_seed(self):
+        from filmkit.styles.vox_map.paper import paper
+        for seed in (-1, True, 1.5, "7"):
+            with self.subTest(seed=seed), self.assertRaises(ValueError):
+                paper(w=8, h=8, seed=seed)
+
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"
 
