@@ -1215,6 +1215,25 @@ class OverlayInputValidation(unittest.TestCase):
                     self.assertFalse((d / "pwned").exists())
                     self.assertFalse((d / "out.mp4").exists())
 
+    def test_hf_overlay_keeps_temp_private_and_preserves_output_mode(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "bin" / "hf_overlay.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "base.mp4").write_bytes(b"x"); (d / "ov.mov").write_bytes(b"x")
+            (d / "out.mp4").write_bytes(b"x"); (d / "out.mp4").chmod(0o600)
+            fakebin = d / "bin"; fakebin.mkdir()
+            modefile = d / "mode"
+            (fakebin / "ffmpeg").write_text('#!/usr/bin/env bash\nfor last; do :; done\nstat -c %a -- "$last" > "$MODE_FILE"\n: > "$last"\n')
+            (fakebin / "ffprobe").write_text('#!/usr/bin/env bash\necho 2,2\n')
+            for f in (fakebin / "ffmpeg", fakebin / "ffprobe"): f.chmod(0o755)
+            env = {**os.environ, "PATH": f"{fakebin}:{os.environ['PATH']}", "MODE_FILE": str(modefile)}
+            r = subprocess.run(["bash", str(script), "base.mp4", "ov.mov", "out.mp4"],
+                               cwd=d, capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(modefile.read_text().strip(), "600")
+            self.assertEqual((d / "out.mp4").stat().st_mode & 0o777, 0o600)
+
 
 class StripInputValidation(unittest.TestCase):
     def test_review_strip_refuses_numeric_filter_injection(self):
