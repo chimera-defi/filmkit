@@ -92,6 +92,18 @@ class OutputNames(unittest.TestCase):
         self.assertFalse((self.d / "escaped.png").exists())
         self.assertFalse((out / "escaped.png.inflight").exists())
 
+    def test_gen_refuses_line_separator_tag_or_model_before_claim_or_log(self):
+        class P:
+            def submit_image(self, *args): raise AssertionError("must not submit")
+        for bad_tag, bad_model in (("a\u2028b", "m"), ("a\x85b", "m"), ("safe", "m\u2028x"), ("safe", "m\tx")):
+            with self.subTest(bad_tag=bad_tag, bad_model=bad_model):
+                out = self.d / "out"; out.mkdir(exist_ok=True)
+                (out / "cost.log").write_text("prev\tm\t0.01\tdone t\n")
+                with self.assertRaises(ValueError):
+                    genmod.Gen(provider=P(), out=out).image(bad_tag, "prompt", model=bad_model)
+                self.assertEqual((out / "cost.log").read_text(), "prev\tm\t0.01\tdone t\n")
+                self.assertEqual([p.name for p in out.iterdir()], ["cost.log"])
+
     def test_media_make_still_accepts_plain_name(self):
         out = self.d / "out"; out.mkdir(); (out / "BUDGET").write_text("dollars=1 calls=9")
         get = mock.MagicMock(); resp = get.return_value.__enter__.return_value
