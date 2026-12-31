@@ -12,11 +12,24 @@
     FK.sprite(g, id, x0, y, { ...o, frame, rot, flip });
     return { x: x0, y, vx, vy, rot, flip };
   };
-  const dots = {}; // soft radial dot per colour 'rgba(r,g,b,1)'
+  const dots = {}; // soft radial dot per colour, cached as canvas
   const dot = c => dots[c] || (dots[c] = (() => {
-    const k = FK.mk(64, 64), x = k.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, c); r.addColorStop(0.35, c.replace(/[\d.]+\)$/, '.45)'));
-    r.addColorStop(1, c.replace(/[\d.]+\)$/, '0)'));
+    const k = FK.mk(64, 64), x = k.getContext('2d');
+    x.fillStyle = '#000'; x.fillStyle = c;
+    const css = typeof x.fillStyle === 'string' ? x.fillStyle.trim() : c.trim();
+    let m = /^#([0-9a-f]{3,8})$/i.exec(css), p;
+    if (m) {
+      let h = m[1]; if (h.length < 5) h = [...h].map(d => d + d).join('');
+      if (h.length === 6) h += 'ff';
+      if (h.length === 8) p = [0, 2, 4, 6].map((i, j) => j === 3 ? parseInt(h.slice(i, i + 2), 16) / 255 : parseInt(h.slice(i, i + 2), 16));
+    } else if ((m = /^rgba?\(([^)]+)\)$/i.exec(css))) {
+      const v = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+      if (v.length >= 3 && v.length <= 4 && v.slice(0, 3).every(Number.isFinite)) p = [v[0], v[1], v[2], v.length > 3 ? v[3] : 1];
+    }
+    const stop = (a, fallback) => p ? `rgba(${p[0]},${p[1]},${p[2]},${+(p[3] * a).toFixed(3)})` : fallback;
+    const r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, stop(1, c)); r.addColorStop(0.35, stop(0.45, c.replace(/[\d.]+\)$/, '.45)')));
+    r.addColorStop(1, stop(0, c.replace(/[\d.]+\)$/, '0)')));
     x.fillStyle = r; x.fillRect(0, 0, 64, 64); return k;
   })());
   FK.dust = (g, x, y, t0, t, o = {}) => { // puff born at t0 at (x, y)
