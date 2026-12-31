@@ -52,7 +52,7 @@
     if (!(life > 0) || !(step > 0)) return;
     const k0 = Math.ceil((t - life) / step), k1 = Math.floor(t / step),
       grow = q => w0 + (w1 - w0) * (1 - Math.pow(1 - q, 1.7));
-    if (!Number.isFinite(k0) || !Number.isFinite(k1) || k1 - k0 > 4096) return;
+    if (!Number.isSafeInteger(k0) || !Number.isSafeInteger(k1) || k1 - k0 > 4096) return;
     const arm = (tau, sg) => {
       const q = (t - tau) / life, w = grow(q), [px, py] = path(tau), dir = path(tau + 0.04)[0] >= px ? 1 : -1;
       return [px - dir * w * 0.5, py + sg * w * sq * spread, Math.pow(1 - q, 1.25) * a];
