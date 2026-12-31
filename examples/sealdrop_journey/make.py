@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # /// script
-# dependencies = ["pillow", "pillow-heif"]
+# dependencies = ["pillow", "pillow-heif", "numpy", "requests"]  # numpy, requests: the `filmkit image edit` subprocess runs in this env
 # ///
 """make.py [--src IMG_DIR] [--land LAND.svgpath]: die-cut the painted objects into assets/o/, write schedule.json, data.js, timeline.json, manifest.json.
 The source art is read-only and stays out of git (assets/ is ignored). Twelve stops, one hero + two small objects each, then a wall of all objects."""
