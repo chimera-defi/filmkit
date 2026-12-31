@@ -26,7 +26,8 @@ def out_name(name):
 def inbox_files(inbox, exts, since=0.0, skip_hidden=False):
     """[(path, mtime)] for regular non-symlink files under inbox with a suffix in exts and mtime >= since; broken links are skipped."""
     found = []
-    for d, _, names in os.walk(inbox):
+    for d, dirs, names in os.walk(inbox):
+        if skip_hidden: dirs[:] = [x for x in dirs if not x.startswith(".")]
         for n in names:
             if skip_hidden and n.startswith("."): continue
             if os.path.splitext(n)[1].lower() not in exts: continue
