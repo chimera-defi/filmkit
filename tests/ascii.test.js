@@ -42,6 +42,12 @@ test('missing or malformed maps fail loudly', () => {
   assert.throws(() => FK.ascii('map', 'bad'), /map/);
   assert.throws(() => FK.ascii('map', '  \n'), /empty/);
 });
+test('non-string map url or text fails with an ascii error and no request', () => {
+  const before = requests;
+  for (const args of [[null], [42], ['map', null], ['map', 123], [undefined, '#']])
+    assert.throws(() => FK.ascii(...args), /ascii: map (url|text) must be a string/);
+  assert.equal(requests, before);
+});
 test('ring swells and brightens only the dots on its band, and is off by default', () => {
   const layer = FK.ascii('map', '###\n###\n###');
   const base = frame(layer, 0), none = frame(layer, 0, {ring: {cx: .5, cy: .5, r: 5, w: .05}});
