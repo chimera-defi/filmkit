@@ -92,6 +92,14 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_null_byte_paths_are_reported_not_raised(self):
+        t = {"fps": 24, "w": 8, "h": 8, "duration": 2, "audio": "a\x00b",
+             "shots": [{"id": "a", "start": 0, "end": 2, "draw": "a\x00b"}]}
+        for allow in (False, True):
+            e = timeline.validate(t, "/tmp", allow_missing_audio=allow)
+            self.assertTrue(e)
+            self.assertTrue(all(isinstance(x, str) for x in e))
+
     def test_symlink_loop_paths_are_reported_not_raised(self):
         import pathlib, tempfile
         with tempfile.TemporaryDirectory() as d:
