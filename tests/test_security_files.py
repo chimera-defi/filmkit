@@ -1262,6 +1262,28 @@ class TemplateStripSymlink(unittest.TestCase):
 
 
 
+class TemplateStripInputValidation(unittest.TestCase):
+    def test_template_strip_refuses_non_regular_inputs_before_ffprobe(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "review").mkdir(parents=True); (film / "out").mkdir()
+            os.mkfifo(film / "out/film.mp4"); os.mkfifo(film / "out/ref.mp4")
+            real = film / "out/real.mp4"; real.write_bytes(b"x")
+            kit = d / "kit"; (kit / "filmkit" / "review").mkdir(parents=True)
+            inner = kit / "filmkit" / "review" / "strip.sh"; inner.write_text('#!/usr/bin/env bash\n: > "$5"\n'); inner.chmod(0o755)
+            fakebin = d / "bin"; fakebin.mkdir(); marker = d / "probed"
+            probe = fakebin / "ffprobe"; probe.write_text(f'#!/usr/bin/env bash\ntouch "{marker}"\necho 1.0\n'); probe.chmod(0o755)
+            script = film / "review" / "strip.sh"
+            script.write_text((root / "filmkit" / "template" / "review" / "strip.sh").read_text())
+            env = {**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"}
+            for args in ([], [str(real), str(film / "out/ref.mp4")]):
+                with self.subTest(args=args):
+                    r = subprocess.run(["bash", str(script), *args], cwd=film, capture_output=True, text=True, env=env, timeout=10)
+                    self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                    self.assertIn("not a regular file", r.stderr)
+                    self.assertFalse(marker.exists())
+
+
 class TemplateRenderOutputValidation(unittest.TestCase):
     def test_template_render_refuses_symlinked_output_path(self):
         root = pathlib.Path(__file__).resolve().parents[1]
