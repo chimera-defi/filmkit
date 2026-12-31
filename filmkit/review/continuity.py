@@ -109,7 +109,13 @@ def shot_margins(tl, shot):
     if ef and isinstance(ef.get("dur"), (int, float)) and ef["dur"] > 0:
         ef_start = ef.get("start")
         if ef_start is None:
-            ef_start = tl.get("duration", shot["end"]) - ef["dur"]
+            end = tl.get("duration") if isinstance(tl, dict) else None
+            if not isinstance(end, (int, float)) or isinstance(end, bool):
+                shots = (tl or {}).get("shots") if isinstance(tl, dict) else None
+                ends = [s.get("end") for s in shots if isinstance(s, dict)] if isinstance(shots, list) else []
+                ends = [e for e in ends if isinstance(e, (int, float)) and not isinstance(e, bool)]
+                end = max(ends) if ends else shot["end"]
+            ef_start = end - ef["dur"]
         if ef_start < shot["end"]:
             hi = max(0.0, shot["end"] - ef_start) + 0.05
     return lo, hi

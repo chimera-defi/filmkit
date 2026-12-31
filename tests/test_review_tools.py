@@ -153,6 +153,20 @@ class Tools(unittest.TestCase):
         self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
         self.assertEqual([r["flags"] for r in json.loads(j.read_text())], [[], []])
 
+    def test_end_fade_without_duration_does_not_trim_earlier_shots(self):
+        v = self.d / "ef_nodur.mp4"
+        frames = solid(45, (40, 40, 40)) + solid(15, (220, 220, 220)) + solid(60, (220, 220, 220))
+        write_video(v, frames)
+        shots = [{"id": "s1", "start": 0, "end": 2, "in": {"type": "cut"}},
+                 {"id": "s2", "start": 2, "end": 4, "in": {"type": "cut"}}]
+        out = []
+        for name, kw in (("nodur", {}), ("dur", {"duration": 4})):
+            t = self.tl(shots, end_fade={"dur": 0.5}, **kw)
+            j = self.d / f"ef_{name}.json"
+            self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
+            out.append(json.loads(j.read_text()))
+        self.assertEqual(out[0], out[1])
+
     def test_no_resource_warnings_in_gen_continuity_blind(self):
         # Verify unclosed-file ResourceWarnings are gone in gen.total_cost, continuity.main, and blind.main.
         log = self.d / "cost.log"
