@@ -78,7 +78,7 @@ def mix(tl, events, base="."):
     return buf
 
 def write(buf, path):
-    pk = max(map(abs, buf), default=0)
+    pk = max((abs(v) for v in buf if v == v), default=0)
     if pk > .98: buf = [v * .98 / pk for v in buf]   # scale the whole buffer, never hard-clamp
     with atomic_replace(path) as tmp:
         with wave.open(str(tmp), "wb") as w:

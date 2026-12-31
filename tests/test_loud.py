@@ -20,6 +20,10 @@ class Loud(unittest.TestCase):
         with wave.open(str(self.d / "p.wav")) as w: back = struct.unpack("<2000h", w.readframes(2000))
         self.assertLessEqual(max(map(abs, back)), .98 * 32767)
         self.assertTrue(all(a * b > 0 for a, b in zip(src, back) if abs(a) > .1))
+    def test_nan_before_peak_does_not_skip_peak_scale(self):
+        audio.write([float("nan"), 2.0, 0.0], self.d / "n.wav")
+        with wave.open(str(self.d / "n.wav")) as w: back = struct.unpack("<3h", w.readframes(3))
+        self.assertEqual(back[1], int(.98 * 32767))
     @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
     def test_normalise_tone(self):
         n = 3 * audio.SR; v = 10 ** (-30 / 20)
