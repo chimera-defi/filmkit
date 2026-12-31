@@ -21,16 +21,17 @@ def measure(path):
 
 def normalise(src, dst=None, I=-16, TP=-1.5):
     """loudnorm to a temp file, then replace dst (default src). None and untouched when silent. -ar is explicit: loudnorm upsamples to 192k"""
-    if measure(src) is None: return None
+    integrated, peak = levels(src)
+    if integrated is None and peak == float("-inf"): return None
     dst = str(dst or src)
     with atomic_replace(dst) as tmp:
         r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"loudnorm=I={I}:TP={TP}:LRA=11",
                             "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)], capture_output=True, text=True, env=env.clean_env())
         if r.returncode: raise RuntimeError(r.stderr[-300:])
-    return measure(dst)
+    return levels(dst)
 
 if __name__ == "__main__":  # python -m filmkit.cut.loud in.wav [out.wav]
     if len(sys.argv) not in (2, 3): sys.exit("usage: python -m filmkit.cut.loud in.wav [out.wav]")
     try: m = normalise(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)
     except (OSError, RuntimeError, ValueError) as e: sys.exit(f"loud: {e}")
-    print("silent" if m is None else f"I {m[0]:.1f} LUFS, TP {m[1]:.1f} dBFS")
+    print("silent" if m is None else ("I below gate, " if m[0] is None else f"I {m[0]:.1f} LUFS, ") + f"TP {m[1]:.1f} dBFS")
