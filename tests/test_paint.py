@@ -342,6 +342,16 @@ class PaintDefects(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError): ink.Ink(*bad)
         self.assertEqual(ink.Ink(int(np.int64(4)), 4).result().shape, (4, 4, 4))
 
+    def test_bokeh_rejects_bad_shape_and_nonfinite_params(self):
+        from filmkit.paint import ink
+        rgba = np.zeros((8, 8, 4), np.float32)
+        for bad in (np.zeros((8, 8), np.float32), np.zeros((8, 8, 3), np.float32), np.zeros((8, 8, 5), np.float32)):
+            with self.subTest(shape=bad.shape), self.assertRaises(ValueError): ink.bokeh(bad, 1)
+        for kw in (dict(r=0), dict(r=-2), dict(r=float("nan")), dict(r=float("inf")), dict(r=True),
+                   dict(r=1, fringe=float("nan")), dict(r=1, fringe=float("inf")), dict(r=1, fringe="1")):
+            with self.subTest(kw=kw), self.assertRaises(ValueError): ink.bokeh(rgba, **kw)
+        self.assertTrue(np.isfinite(ink.bokeh(rgba, 1, fringe=0)).all())
+
     def test_zero_scene_and_scalar_lerp(self):
         from filmkit.paint import comp, scene
         r = scene.paint_scene("platform", 0, 0, 1)
