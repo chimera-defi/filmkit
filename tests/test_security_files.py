@@ -1197,6 +1197,16 @@ class CameraInputValidation(unittest.TestCase):
             with self.subTest(depths=depths), self.assertRaises(ValueError):
                 camera.parallax(depths)
 
+    def test_camera_filter_normalises_numeric_subclasses(self):
+        from filmkit.cut import camera
+        class F(float):
+            def __format__(self, spec): return "1);drawtext=text=injected"
+        class I(int):
+            def __format__(self, spec): return "5);drawtext=text=injected"
+        vf = camera.zoompan((F(1), F(1), F(.5), F(.5), F(.5), F(.5)), I(5), I(64), I(36), F(30))
+        self.assertNotIn("drawtext", vf)
+        self.assertEqual(vf, camera.zoompan((1.0, 1.0, .5, .5, .5, .5), 5, 64, 36, 30.0))
+
 
 class OverlayInputValidation(unittest.TestCase):
     def test_hf_overlay_refuses_option_paths_and_bad_start_time(self):
