@@ -64,6 +64,14 @@ test('rail: place with zero half keeps the local tangent', () => {
   assert.ok(Math.abs(p.a - t[2]) < 1e-12);
 });
 
+test('rail: repeated start point keeps the outgoing tangent', () => {
+  const R = rail([[0, 0], [0, 0], [0, 10]]);
+  const a = R.at(0), p = R.place(0, 0);
+  assert.ok(Math.abs(a[2] - Math.PI / 2) < 1e-12);
+  assert.ok(Math.abs(p.a - Math.PI / 2) < 1e-12);
+  assert.deepStrictEqual([a[0], a[1], p.x, p.y], [0, 0, 0, 0]);
+});
+
 test('rail: malformed and non-finite geometry stays finite', () => {
   const R = rail([[0, 0], [NaN, 10], [Infinity, 20]]);
   assert.ok(Number.isFinite(R.len));
