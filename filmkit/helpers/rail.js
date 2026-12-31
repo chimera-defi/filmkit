@@ -23,7 +23,13 @@
     };
     const at = d => {
       const [j, f] = seg(cl(d, 0, len), 0), a = pts[j - 1], b = pts[j];
-      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])];
+      let dx = b[0] - a[0], dy = b[1] - a[1];
+      if (dx === 0 && dy === 0) { // repeated point: borrow the nearest real edge for the tangent
+        let k = j; while (k < n && pts[k][0] === a[0] && pts[k][1] === a[1]) k++;
+        if (k < n) { dx = pts[k][0] - a[0]; dy = pts[k][1] - a[1]; }
+        else { k = j - 1; while (k > 0 && pts[k][0] === a[0] && pts[k][1] === a[1]) k--; dx = a[0] - pts[k][0]; dy = a[1] - pts[k][1]; }
+      }
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(dy, dx)];
     };
     const dAt = x => { const [j, f] = seg(x, 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
     const yAt = x => { const [j, f] = seg(x, 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };

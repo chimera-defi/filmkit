@@ -241,6 +241,16 @@ class PaintDefects(unittest.TestCase):
             self.assertEqual(out.mode, mode)
             np.testing.assert_array_equal(np.asarray(out, dtype=np.uint16), np.asarray(ref, dtype=np.uint16))
 
+    def test_prism_shadow_rejects_malformed_inputs(self):
+        from filmkit.paint import comp, light
+        c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36); S = light.sun(184, 11)
+        for rect, z0, z1, sun in (((0, 1, 0, 1), 0, 1, [np.nan, 0, -1]), ((0, 1, 0, 1), 0, 1, [1, 2, np.inf]),
+                                  ((0, 1, 0), 0, 1, S), ((0, np.nan, 0, 1), 0, 1, S), ((0, 1, 0, 1), 0, np.inf, S)):
+            with self.subTest(rect=rect, sun=sun), self.assertRaises(ValueError):
+                comp.prism_shadow(c, ink.Ink(64, 36), rect, z0, z1, sun)
+        ik = ink.Ink(64, 36); comp.prism_shadow(c, ik, (0, 1, 0, 1), 0, 1, S)
+        self.assertGreater(float(ik.result()[..., 3].sum()), 0)
+
     def test_over_preserves_straight_rgb_at_tiny_alpha(self):
         from filmkit.paint import comp
         dst = np.zeros((2, 2, 4), np.float32); src = np.full((2, 2, 4), (1, 0, 0, 1e-5), np.float32)
