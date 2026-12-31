@@ -3,6 +3,7 @@ import json
 import pathlib
 import types
 import zipfile
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -31,7 +32,7 @@ def mesh(path):
     try:
         with np.load(path, allow_pickle=False) as data:
             raw_v, raw_f = data['verts'], data['faces']
-    except (KeyError, IndexError, TypeError, EOFError, ValueError, zipfile.BadZipFile) as e:
+    except (KeyError, IndexError, TypeError, EOFError, ValueError, zipfile.BadZipFile, zlib.error) as e:
         raise ValueError(f'{path.name}: unreadable mesh archive ({e})') from e
     if raw_v.dtype.kind == 'c':
         raise ValueError(f'{path.name}: verts must be finite Nx3')
