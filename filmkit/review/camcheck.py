@@ -11,8 +11,14 @@ W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
 
 def _frame(video, t, path):
-    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
-                    "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,drawgrid=w=64:h=60:t=1:c=white@0.3", path], check=True, env=env.clean_env())
+    vf = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,drawgrid=w=64:h=60:t=1:c=white@0.3"
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1", "-vf", vf, path]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env.clean_env())
+    if r.returncode and t >= 0:  # past the last frame (low fps or rounded end): take the final frame
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-sseof", "-1", "-i", video,
+                            "-update", "1", "-vf", vf, path], capture_output=True, text=True, env=env.clean_env())
+    if r.returncode:
+        raise subprocess.CalledProcessError(r.returncode, cmd, output=r.stdout, stderr=r.stderr)
     with Image.open(path) as im:
         return im.copy()
 
