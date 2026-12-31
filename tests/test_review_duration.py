@@ -64,6 +64,15 @@ class SameCliErrors(unittest.TestCase):
 
 
 class SameProbe(unittest.TestCase):
+    def test_probe_prefers_video_stream_duration_over_container(self):
+        from filmkit.review import same
+        payload = {"streams": [{"width": 64, "height": 36, "duration": "1.0"}], "format": {"duration": "4.0"}}
+        with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(payload).encode()):
+            self.assertEqual(same.probe("v.mp4"), (64, 36, 1.0))
+        payload = {"streams": [{"width": 64, "height": 36, "duration": "N/A"}], "format": {"duration": "4.0"}}
+        with mock.patch.object(same.subprocess, "check_output", return_value=__import__("json").dumps(payload).encode()):
+            self.assertEqual(same.probe("v.mp4"), (64, 36, 4.0))
+
     def test_probe_falls_back_to_stream_duration_and_reports_bad_data(self):
         from filmkit.review import same
         payload = {"streams": [{"width": 64, "height": 36, "duration": "4.0"}], "format": {"duration": "N/A"}}
