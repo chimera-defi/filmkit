@@ -14,7 +14,7 @@
         A = (Number.isFinite(amp) ? amp : 0) * (k * k * (3 - 2 * k));
       g.save(); g.imageSmoothingQuality = 'high';
       for (let x = x0; x < x1; x += CW) {
-        const w = Math.min(CW, x1 - x), ow = x + w < x1 ? 0.6 : 0;
+        const w = Math.min(CW, x1 - x), ow = Math.min(0.6, Math.max(0, x1 - x - w));
         const d = A * Math.pow(Math.sin(Math.PI * FK.clamp((x + w / 2 - x0) / (x1 - x0))), 1.4);
         if (!Number.isFinite(d) || Math.abs(d) < 0.05) continue;
         const [sx, sy0] = P.pt(x, y0), sw = (w + ow) * P.s;
