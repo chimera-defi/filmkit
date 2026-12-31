@@ -221,3 +221,15 @@ def test_dream_validates_stills_and_source_before_setup(tmp_path):
                 dream.main(args)
             assert 'dream:' in str(cm.value)
     assert not any((tmp_path / d).exists() for d in ('b', 'c', 'd'))
+
+def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
+    origin = tmp_path / 'origin'
+    commit_license(origin)
+    sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
+    source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
+    dest = tmp_path / 'cache'
+    dest.mkdir()
+    dest.chmod(0o755)
+    monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(dest))
+    assert source.fetch() == dest
+    assert (dest.stat().st_mode & 0o700) == 0o700 and (dest.stat().st_mode & 0o077) == 0
