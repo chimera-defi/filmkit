@@ -1,6 +1,7 @@
 // filmkit helper (opt-in: "wheel"): FK.cycle (frame by time or distance), FK.spokes, FK.warp. Pure in t.
 (() => {
   const FK = window.FK, TAU = Math.PI * 2;
+  const cnt = (v, d, max) => Number.isFinite(v) ? Math.max(0, Math.min(Math.floor(v), max)) : d;
   const place = (g, x, y, o) => {
     g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
   };
@@ -20,14 +21,16 @@
   // Spokes over the wheels [[cx, cy, r], ...] (sprite px, manifest cycle entry "wheels"); rps turns/s, n spokes,
   // angle stepped at fps; placement options as FK.sprite.
   FK.spokes = (g, id, t, x, y, o = {}) => {
-    const a = FK.need(id), im = a.frames[o.frame || 0];
+    const a = FK.need(id), frames = a.frames || [], fi = Number.isFinite(o.frame) ? Math.abs(Math.trunc(o.frame)) : 0,
+      im = frames[fi % frames.length] || frames[0] || { naturalWidth: 0, naturalHeight: 0 };
     const { rps = 2, n = 12, fps = 24, color = 'rgba(70,55,45,.55)', lw = 1.3 } = o;
-    const ang = TAU * rps * FK.onTwos(t, fps), [ax, ay] = anchor(a, o, im.naturalWidth, im.naturalHeight);
+    const ang = TAU * (Number.isFinite(rps) ? rps : 2) * FK.onTwos(t, Number.isFinite(fps) ? fps : 24),
+      [ax, ay] = anchor(a, o, im.naturalWidth, im.naturalHeight);
     g.save(); place(g, x, y, o); g.translate(-ax, -ay); g.strokeStyle = color; g.lineWidth = lw / (o.s ?? 1);
     for (const [cx, cy, r] of a.m.wheels || []) {
       g.save(); g.translate(cx, cy); g.rotate(ang); g.beginPath();
-      for (let i = 0; i < n; i++) {
-        const q = (i * TAU) / n, c = Math.cos(q), s = Math.sin(q);
+      for (let i = 0, m = cnt(n, 12, 128); i < m; i++) {
+        const q = (i * TAU) / m, c = Math.cos(q), s = Math.sin(q);
         g.moveTo(c * r * 0.12, s * r * 0.12); g.lineTo(c * r * 0.93, s * r * 0.93);
       }
       g.stroke(); g.restore();
@@ -42,8 +45,9 @@
     const a = FK.need(id), el = o.src || a.el, w = el.naturalWidth || el.width, h = el.naturalHeight || el.height;
     const [ax, ay] = anchor(a, o, w, h), { amp = 8, speed = 0.5, len = 0.8, pow = 1.6, bias = 0 } = o;
     const { axis = 'y', pin = 'max' } = o;
-    const s = o.s ?? 1, L2 = axis === 'y' ? h : w, sg = (o.flip ? -1 : 1) * s, sc = axis === 'y' ? sg : s;
-    const n = Math.max(o.n ?? 28, Math.ceil(L2 / 2));
+    const s = o.s ?? 1, rawL = axis === 'y' ? h : w, L2 = Number.isFinite(rawL) && rawL > 0 ? rawL : 0,
+      sg = (o.flip ? -1 : 1) * s, sc = axis === 'y' ? sg : s;
+    const n = Math.min(Math.max(cnt(o.n, 28, 2048), Math.ceil(L2 / 2)), 2048);
     const wave = f => amp * Math.sin(TAU * (f / len - speed * t))
       + 0.35 * amp * Math.sin(TAU * ((1.7 * f) / len - 1.3 * speed * t) + 2);
     const off = f => (wave(f) + bias) * Math.pow(f, pow);

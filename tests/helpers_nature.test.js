@@ -110,6 +110,22 @@ test('warp: zero scale and zero-size sources stay finite; at() collapses to the 
   assert.deepStrictEqual(z.r.at(0, 0), [5, 9]);
 });
 
+test('wheel bounds warp strips and spoke counts and tolerates bad frames so hostile options cannot hang', () => {
+  const wheel = path.join(root, 'filmkit/helpers/wheel.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const im={naturalWidth:40,naturalHeight:60}, huge={naturalWidth:1e9,naturalHeight:1e9};
+FK.A={r:{el:im,m:{}}, h:{el:huge,m:{}}, b:{frames:[im,im],m:{wheels:[[10,10,5]]}}};FK.need=id=>FK.A[id];
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+new Function(fs.readFileSync(${JSON.stringify(wheel)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 1e9]) {
+  FK.warp(g, 'r', 5, 9, 0.3, { n }); FK.spokes(g, 'b', 0.2, 0, 0, { n, frame: n });
+}
+FK.warp(g, 'h', 5, 9, 0.3, {});
+FK.spokes(g, 'b', 0.2, 0, 0, { frame: 1e9 });`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
 test('fold: non-finite progress and negative scale stay finite for the canvas', () => {
   const orig = FK.shadow; let args;
   FK.shadow = (...a) => { args = a; if (!(a[3] >= 0) || !(a[4] >= 0)) throw new Error('negative shadow radius'); };
