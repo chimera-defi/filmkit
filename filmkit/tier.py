@@ -82,11 +82,18 @@ def summary(ct):
     t = ct["tiers"]
     return f"tiers: {t['hero']['shots']} hero, {t['simple']['shots']} simple, {t['still']['shots']} still, est ${ct['total']:.2f}"
 
+def _log_cell(v):
+    s = str(v)
+    if not s or s.splitlines() != [s] or any(ord(c) < 32 or ord(c) == 127 for c in s):
+        raise ValueError(f"tier: unsafe tier_curve field {v!r}")
+    return s
+
 def log_curve(f, p, verdict="-", append=True):
     """One tier_curve.tsv row per shot: shot, tier, est spend, review verdict. Data for a future learned router."""
-    path, rows = f / "tier_curve.tsv", cost_table(p)["rows"]
+    path, rows = pathlib.Path(f) / "tier_curve.tsv", cost_table(p)["rows"]
     if not append and path.exists(): return
-    append_text(path, "".join(f"{i}\t{t}\t{u:.4f}\t{verdict}\n" for i, t, u in rows))
+    body = "".join(f"{_log_cell(i)}\t{_log_cell(t)}\t{u:.4f}\t{_log_cell(verdict)}\n" for i, t, u in rows)
+    append_text(path, body)
 
 def persist(f, p, fields=FIELDS):
     """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""

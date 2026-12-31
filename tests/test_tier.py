@@ -83,6 +83,15 @@ class Tier(unittest.TestCase):
             self.assertTrue(any("[plan] tiers: 3 hero, 2 simple, 2 still, est $" in str(c) for c in pr.call_args_list))
             ok, _ = make.s_plan(f, make.load_plan(f), argparse.Namespace(shots=None)); self.assertEqual(len((f / "tier_curve.tsv").read_text().splitlines()), 7)
 
+    def test_l_log_curve_rejects_injected_rows(self):
+        from filmkit import __main__ as cli
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print"):
+            f = film(tmp, KITE); (f / "tier_curve.tsv").unlink(missing_ok=True)
+            raw = json.loads((f / "plan.json").read_text()); raw["shots"][0]["id"] = "s1\nforged\trow"
+            (f / "plan.json").write_text(json.dumps(raw))
+            self.assertEqual(cli.main(["make", str(f), "--only", "report"]), 1)
+            self.assertFalse((f / "tier_curve.tsv").exists())
+
     def test_k_lint_error_still_writes_tiers(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "f"; f.mkdir()
