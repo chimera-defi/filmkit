@@ -34,6 +34,13 @@ def test_particle_clip_reports_point_and_partial_overhang():
     ]
 
 
+def test_huge_integer_coordinates_rejected_as_value_error():
+    with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [10 ** 400, 1], "water": [[0, 0, 5, 5]]}])
+    with pytest.raises(ValueError):
+        surfaces.check_particle_clip([{"frame": 1, "surface": [0, 0, 10 ** 400, 5], "particles": [[1, 1]]}])
+
+
 def test_malformed_geometry_and_nonfinite_values_rejected():
     with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[5, 0, 0, 5]]}])

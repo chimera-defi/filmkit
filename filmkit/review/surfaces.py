@@ -6,8 +6,12 @@ import sys
 
 
 def _finite(values, what):
-    if not isinstance(values, (list, tuple)) or not all(
-            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values):
+    try:
+        ok = isinstance(values, (list, tuple)) and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values)
+    except OverflowError:
+        ok = False
+    if not ok:
         raise ValueError(f"{what}: expected finite numbers, got {values!r}")
     return values
 
