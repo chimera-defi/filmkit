@@ -7,7 +7,7 @@ def _num(v, name):
     try: ok = math.isfinite(v)
     except OverflowError: ok = False
     if not ok: raise ValueError(f"camera: {name} must be a finite number")
-    return v
+    return int(v) if isinstance(v, int) else float(v)
 
 def zoompan(move, n, w, h, fps):
     """move=(z0,z1,cx0,cy0,cx1,cy1): zoom and centre (fractions of the image); n frames -> ffmpeg -vf string."""
@@ -18,10 +18,12 @@ def zoompan(move, n, w, h, fps):
         raise ValueError("camera: zoom must be positive")
     if not isinstance(n, int) or isinstance(n, bool) or n < 1:
         raise ValueError("camera: frame count must be a positive integer")
+    n = int(n)
     for name, v in (("w", w), ("h", h)):
         if not isinstance(v, int) or isinstance(v, bool) or v < 1:
             raise ValueError(f"camera: {name} must be a positive integer")
-    _num(fps, "fps")
+    w, h = int(w), int(h)
+    fps = _num(fps, "fps")
     if fps <= 0:
         raise ValueError("camera: fps must be positive")
     u = f"(on/{n})"; ez = f"({u}*{u}*(3-2*{u}))"       # smoothstep
