@@ -50,6 +50,17 @@ class Seam(unittest.TestCase):
         self.assertLess(np.abs(b[10] - a[9])[10:-10, 10:-10].mean(), 2)    # first half = frame A
         self.assertLess(np.abs(b[11] - a[12])[10:-10, 10:-10].mean(), 2)   # second half = frame B
 
+    def test_hard_small_box_keeps_keys(self):
+        """a tiny --hard box still replaces its interior instead of blurring to nothing"""
+        fr = []
+        for i in range(8):
+            f = np.full((108, 192, 3), 30, np.uint8); f[40:44, 60:64] = 0 if i <= 2 else 255; fr.append(f)
+        write(self.d / "a.mp4", fr)
+        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--between", "2", "5", "--hard", "60,40,4,4"])
+        b = read(self.d / "b.mp4")
+        self.assertLess(b[3, 41:43, 61:63].mean(), 15)      # first half = frame A
+        self.assertGreater(b[4, 41:43, 61:63].mean(), 220)  # second half = frame B
+
     def test_hold_follows_drift(self):
         """a white patch present on frame 5 and gone after stays on screen, moving with a 1 px/frame pan of the set"""
         fr = []
