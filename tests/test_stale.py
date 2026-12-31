@@ -46,6 +46,16 @@ class Stale(unittest.TestCase):
         stale.stamp(a, old)
         self.assertEqual(stale.state(a, new, legacy=old, model=f"  {dm}  "), "fresh")
 
+    def test_state_legacy_uses_provider_default_image_model(self):
+        a = pathlib.Path(self.t.name) / "n.png"; a.write_bytes(b"x")
+        legacy = stale.input_key("p", [], "1:1")
+        stale.stamp(a, legacy)
+        with mock.patch.dict(os.environ, {"GEN_PROVIDER": "gemini"}):
+            gem = stale.input_key("p", [], "1:1", "gemini-3.1-flash-image")
+            gpt = stale.input_key("p", [], "1:1", "gpt-image-2")
+            self.assertEqual(stale.state(a, gem, legacy=legacy, model="gemini-3.1-flash-image"), "fresh")
+            self.assertEqual(stale.state(a, gpt, legacy=legacy, model="gpt-image-2"), "stale")
+
     def test_archive_numbering(self):
         a = pathlib.Path(self.t.name) / "a.png"
         for i in (1, 2):
