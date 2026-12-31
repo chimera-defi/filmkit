@@ -30,7 +30,8 @@
       const height = r => r.reduce((h, q) => h + q[1] * lh + q[4], 0);
       let sz = portrait ? W * 0.062 : W * 0.0285, r = rows(sz, false); const floor = 11.2 * W / 390;
       for (let i = 0; i < 12 && top + height(r) > H * 0.92; i++) { sz *= 0.92; r = rows(sz, false); if (sz < floor) { sz = floor; r = rows(sz, false); break; } }
-      if (top + height(r) > H * 0.92) { lh = 1.02; top = H * 0.06; r = rows(floor, true); }
+      if (top + height(r) > H * 0.92) { lh = 1.02; top = H * 0.06; let csz = Math.min(sz, floor); r = rows(csz, true);
+        while (top + height(r) > H * 0.92 && csz > 1) { csz *= 0.92; r = rows(csz, true); } }
       g.globalAlpha = a * 0.9; g.fillStyle = '#08080a'; g.fillRect(0, 0, W, H); g.globalAlpha = a;
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let y = top;
       for (const [t, px0, col, bold, gap] of r) { const w = wide(t, px0, bold), px = w > maxW ? px0 * (maxW / w) : px0; font(px, bold); g.fillStyle = col; g.fillText(t, x, y); y += px0 * lh + gap; }

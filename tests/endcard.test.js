@@ -32,3 +32,8 @@ test('a long credit list shrinks to stay inside the frame', () => {
   window.FK.endcard(r.g, 9.9, { seconds: 4, lines: Array(6).fill('Model credits for the stills, the clips, the music and the sound, one long line that has to wrap') });
   assert.ok(Math.max(...ys) < 1920 * 0.95); window.FK.W = 1920; window.FK.H = 1080;
 });
+test('a long credit list on a landscape frame shrinks to stay inside the frame', () => {
+  const ys = []; const r = rec(); r.g.fillText = (s, x, y) => ys.push(y);
+  window.FK.endcard(r.g, 9.9, { seconds: 4, lines: Array(10).fill('Model credits for the stills, the clips, the music and the sound, one long line that has to wrap') });
+  assert.ok(Math.max(...ys) < 1080 * 0.92);
+});
