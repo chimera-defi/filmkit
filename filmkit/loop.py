@@ -30,7 +30,8 @@ def _with_judge():
 
 def _default_k(plan):
     """k=2 in memory only when the plan sets no keys.k (non-hero shots without per-shot k inherit it); never written to plan.json."""
-    plan.setdefault("keys", {}).setdefault("k", 2); return plan
+    if not isinstance(plan.get("keys"), dict): plan["keys"] = {}
+    plan["keys"].setdefault("k", 2); return plan
 
 def shot_checklist(plan, shot_ids=None):
     """Per-shot checklist from plan.json: beat, must_show, subject, scale, time of day, occluder, clip."""
@@ -220,7 +221,9 @@ def _redo_tags(film, plan, sid, issues):
             append_text(film / "loop.log", f"model\t{tag}\t{old} -> {new}\n")
         for pl in (disk, plan):
             sh = next(s for s in pl["shots"] if str(s["id"]) == str(sid)); part = tag[len(sid) + 1:]
-            if not keyed[tag]: pl.setdefault("keys", {}).setdefault("models", {})[tag] = new; layer = sh
+            if not keyed[tag]:
+                if not isinstance(pl.get("keys"), dict): pl["keys"] = {}
+                pl["keys"].setdefault("models", {})[tag] = new; layer = sh
             else: layer = sh["subject"] if part == "subj" else sh["fg"] if part == "fg" else sh["mid"] if part == "mid" else next(x for x in sh.get("props") or [] if x["name"] == part)
             layer["avoid"] = list(dict.fromkeys(list(layer.get("avoid") or []) + iss))
     make.W(film / "plan.json", disk); return list(ti)
