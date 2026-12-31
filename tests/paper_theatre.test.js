@@ -62,7 +62,7 @@ const SCENES = {
   finale: (g, P, T) => { for (const t of T) { P.gull(g, 900, 300, t, { wingPhase: t }); P.canalWater(g, 0, 1920, 900, 400, t); P.canalWater(g, 0, 1920, 900, 400, t, { warm: true, sunX: 900 }); } },
 };
 const BASELINE = {
-  sky: '157a683a84dffbb8', town: '393dd04dfa30b9fb', street: 'd55dccd8b1fb4dfd',
+  sky: '8e1839ccaa504208', town: '393dd04dfa30b9fb', street: '94b42613408fbd22',
   weather: '7ac95621f1726881', boats: 'f3317da7a86fc9e4', child: 'd733522698849553',
   bike: '5e4e87110a3d6ffd', splash: 'fb4eb558f3e34032', patter: '56e2bf0d6c24bc5a',
   hand: 'db9b6d55e7de6391', insert: '294e108ea15861d7', finish: '2d803da3c9fafc1c',
@@ -70,7 +70,7 @@ const BASELINE = {
 };
 const EXPECTED = {
   ...BASELINE,
-  boats: '21992d05af9d3578', insert: '552b49f05f7bfece', finish: '795a8056055472f5',
+  boats: '21992d05af9d3578', insert: 'cf45d84f74f3fad2', finish: '795a8056055472f5',
   negDrips: 'f78d5a6e910e178f', weatherBig: 'c7d1c835820ff3b8',
 };
 // Numbers are rounded before hashing: Math results differ in the last bits between Node versions.
@@ -212,6 +212,11 @@ test('a sheet with no outline paints nothing, so it cannot refill the previous p
   const calls = [], P = load(), g = makeCtx(calls);
   for (const pts of [[], null]) P.sheet(g, pts, '#fff', { clipFn: () => calls.push(['clipFn']) });
   assert.deepStrictEqual(calls, []);
+});
+
+test('tornStrip samples its top edge all the way to x1', () => {
+  const P = load(), pts = P.tornStrip(0, 100, 10, 50, 1, 0, 40);
+  assert.deepStrictEqual(pts.slice(-3), [[100, 10], [100, 50], [0, 50]]);
 });
 
 test('an empty jittered sheet starts a path before it fills or clips', () => {
