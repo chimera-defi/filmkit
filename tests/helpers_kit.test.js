@@ -175,6 +175,31 @@ test('glsl: compiles once, deletes its shader objects, and deletes the program o
   assert.strictEqual(gl.gone.shader.at(-1), gl.VERTEX_SHADER);   // the vertex shader that did compile is released
 });
 
+test('glsl: malformed options stay finite, oversized buffers are bounded, and shader paths stay on the project', () => {
+  const gl = { VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ACTIVE_UNIFORMS: 5,
+    TRIANGLES: 18, createShader: t => ({ t }), shaderSource() {}, compileShader() {}, getShaderParameter: () => true,
+    getShaderInfoLog: () => '', createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: (p, k) => k === 5 ? 0 : true,
+    getProgramInfoLog: () => '', getActiveUniform() {}, getUniformLocation() {}, useProgram() {},
+    createVertexArray: () => ({}), bindVertexArray() {}, viewport() {}, drawArrays() {}, deleteShader() {}, deleteProgram() {} };
+  const cvs = [], asked = [];
+  const FK = { W: 100, H: 50, mk: () => { const cv = { width: 1, height: 1, getContext: () => gl }; cvs.push(cv); return cv; } };
+  global.XMLHttpRequest = class { open(m, u) { asked.push(u); } send() { this.status = 200; this.responseText = 'shader'; } };
+  load('filmkit/helpers/glsl.js', FK);
+  const S = FK.glsl('//example.test/x.glsl');
+  assert.strictEqual(asked[0], '/example.test/x.glsl');
+  assert.throws(() => FK.glsl('../secret.glsl'), /invalid shader path/);
+  assert.throws(() => FK.glsl(''), /non-empty string/);
+  const g = ctx();
+  S.draw(g, 0, null);
+  S.draw(g, 0, { res: NaN, w: NaN, h: Infinity, alpha: 'bad', x: NaN });
+  assert.ok(cvs[0].width >= 1 && cvs[0].width <= 8192 && Number.isFinite(cvs[0].width));
+  assert.ok(cvs[0].height >= 1 && cvs[0].height <= 8192 && Number.isFinite(cvs[0].height));
+  S.draw(g, 0, { res: 1e9 });
+  assert.strictEqual(cvs[0].width, 8192);
+  assert.strictEqual(cvs[0].height, 8192);
+  assert.deepStrictEqual(g.m, [1, 0, 0, 1, 0, 0]);
+});
+
 test('ascii: state restored and the same frame twice is byte-identical', () => {
   global.XMLHttpRequest = class { open() {} send() { this.status = 200; this.responseText = '###\n#.#\n...\n'; } };
   const FK = { W: 200, H: 100 };

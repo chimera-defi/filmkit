@@ -7,7 +7,10 @@
   const FK = window.FK;
   const VS = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}';
   const read = url => { // sync: shot scripts call FK.glsl at load time, after FK.wait has already been awaited
-    const x = new XMLHttpRequest(); x.open('GET', '/' + url.replace(/^\//, ''), false); x.send();
+    if (typeof url !== 'string' || !url) throw new Error('glsl: shader path must be a non-empty string');
+    const p = url.replace(/^\/+/, '');
+    if (p.includes('\\') || p.split('/').includes('..')) throw new Error(`glsl: invalid shader path: ${url}`);
+    const x = new XMLHttpRequest(); x.open('GET', '/' + p, false); x.send();
     if (x.status !== 200) throw new Error(`glsl: ${url} not found (${x.status})`);
     return x.responseText;
   };
@@ -30,6 +33,7 @@
     else if (t === gl.INT_VEC3) gl.uniform3iv(loc, a.map(x => x | 0));
     else throw new Error(`glsl: uniform type ${t} not supported`);
   };
+  const num = (v, d) => typeof v === 'number' && Number.isFinite(v) ? v : d, MAX_PX = 8192;
   FK.glsl = (url, src = read(url)) => { // compiles on first draw, so an error surfaces through the render call
     let cv, gl, U;
     const build = () => {
@@ -61,16 +65,18 @@
       // o: {x, y, w, h} in the frame's logical px (default full frame); res: shader buffer scale (0.5 = half res,
       // cheaper on a software GPU); time: uTime override; u: extra uniforms; alpha: draw opacity
       draw(g, t, o = {}) {
+        o = o && typeof o === 'object' ? o : {};
         if (!gl) gl = build();
-        const w = o.w ?? FK.W, h = o.h ?? FK.H, k = (o.res ?? 1) * (FK.scale || 1);
-        const bw = Math.max(1, Math.round(w * k)), bh = Math.max(1, Math.round(h * k));
+        const w = num(o.w, FK.W), h = num(o.h, FK.H), res = num(o.res, 1), k = (res > 0 ? res : 1) * (FK.scale || 1);
+        const clampPx = v => Math.min(MAX_PX, Math.max(1, Math.round(v)));
+        const bw = clampPx(w * k), bh = clampPx(h * k);
         if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
         gl.viewport(0, 0, bw, bh);
-        const all = { uResolution: [bw, bh], uTime: o.time ?? t, ...(o.u || {}) };
+        const all = { uResolution: [bw, bh], uTime: num(o.time, num(t, 0)), ...(o.u && typeof o.u === 'object' ? o.u : {}) };
         for (const [name, v] of Object.entries(all)) if (U[name]) set(gl, U[name].loc, U[name].info, v);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        g.save(); if (o.alpha != null) g.globalAlpha *= o.alpha;
-        g.drawImage(cv, o.x || 0, o.y || 0, w, h); g.restore();
+        g.save(); if (o.alpha != null) g.globalAlpha *= num(o.alpha, 1);
+        g.drawImage(cv, num(o.x, 0), num(o.y, 0), w, h); g.restore();
       },
     };
   };
