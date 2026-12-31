@@ -59,6 +59,7 @@ def _err(msg):
 
 def import_art(src, film, ids=(), all_=False, keep=False):
     src = pathlib.Path(src).resolve(); sd = src.parent; film = pathlib.Path(film)
+    if film.is_symlink(): return _err(f"{film}: film dir is a symlink")
     try: st = film.stat()
     except FileNotFoundError:
         try: broken = film.is_symlink()

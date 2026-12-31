@@ -28,6 +28,14 @@ class SymlinkEscapes(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertFalse((outside / "a.png").exists())
 
+    def test_film_dir_symlink_refused_without_writing(self):
+        (self.src / "img/a.png").write_bytes(b"PNG")
+        real = self.d / "real"; real.mkdir()
+        link = self.d / "film"; link.symlink_to(real, target_is_directory=True)
+        rc = importart.import_art(self.src / "manifest.json", link, ["a"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(list(real.iterdir()), [])
+
     def test_art_root_symlink_outside_refused(self):
         (self.src / "img/a.png").write_bytes(b"PNG")
         film = self.d / "film"; film.mkdir()

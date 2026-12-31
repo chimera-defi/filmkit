@@ -93,7 +93,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         from . import env
         print(f"{d}/ ready: edit {d}/plan.json, then `{env.kit() / 'bin/filmkit'} make {d} --until keys`")
         return d
-    tl = {"fps": fps, "w": size[0], "h": size[1], "duration": seconds, "cues": {"chime": round(seconds * 0.6, 2)},
+    tl = {"fps": fps, "w": size[0], "h": size[1], "duration": seconds, "cues": {"chime": min(round(seconds * 0.6, 2), seconds)},
           "shots": [{"id": "open", "start": 0, "end": seconds, "draw": "shots/open.js",
                      "in": {"type": "fade", "dur": 0.4}}],
           "end_fade": {"start": math.floor((seconds - 0.4) * 100 + 1e-9) / 100, "dur": 0.4},

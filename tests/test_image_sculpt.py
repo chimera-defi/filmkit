@@ -248,3 +248,37 @@ def test_sculpt_refuses_symlinked_output_dir_through_cli(tmp_path, monkeypatch, 
     err = capsys.readouterr().err
     assert 'symlinked output dir' in err and 'Traceback' not in err
     assert list(outside.iterdir()) == []
+
+
+def test_sculpt_cli_reports_corrupt_compressed_mesh(tmp_path, monkeypatch, capsys):
+    import io
+    import zipfile
+    from filmkit.image import main
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 32, 32], 'center': [0, 2, 0]}}))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        b = io.BytesIO()
+        np.save(b, np.zeros((50, 3)))
+        z.writestr('verts.npy', b.getvalue())
+        b = io.BytesIO()
+        np.save(b, np.array([[0, 0, 0]]))
+        z.writestr('faces.npy', b.getvalue())
+    good = buf.getvalue()
+    info = zipfile.ZipFile(io.BytesIO(good)).infolist()[0]
+    off = info.header_offset + 30 + len(info.filename) + len(info.extra)
+    bad = bytearray(good)
+    bad[off] ^= 0xff
+    (steps / '0000.npz').write_bytes(bytes(bad))
+    src = tmp_path / 'src'
+    (src / sculpt.GEOM).parent.mkdir(parents=True)
+    (src / sculpt.GEOM).write_text('def make_cam(*a): return None\n')
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: src)
+    with pytest.raises(SystemExit) as e:
+        main(['sculpt-stills', str(case), str(tmp_path / 'out')])
+    assert e.value.code == 1
+    err = capsys.readouterr().err
+    assert 'unreadable mesh archive' in err and 'Traceback' not in err
