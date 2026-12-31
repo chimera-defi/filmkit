@@ -62,17 +62,21 @@ def _to_ref(cells, outdir, name, ref, scale=None, align=None, alignfx=0.5):
         K._num(scale, "scale", 0)
         if scale <= 0: raise ValueError(f"scale must be > 0, got {scale!r}")
     K._num(alignfx, "alignfx", 0, 1)
-    b0 = _bb(cells[0]); sc = scale or ref.width / (b0[2] - b0[0]); rw, rh = ref.size
+    b0 = _bb(cells[0])
+    if b0 is None: raise ValueError("cell 0 is empty")
+    sc = scale or ref.width / (b0[2] - b0[0]); rw, rh = ref.size
     cells = [c.resize((round(c.width * sc), round(c.height * sc)), Image.LANCZOS) for c in cells]
     b0 = _bb(cells[0]); ox, oy = -b0[0], rh - b0[3]                      # shift that puts cell 0's bbox bottom-left at (0, rh)
+    bs = [_bb(c) for c in cells]
     dxs = [0] * len(cells)
     if align is not None:                                                 # per-cell x shift so planted paws coincide with the align image's
         for i, c in enumerate(cells):
+            if bs[i] is None: continue
             cv = Image.new("RGBA", (rw + 2 * c.width, c.height)); cv.paste(c, (ox + c.width, 0), c)   # cell on a canvas with its anchor at rw/2 + width
             dxs[i] = align_dx(cv, (rw / 2 + c.width) / cv.width, align, alignfx)
-    bs = [_bb(c) for c in cells]
-    x0 = min(0, min(b[0] + ox + dxs[i] for i, b in enumerate(bs))); y0 = min(0, min(b[1] + oy for b in bs))
-    x1 = max(rw, max(b[2] + ox + dxs[i] for i, b in enumerate(bs))); y1 = max(rh, max(b[3] + oy for b in bs)); files = []
+    real = [(b, i) for i, b in enumerate(bs) if b is not None]
+    x0 = min(0, min(b[0] + ox + dxs[i] for b, i in real)); y0 = min(0, min(b[1] + oy for b, i in real))
+    x1 = max(rw, max(b[2] + ox + dxs[i] for b, i in real)); y1 = max(rh, max(b[3] + oy for b, i in real)); files = []
     for i, c in enumerate(cells):
         cv = Image.new("RGBA", (x1 - x0, y1 - y0)); cv.paste(c, (ox + dxs[i] - x0, oy - y0), c)
         f = pathlib.Path(outdir) / f"{name}_{i}.png"
@@ -154,17 +158,18 @@ def build(sheet, outdir, name, cols=4, rows=2, keyhex="ff00ff", tol=70, ref=None
     if ref:
         return _to_ref(cells, outdir, name, Image.open(ref).convert("RGBA"), scale,
                        Image.open(align).convert("RGBA") if align else None, alignfx)
-    box = None
+    box, bs = None, []
     for im in cells:
-        b = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+        b = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox(); bs.append(b)
+        if b is not None: box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    if box is None: raise ValueError("sheet has no figures")
     files = []
     for i, im in enumerate(cells):
         f = pathlib.Path(outdir) / f"{name}_{i}.png"
         with atomic_replace(f) as tmp: im.crop(box).save(tmp, format="PNG")
         files.append(str(f))
     (pathlib.Path(outdir) / "_c.png").unlink(missing_ok=True)
-    fr = [feet(Image.open(f)) for f in files]
+    fr = [feet(Image.open(f)) for f, b in zip(files, bs) if b is not None]
     spread = max(b for a, b in fr) - min(a for a, b in fr)     # planted front paw to planted rear paw; stride = 2 x that
     return {"frames": files, "fx": 0.5, "fy": 1.0, "stride": 2 * spread, "w": box[2] - box[0]}
 

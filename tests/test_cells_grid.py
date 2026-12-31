@@ -46,6 +46,21 @@ class GridCheck2(unittest.TestCase):
             cells.build(four, d, "w", 4, 1, check=False)       # the opt-out
             self.assertEqual(cells.grid_mismatch(sheet(os.path.join(d, "n.png"), 2, 2, gutters=False), 4, 1), "")      # no gutters: inconclusive
 
+    def test_build_handles_empty_cells_without_crashing_or_bad_stride(self):
+        with tempfile.TemporaryDirectory() as d:
+            im = Image.new("RGB", (400, 100), (255, 0, 255)); g = ImageDraw.Draw(im)
+            for i in range(3): g.rectangle((i * 100 + 20, 10, i * 100 + 80, 90), fill=(40, 40, 90))
+            p = os.path.join(d, "s.png"); im.save(p)
+            r = cells.build(p, d, "w", 4, 1)
+            self.assertEqual(len(r["frames"]), 4)
+            self.assertEqual(len({Image.open(f).size for f in r["frames"]}), 1)
+            self.assertIsNone(Image.open(r["frames"][3]).getchannel("A").getbbox())
+            self.assertLess(r["stride"], 170)                 # the empty cell's full width must not enter the feet span
+            ref = os.path.join(d, "ref.png"); ri = Image.new("RGBA", (80, 90), (0, 0, 0, 0)); ImageDraw.Draw(ri).rectangle((10, 10, 70, 89), fill=(40, 40, 90, 255)); ri.save(ref)
+            r2 = cells.build(p, d, "v", 4, 1, ref=ref, scale=1.0, align=ref)
+            self.assertEqual(len(r2["frames"]), 4)
+            self.assertIsNone(Image.open(r2["frames"][3]).getchannel("A").getbbox())
+
     def test_grid_larger_than_sheet_is_rejected_before_writing(self):
         with tempfile.TemporaryDirectory() as d:
             p = sheet(os.path.join(d, "s.png"), 2, 2)
