@@ -284,6 +284,14 @@ class MediaBranches(unittest.TestCase):
             with self.assertRaises(M.Refused) as cm: M._post("/v1/images/generations", {})
             self.assertIn("no task id", str(cm.exception))
 
+    def test_post_refuses_missing_or_malformed_task_id(self):
+        for tid in (None, "", "t1\nFAILED x still m task=t0", "a b", 123):
+            ok = mock.Mock(status_code=200, text="ok"); ok.json.return_value = {"data": [{"task_id": tid}]}
+            with self.subTest(tid=tid), mock.patch.object(M, "load_key", return_value="SECRETKEY"), \
+                 mock.patch.object(M.requests, "post", return_value=ok):
+                with self.assertRaises(M.Refused) as cm: M._post("/v1/images/generations", {})
+                self.assertIn("no task id", str(cm.exception))
+
     def _download(self):
         resp = mock.MagicMock(); resp.iter_content.return_value = iter([b"data"]); resp.raise_for_status.return_value = None
         get = mock.MagicMock(); get.return_value.__enter__.return_value = resp
