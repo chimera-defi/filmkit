@@ -46,7 +46,7 @@ def scan(video, still_s=2.5):
     if not ok_still:
         raise ValueError("still seconds must be a positive finite number")
     d, blk, fps = frame_stats(video)
-    try: still_frames = max(1, int(still_s * fps))
+    try: still_frames = max(1, math.ceil(still_s * fps))
     except OverflowError: raise ValueError("still seconds must be a positive finite number")
     k = max(1, int(round(fps))); first = float(d[:k].mean()) if len(d) else 0.0
     rest = float(np.median(d[k:])) if len(d) > k else 0.0
