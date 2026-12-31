@@ -429,7 +429,7 @@ class PredictableTempSafety(unittest.TestCase):
             def fake_run(cmd, **kw):
                 pathlib.Path(cmd[-1]).write_bytes(b"WAV")
                 return type("R", (), {"returncode": 0, "stderr": ""})()
-            with mock.patch.object(loud, "measure", return_value=(-16.0, -1.5)), \
+            with mock.patch.object(loud, "levels", return_value=(-16.0, -1.5)), \
                  mock.patch.object(loud.subprocess, "run", side_effect=fake_run):
                 loud.normalise(src, dst)
             self.assertEqual(victim.read_text(), "KEEP")

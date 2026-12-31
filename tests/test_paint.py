@@ -256,7 +256,7 @@ class PaintDefects(unittest.TestCase):
         c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36); S = light.sun(184, 11)
         for rect, z0, z1, sun in (((0, 1, 0, 1), 0, 1, [np.nan, 0, -1]), ((0, 1, 0, 1), 0, 1, [1, 2, np.inf]),
                                   ((0, 1, 0), 0, 1, S), ((0, np.nan, 0, 1), 0, 1, S), ((0, 1, 0, 1), 0, np.inf, S)):
-            with self.subTest(rect=rect, sun=sun), self.assertRaises(ValueError):
+            with self.subTest(rect=repr(rect), sun=repr(sun)), self.assertRaises(ValueError):
                 comp.prism_shadow(c, ink.Ink(64, 36), rect, z0, z1, sun)
         ik = ink.Ink(64, 36); comp.prism_shadow(c, ik, (0, 1, 0, 1), 0, 1, S)
         self.assertGreater(float(ik.result()[..., 3].sum()), 0)
@@ -326,7 +326,7 @@ class PaintDefects(unittest.TestCase):
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
         for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array([55.0]), "55"):
-            with self.subTest(fov=fov), self.assertRaises(ValueError):
+            with self.subTest(fov=repr(fov)), self.assertRaises(ValueError):
                 cam.Camera((1, 0, 1), (0, 1, 1), fov, 64, 36)
         o = finish.finish(np.full((1, 1, 3), 128, np.uint8), 1)
         self.assertLess(abs(int(o[0, 0, 0]) - 128), 30)
@@ -401,10 +401,10 @@ class PaintDefects(unittest.TestCase):
         for kw in (dict(labels=np.zeros((4, 4), int)), dict(labels=np.full((8, 8), np.nan)),
                    dict(mask=np.ones((4, 4), np.float32)), dict(mask=np.ones((8, 8, 3), np.float32)),
                    dict(angle=np.nan), dict(angle=np.zeros((3, 3))), dict(radii=(float("inf"),)), dict(radii=(float("nan"),))):
-            with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         with self.assertRaises(ValueError): strokes.repaint(np.zeros((8, 8), np.float32))
         for kw in (dict(mask=np.full((8, 8), np.nan, np.float32)), dict(mask=np.full((8, 8), np.inf, np.float32))):
-            with self.subTest(kw=kw), self.assertRaises(ValueError): strokes.repaint(g, **kw)
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         for bad in (np.nan, np.inf):
             with self.subTest(guide=bad), self.assertRaises(ValueError): strokes.repaint(np.full((8, 8, 3), bad, np.float32))
 
