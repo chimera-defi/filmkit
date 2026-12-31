@@ -36,7 +36,7 @@ def state(dest, key, adopt=True, legacy=None, model=None):
 
 def _default_model():
     from .gen import route
-    return route.pick("image", 4.5)["model"]
+    return route._provider_default_image() or route.pick("image", 4.5)["model"]
 
 def archive(dest, reason, extra=()):
     """Move dest, its sidecar and any extra files to rejected/<stem>_<n><suffix> (n = next free integer); log one line."""
