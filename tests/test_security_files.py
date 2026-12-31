@@ -1369,6 +1369,23 @@ class TemplateRenderOutputValidation(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0); self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
             self.assertEqual(victim.read_bytes(), b"KEEP")
 
+    def test_template_render_refuses_symlinked_output_path_with_newline(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "line\nbreak").mkdir(parents=True)
+            outside = d / "outside"; outside.mkdir()
+            (film / "line\nbreak" / "out").symlink_to(outside)
+            script = film / "render.sh"; script.write_text((root / "filmkit/template/render.sh").read_text())
+            kit = d / "kit"; canvas = kit / "filmkit/canvas/render.sh"; canvas.parent.mkdir(parents=True)
+            ran = d / "ran"; canvas.write_text('#!/usr/bin/env bash\n: > "$RAN"\n')
+            env = dict(os.environ, FILMKIT_HOME=str(kit), PW="/none", TMPDIR=str(d), RAN=str(ran))
+            r = subprocess.run(["bash", str(script), str(film / "line\nbreak/out/film.mp4")],
+                               cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
+            self.assertFalse(ran.exists())
+            self.assertEqual(list(outside.iterdir()), [])
+
 
 class RenderArgValidation(unittest.TestCase):
     def test_render_sh_refuses_option_like_jobs_and_scale_before_running_renderer(self):

@@ -5,8 +5,10 @@ K=${FILMKIT_HOME:-$(python3 -c 'import filmkit,pathlib;print(pathlib.Path(filmki
 set -e; O=${1:-}; [ -z "$O" ] || [ "${O#/}" != "$O" ] || O=$PWD/$O
 cd "$(dirname "$0")"
 O=${O:-$PWD/out/film.mp4}; O=$(realpath -m -s "$O")
-P=; IFS=/ read -ra C <<< "${O#/}"
-for c in "${C[@]}"; do
+P=; R=${O#/}
+while [ -n "$R" ]; do
+  c=${R%%/*}
+  if [ "$c" = "$R" ]; then R=; else R=${R#*/}; fi
   [ -n "$c" ] || continue
   P="$P/$c"
   [ ! -L "$P" ] || { echo "refusing symlinked output path: $O" >&2; exit 1; }
