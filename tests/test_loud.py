@@ -27,6 +27,14 @@ class Loud(unittest.TestCase):
         I, TP = loud.normalise(self.d / "t.wav", self.d / "o.wav")
         self.assertLessEqual(abs(I + 16), 1.5); self.assertLessEqual(TP, -1.0); self.assertEqual(sr(self.d / "o.wav"), 44100)
     @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
+    def test_short_tone_is_normalised_not_treated_as_silent(self):
+        n = int(0.1 * audio.SR); v = 10 ** (-30 / 20)
+        audio.write([v * math.sin(2 * math.pi * 440 * i / audio.SR) for i in range(n)], self.d / "short.wav")
+        before = (self.d / "short.wav").read_bytes()
+        m = loud.normalise(self.d / "short.wav")
+        self.assertIsNotNone(m); self.assertNotEqual((self.d / "short.wav").read_bytes(), before)
+        self.assertLessEqual(loud.levels(self.d / "short.wav")[1], -1.0)
+    @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
     def test_silent(self):
         audio.write([0.0] * audio.SR, self.d / "s.wav"); b = (self.d / "s.wav").read_bytes()
         self.assertIsNone(loud.measure(self.d / "s.wav")); self.assertIsNone(loud.normalise(self.d / "s.wav"))
