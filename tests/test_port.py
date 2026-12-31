@@ -46,6 +46,13 @@ class PortRules(unittest.TestCase):
         self.assertIn("FK.motes(g, t, { soft: true });", trail)
         self.assertNotIn(",,", trail)
 
+    def test_wrapper_options_do_not_cross_strings_or_calls(self):
+        out = port.port("const p = L.plate(`art/${name}.png`);\nconst q = L.plate(asset('a.png'))\nconst o = { x: 1 };\nconst m = L.motes(g, t, r || { n: 2 });\n")
+        self.assertIn("FK.plate(`art/${name}.png`)", out)
+        self.assertNotIn("free: true,  x", out)
+        self.assertIn("const o = { x: 1 };", out)
+        self.assertIn("FK.motes(g, t, r || { n: 2 })", out)
+
     def test_bare_L_and_kit_names(self):
         self.assertEqual(port.port("const a = L; use(L); 'L'"), "const a = FK; use(FK); 'L'")
         names = port.kit_names()
