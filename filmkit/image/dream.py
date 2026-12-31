@@ -9,14 +9,14 @@ except ImportError:
 from PIL import Image
 SC = float(os.environ.get('SC', 1)); W, H, FOX = int(540 * SC), int(675 * SC), 277
 LRM = float(os.environ.get('LRM', 1))
-def check_out(out):
+def check_out(out, create=True):
     p = pathlib.Path(out)
     for q in (p, *p.parents):
         if q.is_symlink():
             raise SystemExit(f'dream: refusing a symlinked output dir: {q}')
     if p.exists() and not p.is_dir():
         raise SystemExit(f'dream: output is not a directory: {p}')
-    p.mkdir(parents=True, exist_ok=True)
+    if create: p.mkdir(parents=True, exist_ok=True)
     return p
 def setup():
     global torch, F, net, acts, MEAN, STD
@@ -72,6 +72,7 @@ def main(argv=None):
         n = 5
     if n < 1:
         raise SystemExit(f'dream: stills must be a positive integer, got {n}')
+    out = check_out(a[1], create=False)
     if not pathlib.Path(src).is_file():
         raise SystemExit(f'dream: input image not found: {src}')
     out = check_out(a[1])
