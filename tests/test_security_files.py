@@ -292,6 +292,19 @@ class FinishOutputPermissions(unittest.TestCase):
                                        capture_output=True, text=True, check=True).stdout.strip().rstrip(","))
             self.assertAlmostEqual(dur, 1.0, delta=0.05)
 
+    def test_finish_does_not_consume_caller_stdin(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            src = base / "in.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=gray:s=64x36:d=0.2", "-pix_fmt", "yuv420p", str(src)], check=True)
+            script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/cut/finish.sh"
+            r = subprocess.run(["bash", "-c", 'read -r a; bash "$1" "$2" "" "$3" >/dev/null 2>&1; read -r b; printf "%s/%s" "$a" "$b"',
+                                "_", str(script), str(src), str(base / "out.mp4")],
+                               input="one\ntwo\n", capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout, "one/two")
+
 
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
