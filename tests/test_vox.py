@@ -77,6 +77,14 @@ class Earth(unittest.TestCase):
     def test_unknown_featured_suggests(self):
         with self.assertRaisesRegex(ValueError, "Spain"): B.earth({"bounds": [-10, 30, 10, 50], "featured": ["Spian"]})
 
+    def test_invalid_map_is_left_untouched(self):
+        m = {"bounds": [0, 0, 10, 10], "featured": ["Spian"]}
+        with self.assertRaisesRegex(ValueError, "Spain"): B.earth(m)
+        self.assertEqual(m, {"bounds": [0, 0, 10, 10], "featured": ["Spian"]})
+        m = {"bounds": [0, 0, 10, 10], "natural_earth": "false"}
+        with self.assertRaisesRegex(ValueError, "natural_earth"): B.earth(m)
+        self.assertNotIn("land", m)
+
     def test_malformed_map_fields_raise_value_error(self):
         cases = [{"bounds": [0, 0, 10], "featured": []},
                  {"bounds": [0, 0, float("nan"), 10], "featured": []},
