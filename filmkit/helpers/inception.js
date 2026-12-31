@@ -300,9 +300,14 @@
       for (const f of folds) {
         if (Math.abs(f.angle) < 0.03) continue;
         const tx = -f.nz, tz = f.nx, pts = [], B = L.bounds;
-        const ss = [[B.x0, B.z0], [B.x1, B.z0], [B.x1, B.z1], [B.x0, B.z1]]
-          .map(([px, pz]) => (px - f.hx) * tx + (pz - f.hz) * tz);
-        const s0 = Math.min(...ss), s1 = Math.max(...ss);
+        let s0 = -Infinity, s1 = Infinity;
+        const slab = (origin, dir, lo, hi) => {
+          if (Math.abs(dir) < 1e-12) return origin >= lo && origin <= hi;
+          const a = (lo - origin) / dir, b = (hi - origin) / dir;
+          s0 = Math.max(s0, Math.min(a, b)); s1 = Math.min(s1, Math.max(a, b));
+          return s0 <= s1;
+        };
+        if (!slab(f.hx, tx, B.x0, B.x1) || !slab(f.hz, tz, B.z0, B.z1)) continue;
         const steps = Math.max(1, Math.ceil((s1 - s0) / 28));
         for (let i = 0; i <= steps; i++) {
           const s = s0 + (s1 - s0) * i / steps;
