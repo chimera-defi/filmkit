@@ -69,9 +69,12 @@ def stills(case_dir, out_dir, every=1):
             or K.shape != (4,) or not np.isfinite(K).all() or (K[:2] <= 0).any()
             or center.shape != (3,) or not np.isfinite(center).all() or center[1] <= 0):
         raise ValueError('invalid work size, front.K or front.center in case.json')
-    out = output_path(out_dir)
+    requested = pathlib.Path(out_dir).expanduser()
+    out = output_path(requested)
     if out == case or case in out.parents:
         raise ValueError('output must be outside the baked case directory')
+    if requested.is_symlink() or any(q.is_symlink() for q in requested.parents):
+        raise ValueError(f'refusing a symlinked output dir: {requested}')
     src = SOURCE.tree(['LICENSE', GEOM])
     G = geometry(src)
     selected = list(range(0, len(steps), every))
