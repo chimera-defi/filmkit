@@ -695,6 +695,16 @@ class Env(unittest.TestCase):
         self.assertNotEqual(r.stdout.strip(), "None", r.stderr)
 
 
+def test_named_character_id_in_beat_keeps_its_pose_and_motion():
+    # "Mira walks ..." with `character: mira = a girl ...`: the id names the figure, so the sprite walks instead of standing
+    for b in ("character: mira = a girl in a green coat\ncharacter: tom = an old fisherman\n",
+              "character: mira = a girl in a green coat\n"):
+        sh = make.parse_brief("title: T\nseconds: 8\n" + b + "- Wide: a harbour town at noon.\n- Medium: Mira walks along the quay.\n")["shots"]
+        assert sh[1]["subject"]["motion"] == "walk", sh[1]
+        assert "pose: walks" in sh[1]["subject"]["prompt"], sh[1]
+        assert "Mira" not in sh[1]["plate"] and "walks" not in sh[1]["plate"], sh[1]["plate"]
+
+
 def test_plate_keeps_setting_words_the_character_description_shares():
     # "an old lighthouse keeper with a white beard": only "keeper" (and "beard") name the figure, so the plate keeps the lighthouse
     b = ("character: keeper = an old lighthouse keeper with a short white beard, a navy knit cap\n"

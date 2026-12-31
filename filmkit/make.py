@@ -236,9 +236,9 @@ def setting_of(beat, char, lt="", names=()):
 
 NOT_ADV = {"lily", "belly", "family", "jelly", "holly", "bully", "rally", "ally", "butterfly", "july", "molly", "polly", "sally", "emily", "reply", "supply", "fly", "ugly"}
 ADV = {"alone", "together", "there", "here", "just", "still", "again"}
-def pose_of(beat, char):
+def pose_of(beat, char, names=()):
     """What the character does, without where: a sprite prompt that names the place gets painted as a scene."""
-    who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0]))
+    who = PRON | set(re.findall(r"[a-z]{3,}", re.split(r"\b(?:in|with|holding|wearing|carrying)\b|,", (char or "").lower())[0])) | {n.lower() for n in names}
     isw = lambda x: re.sub(r"['’]s$", "", x.lower().strip(".,!?")) in who
     cands = [c for c in re.split(r",|;|\band\b", beat) if who & set(re.findall(r"[a-z]+", c.lower()))]
     c = next((x for x in cands if OBJ_VERB.search(x)), cands[0] if cands else "")
@@ -350,7 +350,7 @@ def parse_brief(text):
         ids = "|".join(map(re.escape, chars)) if len(chars) > 1 else ""
         no_ids = lambda text: re.sub(rf"(?i)\b(?:{ids})\b", " ", text) if ids else text   # a character id "Dawn" is no time word
         bt = no_ids(beat)
-        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(no_ids(b0)); where = setting_of(b0, cdesc, lt, chars if len(chars) > 1 else ()); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc)
+        h, y = SIZE.get(fr, (.4, .9)); lt = lighting(no_ids(b0)); where = setting_of(b0, cdesc, lt, chars); inn = INSIDE.search(b0); pose = pose_of(b0, cdesc, ((cast[0] if cast else hn),) if (cast or hn) else ())
         for c in (chars if len(chars) > 1 else ()):   # every character, cast or only named ("who:" subset, a name in the setting), leaves the empty plate
             if c != (cast or [None])[0]: where = setting_of(where, chars[c], lt, chars) or where
         cid = cast[0] if cast else hn
@@ -400,7 +400,7 @@ def parse_brief(text):
                 "x": round(.5 - d * (.2 if fr == "wide" else .12), 2) if gait else .5, "motion": mot or ("look" if fr == "close" else "breathe"),   # x: room ahead of the walker
                 **({"char": cast[0]} if cast else {}),
                 **({"dir": d, "pace": PACE[gait]} if gait else {"dir": d, "wheels": WHEELS} if mot == "ride" else {})},
-            "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c])}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
+            "props": [{"name": c, "prompt": f"{chars[c]}, full body, pose: {pose_of(b0, chars[c], (c,))}", "x": round(.5 + .24 * (j % 2 * 2 - 1) * (1 + j // 2 * .3), 2),
                        "y": y, "h": round(h * .9, 2), "motion": "breathe"} for j, c in enumerate(cast[1:], 1) if not act],   # a cast clip animates the keyframe: no sprites on top
             "fg": fg_obj, "mid": mid_obj,
             "camera": {"move": cam_move, "amount": .5 if gait and fr == "wide" else 1.0},  # wide gait: near-still; layered shots pan away from fg for parallax
