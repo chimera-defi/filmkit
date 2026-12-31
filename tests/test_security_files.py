@@ -1,6 +1,6 @@
 import sys
 """File-handling security: importart must not read or write outside its art dirs through symlinks."""
-import json, pathlib, subprocess, tempfile, types, unittest
+import json, pathlib, shutil, subprocess, tempfile, types, unittest
 from filmkit import importart
 
 class SymlinkEscapes(unittest.TestCase):
@@ -1310,6 +1310,21 @@ class StripInputValidation(unittest.TestCase):
                     self.assertEqual(r.returncode, 2, r.stderr)
                     self.assertFalse(marker.exists())
                     self.assertFalse((d / "out.jpg").exists())
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_review_strip_preserves_existing_file_mode(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "filmkit" / "review" / "strip.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); clip = d / "in.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "color=c=red:s=64x36:d=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
+            out = d / "out.jpg"; out.write_bytes(b"KEEP"); out.chmod(0o600)
+            r = subprocess.run(["bash", str(script), str(clip), "0", "1", "1", str(out)],
+                               cwd=d, capture_output=True, text=True, preexec_fn=lambda: __import__("os").umask(0o022))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(out.stat().st_mode & 0o777, 0o600)
+            self.assertNotEqual(out.read_bytes(), b"KEEP")
 
 
 class TemplateStripSymlink(unittest.TestCase):
