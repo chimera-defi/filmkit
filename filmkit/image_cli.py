@@ -69,7 +69,7 @@ def _chatgpt(o, d):                                   # the chatgpt route drives
 def main(a=None):
     ap = argparse.ArgumentParser(prog="filmkit image", description=__doc__); sp = ap.add_subparsers(dest="cmd", required=True)
     g = sp.add_parser("gen"); g.add_argument("prompt"); g.add_argument("out"); g.add_argument("--route", default="gpt-image-2", choices=["chatgpt", *ROUTES]); g.add_argument("--ref", action="append", default=[])
-    e = sp.add_parser("edit"); e.add_argument("src"); e.add_argument("prompt"); e.add_argument("out"); e.add_argument("--model", default="gpt-image-2")
+    e = sp.add_parser("edit"); e.add_argument("src"); e.add_argument("prompt"); e.add_argument("out"); e.add_argument("--model", default="gpt-image-2"); e.add_argument("--size", default="16:9", help="output aspect; match the input to keep its composition")
     k = sp.add_parser("key"); k.add_argument("src"); k.add_argument("out"); k.add_argument("--key", default="ff00ff")
     f = sp.add_parser("finish"); f.add_argument("src"); f.add_argument("out"); f.add_argument("--seed", type=int, default=0); f.add_argument("--strength", type=float, default=1.0)
     p = sp.add_parser("paint-scene"); p.add_argument("name"); p.add_argument("out"); p.add_argument("--seed", type=int, default=1); p.add_argument("--layers")
@@ -91,8 +91,8 @@ def main(a=None):
                 with tempfile.TemporaryDirectory() as t: im = _open(_chatgpt(o, t)); im.load(); _save(im, out)   # free route: nothing to resume
             else:   # paid: cache + in-flight marker + cost.log persist beside OUT, keyed by the request, so a rerun resumes or reuses, never pays twice
                 model = ROUTES.get(o.route) if o.cmd == "gen" else o.model; refs = o.ref if o.cmd == "gen" else [o.src]   # edit = image with the input as reference
-                h = hashlib.sha256(repr((o.cmd, model, o.prompt, [(str(pathlib.Path(r).resolve()), pathlib.Path(r).stat().st_mtime_ns) for r in refs])).encode()).hexdigest()[:12]
-                p = Gen(out=out.parent / ".filmkit-image", log=out.parent / "cost.log").image(f"{out.stem}-{h}", o.prompt, refs=refs, model=model)
+                h = hashlib.sha256(repr((o.cmd, model, o.prompt, *([o.size] if o.cmd == "edit" and o.size != "16:9" else []), [(str(pathlib.Path(r).resolve()), pathlib.Path(r).stat().st_mtime_ns) for r in refs])).encode()).hexdigest()[:12]
+                p = Gen(out=out.parent / ".filmkit-image", log=out.parent / "cost.log").image(f"{out.stem}-{h}", o.prompt, refs=refs, model=model, **({"size": o.size} if o.cmd == "edit" else {}))
                 im = _open(p); im.load(); _save(im, out)
         except (OSError, ValueError, RuntimeError, TypeError, KeyError) as e:
             _die(f"{o.cmd} failed: {str(e).splitlines()[0] if str(e) else type(e).__name__}")

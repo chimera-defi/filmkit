@@ -79,7 +79,9 @@ def photo_mode(photos_arg, work_arg, style):
             if not os.path.exists(cached):
                 prompt = (f'Paint this travel photo as an anime-style illustration. Keep the people and the composition '
                           f'as they are. Match the input aspect ratio ({p["w"]}x{p["h"]}).')
-                r = subprocess.run(['python3', '-m', 'filmkit', 'image', 'edit', p['input'], prompt, cached], env=env)
+                sizes = ('9:16', '2:3', '3:4', '4:5', '1:1', '5:4', '4:3', '3:2', '16:9')
+                size = min(sizes, key=lambda s: abs(math.log(p['w'] / p['h'] * int(s.split(':')[1]) / int(s.split(':')[0]))))
+                r = subprocess.run(['python3', '-m', 'filmkit', 'image', 'edit', p['input'], prompt, cached, '--size', size], env=env)
                 if r.returncode != 0 or not os.path.exists(cached):
                     print(f'photos {len(photos)}, plates {len(plates)}')
                     raise SystemExit(1)
@@ -96,7 +98,7 @@ def photo_mode(photos_arg, work_arg, style):
     t = 0.0; sched_photos = []
     for k in range(n):
         sched_photos.append(dict(art=f'photo_{k:03d}', t=round(t, 2), d=per)); t += per
-    dur = round(max(t + 1.0, 9.0), 2); t_end = round(dur - 3.5, 2)
+    t_end = round(t, 2); dur = round(t + 3.5, 2)  # the end card takes the last 3.5 s, after the last photo
     sched = dict(mode='photo', W=W, H=H, photos=sched_photos, n=n, title=f'{n} PHOTOS', end=t_end, dur=dur, tWall=0, tLine=0)
     json.dump(sched, open(os.path.join(work, 'schedule.json'), 'w'))
     open(os.path.join(work, 'data.js'), 'w').write('window.SD = ' + json.dumps(sched) + ';\nwindow.LAND = "";\n')

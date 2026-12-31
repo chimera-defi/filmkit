@@ -7,10 +7,12 @@
     let k = 0; for (let i = 0; i < N; i++) if (P[i].t <= T) k = i;
     const p = P[k], u = clamp((T - p.t) / p.d), im = FK.A[p.art].el;
     const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-    const s = Math.max(W / iw, H / ih) * (1 + .04 * u);
-    const x = W / 2 - iw * s / 2, y = H / 2 - ih * s / 2;
+    const z = 1 + .04 * u, cover = Math.max(W / iw, H / ih), fit = Math.min(W / iw, H / ih);
+    const draw = s => g.drawImage(im, W / 2 - iw * s / 2, H / 2 - ih * s / 2, iw * s, ih * s);
     g.fillStyle = '#efe6d2'; g.fillRect(0, 0, W, H);
-    g.drawImage(im, x, y, iw * s, ih * s);
+    // a photo near 4:5 fills the frame; any other shape shows whole over a blurred copy of itself, so nobody is cropped out
+    if (fit / cover > .9) draw(cover * z);
+    else { g.save(); g.filter = 'blur(36px) brightness(.55)'; draw(cover * 1.1); g.restore(); draw(fit * z / 1.04); }
     const top = g.createLinearGradient(0, 0, 0, H * .28); top.addColorStop(0, 'rgba(15,12,10,.62)'); top.addColorStop(1, 'rgba(15,12,10,0)');
     g.fillStyle = top; g.fillRect(0, 0, W, H * .28);
     const M = 64, FS = W * .082;
