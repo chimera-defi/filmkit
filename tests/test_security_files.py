@@ -1186,6 +1186,10 @@ class ReviewersScript(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
             self.assertEqual(list(real.iterdir()), [])
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(link) + "/."], env=env,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertEqual(list(real.iterdir()), [])
             r = subprocess.run(["bash", str(script), "1", str(prompt), str(real)], env=env,
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
