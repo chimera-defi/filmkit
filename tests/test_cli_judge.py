@@ -21,7 +21,7 @@ class T(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(cli_judge.parse('ok {"answers": ["Yes", "no."]} bye', 2), [True, False])
         self.assertEqual(cli_judge.parse('{"answers": [true, false]}', 2), [True, False])
-        for bad in ('{"answers": ["yes"]}', '{"answers": ["maybe", "no"]}', "no json", '{"x": 1}'): self.assertIsNone(cli_judge.parse(bad, 2))
+        for bad in ('{"answers": ["yes"]}', '{"answers": ["maybe", "no"]}', "no json", '{"x": 1}', '{"answers": ["yes", "no"]} {"answers": ["yes"]}'): self.assertIsNone(cli_judge.parse(bad, 2))
     def test_both_clis_and_pick_contract(self):
         self.fake("claude", 'print("sure\\n{\\"answers\\": [\\"yes\\", \\"no\\"]}")')
         self.fake("agy", 'assert "--effort" in sys.argv; print(\'{"answers": ["no", "no"]}\')')

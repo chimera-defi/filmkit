@@ -17,11 +17,13 @@ def prompt(image, questions):
 def parse(text, n):
     """The last {...answers...} object in the reply -> list of bools; None when it is not exactly n yes/no."""
     for m in reversed(re.findall(r"\{[^{}]*\}", text)):
-        try: a = json.loads(m)["answers"]
-        except (ValueError, KeyError, TypeError): continue
-        if isinstance(a, list) and len(a) == n:
-            v = [x if isinstance(x, bool) else str(x).strip().lower().rstrip(".") for x in a]
-            if all(isinstance(x, bool) or x in ("yes", "no") for x in v): return [x is True or x == "yes" for x in v]
+        try: o = json.loads(m)
+        except ValueError: continue
+        if not isinstance(o, dict) or "answers" not in o: continue
+        a = o["answers"]
+        if not isinstance(a, list) or len(a) != n: return None
+        v = [x if isinstance(x, bool) else str(x).strip().lower().rstrip(".") for x in a]
+        return [x is True or x == "yes" for x in v] if all(isinstance(x, bool) or x in ("yes", "no") for x in v) else None
     return None
 
 def window():
