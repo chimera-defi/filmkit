@@ -64,6 +64,14 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("seconds: 8.0", r.stdout)
 
+    def test_still_threshold_rounds_up_at_fractional_fps(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            clip(t / "short.mp4", MOVE, "drawbox=x=0:y=0:w=iw:h=ih:color=gray:t=fill:enable='between(n,60,134)'", fps="30000/1001")
+            clip(t / "long.mp4", MOVE, "drawbox=x=0:y=0:w=iw:h=ih:color=gray:t=fill:enable='between(n,60,135)'", fps="30000/1001")
+            self.assertEqual(scan.scan(t / "short.mp4")["still_from_s"], [])
+            self.assertTrue(scan.scan(t / "long.mp4")["still_from_s"])
+
     def test_bad_still_seconds_are_a_clean_error(self):
         import contextlib, io
         from filmkit import __main__ as cli
