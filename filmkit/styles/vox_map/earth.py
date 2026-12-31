@@ -12,10 +12,16 @@ def earth(m):
     lo0, la0, lo1, la1 = (float(v) for v in b)
     if lo0 >= lo1 or la0 >= la1: raise ValueError("map bounds must satisfy lo0 < lo1 and la0 < la1")
     if "land" in m and not isinstance(m["land"], list): raise ValueError('map field "land" must be a list')
-    featured = m.pop("featured", [])
+    featured = m.get("featured", [])
     if not isinstance(featured, list) or any(not isinstance(n, str) for n in featured):
         raise ValueError('map field "featured" must be a list of country names')
+    natural_earth = m.get("natural_earth", False)
+    if not isinstance(natural_earth, bool):
+        raise ValueError('map field "natural_earth" must be true or false')
     ne = json.loads((pathlib.Path(__file__).parent / "ne110.json").read_text())
+    for n in featured:
+        if n not in ne["countries"]:
+            raise ValueError(f"featured {n!r} not in Natural Earth; close: {difflib.get_close_matches(n, ne['countries'], 3) or 'none'}")
     on = lambda p: abs(abs(p[0]) - 180) < 1e-6
     def place(name, rings, **kw):
         seen = False                               # the first in-bounds copy gets the plain name
@@ -28,9 +34,8 @@ def earth(m):
                     m["land"].append({"name": name if not seen else f"{name}#{k}.{i}", "ne": True, "cut": cut,
                                       "pts": [[x + 360 * k, y] for x, y in r], **kw})
                     seen = True
+    m.pop("featured", None); m.pop("natural_earth", None)
     m.setdefault("land", [])
-    if m.pop("natural_earth", False): place("land", ne["land"], featured=False)
+    if natural_earth: place("land", ne["land"], featured=False)
     for n in featured:
-        if n not in ne["countries"]:
-            raise ValueError(f"featured {n!r} not in Natural Earth; close: {difflib.get_close_matches(n, ne['countries'], 3) or 'none'}")
         place(n, ne["countries"][n], featured=True, region=True)
