@@ -1,13 +1,125 @@
 #!/usr/bin/env python3
 # /// script
-# dependencies = ["pillow"]
+# dependencies = ["pillow", "pillow-heif", "numpy", "requests"]  # numpy, requests: the `filmkit image edit` subprocess runs in this env
 # ///
 """make.py [--src IMG_DIR] [--land LAND.svgpath]: die-cut the painted objects into assets/o/, write schedule.json, data.js, timeline.json, manifest.json.
 The source art is read-only and stays out of git (assets/ is ignored). Twelve stops, one hero + two small objects each, then a wall of all objects."""
-import json, math, os, sys, random, glob
-from PIL import Image, ImageFilter
-HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
+import json, math, os, sys, random, glob, io, zipfile, hashlib, shutil, subprocess
+from PIL import Image, ImageFilter, ImageOps
+HERE = os.path.dirname(os.path.abspath(__file__)); ORIG = os.getcwd()
 arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+KIT_REPO = os.path.abspath(os.path.join(HERE, '../..'))
+PHOTO_EXT = ('.jpg', '.jpeg', '.png', '.heic', '.webp')
+
+def photo_mode(photos_arg, work_arg, style):
+    if style not in ('anime', 'none'): raise SystemExit(f'make.py: unknown --style {style!r} (anime|none)')
+    try:
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+    except ImportError:
+        raise SystemExit('make.py: pillow-heif is required for photo mode')
+    src = photos_arg if os.path.isabs(photos_arg) else os.path.abspath(os.path.join(ORIG, photos_arg))
+    if work_arg:
+        work = work_arg if os.path.isabs(work_arg) else os.path.abspath(os.path.join(ORIG, work_arg))
+    else:
+        base = os.path.dirname(src) if os.path.isdir(src) else os.path.dirname(os.path.abspath(src))
+        stem = os.path.basename(src) if os.path.isdir(src) else os.path.splitext(os.path.basename(src))[0]
+        work = os.path.join(base, stem + '_work')
+        if work == KIT_REPO or work.startswith(KIT_REPO + os.sep):
+            work = os.path.join('/tmp', 'sealdrop_journey_' + stem + '_work')
+    work = os.path.abspath(work)
+    if work == KIT_REPO or work.startswith(KIT_REPO + os.sep):
+        raise SystemExit(f'make.py: --work must not be inside the repo: {work}')
+    for d in ('inputs', 'plate_cache', 'assets/p', 'shots', 'out'):
+        os.makedirs(os.path.join(work, d), exist_ok=True)
+    entries = []
+    if os.path.isdir(src):
+        for name in sorted(os.listdir(src)):
+            f = os.path.join(src, name)
+            if os.path.isfile(f) and name.lower().endswith(PHOTO_EXT) and not name.startswith('._'):
+                entries.append((name, lambda f=f: open(f, 'rb').read()))
+    elif os.path.isfile(src) and src.lower().endswith('.zip'):
+        z = zipfile.ZipFile(src)
+        for info in sorted(z.infolist(), key=lambda i: i.filename):
+            base = os.path.basename(info.filename)
+            if (not info.is_dir() and base.lower().endswith(PHOTO_EXT) and not base.startswith('._')
+                    and '__MACOSX' not in info.filename.split('/')):
+                entries.append((base, lambda n=info.filename, z=z: z.read(n)))
+    else:
+        raise SystemExit(f'make.py: --photos must be a folder or .zip: {src}')
+    if not entries:
+        raise SystemExit(f'make.py: no photos found in {src}')
+    def capture(im):
+        try:
+            ex = im.getexif()
+            for tag in (36867, 36868, 306):
+                v = ex.get(tag)
+                if not v:
+                    try: v = ex.get_ifd(0x8769).get(tag)
+                    except Exception: v = None
+                if v: return str(v).strip()
+        except Exception:
+            pass
+        return None
+    photos = []; seen = set()
+    for name, read in entries:
+        data = read()
+        sha = hashlib.sha256(data).hexdigest()
+        if sha in seen: continue  # the same file under two names is one photo
+        seen.add(sha)
+        im = Image.open(io.BytesIO(data))
+        ts = capture(im)
+        im = ImageOps.exif_transpose(im).convert('RGB')
+        inp = os.path.join(work, 'inputs', sha + '.png')
+        if not os.path.exists(inp): im.save(inp)
+        photos.append(dict(name=name, sha=sha, ts=ts, w=im.width, h=im.height, input=inp))
+    photos.sort(key=lambda p: (0, p['ts'], p['name']) if p['ts'] else (1, p['name'], p['name']))
+    env = dict(os.environ); env['PYTHONPATH'] = KIT_REPO + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+    plates = []
+    for k, p in enumerate(photos):
+        if style == 'anime':
+            cached = os.path.join(work, 'plate_cache', p['sha'] + '.png')
+            if not os.path.exists(cached):
+                prompt = (f'Paint this travel photo as an anime-style illustration. Keep the people and the composition '
+                          f'as they are. Match the input aspect ratio ({p["w"]}x{p["h"]}).')
+                sizes = ('9:16', '2:3', '3:4', '4:5', '1:1', '5:4', '4:3', '3:2', '16:9')
+                size = min(sizes, key=lambda s: abs(math.log(p['w'] / p['h'] * int(s.split(':')[1]) / int(s.split(':')[0]))))
+                r = subprocess.run(['python3', '-m', 'filmkit', 'image', 'edit', p['input'], prompt, cached, '--size', size], env=env)
+                if r.returncode != 0 or not os.path.exists(cached):
+                    print(f'photos {len(photos)}, plates {len(plates)}')
+                    raise SystemExit(1)
+            plate_src = cached
+        else:
+            plate_src = p['input']
+        dst = os.path.join(work, 'assets', 'p', f'photo_{k:03d}.png')
+        shutil.copyfile(plate_src, dst)
+        plates.append(f'assets/p/photo_{k:03d}.png')
+    print(f'photos {len(photos)}, plates {len(plates)}')
+    if len(photos) != len(plates): raise SystemExit(1)
+    W, H = 1080, 1350
+    n = len(photos); per = round(max(1.2, min(3.2, 12.0 / n)), 2)
+    t = 0.0; sched_photos = []
+    for k in range(n):
+        sched_photos.append(dict(art=f'photo_{k:03d}', t=round(t, 2), d=per)); t += per
+    t_end = round(t, 2); dur = round(t + 3.5, 2)  # the end card takes the last 3.5 s, after the last photo
+    sched = dict(mode='photo', W=W, H=H, photos=sched_photos, n=n, title=f'{n} PHOTOS', end=t_end, dur=dur, tWall=0, tLine=0)
+    json.dump(sched, open(os.path.join(work, 'schedule.json'), 'w'))
+    open(os.path.join(work, 'data.js'), 'w').write('window.SD = ' + json.dumps(sched) + ';\nwindow.LAND = "";\n')
+    lines = ["Photos: the traveller's"]
+    if style == 'anime': lines.append('Drawings: GPT Image 2')
+    lines.append('Camera and sound: made in code')
+    json.dump({"fps": 30, "w": W, "h": H, "duration": dur,
+               "shots": [{"id": "main", "start": 0, "end": dur, "draw": "shots/main.js", "in": {"type": "cut"}}], "cues": {},
+               "end_fade": {"start": round(dur - .4, 2), "dur": .4},
+               "endcard": {"seconds": 3.5, "lines": lines}}, open(os.path.join(work, 'timeline.json'), 'w'))
+    json.dump({"helpers": [], "images": {p['art']: {"file": f} for p, f in zip(sched_photos, plates)},
+               "cycles": {}, "clips": {}, "libs": ["data.js"]}, open(os.path.join(work, 'manifest.json'), 'w'))
+    shutil.copyfile(os.path.join(HERE, 'shots', 'photo.js'), os.path.join(work, 'shots', 'main.js'))
+
+if '--photos' in sys.argv:
+    photo_mode(arg('--photos', None), arg('--work', None), arg('--style', 'anime'))
+    sys.exit(0)
+os.chdir(HERE)
 # Set JOURNEY_KIT for build.sh when the demo art is outside the sibling checkout.
 KIT = os.environ.get('JOURNEY_KIT') or os.path.abspath('../../../sealdrop-work/journey-kit')
 SRC, LAND = arg('--src', KIT + '/rooms/img'), arg('--land', KIT + '/land.svgpath')

@@ -22,6 +22,22 @@ def whoosh(d, up=True):
     x = lp(rng.standard_normal(int(d * SR)), 1400); e = np.sin(np.pi * np.linspace(0, 1, len(x))) ** 2; return x * e * .8
 PENTA = [0, 2, 4, 7, 9]
 note = lambda k: 261.63 * 2 ** ((PENTA[k % 5] + 12 * (k // 5) + (2 if k > 4 else 0)) / 12)
+if D.get('mode') == 'photo':
+    P = D['photos']
+    for k, p in enumerate(P):
+        put(p['t'] + .06, pluck(note(k % 10)), .5)  # two octaves, then round again
+        put(p['t'] + .03, smack(k == 0), 1.0 if k == 0 else .6)
+        if k: put(p['t'] - .25, whoosh(.3), .5)
+    B = .5; bass = [110, 110, 130.8, 98]
+    for i in range(int(D['dur'] / B)):
+        t = i * B; g = .5 if t < D.get('tWall', 0) else .8
+        put(t, np.sin(2 * np.pi * 55 * tt(.22) * np.exp(-tt(.22) * 5)) * np.exp(-tt(.22) / .09), .55 * g)
+        put(t + B / 2, lp(rng.standard_normal(int(.05 * SR)), 9000) * np.exp(-tt(.05) / .012), .16 * g)
+        f = bass[(i // 2) % 4]; put(t, np.sin(2 * np.pi * f * tt(B * .9)) * np.exp(-tt(B * .9) / .25), .22 * g)
+    buf[int((D['end'] + .2) * SR):] *= np.linspace(1, .5, N - int((D['end'] + .2) * SR))
+    buf = np.tanh(buf * .9); buf *= .8 / np.abs(buf).max()
+    with wave.open(sys.argv[2], 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((buf * 32767).astype('<i2').tobytes())
+    sys.exit(0)
 stops = D['stops']
 for k, s in enumerate(stops):
     for j, o in enumerate(s['objs']):
