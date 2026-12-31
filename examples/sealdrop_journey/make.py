@@ -36,13 +36,14 @@ def photo_mode(photos_arg, work_arg, style):
     if os.path.isdir(src):
         for name in sorted(os.listdir(src)):
             f = os.path.join(src, name)
-            if os.path.isfile(f) and name.lower().endswith(PHOTO_EXT):
+            if os.path.isfile(f) and name.lower().endswith(PHOTO_EXT) and not name.startswith('._'):
                 entries.append((name, lambda f=f: open(f, 'rb').read()))
     elif os.path.isfile(src) and src.lower().endswith('.zip'):
         z = zipfile.ZipFile(src)
         for info in sorted(z.infolist(), key=lambda i: i.filename):
             base = os.path.basename(info.filename)
-            if not info.is_dir() and base.lower().endswith(PHOTO_EXT):
+            if (not info.is_dir() and base.lower().endswith(PHOTO_EXT) and not base.startswith('._')
+                    and '__MACOSX' not in info.filename.split('/')):
                 entries.append((base, lambda n=info.filename, z=z: z.read(n)))
     else:
         raise SystemExit(f'make.py: --photos must be a folder or .zip: {src}')
@@ -60,10 +61,12 @@ def photo_mode(photos_arg, work_arg, style):
         except Exception:
             pass
         return None
-    photos = []
+    photos = []; seen = set()
     for name, read in entries:
         data = read()
         sha = hashlib.sha256(data).hexdigest()
+        if sha in seen: continue  # the same file under two names is one photo
+        seen.add(sha)
         im = Image.open(io.BytesIO(data))
         ts = capture(im)
         im = ImageOps.exif_transpose(im).convert('RGB')

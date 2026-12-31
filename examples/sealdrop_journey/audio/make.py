@@ -25,7 +25,7 @@ note = lambda k: 261.63 * 2 ** ((PENTA[k % 5] + 12 * (k // 5) + (2 if k > 4 else
 if D.get('mode') == 'photo':
     P = D['photos']
     for k, p in enumerate(P):
-        put(p['t'] + .06, pluck(note(k)), .5)
+        put(p['t'] + .06, pluck(note(k % 10)), .5)  # two octaves, then round again
         put(p['t'] + .03, smack(k == 0), 1.0 if k == 0 else .6)
         if k: put(p['t'] - .25, whoosh(.3), .5)
     B = .5; bass = [110, 110, 130.8, 98]
