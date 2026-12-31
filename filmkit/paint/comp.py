@@ -14,8 +14,14 @@ def box_faces(cam, ink, x0, x1, y0, y1, z0, z1, col):          # the three faces
     col = np.asarray(col); ink.poly([P(x0, y0, z0), P(x0, y1, z0), P(x0, y1, z1), P(x0, y0, z1)], col * (.55, .6, .78))
     ink.poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], col * (.62, .66, .8)); ink.poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], np.minimum(col * (1.5, 1.15, .8), 1))
 def prism_shadow(cam, ink, rect, z0, z1, S):                      # floor shadow of a vertical prism: union of two shifted rects + 4 sweeps
-    if abs(S[2]) < 1e-12: return
-    x0, x1, y0, y1 = rect; sh = lambda z: np.array([S[0], S[1]]) * z / -S[2]; c = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+    try: r = np.asarray(rect, float); s = np.asarray(S, float)
+    except (TypeError, ValueError): raise ValueError("rect must be 4 finite numbers and S 3 finite numbers") from None
+    if r.shape != (4,) or not np.isfinite(r).all(): raise ValueError("rect must be 4 finite numbers")
+    if s.shape != (3,) or not np.isfinite(s).all(): raise ValueError("S must be 3 finite numbers")
+    for label, v in (("z0", z0), ("z1", z1)):
+        if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not np.isfinite(v): raise ValueError(f"{label} must be a finite number")
+    if abs(s[2]) < 1e-12: return
+    x0, x1, y0, y1 = r; sh = lambda z: s[:2] * z / -s[2]; c = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
     def pj(pts):                                                  # clip the polygon at the near plane, then project
         q3 = np.c_[pts, np.zeros(len(pts))]; z = cam.cam(q3)[:, 2]; out = []
         for i in range(len(q3)):
