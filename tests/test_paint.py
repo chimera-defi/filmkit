@@ -232,6 +232,16 @@ class PaintDefects(unittest.TestCase):
         white = np.ones((16, 16, 3), np.float32)
         self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
 
+    def test_finish_preserves_transparency_key_alpha(self):
+        from filmkit.paint import finish
+        rgb = Image.new("RGB", (2, 2), (0, 0, 0)); rgb.putpixel((1, 1), (200, 100, 50)); rgb.info["transparency"] = (0, 0, 0)
+        gray = Image.new("L", (2, 2), 0); gray.putpixel((1, 1), 200); gray.info["transparency"] = 0
+        for im in (rgb, gray):
+            out = finish.finish(im, 1)
+            self.assertEqual(out.mode, "RGBA")
+            a = np.asarray(out)[..., 3]
+            self.assertEqual(int(a[0, 0]), 0); self.assertEqual(int(a[1, 1]), 255)
+
     def test_finish_16bit_endian_modes_keep_full_range(self):
         from filmkit.paint import finish
         ref = finish.finish(Image.fromarray(np.full((16, 16), 40000, np.uint16)), 1)

@@ -16,7 +16,7 @@ def _hblur(a, sigma):                                  # horizontal Gaussian, re
 
 def finish(img, seed=0, strength=1.0, **opt):
     """Any PIL mode or uint8/float RGB, RGBA, gray (HxW or HxWx1) array. Modes are processed as RGB(A) and converted back: P keeps its
-    own palette (nearest entry); P/PA with transparency come back RGBA; La comes back LA; I and I;16 are taken as 16-bit full range (65535)."""
+    own palette (nearest entry); images with a transparency key come back RGBA; La comes back LA; I and I;16 are taken as 16-bit full range (65535)."""
     if strength <= 0: return img
     if isinstance(img, Image.Image):
         if img.mode == "La": img = img.convert("LA")
@@ -27,10 +27,10 @@ def finish(img, seed=0, strength=1.0, **opt):
             if m == "I;16": return Image.fromarray(o.astype(np.uint16))
             dt = {'I;16B': '>u2', 'I;16L': '<u2'}.get(m, '=u2')
             return Image.frombytes(m, img.size, o.astype(np.uint16).astype(dt).tobytes())
-        im = img if m in ("RGB", "RGBA") else img.convert("RGBA" if m in ("LA", "PA", "RGBa") or "transparency" in img.info else "RGB")
+        im = img if m in ("RGB", "RGBA") and "transparency" not in img.info else img.convert("RGBA" if m in ("LA", "PA", "RGBa") or "transparency" in img.info else "RGB")
         r = Image.fromarray(np.round(_fin(np.asarray(im).astype(np.float32) / 255, seed, strength, opt) * 255).astype(np.uint8), im.mode)
         if m == "P" and im.mode == "RGB": return r.quantize(palette=img, dither=Image.Dither.NONE)
-        return r if m == im.mode or m in ("P", "PA") else r.convert(m)
+        return r if m == im.mode or m in ("P", "PA") or (im.mode == "RGBA" and "transparency" in img.info) else r.convert(m)
     src = np.asarray(img); sq = src.ndim == 3 and src.shape[-1] == 1
     if sq: src = src[..., 0]
     a = src.astype(np.float32) / (255 if src.dtype == np.uint8 else 1)
