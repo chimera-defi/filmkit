@@ -308,7 +308,7 @@ def _inter_sources(spec):
     for h in helpers:
         if not isinstance(h, str):
             continue
-        if not (re.fullmatch(r"[a-z]+", h) if "/" not in h else re.fullmatch(r"[a-z_]+(?:/[a-z_]+)+", h)):
+        if not re.fullmatch(r"[a-z_]+(?:/[a-z_]+)*", h):
             continue
         rel = h if "/" in h else "helpers/" + h
         add(kit / (rel + ".js"), [kit.resolve()])
