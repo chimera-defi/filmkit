@@ -249,6 +249,18 @@ class CamcheckPopsCli(unittest.TestCase):
         frame = camcheck._frame(str(v), 0.5, str(self.d / "f.jpg"))
         self.assertEqual(frame.size, (camcheck.W, camcheck.H))
 
+    def test_camcheck_last_frame_sampling_handles_low_fps_end(self):
+        v = self.d / "lowfps.mp4"
+        write_video(v, [np.full((108, 192, 3), i * 20, np.uint8) for i in range(10)], fps=10)
+        tl = self.d / "lowfps.json"
+        tl.write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 1}]}))
+        out = self.d / "lowfps.jpg"
+        camcheck.camcheck(str(v), str(tl), str(out))
+        from PIL import Image
+        with Image.open(out) as im:
+            r, g, b = im.getpixel((camcheck.W + camcheck.PAD + 5, 5))
+        self.assertGreater(max(r, g, b), 100)
+
     def test_camcheck_pads_non_16_9_frame_to_sheet_size(self):
         v = self.d / "portrait.mp4"
         write_video(v, moving(30, (40, 40, 40), w=180, h=320))
