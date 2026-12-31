@@ -198,3 +198,25 @@ def test_cli_reports_symlink_loop_cleanly(tmp_path, capsys):
     assert e.value.code == 1
     err = capsys.readouterr().err
     assert 'filmkit image:' in err and 'Traceback' not in err
+
+
+def test_sculpt_refuses_symlinked_output_dir_through_cli(tmp_path, monkeypatch, capsys):
+    from filmkit.image import main
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    (steps / '0000.npz').write_bytes(b'')
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 32, 32], 'center': [0, 2, 0]}}))
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: (_ for _ in ()).throw(
+        AssertionError('source must not be loaded for invalid output')))
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(SystemExit) as e:
+        main(['sculpt-stills', str(case), str(link)])
+    assert e.value.code == 1
+    err = capsys.readouterr().err
+    assert 'symlinked output dir' in err and 'Traceback' not in err
+    assert list(outside.iterdir()) == []

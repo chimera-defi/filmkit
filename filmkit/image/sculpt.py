@@ -69,6 +69,10 @@ def stills(case_dir, out_dir, every=1):
             or K.shape != (4,) or not np.isfinite(K).all() or (K[:2] <= 0).any()
             or center.shape != (3,) or not np.isfinite(center).all() or center[1] <= 0):
         raise ValueError('invalid work size, front.K or front.center in case.json')
+    requested_out = pathlib.Path(out_dir).expanduser()
+    for q in (requested_out, *requested_out.parents):
+        if q.is_symlink():
+            raise ValueError(f'refusing a symlinked output dir: {q}')
     out = output_path(out_dir)
     if out == case or case in out.parents:
         raise ValueError('output must be outside the baked case directory')
