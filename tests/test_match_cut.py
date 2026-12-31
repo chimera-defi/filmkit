@@ -1,5 +1,5 @@
 """Match-cut skill: circle detection and alignment on synthetic images (offline)."""
-import json, math, pathlib, subprocess, sys, tempfile, unittest
+import json, pathlib, subprocess, sys, tempfile, unittest
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -117,10 +117,10 @@ class MatchCut(unittest.TestCase):
             make(t / "a.png", (900, 700), (300, 250, 120), (200, 60, 40), 0)
             im = matchcut.load(t / "a.png")
             self.assertEqual(matchcut.circle_for({"circle": [300, 250, 120]}, im), (300.0, 250.0, 120.0, 1.0))
-            for bad in ([0, 0, 0], [float("nan"), 250, 120], ["x", 250, 120], [1, 2], 5):
+            detected = matchcut.detect_circle(im)
+            for bad in ([0, 0, 0], [float("nan"), 250, 120], ["x", 250, 120], [1, 2], 5, {"cx": 300}, "300,250,120"):
                 with self.subTest(circle=bad):
-                    cx, cy, r, _ = matchcut.circle_for({"circle": bad}, im)
-                    self.assertTrue(all(math.isfinite(v) for v in (cx, cy, r)) and r > 0)
+                    self.assertEqual(matchcut.circle_for({"circle": bad}, im), detected)
 
     def test_mask_outside_only_outside(self):
         im = Image.new("RGB", (100, 100), (200, 200, 200))
