@@ -44,8 +44,7 @@ def _publish(pairs):
             except FileNotFoundError:
                 pass
             fd, stage = tempfile.mkstemp(dir=dst.parent, prefix=".fk-", suffix=".part"); os.close(fd)
-            shutil.copyfile(src, stage); os.chmod(stage, _dest_mode(dst))
-            staged.append((stage, dst))
+            staged.append((stage, dst)); shutil.copyfile(src, stage); os.chmod(stage, _dest_mode(dst))
         outs = []
         for stage, dst in staged:
             existed = os.path.lexists(dst)
