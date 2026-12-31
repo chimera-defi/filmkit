@@ -39,3 +39,13 @@ test('fx.water: rejects a non-positive or non-finite rowH instead of hanging', (
     assert.throws(() => FK.water(g, P, { x: 0, y: 0, w: 10, h: 10 }, 0, { rowH }), /rowH/);
   }
 });
+test('fx.castShadow: honours manifest ax/ay pixel anchors like FK.sprite', () => {
+  const g = ctx(); const calls = [];
+  Object.assign(g, { translate() {}, transform() {}, rotate() {}, scale() {}, drawImage(im, x, y) { calls.push([x, y]); } });
+  FK.need = () => ({ el: { naturalWidth: 64, naturalHeight: 64 }, m: { ax: 16, ay: 48 } });
+  const origTinted = FK.tinted; FK.tinted = (k, im) => im;
+  try {
+    FK.castShadow(g, 's', 100, 200, { blur: 0 });
+    assert.deepStrictEqual(calls, [[-16, -48]]);
+  } finally { FK.tinted = origTinted; delete FK.need; }
+});
