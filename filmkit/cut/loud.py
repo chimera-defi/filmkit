@@ -25,7 +25,8 @@ def normalise(src, dst=None, I=-16, TP=-1.5):
     if integrated is None and peak == float("-inf"): return None
     dst = str(dst or src)
     with atomic_replace(dst) as tmp:
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", f"loudnorm=I={I}:TP={TP}:LRA=11",
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src),
+                            "-af", f"aformat=channel_layouts=mono,loudnorm=I={I}:TP={TP}:LRA=11",
                             "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", str(tmp)], capture_output=True, text=True, env=env.clean_env())
         if r.returncode: raise RuntimeError(r.stderr[-300:])
     return levels(dst)

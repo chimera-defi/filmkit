@@ -1435,3 +1435,17 @@ class RenderArgValidation(unittest.TestCase):
                     self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                     self.assertIn("render.sh:", r.stderr)
                     self.assertFalse(ran.exists())
+
+    def test_render_sh_accepts_project_dir_starting_with_dash(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            (base / "-proj").mkdir(); (base / "tmp").mkdir()
+            log = base / "log"
+            stub = base / "stub.sh"; stub.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$LOG"\n'); stub.chmod(0o755)
+            env = {**os.environ, "TMPDIR": str(base / "tmp"), "PW": "/none", "FK_JS": str(stub),
+                   "LOG": str(log), "FK_RENDER_LOCK": "off"}
+            r = subprocess.run(["bash", str(root / "filmkit/canvas/render.sh"), "-proj", "out.mp4"],
+                               cwd=base, capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn(str(base / "-proj"), log.read_text())
