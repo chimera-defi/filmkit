@@ -4,7 +4,7 @@ Writes a 2x2 sheet (the character sheet, then the clip at each time) and prints 
 Score each frame against the sheet (a person or a vision reviewer, not this script): each feature 2 = same,
 1 = changed but still the same character, 0 = different or missing; out of frame scores 2 and is noted.
 "Held" = 12 or more of 14 with no 0. Report per clip: lowest frame score and the feature that moved."""
-import argparse, math, pathlib, subprocess, sys
+import argparse, json, math, pathlib, subprocess, sys
 from .. import env
 from ..safeio import atomic_replace
 
@@ -24,6 +24,11 @@ def sheet_cmd(sheet, clip, out, times=(1, 4, 7), w=640, h=360):
     scale = "".join(f"[{i}:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2[v{i}];" for i in range(4))
     return cmd + ["-filter_complex", scale + "[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0", "-frames:v", "1", "-q:v", "3", out]
 
+def _num(v):
+    try: x = float(v)
+    except (TypeError, ValueError): return None
+    return x if math.isfinite(x) and x >= 0 else None
+
 def _fail(msg):
     print(f"drift: {msg}", file=sys.stderr); sys.exit(2)
 
@@ -36,11 +41,21 @@ def main(argv=None):
     if len(times) != 3: _fail("--times needs three times, e.g. 1,4,7")
     if not all(math.isfinite(t) for t in times): _fail("--times needs three finite numbers, e.g. 1,4,7")
     try:
-        d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", a.clip], capture_output=True, text=True, env=env.clean_env())
-        try: dur = float(d.stdout.strip().rstrip(","))
-        except ValueError: _fail(f"cannot read the clip's length: {d.stderr.strip()[-200:]}")
-        if not math.isfinite(dur): _fail("cannot read the clip's length")
-        times = [min(max(0.0, t), max(0.0, dur - 0.1)) for t in times]   # clamp to 0..end-0.1: a 6 s clip turns 7 into 5.9, -1 into 0
+        d = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,avg_frame_rate:format=duration", "-of", "json", a.clip], capture_output=True, text=True, env=env.clean_env())
+        try:
+            info = json.loads(d.stdout)
+            stream = (info.get("streams") or [{}])[0]
+            durs = [x for x in (_num(stream.get("duration")), _num(info.get("format", {}).get("duration"))) if x is not None]
+            if not durs: raise ValueError
+            dur = min(durs)
+            try:
+                num, den = (stream.get("avg_frame_rate") or "0/1").split("/")
+                fps = float(num) / float(den)
+            except (ValueError, ZeroDivisionError): fps = 0.0
+        except (ValueError, TypeError, AttributeError): _fail(f"cannot read the clip's length: {d.stderr.strip()[-200:]}")
+        gap = 1 / fps if math.isfinite(fps) and fps > 0 else 0.1
+        limit = max(0.0, dur - max(0.1, gap))
+        times = [min(max(0.0, t), limit) for t in times]   # clamp to 0..last frame: 7 on a 6 s clip becomes 5.9, -1 becomes 0
         with atomic_replace(a.out) as tmp:
             r = subprocess.run(sheet_cmd(a.sheet, a.clip, str(tmp), times), capture_output=True, text=True, env=env.clean_env())
             if r.returncode: _fail(r.stderr.strip()[-300:])

@@ -34,6 +34,17 @@ class Drift(unittest.TestCase):
             self.assertEqual(seen, [0.0, 1.0, 4.0])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_long_audio_and_low_fps_clip_still_writes(self):   # format lasts 10 s, video only 6 s at 1 fps
+        with tempfile.TemporaryDirectory() as d:
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=320x480", "-frames:v", "1", sheet], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=6:r=1", "-f", "lavfi",
+                            "-i", "sine=frequency=440:duration=10", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", clip], check=True)
+            drift.main([sheet, clip, out])
+            self.assertTrue(os.path.isfile(out))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_short_clip_still_writes(self):   # a 6 s clip with the default 1,4,7: the 7 s frame clamps to the end
         with tempfile.TemporaryDirectory() as d:
             sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
