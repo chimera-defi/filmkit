@@ -9,8 +9,7 @@
       [-30, 40, 110].forEach((y, j) => K.line(g, -150, y, 150 - j * 40, y, 12, C.ink, P(d + .4 + j * .15, d + 1, 'out3'), 665 + i * 3 + j, { amp: 2 }));
       g.restore(); });
     const e = P(1, 1.6, 'outBack');
-    if (e > .01) { K.line(g, 505, 440, 575, 440, 14, C.ink, e, 680, { amp: 1 }); K.line(g, 505, 490, 575, 490, 14, C.ink, e, 681, { amp: 1 });
-      K.line(g, 500, 520, 580, 410, 12, C.coral, P(1.6, 2.1, 'out3'), 682, { amp: 1 }); }
+    if (e > .01) K.txt(g, '?', 540, 505 + bob * .5, 92, C.coral, { a: e });
     const m = P(2.3, 2.9, 'outBack'); if (m > .01) K.tag(g, 'match?', 540, 900, 400, 110, C.orange, 72, { sc: m, rot: -.02, id: 683 });
   };
 })();
