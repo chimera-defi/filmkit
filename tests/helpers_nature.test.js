@@ -251,3 +251,17 @@ test('helpers restore canvas state and are independent of frame order', () => {
   const snap = order => order.map(t => ops.map(f => { calls.length = 0; f(t); return calls.slice(); }));
   assert.deepStrictEqual(snap([...frames].reverse()).reverse(), snap(frames));
 });
+
+test('petals, motes and splash bound option counts so hostile values cannot hang', () => {
+  const helpers = path.join(root, 'filmkit/helpers/particles.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+FK.mk=()=>({getContext:()=>g});
+new Function(fs.readFileSync(${JSON.stringify(helpers)},'utf8'))();
+for (const n of [Infinity, -Infinity, NaN, -3, 0, 1e9]) {
+  FK.petals(g, 0, { n }); FK.motes(g, 0, { n }); FK.motes(g, 0, { n, soft: true });
+  FK.splash(g, 0, 0, 0, 0.5, { rings: n, drops: n });
+}`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
