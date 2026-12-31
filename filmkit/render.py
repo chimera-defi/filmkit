@@ -271,31 +271,53 @@ def _symlink_component(path, root):
 
 def _inter_sources(spec):
     """JS that may set font family Inter: the film's draw scripts and libs, the kit helpers it opts into, its shots/lib/scenes."""
-    film = spec.film
+    film = spec.film.resolve()
     srcs = []
+    roots = [film]
+    for sub in ("shots", "lib", "scenes"):
+        link, own = film / sub, film.parent / sub
+        try:
+            if link.is_symlink() and link.resolve() == own.resolve():
+                roots.append(own.resolve())
+        except (OSError, RuntimeError):
+            pass
+
+    def inside(path, allowed):
+        try:
+            rp = path.resolve()
+        except (OSError, RuntimeError):
+            return None
+        return rp if any(rp == r or r in rp.parents for r in allowed) else None
+
+    def add(path, allowed=roots):
+        rp = inside(path, allowed)
+        if rp is not None and rp.is_file():
+            srcs.append(rp)
+
     for s in spec.timeline.get("shots") or []:
-        if isinstance(s, dict) and s.get("draw"):
-            p = film / str(s["draw"])
-            if p.is_file():
-                srcs.append(p)
+        if isinstance(s, dict) and isinstance(s.get("draw"), str) and s["draw"]:
+            add(film / s["draw"])
     man = spec.manifest if isinstance(spec.manifest, dict) else {}
     for l in man.get("libs") or []:
-        p = film / str(l)
-        if p.is_file():
-            srcs.append(p)
+        if isinstance(l, str) and l and not re.search(r"^/|(^|/)\.\.(/|$)|\\", l):
+            add(film / l)
     helpers = list(man.get("helpers") or [])
     if spec.timeline.get("endcard") and "endcard" not in helpers:
         helpers.append("endcard")
-    kit = env.kit()
+    kit = env.kit() / "filmkit"
     for h in helpers:
-        rel = str(h) if "/" in str(h) else "helpers/" + str(h)
-        p = kit / "filmkit" / (rel + ".js")
-        if p.is_file():
-            srcs.append(p)
+        if not isinstance(h, str):
+            continue
+        if not (re.fullmatch(r"[a-z]+", h) if "/" not in h else re.fullmatch(r"[a-z_]+(?:/[a-z_]+)+", h)):
+            continue
+        rel = h if "/" in h else "helpers/" + h
+        add(kit / (rel + ".js"), [kit.resolve()])
     for sub in ("shots", "lib", "scenes"):
         d = film / sub
         if d.is_dir():
-            srcs += [p for p in d.rglob("*.js") if "/out/" not in f"/{p}" and "/.fk_cache/" not in str(p)]
+            for p in d.rglob("*.js"):
+                if "/out/" not in f"/{p}" and "/.fk_cache/" not in str(p):
+                    add(p)
     return srcs
 
 

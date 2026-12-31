@@ -333,6 +333,21 @@ class Preflight(unittest.TestCase):
             errs = render.preflight(spec)
         self.assertEqual(errs, [])
 
+    def test_inter_scan_does_not_read_outside_the_film(self):
+        outside = self.d / "outside.js"
+        outside.write_text("g.font = '900 60px Inter, sans-serif';\n")
+        for name, libs in (("abs", [str(outside)]), ("rel", ["../outside.js"]), ("helper", [])):
+            with self.subTest(name=name):
+                film = make_film(self.d / name)
+                (film / "manifest.json").write_text(json.dumps({"libs": libs, "helpers": ["../../outside"]}))
+                if name == "helper":
+                    (film / "shots" / "a.js").unlink()
+                    (film / "shots" / "a.js").symlink_to(outside)
+                spec = render.resolve_spec(film)
+                with mock.patch.object(env, "doctor", return_value=ALL_OK):
+                    errs = render.preflight(spec)
+                self.assertFalse(any("Inter" in e for e in errs), errs)
+
 
 def can_render():
     if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
