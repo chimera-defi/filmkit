@@ -39,6 +39,16 @@ test('fx.water: rejects a non-positive or non-finite rowH instead of hanging', (
     assert.throws(() => FK.water(g, P, { x: 0, y: 0, w: 10, h: 10 }, 0, { rowH }), /rowH/);
   }
 });
+test('fx.castShadow: tints the silhouette with source-over so semi-transparent sprite alpha is not squared', () => {
+  const g = ctx(); let mode;
+  Object.assign(g, { translate() {}, transform() {}, rotate() {}, scale() {}, drawImage() {} });
+  FK.need = () => ({ el: { naturalWidth: 64, naturalHeight: 64 }, m: {} });
+  const origTinted = FK.tinted; FK.tinted = (k, im, c, a, m) => { mode = m; return im; };
+  try {
+    FK.castShadow(g, 's', 100, 200, { blur: 0 });
+    assert.strictEqual(mode, 'source-over');
+  } finally { FK.tinted = origTinted; delete FK.need; }
+});
 test('fx.castShadow: honours manifest ax/ay pixel anchors like FK.sprite', () => {
   const g = ctx(); const calls = [];
   Object.assign(g, { translate() {}, transform() {}, rotate() {}, scale() {}, drawImage(im, x, y) { calls.push([x, y]); } });

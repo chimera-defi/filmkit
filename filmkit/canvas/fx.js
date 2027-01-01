@@ -33,7 +33,7 @@
   // direction), blurred, multiplied. Alpha-aware: the shadow has the leaf's lobes, nothing outside them.
   FK.castShadow = (g, id, x, y, o = {}) => {
     const a = FK.need(id), f = o.frame || 0, base = a.frames ? a.frames[f] : a.el, w = base.naturalWidth, h = base.naturalHeight;
-    const ax = o.ax ?? (o.fx != null ? o.fx * w : a.m.ax ?? (a.m.fx ?? 0.5) * w), ay = o.ay ?? (o.fy != null ? o.fy * h : a.m.ay ?? (a.m.fy ?? 1) * h), sil = FK.tinted(id + '#sil' + f, base, o.c || '#1c1422', 1, 'source-atop');
+    const ax = o.ax ?? (o.fx != null ? o.fx * w : a.m.ax ?? (a.m.fx ?? 0.5) * w), ay = o.ay ?? (o.fy != null ? o.fy * h : a.m.ay ?? (a.m.fy ?? 1) * h), sil = FK.tinted(id + '#sil' + f, base, o.c || '#1c1422', 1, 'source-over');
     g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = o.a ?? 0.45;
     FK.blurred(g, o.blur ?? 4, c => {
       c.translate(x, y); c.transform(1, 0, o.skew || 0, o.squash ?? 0.3, 0, 0); if (o.rot) c.rotate(o.rot);
