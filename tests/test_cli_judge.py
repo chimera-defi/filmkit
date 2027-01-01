@@ -30,6 +30,10 @@ class T(unittest.TestCase):
         env = {"FILMKIT_JUDGE": f"{sys.executable} -m filmkit.judges.cli_judge", "FILMKIT_JUDGE_CLI": "claude",
                "PATH": f"{self.p / 'bin'}{os.pathsep}{os.environ['PATH']}", "PYTHONPATH": str(ROOT)}
         with mock.patch.dict(os.environ, env): self.assertEqual(pick.command_judge(timeout=20)(self.p / "a.png", ["a", "b"]), [True, False])
+    def test_nested_json_reply(self):
+        self.fake("claude", 'print(\'{"answers": ["yes", "no"], "details": {"why": "x"}}\')')
+        r = self.run_j("claude"); self.assertEqual((r.returncode, json.loads(r.stdout)), (0, {"answers": [True, False]}))
+        self.assertEqual(cli_judge.parse('{"answers": ["yes", "no"], "extra": {"answers": ["no", "yes"]}}', 2), [True, False])
     def test_failures_report_code_only(self):
         self.fake("claude", 'sys.stderr.write("SECRET-KEY"); print("SECRET-KEY"); sys.exit(7)')
         r = self.run_j("claude"); self.assertNotEqual(r.returncode, 0)
