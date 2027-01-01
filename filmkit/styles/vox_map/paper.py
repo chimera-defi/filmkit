@@ -44,7 +44,19 @@ def paper(w=1920, h=1080, seed=7, mean=0.93):
         crease += np.exp(-((d - r.uniform(d.min(), d.max())) / 2.5) ** 2) * r.uniform(.3, .7)
     yy, xx = np.mgrid[0:h, 0:w]; vig = ((xx / w - .5) ** 2 + (yy / h - .5) ** 2) * 2
     v = 1 + .035 * cloud + .5 * .03 * fib - .035 * crease - .05 * vig + .012 * r.standard_normal((h, w))
-    v = np.clip(v * (mean / v.mean()), 0, 1)
+    if mean in (0, 1):
+        v = np.full_like(v, mean)
+    else:
+        lo, hi = 0.0, mean / v.mean()
+        while np.clip(hi * v, 0, 1).mean() < mean:
+            hi *= 2
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if np.clip(mid * v, 0, 1).mean() < mean:
+                lo = mid
+            else:
+                hi = mid
+        v = np.clip((lo + hi) / 2 * v, 0, 1)
     return Image.fromarray((v * 255 + .5).astype(np.uint8)).convert("RGB")
 
 if __name__ == "__main__":

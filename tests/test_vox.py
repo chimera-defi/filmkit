@@ -345,6 +345,14 @@ class Extras(unittest.TestCase):
             with self.subTest(seed=seed), self.assertRaises(ValueError):
                 paper(w=8, h=8, seed=seed)
 
+    def test_paper_honours_mean_when_clipping(self):
+        import numpy as np
+        from filmkit.styles.vox_map.paper import paper
+        for mean in (0.5, 0.93, 0.999, 1.0):
+            with self.subTest(mean=mean):
+                a = np.asarray(paper(w=64, h=64, mean=mean))
+                self.assertAlmostEqual(a.mean() / 255, mean, places=3)
+
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"
 
