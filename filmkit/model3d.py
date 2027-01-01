@@ -34,7 +34,7 @@ def _scene(bpy, s3d, build, w, h, light, outline):
     return sc, root, cam, cd
 
 def _publish(pairs):
-    staged, published = [], []
+    staged, published, backups = [], [], []
     try:
         for src, dst in pairs:
             dst = pathlib.Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
@@ -47,14 +47,26 @@ def _publish(pairs):
             staged.append((stage, dst)); shutil.copyfile(src, stage); os.chmod(stage, _dest_mode(dst))
         outs = []
         for stage, dst in staged:
-            existed = os.path.lexists(dst)
-            os.replace(stage, dst); outs.append(dst); published.append((dst, existed))
+            bak = None
+            if os.path.lexists(dst):
+                fd, bak = tempfile.mkstemp(dir=dst.parent, prefix=".fk-", suffix=".part"); os.close(fd)
+                os.unlink(bak)
+                try: os.link(dst, bak, follow_symlinks=False)
+                except OSError:
+                    shutil.copyfile(dst, bak); os.chmod(bak, _dest_mode(dst))
+                backups.append(bak)
+            os.replace(stage, dst); outs.append(dst); published.append((dst, bak))
+        for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
         return outs
     except BaseException:
-        for dst, existed in reversed(published):
-            if not existed:
+        for dst, bak in reversed(published):
+            if bak is not None:
+                try: os.replace(bak, dst)
+                except OSError: pass
+            else:
                 try: dst.unlink()
                 except OSError: pass
+        for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
         for stage, _ in staged: pathlib.Path(stage).unlink(missing_ok=True)
         raise
 

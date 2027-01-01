@@ -1,4 +1,4 @@
-import math, pathlib, re, sys, tempfile, types, unittest
+import math, os, pathlib, re, sys, tempfile, types, unittest
 from contextlib import contextmanager
 from unittest import mock
 
@@ -223,6 +223,24 @@ class Model3D(unittest.TestCase):
                 model3d.turntable(lambda: _root(), out_dir, n=2, size=64)
             self.assertFalse((out_dir / "view_00.png").exists())
             self.assertEqual(_files(d), [])
+
+    def test_turntable_publish_failure_restores_overwritten_views(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            out_dir = pathlib.Path(d, "views"); out_dir.mkdir()
+            for i in range(3):
+                (out_dir / f"view_{i:02d}.png").write_bytes(b"old%d" % i)
+            real_replace, calls = os.replace, []
+            def flaky(src, dst):
+                calls.append((src, dst))
+                if len(calls) == 5: raise OSError("publish boom")
+                return real_replace(src, dst)
+            with mock.patch("filmkit.model3d.os.replace", side_effect=flaky):
+                with self.assertRaises(OSError):
+                    model3d.turntable(lambda: _root(), out_dir, n=3, size=64)
+            for i in range(3):
+                self.assertEqual((out_dir / f"view_{i:02d}.png").read_bytes(), b"old%d" % i)
+            self.assertEqual(_files(d), ["views/view_00.png", "views/view_01.png", "views/view_02.png"])
 
     def test_clear_error_without_tools(self):
         from filmkit import model3d
