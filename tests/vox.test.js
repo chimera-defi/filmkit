@@ -156,6 +156,12 @@ test('title types by code point, not UTF-16 unit', () => {
     assert.strictEqual(log.find(l => l[0] === 'fillText')[1][0], want, 'frame ' + k);
   }
 });
+test('credit types by code point, not UTF-16 unit', () => {
+  const shown = f => drawStory({ ...base, beats: [0], frames: 240, elements: [], credit: '\u{1F600}AB' }, f, { extras: true })
+    .filter(l => l[0] === 'fillText').map(l => l[1][0]).find(s => s && s.length);
+  assert.strictEqual(shown(54), '\u{1F600}'); assert.strictEqual(shown(56), '\u{1F600}AB');
+  for (let f = 54; f < 62; f++) for (const ch of shown(f)) assert.ok(ch.codePointAt(0) < 0xD800 || ch.codePointAt(0) > 0xDFFF, 'lone surrogate at frame ' + f);
+});
 test('a long sheet line and word shrink to stay on the sheet', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), fonts = [];
   const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 2040 }) : k === 'font' ? o.font : () => q), set: (o, k, v) => { if (k === 'font') fonts.push(v); o[k] = v; return true; } });

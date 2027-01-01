@@ -146,8 +146,8 @@
       const lab = S.label ? strip(g, S.label, S.label, 0, XT.label.y * kk, num(S.label_size, XT.label.size) * kk, C.sheet, 5, -XT.label.margin * kk) : null;
       if (S.endcard && f >= S.frames - S.endcard.frames) card(g, S.endcard.lines, f - (S.frames - S.endcard.frames));
       if (S.credit) { // after the pull-out settles
-        const q = XT.credit, c0 = beats.length ? beats[beats.length - 1] + q.wait : Infinity;
-        if (f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, S.credit.slice(0, Math.floor((f - c0) * q.rate) + 1), at[0] * sw, at[1] * kk, q.size * kk, C[bg] || bg, 7, q.left * kk, lab); }
+        const q = XT.credit, c0 = beats.length ? beats[beats.length - 1] + q.wait : Infinity, chars = [...S.credit];
+        if (f >= c0) { const at = S.credit_at || q.at, bg = S.credit_bg || q.bg; strip(g, S.credit, chars.slice(0, Math.floor((f - c0) * q.rate) + 1).join(''), at[0] * sw, at[1] * kk, q.size * kk, C[bg] || bg, 7, q.left * kk, lab); }
       }
     };
     const full = X ? (g, t) => { draw(g, t); extra(g, t); } : draw;
