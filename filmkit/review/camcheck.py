@@ -11,7 +11,9 @@ W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
 
 def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(v, (int, float)) or isinstance(v, bool): return False
+    try: return math.isfinite(v)
+    except OverflowError: return False
 
 def _sample_times(tl, s):
     """First and last sample times, skipping incoming fades/dissolves and the film end_fade."""
@@ -26,7 +28,7 @@ def _sample_times(tl, s):
         if not _num(start):
             end = tl.get("duration")
             if not _num(end):
-                ends = [x.get("end", x.get("start", 0)) for x in tl.get("shots") or [] if isinstance(x, dict)]
+                ends = [x.get("end", x.get("start", 0) + x.get("dur", 0)) for x in tl.get("shots") or [] if isinstance(x, dict)]
                 ends = [e for e in ends if _num(e)]
                 end = max(ends) if ends else b
             start = end - ef["dur"]
