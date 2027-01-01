@@ -52,7 +52,9 @@ def disc_kernel(r):
     k = np.clip((1.04 - kr) / .16, 0, 1) * (.86 + .24 * np.exp(-(kr - .84) ** 2 / .016)); return (k / k.sum()).astype(np.float32)
 
 def _shift(a, dx):
-    return np.asarray(Image.fromarray(np.ascontiguousarray(a), "F").transform(a.shape[::-1], Image.AFFINE, (1, 0, -dx, 0, 1, 0), Image.BILINEAR))
+    a = np.asarray(a, np.float32); w = a.shape[1]; x = np.clip(np.arange(w) - dx, 0, w - 1)
+    x0 = np.floor(x).astype(int); x1 = np.minimum(x0 + 1, w - 1); f = (x - x0).astype(np.float32)
+    return (a[:, x0] * (1 - f) + a[:, x1] * f).astype(np.float32)
 
 def bokeh(rgba, r, fringe=1.0):
     """Straight RGBA -> out-of-focus straight RGBA: premultiplied FFT convolution with a disc, then R/B pushed ~1 px apart."""
@@ -63,7 +65,7 @@ def bokeh(rgba, r, fringe=1.0):
     if rgba.ndim != 3 or rgba.shape[2] != 4: raise ValueError(f"rgba must be HxWx4, got shape {rgba.shape}")
     if rgba.shape[0] == 0 or rgba.shape[1] == 0: return np.zeros(rgba.shape, np.float32)
     k = disc_kernel(r); rad = k.shape[0] // 2; a = np.asarray(rgba, np.float32).copy(); a[..., :3] *= a[..., 3:]
-    p = np.pad(a, ((rad, rad), (rad, rad), (0, 0))); K = np.zeros(p.shape[:2], np.float32); K[:k.shape[0], :k.shape[1]] = k
+    p = np.pad(a, ((rad, rad), (rad, rad), (0, 0)), mode="reflect"); K = np.zeros(p.shape[:2], np.float32); K[:k.shape[0], :k.shape[1]] = k
     K = np.roll(K, (-rad, -rad), (0, 1)); F = np.fft.rfft2(K)
     o = np.stack([np.fft.irfft2(np.fft.rfft2(p[..., c]) * F, s=p.shape[:2]) for c in range(4)], -1)[rad:-rad, rad:-rad]
     o[..., 0] = _shift(o[..., 0], fringe / 2); o[..., 2] = _shift(o[..., 2], -fringe / 2); al = np.clip(o[..., 3:], 0, 1)
