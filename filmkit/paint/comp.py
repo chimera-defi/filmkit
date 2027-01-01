@@ -35,4 +35,4 @@ def prism_shadow(cam, ink, rect, z0, z1, S):                      # floor shadow
         q = pj(poly)
         if q is not None: ink.poly(q, (.1, .12, .24))
 
-def roof(y): return ((y > 6) & (y < 34) & (((y - 6) % 3.3) < 2.6)).astype(np.float32)    # solid canopy boards vs open gaps
+def roof(y): y = np.asarray(y); return ((y > 6) & (y < 34) & (((y - 6) % 3.3) < 2.6)).astype(np.float32)    # solid canopy boards vs open gaps

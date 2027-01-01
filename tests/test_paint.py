@@ -410,6 +410,13 @@ class PaintDefects(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(ValueError): ink.bokeh(rgba, **kw)
         self.assertTrue(np.isfinite(ink.bokeh(rgba, 1, fringe=0)).all())
 
+    def test_roof_scalar_and_array(self):
+        from filmkit.paint import comp
+        self.assertEqual(float(comp.roof(7.0)), 1.0)
+        self.assertEqual(float(comp.roof(9.0)), 0.0)
+        self.assertEqual(float(comp.roof(34.0)), 0.0)
+        self.assertEqual(comp.roof([7.0, 9.0, 34.0]).tolist(), [1.0, 0.0, 0.0])
+
     def test_zero_scene_and_scalar_lerp(self):
         from filmkit.paint import comp, scene
         r = scene.paint_scene("platform", 0, 0, 1)
