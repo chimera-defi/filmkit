@@ -1,5 +1,5 @@
 """`filmkit scan`: the temporal checks a single frame cannot show (flashes, a dead opening, still stretches). CPU only."""
-import argparse, math, subprocess, sys
+import argparse, math, pathlib, subprocess, sys
 import numpy as np
 from .. import env
 
@@ -19,6 +19,9 @@ def _fps(video):
 
 def frame_stats(video):
     """Stream the film once: per-step mean abs luma diff, and the block-mean luma grid per frame. Returns (diffs, blocks, fps)."""
+    p = pathlib.Path(video)
+    if p.exists() and not p.is_file():
+        raise ValueError(f"video is not a regular file: {video}")
     fps = _fps(video)
     p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-vf", f"scale={W}:{H},format=gray", "-f", "rawvideo", "-"],
                          stdout=subprocess.PIPE, env=env.clean_env())
