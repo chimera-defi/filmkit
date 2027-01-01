@@ -275,6 +275,12 @@ class Extras(unittest.TestCase):
         self.assertEqual(o["elements"][1]["at"], 1.5); self.assertEqual(o["elements"][2], {"type": "x", "tag": "Equis", "at": "ve"})
         with self.assertRaises(KeyError): translate(st, [], {}, {})
 
+    def test_translate_occurrence_uses_base_cue(self):
+        from filmkit.styles.vox_map.translate import translate
+        st = {"elements": [{"type": "x", "at": "go#2+5"}, {"type": "y", "at": "go#2"}]}
+        o = translate(st, ["ve"], {}, {"go": "ve"})
+        self.assertEqual([e["at"] for e in o["elements"]], ["ve#2+5", "ve#2"])
+
     def test_translate_rejects_malformed_script(self):
         from filmkit.styles.vox_map import translate as tm
         for bad in ("hola", [1], [None], [""], ["ok", 2]):
