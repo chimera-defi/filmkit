@@ -92,6 +92,15 @@ class Tier(unittest.TestCase):
             self.assertEqual(cli.main(["make", str(f), "--only", "report"]), 1)
             self.assertFalse((f / "tier_curve.tsv").exists())
 
+    def test_l_persist_replaces_symlink_without_reading_target(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = pathlib.Path(tmp); victim = d / "victim.txt"; victim.write_text("KEEP")
+            (d / "plan.json").symlink_to(victim)
+            p = {"shots": [{"id": "s1", "tier": "still", "camera": {"move": "push"}}]}
+            tier.persist(d, p)
+            self.assertEqual(victim.read_text(), "KEEP"); self.assertFalse((d / "plan.json").is_symlink())
+            self.assertEqual(json.loads((d / "plan.json").read_text())["shots"][0]["tier"], "still")
+
     def test_k_lint_error_still_writes_tiers(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = pathlib.Path(tmp) / "f"; f.mkdir()

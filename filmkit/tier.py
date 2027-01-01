@@ -99,8 +99,8 @@ def persist(f, p, fields=FIELDS):
     """Write the tier fields (and any extra shot fields) back into plan.json (keeps _doc and every other key); byte-identical when nothing changed."""
     f = pathlib.Path(f); path = f / "plan.json"
     if not path.exists(): return
-    raw = json.loads(path.read_text())
+    raw = json.loads(path.read_text()) if not path.is_symlink() and path.is_file() else json.loads(json.dumps(p))
     for r, s in zip(raw["shots"], p["shots"]): r.update({k: s[k] for k in fields if k in s})
     t = json.dumps(raw, indent=1) + "\n"
-    if path.is_symlink() or path.read_text() != t:
+    if path.is_symlink() or not path.is_file() or path.read_text() != t:
         with atomic_replace(path) as tmp: tmp.write_text(t)
