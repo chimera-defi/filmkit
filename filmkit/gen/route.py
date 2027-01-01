@@ -100,8 +100,9 @@ def clip_plan(shot, plan=None, min_motion=None):
     clip = shot.get("clip") or {}
     cfg = (plan or {}).get("clips") or {}
     want = n(clip.get("seconds")) or n(shot.get("seconds")) or 4
-    pinned = clip.get("model") or cfg.get("model")
-    if pinned:
+    pinned = clip.get("model")
+    if pinned is None or pinned == "": pinned = cfg.get("model")
+    if pinned is not None and pinned != "":
         if not isinstance(pinned, str): raise ValueError(f"clip model must be a string: {pinned!r}")
         base, sep, res = pinned.partition("@")
         if sep and not re.fullmatch(r"[A-Za-z0-9._-]+", res):

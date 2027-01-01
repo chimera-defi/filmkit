@@ -11,9 +11,9 @@ class Pick(unittest.TestCase):
             self.assertEqual(route.pick("video", seconds=4)["model"], "short")
 
     def test_clip_plan_rejects_bad_model_pins(self):
-        for bad in (123, "seedance-2.5@720p\nFORGED\tveo3.1-fast\t0.0\t", "seedance-2.5@", "seedance-2.5@720p\rx"):
+        for bad in (123, 0, False, [], {}, "seedance-2.5@720p\nFORGED\tveo3.1-fast\t0.0\t", "seedance-2.5@", "seedance-2.5@720p\rx"):
             with self.subTest(bad=bad), self.assertRaises((ValueError, LookupError)):
-                route.clip_plan({"clip": {"model": bad}})
+                route.clip_plan({"clip": {"model": bad}}, {"clips": {"model": "veo3.1-fast"}})
         self.assertEqual(route.clip_plan({"clip": {"model": "seedance-2.5@720p"}})[0]["model"], "seedance-2.5@720p")
 
     def test_video_pick_matches_video_plan_for_a_five_second_shot(self):
