@@ -30,6 +30,7 @@ def export(path, out, tag, limit=CHUNK * CHUNKS, write=True):
     """Make PATH a JPEG of at most LIMIT bytes (original aspect; alpha flattened on white) named fk_<tag>_<sha8>.jpg, so a
     later batch never changes a file a chat may still be reading. With write, save it to OUT (atomically) with the sha256
     sidecar the connector keeps in .sha-cache. Returns (name, bytes, size)."""
+    tag = out_name(tag)
     from PIL import Image, ImageOps
     with Image.open(path) as src:
         im = ImageOps.exif_transpose(src).copy()
