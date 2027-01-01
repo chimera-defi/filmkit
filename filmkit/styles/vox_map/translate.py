@@ -12,7 +12,10 @@ def translate(story, script, text, cue):
     def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
         if not isinstance(v, str) or v.startswith("beat:"): return v
         if v in cue: return cue[v]                              # a real cue word may end in -digits ("Covid-19")
-        m = re.fullmatch(r"(.*?)([+-]\d+)?", v); return cue[m[1]] + (m[2] or "")
+        m = re.fullmatch(r"(.*?)([+-]\d+)?", v); w, off = m[1], m[2] or ""
+        if w in cue: return cue[w] + off
+        b, sep, n = w.rpartition("#")
+        return (cue[b] + sep + n if sep and n.isdigit() and b in cue else cue[w]) + off
     cf = story.get("cue_fields", [])
     def cl(v):                                                  # a cue, ["cue", ...] or [["cue", ...], ...]
         if isinstance(v, list) and v and isinstance(v[0], list): return [cl(x) for x in v]
