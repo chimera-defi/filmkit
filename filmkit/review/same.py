@@ -35,6 +35,22 @@ def probe(video):
     if w <= 0 or h <= 0: raise ValueError(f"no readable size for {video}")
     return w, h, dur
 
+def _grab(video, t):
+    return subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
+                                    "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], env=env.clean_env())
+
+def _last_seek(video):
+    """Seek time between the second-last and last frame of the video stream, so ffmpeg returns the last frame."""
+    dur = probe(video)[2]
+    raw = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=avg_frame_rate", "-of", "csv=p=0", video], env=env.clean_env())
+    try:
+        n, d = raw.decode(errors="replace").strip().rstrip(",").split("/")
+        fps = float(n) / float(d)
+    except (ValueError, ZeroDivisionError):
+        fps = 0.0
+    return max(0.0, dur - (1.5 / fps if math.isfinite(fps) and fps > 0 else 1.0))
+
 def frame(video, t=0.0, w=None, crop=None):
     """RGB uint8 array of the frame at t (an image file is loaded as is), scaled to width w, cropped (x,y,w,h) first."""
     try:
@@ -43,9 +59,8 @@ def frame(video, t=0.0, w=None, crop=None):
             if video.lower().endswith(STILL):
                 with Image.open(video) as raw: im = raw.convert("RGB")
             else:
-                png = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{t:.4f}", "-i", video,
-                                               "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
-                                              env=env.clean_env())
+                png = _grab(video, t)
+                if not png and t >= 0: png = _grab(video, _last_seek(video))
                 with Image.open(io.BytesIO(png)) as raw: im = raw.convert("RGB")
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as e:
         raise ValueError(f"image too large: {e}") from e
