@@ -37,3 +37,14 @@ test('a long credit list on a landscape frame shrinks to stay inside the frame',
   window.FK.endcard(r.g, 9.9, { seconds: 4, lines: Array(10).fill('Model credits for the stills, the clips, the music and the sound, one long line that has to wrap') });
   assert.ok(Math.max(...ys) < 1080 * 0.92);
 });
+
+test('non-finite or non-positive frame sizes and timeline durations draw nothing', () => {
+  const savedW = window.FK.W, savedH = window.FK.H, savedTL = window.FK.TL;
+  try {
+    for (const [W, H, D] of [[Infinity, 1080, 10], [1920, Infinity, 10], [0, 0, 10], [-10, -10, 10], [NaN, 1080, 10], [1920, 1080, '10'], [1920, 1080, true]]) {
+      window.FK.W = W; window.FK.H = H; window.FK.TL = { duration: D };
+      const { g, t } = rec(); window.FK.endcard(g, 9.5, { seconds: 4 });
+      assert.deepEqual(t, [], `W=${W} H=${H} D=${String(D)}`);
+    }
+  } finally { window.FK.W = savedW; window.FK.H = savedH; window.FK.TL = savedTL; }
+});
