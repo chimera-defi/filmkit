@@ -16,8 +16,10 @@
       g.save(); g.imageSmoothingQuality = 'high';
       for (let x = x0; x < x1; x += CW) {
         const w = Math.min(CW, x1 - x), ow = Math.min(0.6, Math.max(0, x1 - x - w));
-        const d = A * Math.pow(Math.sin(Math.PI * FK.clamp((x + w / 2 - x0) / (x1 - x0))), 1.4);
-        if (!Number.isFinite(d) || Math.abs(d) < 0.05) continue;
+        const rawD = A * Math.pow(Math.sin(Math.PI * FK.clamp((x + w / 2 - x0) / (x1 - x0))), 1.4);
+        if (!Number.isFinite(rawD)) continue;
+        const d = FK.clamp(rawD, -(y1 - ym), ym - y0);
+        if (Math.abs(d) < 0.05) continue;
         const [sx, sy0] = P.pt(x, y0), sw = (w + ow) * P.s;
         g.drawImage(el, x, y0, w + ow, ym - y0, sx, sy0, sw, (ym - d - y0) * P.s);
         g.drawImage(el, x, ym, w + ow, y1 - ym, sx, sy0 + (ym - d - y0) * P.s, sw, (y1 - ym + d) * P.s);
