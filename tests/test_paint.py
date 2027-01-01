@@ -251,6 +251,18 @@ class PaintDefects(unittest.TestCase):
         white = np.ones((16, 16, 3), np.float32)
         self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
 
+    def test_finish_rejects_malformed_amounts(self):
+        from filmkit.paint import finish
+        im = Image.new("RGB", (4, 4), (120, 120, 120))
+        bad = (float("nan"), float("inf"), -1, -0.5, True, np.bool_(True), "1", [1.0], 1 + 2j)
+        for v in bad:
+            with self.subTest(v=repr(v)), self.assertRaises(ValueError):
+                finish.finish(im, 1, v)
+            for name in ("halation", "ca", "tone", "grain", "yiq", "tape"):
+                with self.subTest(name=name, v=repr(v)), self.assertRaises(ValueError):
+                    finish.finish(im, 1, **{name: v})
+        self.assertIs(finish.finish(im, 1, 0), im)
+
     def test_finish_preserves_transparency_key_alpha(self):
         from filmkit.paint import finish
         rgb = Image.new("RGB", (2, 2), (0, 0, 0)); rgb.putpixel((1, 1), (200, 100, 50)); rgb.info["transparency"] = (0, 0, 0)
