@@ -88,6 +88,17 @@ class CollectCli(unittest.TestCase):
         for p in (out / "flat.png", prev):
             self.assertEqual(stat.S_IMODE(os.stat(p).st_mode), 0o644, p)
 
+    def test_corrupt_png_does_not_replace_destination(self):
+        bad = self.inbox / "bad.png"; bad.write_bytes(b"\x89PNG\r\n\x1a\nnot a png")
+        out = self.d / "art"; out.mkdir(); dst = out / "x.png"; dst.write_bytes(b"KEEP")
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(["--src", str(bad), "--name", "x.png", "--out", str(out)])
+        self.assertIn("cannot read", str(cm.exception))
+        self.assertEqual(dst.read_bytes(), b"KEEP")
+        with self.assertRaises(SystemExit):
+            self.run_main(["--src", str(bad), "--name", "new.png", "--out", str(out)])
+        self.assertFalse((out / "new.png").exists())
+
     def test_errors(self):
         with mock.patch.object(collect, "INBOX", ""):
             with self.assertRaises(SystemExit) as cm: collect.main(["--name", "x.png", "--out", str(self.d)])
