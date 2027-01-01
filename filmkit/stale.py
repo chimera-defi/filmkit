@@ -1,6 +1,6 @@
 """Stale-art keys: a sidecar `<art>.key` holds a hash of what made an image, so an edited prompt or reference is noticed
 instead of silently kept (idea from makevoid/claude-make-an-anime, MIT). Nothing here ever pays; a redo archives the old art."""
-import datetime, hashlib, json, pathlib
+import datetime, hashlib, json, os, pathlib, stat
 from .safeio import append_text, atomic_replace
 
 def input_key(prompt, refs, size, model=None):
@@ -15,9 +15,23 @@ def stamp(dest, key, model=None):
     with atomic_replace(side(dest)) as tmp:
         tmp.write_text(key + (f"\n{mdl}" if mdl else ""))
 
+def _sidecar_lines(dest):
+    """Sidecar lines: None when absent; [] when it is a symlink, non-regular, hardlinked, unreadable or not UTF-8."""
+    s = side(dest)
+    try: st = os.lstat(s)
+    except FileNotFoundError: return None
+    except OSError: return []
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1: return []
+    try:
+        fd = os.open(s, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as fh: raw = fh.read(1 << 20)
+    except OSError: return []
+    try: return raw.decode("utf-8").split("\n")
+    except UnicodeDecodeError: return []
+
 def model_of(dest):
     """The image model recorded in the sidecar (second line), or None."""
-    s = side(dest); l = s.read_text().split("\n") if s.exists() else []
+    l = _sidecar_lines(dest) or []
     return l[1].strip() or None if len(l) > 1 else None
 
 def state(dest, key, adopt=True, legacy=None, model=None):
@@ -26,11 +40,11 @@ def state(dest, key, adopt=True, legacy=None, model=None):
     default, the model that made that art; naming any other model is a changed input."""
     if not dest.exists(): return "missing"
     mdl = model.strip() or None if isinstance(model, str) else model
-    s = side(dest)
-    if not s.exists():
+    l = _sidecar_lines(dest)
+    if l is None:
         if adopt: stamp(dest, key)
         return "fresh"
-    l = s.read_text().split("\n"); got = l[0].strip()
+    got = l[0].strip() if l else ""
     if got == key or (legacy and got == legacy and model_of(dest) is None and mdl in (None, _default_model())): return "fresh"
     return "stale"
 

@@ -56,6 +56,16 @@ class Stale(unittest.TestCase):
             self.assertEqual(stale.state(a, gem, legacy=legacy, model="gemini-3.1-flash-image"), "fresh")
             self.assertEqual(stale.state(a, gpt, legacy=legacy, model="gpt-image-2"), "stale")
 
+    def test_sidecar_reads_refuse_symlinks_and_bad_bytes(self):
+        a = pathlib.Path(self.t.name) / "n.png"; a.write_bytes(b"x")
+        k = stale.input_key("p", [], "1:1")
+        outside = pathlib.Path(self.t.name) / "outside.key"; outside.write_text(k + "\nother-model")
+        stale.side(a).symlink_to(outside)
+        self.assertEqual(stale.state(a, k), "stale")
+        self.assertIsNone(stale.model_of(a))
+        stale.side(a).unlink(); stale.side(a).write_bytes(b"\xff\xfe")
+        self.assertEqual(stale.state(a, k), "stale")
+
     def test_archive_numbering(self):
         a = pathlib.Path(self.t.name) / "a.png"
         for i in (1, 2):
