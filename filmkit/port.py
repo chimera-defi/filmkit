@@ -102,9 +102,46 @@ def _call_info(src, i):
         i += 1
     return None, insert_at, has_brace, nested
 
+def _rewrite_template(src, i, fn):
+    """Rewrite the code in ${...} of the template literal at i, keeping its text."""
+    out = ["`"]; j = i + 1
+    while j < len(src):
+        if src[j] == "\\":
+            out.append(src[j:j + 2]); j += 2; continue
+        if src[j] == "`":
+            out.append("`"); return "".join(out), j + 1
+        if src[j] == "$" and j + 1 < len(src) and src[j + 1] == "{":
+            end = _braced_end(src, j + 2)
+            inner = src[j + 2:end]
+            tail = ""
+            if inner.endswith("}"): inner, tail = inner[:-1], "}"
+            out.append("${" + fn(inner) + tail)
+            j = end; continue
+        out.append(src[j]); j += 1
+    return "".join(out), j
+
+def _map_code(src, fn):
+    """Apply fn to code only; strings, comments and template text are kept."""
+    out = []; i = start = 0
+    while i < len(src):
+        c = src[i]
+        if c in "'\"" or c == "`" or (c == "/" and i + 1 < len(src) and src[i + 1] in "/*"):
+            if start < i: out.append(fn(src[start:i]))
+            if c == "`":
+                text, i = _rewrite_template(src, i, fn)
+            else:
+                j, _ = _atom_end(src, i); text, i = src[i:j], j
+            out.append(text); start = i; continue
+        i += 1
+    if start < len(src): out.append(fn(src[start:]))
+    return "".join(out)
+
 def _rewrite_wrappers(src):
     out = []; i = 0
     while i < len(src):
+        if src[i] == "`":
+            text, i = _rewrite_template(src, i, _rewrite_wrappers)
+            out.append(text); continue
         j, _ = _atom_end(src, i)
         if j > i:
             out.append(src[i:j]); i = j; continue
@@ -130,9 +167,11 @@ def _rewrite_wrappers(src):
 
 def port(src):
     src = _rewrite_wrappers(src)
-    for pat, rep in RULES:
-        src = re.sub(pat, rep, src)
-    return src
+    def rules(seg):
+        for pat, rep in RULES:
+            seg = re.sub(pat, rep, seg)
+        return seg
+    return _map_code(src, rules)
 
 def kit_names():
     """Every word in the kit JS: a loose list, good enough for a hint."""
