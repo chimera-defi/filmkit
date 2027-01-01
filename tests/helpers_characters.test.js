@@ -210,6 +210,20 @@ test('rigid rejects steps too small for the column span', () => {
   assert.throws(() => R.draw(g, 20, { cars: 100 }), RangeError);
 });
 
+test('rigid.draw: malformed zoom-blur vanishing points are ignored, not thrown or non-finite', () => {
+  FK.A.train0 = { el: { naturalWidth: 100, naturalHeight: 80 }, m: {} };
+  canvases = [];
+  const R = FK.rigid({ f: 1000, cx: 640, cy: 300, vpx: 900, rails: [549, 351, 620] },
+    { id: 'train0', F0: 20, FC: 40, gap: [60, 80], rows: () => ({ belt: 20, bb: 50, rail: 70 }) });
+  for (const vp of [undefined, null, [NaN, 300], [900, Infinity], ['900', 300]]) {
+    const g = newCtx({ width: 640, height: 360 });
+    assert.doesNotThrow(() => R.draw(g, 20, { zoomBlur: { eps: 0.1, n: 4, vp } }));
+    const all = [g, ...canvases.map(c => c._ctx)];
+    assert.strictEqual(all.some(ctx => ctx.calls.some(c => c.slice(1).some(v => typeof v === 'number' && !Number.isFinite(v)))), false);
+    assert.ok(balances(g));
+  }
+});
+
 test('rigid.draw: bounds cars and zoom-blur samples so option counts cannot hang', () => {
   const code = `const fs=require('fs'), FK=require('./filmkit/canvas/core.js');global.window={FK};
 const c=new Proxy({canvas:{width:640,height:360}}, {get:(t,k)=>k in t?t[k]:k==='getTransform'?()=>({transformPoint:({x,y})=>[x,y]}):()=>c,set:()=>true});
