@@ -2,7 +2,7 @@
 Ideas from JBORRAi ai-filmmaking-pipeline (blocking first: z-order, path, continuity) and studio-motion-director-skill
 (staging check, muted test); both credited in docs/PRIOR_ART.md, code is ours. Each rule cites what justifies it.
 `lint(plan) -> (errors, warnings)`; a shot's `lint_ok: '<reason>'` clears every rule for it."""
-import re
+import math, re
 
 NEG = re.compile(r"(?i)\b(?:no|without|not)\s+(?:(?:a|an|the|any)\s+)?[a-z][\w'-]*")     # "no tunnel" asserts nothing; lint.py reuses this
 OCCLUDER = r"tunnel|cave|door|doorway|gate|arch|archway|fence|tree|wall|bridge"
@@ -61,7 +61,8 @@ def support(s):
     for x in s.get("props") or []:
         if not ROLLING.search(asserted(f"{x.get('name', '')} {x.get('prompt', '')}")): continue
         y = x.get("y")
-        if (x.get("motion") or "still") not in SUPPORT_MOTION or (y is not None and not GROUND[0] <= y <= GROUND[1]):
+        y_ok = y is None or (isinstance(y, (int, float)) and not isinstance(y, bool) and math.isfinite(y))
+        if (x.get("motion") or "still") not in SUPPORT_MOTION or not y_ok or (y is not None and not GROUND[0] <= y <= GROUND[1]):
             out.append(f"{s['id']}: prop {x.get('name', '?')} floats off its track (needs motion in {list(SUPPORT_MOTION)} "
                        f"and y in {GROUND[0]}..{GROUND[1]})")
     return out
