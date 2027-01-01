@@ -263,6 +263,23 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(M.Refused):
                 M._budget(out, "still", "gpt-image-2", M._norm("still", "x", {}))
 
+    def test_make_poll_survives_408_and_delivers(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d); (out / "BUDGET").write_text("dollars=1 calls=9")
+            r408 = mock.Mock(status_code=408, text="timeout")
+            ok = mock.MagicMock(); ok.status_code = 200
+            ok.json.return_value = {"data": {"status": "succeeded", "result": {"images": [{"url": ["http://ok/x.png"]}]}, "cost": 0.0085}}
+            resp = mock.MagicMock(); resp.__enter__.return_value = resp; resp.url = "http://ok/x.png"
+            resp.iter_content.return_value = iter([b"png"]); resp.raise_for_status.return_value = None
+            with mock.patch.object(M, "load_key", return_value="k"), \
+                 mock.patch.object(M, "_post", return_value="t408"), \
+                 mock.patch.object(M.time, "sleep"), \
+                 mock.patch.object(M.requests, "get", side_effect=[r408, ok, resp]):
+                line = M.make("still", "x", out, name="a")
+            self.assertTrue(line.startswith("DELIVERED"))
+            self.assertEqual((out / "a.png").read_bytes(), b"png")
+            self.assertNotIn("FAILED", (out / "media.log").read_text())
+
     def test_wait_fails_fast_on_4xx(self):
         r404 = mock.Mock(status_code=404, text="not found")
         with mock.patch.object(M, "_h", return_value={}), \

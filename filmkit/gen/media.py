@@ -56,7 +56,7 @@ def _post(path, body):
     except Exception: raise Refused(_red("no task id: " + r.text[:300]))
 
 def _wait(tid, kind, timeout=900, poll_interval=5):
-    """Poll the task until done; return (file url, usd cost or None). Retries transient 5xx/429/network errors."""
+    """Poll the task until done; return (file url, usd cost or None). Retries transient 5xx/408/429/network errors."""
     path = f"/v1/music/tasks/{tid}" if kind == "music" else f"/v1/tasks/{tid}"
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -64,7 +64,7 @@ def _wait(tid, kind, timeout=900, poll_interval=5):
             resp = requests.get(BASE + path, headers=_h(), timeout=60)
         except requests.RequestException:
             time.sleep(poll_interval); continue
-        if resp.status_code >= 500 or resp.status_code == 429:
+        if resp.status_code >= 500 or resp.status_code in (408, 429):
             time.sleep(poll_interval); continue
         if resp.status_code >= 400:
             raise RuntimeError(_red(f"task {tid} HTTP {resp.status_code}: {resp.text[:300]}"))
