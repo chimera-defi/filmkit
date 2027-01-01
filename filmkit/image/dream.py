@@ -14,6 +14,8 @@ def check_out(out, create=True):
     for q in (p, *p.parents):
         if q.is_symlink():
             raise SystemExit(f'dream: refusing a symlinked output dir: {q}')
+    if p.resolve() != pathlib.Path(os.path.normpath(os.path.abspath(p))):
+        raise SystemExit(f'dream: refusing a symlinked output dir: {p}')
     if p.exists() and not p.is_dir():
         raise SystemExit(f'dream: output is not a directory: {p}')
     if create: p.mkdir(parents=True, exist_ok=True)
