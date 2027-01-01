@@ -213,6 +213,13 @@ class Estimate(unittest.TestCase):
         self.assertEqual(estimate.char_ref(d, p, "s2_subj"), [])
         self.assertIn("s2_subj", [j[0] for j in estimate.pending(d, p, redo=True)["images"]])
 
+    def test_redo_gait_sheet_without_char_sheet_skips_instead_of_crashing(self):
+        b = ("title: Walk\nseconds: 8\ncharacter: a small girl\n"
+             "- Wide: a valley\n- The girl walks along the bridge\n")
+        d, p = self.plan(b); art = d / "art"; art.mkdir(exist_ok=True)
+        (art / "gait_walk_sheet.png").write_bytes(b"sheet")
+        self.assertEqual([j[0] for j in estimate.pending(d, p, redo=True)["images"] if j[0].startswith("gait_")], [])
+
     def test_unknown_image_model_fails_closed_instead_of_being_priced_as_the_default(self):
         with self.assertRaises(LookupError):
             route.image_price("not-a-real-image-model")
