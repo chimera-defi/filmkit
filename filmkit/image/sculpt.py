@@ -1,5 +1,6 @@
 """Offline clay stills from baked image-to-sculpt meshes, without generation or Blender."""
 import json
+import os
 import pathlib
 import types
 import zipfile
@@ -75,6 +76,8 @@ def stills(case_dir, out_dir, every=1):
         if q.is_symlink():
             raise ValueError(f'refusing a symlinked output dir: {q}')
     out = output_path(requested)
+    if out != pathlib.Path(os.path.normpath(os.path.abspath(requested))):
+        raise ValueError(f'refusing a symlinked output dir: {requested}')
     if out == case or case in out.parents:
         raise ValueError('output must be outside the baked case directory')
     src = SOURCE.tree(['LICENSE', GEOM])
