@@ -44,6 +44,8 @@ def synth(kind, dur, seed=1):
 def read_wav(path):
     with wave.open(str(path)) as w:
         ch, frames = w.getnchannels(), w.getnframes()
+        if w.getsampwidth() != 2:
+            raise ValueError(f"WAV must be 16-bit PCM: {path}")
         d = w.readframes(frames)
         if len(d) != frames * ch * w.getsampwidth():
             raise ValueError(f"truncated WAV data in {path}")
