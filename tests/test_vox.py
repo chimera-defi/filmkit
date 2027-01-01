@@ -108,6 +108,13 @@ class Earth(unittest.TestCase):
             with self.subTest(m=m), self.assertRaisesRegex(ValueError, "map"):
                 B.earth(dict(m))
 
+    def test_malformed_land_entry_is_rejected(self):
+        for bad in (1, {"name": "x", "pts": [[0, 0], [1, "a"]]}, {"name": "x", "pts": []}, {"name": 2, "pts": [[0, 0]]}):
+            m = {"bounds": [0, 0, 10, 10], "land": [bad]}
+            with self.subTest(land=bad), self.assertRaisesRegex(ValueError, "land"):
+                B.earth(m)
+            self.assertEqual(m["land"], [bad])
+
     def test_plain_region_name_when_the_biggest_ring_is_out_of_bounds(self):
         m = {"bounds": [8.5, 41.5, 9.6, 43], "featured": ["France"]}; B.earth(m)   # Corsica; the mainland ring is outside
         self.assertIn("France", [l["name"] for l in m["land"]])
@@ -337,6 +344,14 @@ class Extras(unittest.TestCase):
         for seed in (-1, True, 1.5, "7"):
             with self.subTest(seed=seed), self.assertRaises(ValueError):
                 paper(w=8, h=8, seed=seed)
+
+    def test_paper_honours_mean_when_clipping(self):
+        import numpy as np
+        from filmkit.styles.vox_map.paper import paper
+        for mean in (0.5, 0.93, 0.999, 1.0):
+            with self.subTest(mean=mean):
+                a = np.asarray(paper(w=64, h=64, mean=mean))
+                self.assertAlmostEqual(a.mean() / 255, mean, places=3)
 
 try: from pwskip import no_pw
 except ImportError: no_pw = lambda: "no pwskip"

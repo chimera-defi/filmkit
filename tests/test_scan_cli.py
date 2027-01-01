@@ -1,5 +1,6 @@
 """`filmkit scan`: flags a local flash and a still stretch, passes moving clips and hard cuts, skips the end card, exit codes."""
 import math, os, pathlib, subprocess, sys, tempfile, unittest
+from unittest import mock
 from filmkit import __main__ as cli
 from filmkit.review import scan
 
@@ -71,6 +72,16 @@ class ScanTests(unittest.TestCase):
             clip(t / "long.mp4", MOVE, "drawbox=x=0:y=0:w=iw:h=ih:color=gray:t=fill:enable='between(n,60,135)'", fps="30000/1001")
             self.assertEqual(scan.scan(t / "short.mp4")["still_from_s"], [])
             self.assertTrue(scan.scan(t / "long.mp4")["still_from_s"])
+
+    def test_non_regular_video_is_rejected_before_ffprobe(self):
+        with tempfile.TemporaryDirectory() as d:
+            t = pathlib.Path(d)
+            fifo = t / "fifo.mp4"; os.mkfifo(fifo)
+            with mock.patch.object(scan.subprocess, "run", side_effect=AssertionError("must not call ffprobe")):
+                for bad in (fifo, t):
+                    with self.subTest(bad=bad):
+                        with self.assertRaisesRegex(ValueError, "regular file"):
+                            scan.scan(bad)
 
     def test_bad_still_seconds_are_a_clean_error(self):
         import contextlib, io

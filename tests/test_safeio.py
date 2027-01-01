@@ -158,6 +158,16 @@ class LockHardening(unittest.TestCase):
                 pass
         self.assertEqual(victim.read_text(), "KEEP")
 
+    def test_render_lock_refuses_hardlinked_lock_file(self):
+        victim = self.dir / "victim.lock"; victim.write_text("KEEP"); victim.chmod(0o644)
+        lock = self.dir / f"filmkit-render-{os.getuid()}.lock"
+        os.link(victim, lock)
+        with self.assertRaises(OSError):
+            with render_lock():
+                pass
+        self.assertEqual(victim.read_text(), "KEEP")
+        self.assertEqual(stat.S_IMODE(victim.stat().st_mode), 0o644)
+
     def test_render_lock_tightens_group_and_other_bits(self):
         lock = self.dir / f"filmkit-render-{os.getuid()}.lock"; lock.write_text(""); lock.chmod(0o666)
         with render_lock():

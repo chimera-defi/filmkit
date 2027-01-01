@@ -1367,6 +1367,20 @@ class StripInputValidation(unittest.TestCase):
             self.assertEqual(out.stat().st_mode & 0o777, 0o600)
             self.assertNotEqual(out.read_bytes(), b"KEEP")
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_review_strip_formats_fractional_window_duration(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "filmkit" / "review" / "strip.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); clip = d / "in.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "color=c=red:s=64x36:d=2", "-pix_fmt", "yuv420p", str(clip)], check=True)
+            out = d / "out.jpg"
+            r = subprocess.run(["bash", str(script), str(clip), "0", "0.00001", "4", str(out)],
+                               cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(out.read_bytes()[:2], b"\xff\xd8")
+
 
 class TemplateStripSymlink(unittest.TestCase):
     def test_template_strip_refuses_symlinked_review_dir(self):
@@ -1415,6 +1429,32 @@ class TemplateStripInputValidation(unittest.TestCase):
                     self.assertFalse(marker.exists())
 
 
+class TemplateStripOutputSymlinks(unittest.TestCase):
+    def test_template_strip_refuses_symlinked_output_paths(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "review").mkdir(parents=True); (film / "out").mkdir()
+            film_mp4 = film / "out/film.mp4"; film_mp4.write_bytes(b"x")
+            ref_mp4 = film / "out/ref.mp4"; ref_mp4.write_bytes(b"x")
+            victim = d / "victim.jpg"; victim.write_bytes(b"KEEP")
+            kit = d / "kit"; (kit / "filmkit" / "review").mkdir(parents=True)
+            inner = kit / "filmkit" / "review" / "strip.sh"; inner.write_text('#!/usr/bin/env bash\n: > "$5"\n'); inner.chmod(0o755)
+            fakebin = d / "bin"; fakebin.mkdir()
+            probe = fakebin / "ffprobe"; probe.write_text('#!/usr/bin/env bash\necho 1.0\n'); probe.chmod(0o755)
+            script = film / "review" / "strip.sh"
+            script.write_text((root / "filmkit" / "template" / "review" / "strip.sh").read_text())
+            env = {**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"}
+            for name, args in (("strip.jpg", [str(film_mp4)]), ("compare.jpg", [str(film_mp4), str(ref_mp4)])):
+                with self.subTest(name=name):
+                    out = film / "review" / name
+                    out.symlink_to(victim)
+                    r = subprocess.run(["bash", str(script), *args], cwd=film, capture_output=True, text=True, env=env, timeout=10)
+                    self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("symlink", r.stderr.lower())
+                    self.assertEqual(victim.read_bytes(), b"KEEP")
+                    out.unlink()
+
+
 class TemplateRenderOutputValidation(unittest.TestCase):
     def test_template_render_refuses_symlinked_output_path(self):
         root = pathlib.Path(__file__).resolve().parents[1]
@@ -1448,6 +1488,19 @@ class TemplateRenderOutputValidation(unittest.TestCase):
             self.assertIn("refusing symlinked output path", r.stdout + r.stderr)
             self.assertFalse(ran.exists())
             self.assertEqual(list(outside.iterdir()), [])
+
+    def test_template_render_preserves_trailing_newline_in_output_path(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir()
+            script = film / "render.sh"; script.write_text((root / "filmkit/template/render.sh").read_text())
+            kit = d / "kit"; canvas = kit / "filmkit/canvas/render.sh"; canvas.parent.mkdir(parents=True)
+            got = d / "got"; canvas.write_text('#!/usr/bin/env bash\nprintf "%s" "$2" > "$GOT"\n'); canvas.chmod(0o755)
+            env = dict(os.environ, FILMKIT_HOME=str(kit), PW="/none", TMPDIR=str(d), GOT=str(got))
+            out = film / "out/wanted.mp4\n"
+            r = subprocess.run(["bash", str(script), str(out), "1", "1"], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(got.read_text(), str(out))
 
 
 class RenderArgValidation(unittest.TestCase):

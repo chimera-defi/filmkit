@@ -11,7 +11,13 @@ def earth(m):
         raise ValueError("map bounds must be 4 finite numbers (lo0, la0, lo1, la1)")
     lo0, la0, lo1, la1 = (float(v) for v in b)
     if lo0 >= lo1 or la0 >= la1: raise ValueError("map bounds must satisfy lo0 < lo1 and la0 < la1")
-    if "land" in m and not isinstance(m["land"], list): raise ValueError('map field "land" must be a list')
+    land = m.get("land", [])
+    if not isinstance(land, list): raise ValueError('map field "land" must be a list')
+    for n, l in enumerate(land):
+        pts = l.get("pts") if isinstance(l, dict) else None
+        if (not isinstance(l, dict) or not isinstance(l.get("name"), str) or not isinstance(pts, list) or not pts
+                or any(not isinstance(p, (list, tuple)) or len(p) != 2 or any(isinstance(v, bool) or not isinstance(v, numbers.Real) or not math.isfinite(v) for v in p) for p in pts)):
+            raise ValueError(f'map land[{n}] must be an object with a string name and finite [lon, lat] pts')
     featured = m.get("featured", [])
     if not isinstance(featured, list) or any(not isinstance(n, str) for n in featured):
         raise ValueError('map field "featured" must be a list of country names')
