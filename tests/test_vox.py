@@ -258,6 +258,18 @@ class Extras(unittest.TestCase):
         self.assertEqual(o["elements"][1]["at"], 1.5); self.assertEqual(o["elements"][2], {"type": "x", "tag": "Equis", "at": "ve"})
         with self.assertRaises(KeyError): translate(st, [], {}, {})
 
+    def test_translate_rejects_malformed_script(self):
+        from filmkit.styles.vox_map import translate as tm
+        for bad in ("hola", [1], [None], [""], ["ok", 2]):
+            with self.subTest(script=bad), self.assertRaises(ValueError):
+                tm.translate({"elements": []}, bad, {}, {})
+        self.assertEqual(tm.translate({"elements": []}, ("hola",), {}, {})["script"], ["hola"])
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d); s = p / "story.json"; t = p / "tr.json"; o = p / "out.json"
+            s.write_text(json.dumps({"elements": []})); t.write_text(json.dumps({"script": "hola", "text": {}, "cue": {}}))
+            with self.assertRaises(SystemExit) as cm: tm.main([str(s), str(t), str(o)])
+            self.assertIn("script", str(cm.exception)); self.assertFalse(o.exists())
+
     def test_translate_rejects_malformed_json_cleanly(self):
         from filmkit.styles.vox_map import translate
         with tempfile.TemporaryDirectory() as d:
