@@ -53,6 +53,13 @@ class PortRules(unittest.TestCase):
         self.assertIn("const o = { x: 1 };", out)
         self.assertIn("FK.motes(g, t, r || { n: 2 })", out)
 
+    def test_leaves_strings_comments_and_template_text_alone(self):
+        src = "const s = 'L.cue and L.shot'; // L.rig.part(g)\nconst t = `L.cue ${L.cue('x')} ${L.plate('a.png')}`;\n"
+        out = port.port(src)
+        self.assertIn("'L.cue and L.shot'", out)
+        self.assertIn("// L.rig.part(g)", out)
+        self.assertIn("`L.cue ${FK.at('x')} ${FK.plate('a.png', { free: true })}`", out)
+
     def test_bare_L_and_kit_names(self):
         self.assertEqual(port.port("const a = L; use(L); 'L'"), "const a = FK; use(FK); 'L'")
         names = port.kit_names()
