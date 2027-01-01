@@ -217,7 +217,7 @@
     g.shadowBlur = 0;
     g.shadowOffsetX = 0;
     g.shadowOffsetY = 0;
-    if (fibreAmt > 0 || clip) {
+    if (jpts.length && (fibreAmt > 0 || clip)) {
       const alpha0 = g.globalAlpha;
       g.clip();
       if (clip) clip(g);
