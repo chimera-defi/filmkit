@@ -9,7 +9,7 @@ Needs numpy, Pillow, scipy and ffmpeg. Images are opened with Pillow only.
 """
 import argparse, json, math, pathlib, shutil, subprocess, sys, tempfile
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from scipy import ndimage
 
 FPS = 24
@@ -17,7 +17,7 @@ Image.MAX_IMAGE_PIXELS = 100_000_000
 
 
 def load(path):
-    im = Image.open(path)
+    im = ImageOps.exif_transpose(Image.open(path))
     im.load()
     return im.convert("RGB")
 
