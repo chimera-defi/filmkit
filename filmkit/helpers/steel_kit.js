@@ -69,6 +69,7 @@
   function stroke(g, pts, w, col, p = 1, id = 0, o = {}) {
     o = opt(o);
     if (!Array.isArray(pts) || !(p > 0) || pts.length < 2) return;
+    if (!pts.every(pt => pt && Number.isFinite(pt[0]) && Number.isFinite(pt[1]))) return;
     let tot = 0;
     for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     let lim = tot * Math.min(1, p);
