@@ -337,6 +337,22 @@ class CamcheckPopsCli(unittest.TestCase):
             self.assertEqual(pops.main([str(short), "--timeline", str(st)]), 0)
         self.assertIn("5 fps pass", out.getvalue())
 
+    def test_pops_slow_pass_respects_box(self):
+        frames = []
+        for i in range(60):
+            f = np.full((108, 192, 3), 30, np.uint8)
+            if i >= 24:
+                f[20:28, 40:48] = int(min(1.0, (i - 24) / 6) * 80) + 30
+            frames.append(f)
+        v = self.d / "slow.mp4"; write_video(v, frames)
+        t = self.d / "slow.json"
+        t.write_text(json.dumps({"shots": [{"id": "s", "start": 0, "end": 2}]}))
+        box = [400, 200, 80, 80]                                  # maps to rows 20:28, cols 40:48 of the 192x108 frames
+        whole = pops.analyse(str(v), t, floor=1000)
+        boxed = pops.analyse(str(v), t, box=box, floor=1000)
+        self.assertLess(max(whole["slow5fps"]), 5)
+        self.assertGreater(max(boxed["slow5fps"]), 40)
+
     def test_pops_box_must_be_positive_and_inside_the_frame(self):
         g = np.zeros((2, 108, 192), np.uint8)
         for bad in ([0, 0, 0, 10], [0, 0, 10, -1], [-1, 0, 10, 10], [1900, 0, 100, 10],
