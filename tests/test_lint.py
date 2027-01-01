@@ -48,6 +48,22 @@ class Lint(unittest.TestCase):
         p["shots"][0]["seconds"] = 13.0
         self.assertIn("the same camera framing held 13 s", " ".join(lint(p)[1]))
 
+    def test_negated_character_is_not_missing(self):
+        p = {"size": "1920x1080", "characters": {"fox": "a fox", "girl": "a girl"}, "shots": [
+            {"id": "s1", "beat": "no fox, the girl waves by the gate", "cast": ["girl"], "camera": {"move": "push"}, "seconds": 4}]}
+        self.assertEqual([w for w in lint(p)[1] if "cast is" in w], [])
+        p["shots"][0]["beat"] = "no child, just the wind"
+        p["shots"][0]["cast"] = []
+        self.assertEqual([w for w in lint(p)[1] if "names a person" in w], [])
+        p["shots"][0]["beat"] = "the child waves by the gate"
+        self.assertEqual(len([w for w in lint(p)[1] if "names a person" in w]), 1)
+        p["shots"][0]["cast"] = ["girl"]
+        for beat in ("no hat and the fox runs", "the girl is not afraid and the fox runs",
+                     "she has no idea the fox waits there", "the girl did not see the fox"):
+            p["shots"][0]["beat"] = beat
+            warns = [w for w in lint(p)[1] if "cast is" in w]
+            self.assertEqual(len(warns), 1, beat); self.assertIn("fox", warns[0])
+
     def test_s_plan_refuses(self):
         p = with_subject("a fox standing on the river bank")
         with tempfile.TemporaryDirectory() as d, mock.patch.object(make, "Gen") as g, redirect_stdout(io.StringIO()):
