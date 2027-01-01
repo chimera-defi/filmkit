@@ -51,7 +51,10 @@ def contacts(im, frac=0.08, gap=6):
 def align_dx(im, fx, ref, rfx, which=0):
     """Horizontal shift (px, + = right) that puts contact patch `which` (0 = hind paw, -1 = front) of `im` on the same anchor-relative
     x as in `ref`. A fox that stops keeps its hind paw planted, so the pose cells must not slide it."""
-    return round((contacts(ref)[which] - rfx * ref.width) - (contacts(im)[which] - fx * im.width))
+    ci, cr = contacts(im), contacts(ref)
+    if not (ci and cr and -len(ci) <= which < len(ci) and -len(cr) <= which < len(cr)):
+        raise ValueError("cannot align: missing foot contact patch in the sprite or align image")
+    return round((cr[which] - rfx * ref.width) - (ci[which] - fx * im.width))
 
 def _bb(im): return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
 
