@@ -356,6 +356,23 @@ class FinishOutputPermissions(unittest.TestCase):
             self.assertEqual(r.stdout, "one/two")
 
 
+class FinishInputValidation(unittest.TestCase):
+    def test_finish_rejects_unsafe_grade_and_dash_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); src = base / "in.mp4"; out = base / "out.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=gray:s=64x36:d=0.2", "-pix_fmt", "yuv420p", str(src)], check=True)
+            script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/cut/finish.sh"
+            r = subprocess.run(["bash", str(script), str(src), "", str(out), "movie=/etc/passwd"],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0); self.assertIn("unsafe grade filter", r.stderr)
+            self.assertFalse(out.exists())
+            for args in (("in.mp4", "", "-out.mp4"), ("-in.mp4", "", "out.mp4")):
+                r = subprocess.run(["bash", str(script), *args], cwd=base, capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertIn("invalid path", r.stderr)
+            self.assertFalse((base / "-out.mp4").exists())
+
+
 class SubprocessEnv(unittest.TestCase):
     def test_api_key_not_passed_to_child_processes(self):
         with mock.patch.dict(os.environ, {"GEN_API_KEY": "sk-secret-123"}):
