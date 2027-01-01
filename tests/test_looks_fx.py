@@ -80,3 +80,15 @@ def test_cli_and_apply_reject_bad_look_name_and_non_finite_time(tmp_path):
                  ["halftone", str(tmp_path / "missing.png"), str(tmp_path / "c.png")]):
         r = subprocess.run([sys.executable, "-m", "filmkit.looks_fx", *args], capture_output=True, text=True)
         assert r.returncode != 0 and "Traceback" not in r.stderr and r.stderr.startswith("looks_fx: "), (args, r.stderr)
+
+
+def test_huge_finite_time_is_rejected_by_apply_and_cli(tmp_path):
+    import subprocess, sys
+    from PIL import Image
+    import pytest
+    rgb, al = _sample(8, 8)
+    with pytest.raises(ValueError):
+        apply("vhs", rgb, al, 1e308, 1)
+    src = tmp_path / "in.png"; Image.new("RGB", (8, 8), (100, 50, 20)).save(src)
+    r = subprocess.run([sys.executable, "-m", "filmkit.looks_fx", "vhs", str(src), str(tmp_path / "out.png"), "1e308"], capture_output=True, text=True)
+    assert r.returncode != 0 and "Traceback" not in r.stderr and r.stderr.startswith("looks_fx: "), r.stderr
