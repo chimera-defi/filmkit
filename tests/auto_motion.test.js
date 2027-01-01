@@ -80,3 +80,19 @@ test('mid edge layers keep their cut outer edge off-screen when the camera pans 
     }
   } finally { FK.camera = oldCam; }
 });
+
+test('bottom edge layers cover the full width through camera pans', () => {
+  FK.img = () => ({ el: { naturalWidth: 1920, naturalHeight: 1080 } });
+  FK.blurred = (lg, px, fn) => fn(lg);
+  const oldCam = FK.camera; let c, d;
+  FK.camera = (gg, cc) => { c = cc; return { layer: (dd, fn) => { d = dd; fn(gg); } }; };
+  try {
+    for (const move of ['pan-left', 'pan-right']) {
+      FK.auto({ id: 'm1', seconds: 4, camera: { move, amount: 1 }, mid: { side: 'bottom' }, subject: null });
+      calls.length = 0; shots.m1.draw(g, 4, 1, FK);
+      const s = calls.find(k => k.id === 'm1_mid'), shift = (960 - c.x) * d, half = 1920 * s.s / 2;
+      assert.ok(s.x + shift - half <= 0, `${move}: bottom left edge at ${s.x + shift - half} is in frame`);
+      assert.ok(s.x + shift + half >= 1920, `${move}: bottom right edge at ${s.x + shift + half} is in frame`);
+    }
+  } finally { FK.camera = oldCam; }
+});

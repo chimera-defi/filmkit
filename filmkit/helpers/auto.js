@@ -88,11 +88,12 @@
         else if (pk) FK.plate(g, spec.id + pk, { cover });
         else placeholderPlate(g, light, seed);
       });
-      const edge = (lg, sfx, cfg, blur, hugScale, rot) => {
+      const edge = (lg, sfx, cfg, blur, depth, rot) => {
         const el = FK.img(spec.id + sfx).el, w = el.naturalWidth, h = el.naturalHeight, sd = cfg.side || 'left';
-        const ov = (cfg.overlap || 0) * W, hug = hugScale * (sd === 'bottom' ? oy : ox + tx);
+        const ov = (cfg.overlap || 0) * W, hug = depth * 0.8 * (sd === 'bottom' ? oy : ox + tx);
         // overlap grows the layer inward from its off-screen outer edge so the cut border never enters the frame
-        const k = (sd === 'bottom' ? (W * 1.1) / w : (H * 0.95) / h) + (ov ? (sd === 'bottom' ? ov / h : ov / w) : 0);
+        // a bottom layer cannot hug horizontally, so its width covers the camera's pan at its depth
+        const k = (sd === 'bottom' ? (W * 1.1 + 2 * depth * Math.max(px, tmax)) / w : (H * 0.95) / h) + (ov ? (sd === 'bottom' ? ov / h : ov / w) : 0);
         // side layers stand below the frame (y 1.04 H): at .975 H the sprite's cut bottom edge showed as a blurred box
         const o = sd === 'left' ? { x: -W * 0.05 + hug, y: H * 1.04, ax: 0, ay: h }
           : sd === 'right' ? { x: W * 1.05 + hug, y: H * 1.04, ax: w, ay: h }
@@ -106,7 +107,7 @@
           FK.haze(g, { y: H * 0.64, h: H * 0.16, a: 0.16, t }); g.restore();
         });
       }
-      if (spec.mid && has('_mid')) cam.layer(0.8, g => edge(g, '_mid', spec.mid, 2, 0.8 * 0.8, held ? windSway(t, seed, 0) : 0)); // 80% of the .8 depth shift, like fg at 1.5
+      if (spec.mid && has('_mid')) cam.layer(0.8, g => edge(g, '_mid', spec.mid, 2, 0.8, held ? windSway(t, seed, 0) : 0)); // hugs 80% of the depth shift, like fg at 1.5
       cam.layer(1, g => {
         const s = spec.subject;
         if (s && gait) {
@@ -143,7 +144,7 @@
         if (fxs.includes('petals')) FK.petals(g, t, { n: 16, seed, rect: [-200 + tx, -100, W + 400, H + 100] });
       });
       if (fxs.includes('shafts')) FK.shafts(g, t, { n: 2, seed });
-      if (spec.fg && has('_fg')) cam.layer(1.5, g => edge(g, '_fg', spec.fg, 6, 1.2, held ? windSway(t, seed, 1) : 0));
+      if (spec.fg && has('_fg')) cam.layer(1.5, g => edge(g, '_fg', spec.fg, 6, 1.5, held ? windSway(t, seed, 1) : 0));
       FK.grade(g, GRADE[light] || GRADE.day); FK.vignette(g, 0.3);
     } });
   };
