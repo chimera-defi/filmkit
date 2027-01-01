@@ -145,6 +145,14 @@ class V05Round2(unittest.TestCase):
             a = pathlib.Path(d, "a.png"); Image.new("RGB", (8, 8)).save(a)
             r = subprocess.run([sys.executable, "-m", "filmkit", "image", "edit", str(a), "x", d + "/a.jpg"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 2); self.assertEqual(len(calls), 2)
+    def test_edit_symlinked_src_same_target_refused(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); target = d / "a.png"; Image.new("RGB", (8, 8), (1, 2, 3)).save(target)
+            link = d / "link.png"; link.symlink_to(target)
+            with mock.patch("filmkit.gen.gen.Gen.image", side_effect=AssertionError("must not run")):
+                with self.assertRaises(SystemExit): image_cli.main(["edit", str(link), "x", str(target)])
+            self.assertEqual(Image.open(target).getpixel((0, 0)), (1, 2, 3))
     def test_finish_palette_and_modes(self):
         pal = [200, 120, 90, 10, 10, 10, 250, 250, 250] + [0] * 759; im = Image.new("P", (16, 16), 0); im.putpalette(pal)
         r = finish.finish(im, 1, .02); self.assertEqual(r.mode, "P"); self.assertEqual(r.convert("RGB").getpixel((3, 3)), (200, 120, 90))
@@ -242,6 +250,18 @@ class PaintDefects(unittest.TestCase):
             np.testing.assert_array_equal(finish.finish(ramp, 7, **kw), finish.finish(ramp, 7, **one))
         white = np.ones((16, 16, 3), np.float32)
         self.assertTrue((finish.finish(white, 1, ca=10.0, halation=0, tone=0, grain=0, yiq=0, tape=0) > .7).all())
+
+    def test_finish_rejects_malformed_amounts(self):
+        from filmkit.paint import finish
+        im = Image.new("RGB", (4, 4), (120, 120, 120))
+        bad = (float("nan"), float("inf"), -1, -0.5, True, np.bool_(True), "1", [1.0], 1 + 2j)
+        for v in bad:
+            with self.subTest(v=repr(v)), self.assertRaises(ValueError):
+                finish.finish(im, 1, v)
+            for name in ("halation", "ca", "tone", "grain", "yiq", "tape"):
+                with self.subTest(name=name, v=repr(v)), self.assertRaises(ValueError):
+                    finish.finish(im, 1, **{name: v})
+        self.assertIs(finish.finish(im, 1, 0), im)
 
     def test_finish_preserves_transparency_key_alpha(self):
         from filmkit.paint import finish
@@ -431,6 +451,8 @@ class PaintDefects(unittest.TestCase):
                    lambda: texture.voronoi_flagstones(-1, 8, 4, 1, 2),
                    lambda: texture.voronoi_flagstones(8.5, 8, 4, 1, 2),
                    lambda: texture.gouache(rgb, np.ones((4, 4), np.float32), 1),
+                   lambda: texture.gouache(np.full((8, 8, 3), np.nan, np.float32), m, 1),
+                   lambda: texture.gouache(np.full((8, 8, 3), np.inf, np.float32), m, 1),
                    lambda: texture.gouache(rgb, m, 1, strength=np.nan),
                    lambda: texture.gouache(rgb, m, 1, dabs=-1),
                    lambda: texture.gouache(rgb, m, 1, dabs=1.5)):

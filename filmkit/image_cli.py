@@ -86,7 +86,9 @@ def main(a=None):
         from .gen.gen import Gen
         out = pathlib.Path(o.out)
         try:
-            if o.cmd == "edit" and out.parent.resolve() == pathlib.Path(o.src).resolve().parent and out.stem == pathlib.Path(o.src).stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
+            if o.cmd == "edit":
+                src = pathlib.Path(o.src).resolve()
+                if out.parent.resolve() == src.parent and out.stem == src.stem: _die("output must not share the input's folder and name (edit would overwrite or reuse it)")
             if o.cmd == "gen" and o.route == "chatgpt":
                 with tempfile.TemporaryDirectory() as t: im = _open(_chatgpt(o, t)); im.load(); _save(im, out)   # free route: nothing to resume
             else:   # paid: cache + in-flight marker + cost.log persist beside OUT, keyed by the request, so a rerun resumes or reuses, never pays twice

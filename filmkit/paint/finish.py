@@ -5,6 +5,13 @@ from PIL import Image
 from .texture import gblur
 
 LUM = np.array([.2126, .7152, .0722], np.float32)
+NAMES = ("halation", "ca", "tone", "grain", "yiq", "tape")
+
+def _amount(name, v):
+    a = np.asarray(v)
+    if a.ndim != 0 or a.dtype.kind not in "iuf" or not np.isfinite(a) or float(a) < 0:
+        raise ValueError(f"{name} must be a finite non-negative number, got {v!r}")
+    return float(a)
 
 def _zoom(a, k):                                       # scale about the centre by k (k > 1: content moves outward)
     h, w = a.shape; cx, cy = w / 2, h / 2
@@ -17,7 +24,9 @@ def _hblur(a, sigma):                                  # horizontal Gaussian, re
 def finish(img, seed=0, strength=1.0, **opt):
     """Any PIL mode or uint8/float RGB, RGBA, gray (HxW or HxWx1) array. Modes are processed as RGB(A) and converted back: P keeps its
     own palette (nearest entry); images with a transparency key come back RGBA; La comes back LA; I and I;16 are taken as 16-bit full range (65535)."""
+    strength = _amount("strength", strength)
     if strength <= 0: return img
+    opt = {**opt, **{n: _amount(n, opt.get(n, 1)) for n in NAMES}}
     if isinstance(img, Image.Image):
         if img.mode == "La": img = img.convert("LA")
         m = img.mode
@@ -41,7 +50,7 @@ def finish(img, seed=0, strength=1.0, **opt):
 def _fin(a, seed, strength, opt):                      # float32 HxWx3|4 in 0..1 -> same, clipped
     if a.shape[0] == 0 or a.shape[1] == 0: return np.clip(a, 0, 1).copy()
     alpha = a[..., 3:] if a.shape[-1] == 4 else None; x = a[..., :3].copy(); h, w, _ = x.shape; k = w / 2048
-    o = {n: min(opt.get(n, 1) * strength, 1) for n in ("halation", "ca", "tone", "grain", "yiq", "tape")}; rng = np.random.default_rng(seed)
+    o = {n: min(opt.get(n, 1) * strength, 1) for n in NAMES}; rng = np.random.default_rng(seed)
     if o["halation"] > 0:                                                                # 1 halation: warm bloom off highlights
         m = np.clip((x @ LUM - .72) / .28, 0, 1)[..., None]; hi = x * m; g = sum(wt * gblur(hi, s * k) for s, wt in ((6.5, .5), (24, .35), (72, .3)))
         x = 1 - (1 - x) * (1 - np.clip(g * np.array([1, .86, .62], np.float32) * .55 * o["halation"], 0, 1))

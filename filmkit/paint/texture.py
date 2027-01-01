@@ -91,6 +91,7 @@ def gouache(rgb, mask, seed, strength=.065, dabs=90):
     strength = _real(strength, "strength")
     if isinstance(dabs, bool) or not isinstance(dabs, numbers.Integral) or dabs < 0: raise ValueError(f"dabs must be a non-negative integer, got {dabs!r}")
     if h == 0 or w == 0: return np.zeros((h, w, 3), np.float32)
+    if not np.isfinite(rgb).all(): raise ValueError("rgb must be finite")
     if not np.isfinite(mask).all(): raise ValueError("mask must be finite")
     rng = np.random.default_rng(seed); k = w / 2048
     mot = fbm(h, w, ((72 * k, .45), (26 * k, .32), (10.5 * k, .16), (4.5 * k, .07)), seed)
