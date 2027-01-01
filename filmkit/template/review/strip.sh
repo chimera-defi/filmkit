@@ -6,6 +6,9 @@ K=${FILMKIT_HOME:-$(python3 -c 'import filmkit,pathlib;print(pathlib.Path(filmki
 set -e; A=(); for p in "$@"; do [ "${p#/}" != "$p" ] || p=$PWD/$p; A+=("$p"); done
 cd "$(dirname "$0")/.."; IN=${A[0]:-out/film.mp4}
 [ ! -L review ] || { echo "refusing symlinked review dir: $PWD/review" >&2; exit 1; }
+for out in review/strip.jpg review/compare.jpg; do
+  [ ! -L "$out" ] || { echo "refusing symlinked output path: $PWD/$out" >&2; exit 1; }
+done
 [ -f "$IN" ] || { echo "input is not a regular file: $IN" >&2; exit 2; }
 [ -z "${A[1]:-}" ] || [ -f "${A[1]}" ] || { echo "reference is not a regular file: ${A[1]}" >&2; exit 2; }
 D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$IN")

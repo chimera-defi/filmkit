@@ -1415,6 +1415,32 @@ class TemplateStripInputValidation(unittest.TestCase):
                     self.assertFalse(marker.exists())
 
 
+class TemplateStripOutputSymlinks(unittest.TestCase):
+    def test_template_strip_refuses_symlinked_output_paths(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "review").mkdir(parents=True); (film / "out").mkdir()
+            film_mp4 = film / "out/film.mp4"; film_mp4.write_bytes(b"x")
+            ref_mp4 = film / "out/ref.mp4"; ref_mp4.write_bytes(b"x")
+            victim = d / "victim.jpg"; victim.write_bytes(b"KEEP")
+            kit = d / "kit"; (kit / "filmkit" / "review").mkdir(parents=True)
+            inner = kit / "filmkit" / "review" / "strip.sh"; inner.write_text('#!/usr/bin/env bash\n: > "$5"\n'); inner.chmod(0o755)
+            fakebin = d / "bin"; fakebin.mkdir()
+            probe = fakebin / "ffprobe"; probe.write_text('#!/usr/bin/env bash\necho 1.0\n'); probe.chmod(0o755)
+            script = film / "review" / "strip.sh"
+            script.write_text((root / "filmkit" / "template" / "review" / "strip.sh").read_text())
+            env = {**os.environ, "FILMKIT_HOME": str(kit), "PATH": f"{fakebin}:{os.environ['PATH']}"}
+            for name, args in (("strip.jpg", [str(film_mp4)]), ("compare.jpg", [str(film_mp4), str(ref_mp4)])):
+                with self.subTest(name=name):
+                    out = film / "review" / name
+                    out.symlink_to(victim)
+                    r = subprocess.run(["bash", str(script), *args], cwd=film, capture_output=True, text=True, env=env, timeout=10)
+                    self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("symlink", r.stderr.lower())
+                    self.assertEqual(victim.read_bytes(), b"KEEP")
+                    out.unlink()
+
+
 class TemplateRenderOutputValidation(unittest.TestCase):
     def test_template_render_refuses_symlinked_output_path(self):
         root = pathlib.Path(__file__).resolve().parents[1]
