@@ -22,7 +22,7 @@
       return [j, cl((v - val(j - 1)) / (val(j) - val(j - 1) || 1), 0, 1)];
     };
     const at = d => {
-      const [j, f] = seg(cl(d, 0, len), 0), a = pts[j - 1], b = pts[j];
+      const [j, f] = seg(cl(fin(d), 0, len), 0), a = pts[j - 1], b = pts[j];
       let dx = b[0] - a[0], dy = b[1] - a[1];
       if (dx === 0 && dy === 0) { // repeated point: borrow the nearest real edge for the tangent
         let k = j; while (k < n && pts[k][0] === a[0] && pts[k][1] === a[1]) k++;
@@ -31,8 +31,8 @@
       }
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(dy, dx)];
     };
-    const dAt = x => { const [j, f] = seg(x, 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
-    const yAt = x => { const [j, f] = seg(x, 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };
+    const dAt = x => { const [j, f] = seg(fin(x), 1); return c[j - 1] + f * (c[j] - c[j - 1]); };
+    const yAt = x => { const [j, f] = seg(fin(x), 1); return pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f; };
     const place = (d, half) => {
       d = fin(d); half = fin(half);
       const p = at(d - half), q = at(d + half),

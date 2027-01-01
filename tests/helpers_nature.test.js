@@ -83,6 +83,14 @@ test('rail: malformed and non-finite geometry stays finite', () => {
   assert.deepStrictEqual(E.at(1), [0, 0, 0]);
 });
 
+test('rail: at/dAt/yAt sanitize non-number and non-finite query arguments', () => {
+  const R = rail([[0, 0], [10, 0]]);
+  assert.deepStrictEqual(R.at('5'), [0, 0, 0]);
+  assert.strictEqual(R.dAt('5'), 0);
+  assert.strictEqual(R.yAt(5n), 0);
+  assert.ok(Number.isFinite(R.dAt(5n)) && Number.isFinite(R.yAt(Infinity)));
+});
+
 test('rail: huge coordinates do not overflow and sparse points do not throw', () => {
   const H = rail([[1e308, 0], [-1e308, 0]]);
   assert.ok(Number.isFinite(H.len));

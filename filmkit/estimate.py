@@ -162,7 +162,7 @@ def pending(f, p, shots=None, redo=False):
         if not redo: return False
         if not is_char_tag(tag) and (tag.startswith("gait_") or tag.endswith(("_subj", "_cast"))):
             refs = [art / "char.png"] if tag.startswith("gait_") else char_ref(f, p, tag)
-            if chars(p) and not all(r.exists() for r in refs): return False   # no reference sheet to compare against
+            if chars(p) and (not refs or not all(r.exists() for r in refs)): return False   # no reference sheet to compare against
         k, lg = keys(j)
         return stale.state(png, k, adopt=False, legacy=lg, model=image_model(p, tag)) == "stale"
     return {"images": [j for j in jobs if need(j)],

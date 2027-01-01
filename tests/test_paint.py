@@ -157,6 +157,13 @@ class V05Round2(unittest.TestCase):
             for args in (("finish", str(t), d + "/o.png"), ("finish", str(a), d + "/o.xyz")):
                 r = run(*args); self.assertEqual(r.returncode, 2, args); self.assertNotIn("Traceback", r.stderr)
             self.assertEqual(run("finish", str(a), d + "/new/sub/o.png").returncode, 0)
+    def test_cli_truncated_image_is_clean_error(self):
+        run = lambda *a: subprocess.run([sys.executable, "-m", "filmkit", "image", *a], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as d:
+            a, t = pathlib.Path(d, "a.png"), pathlib.Path(d, "t.png"); Image.new("RGB", (64, 64), (1, 2, 3)).save(a)
+            data = a.read_bytes(); t.write_bytes(data[:len(data) // 2])
+            for args in (("crop-review", str(t), d + "/c.jpg"), ("repaint", str(t), d + "/r.png")):
+                r = run(*args); self.assertEqual(r.returncode, 2, args); self.assertNotIn("Traceback", r.stderr)
     def test_refuses_symlinked_output_and_layers_dirs(self):
         from unittest import mock
         run = lambda *a: subprocess.run([sys.executable, "-m", "filmkit", "image", *a], capture_output=True, text=True)
@@ -259,7 +266,7 @@ class PaintDefects(unittest.TestCase):
         from filmkit.paint import comp, light
         c = cam.Camera((1.2, -6, 1.6), (.15, 3.95, 1), 55, 64, 36); S = light.sun(184, 11)
         for rect, z0, z1, sun in (((0, 1, 0, 1), 0, 1, [np.nan, 0, -1]), ((0, 1, 0, 1), 0, 1, [1, 2, np.inf]),
-                                  ((0, 1, 0), 0, 1, S), ((0, np.nan, 0, 1), 0, 1, S), ((0, 1, 0, 1), 0, np.inf, S)):
+                                  ((0, 1, 0), 0, 1, S), ((0, np.nan, 0, 1), 0, 1, S), ((0, 1, 0, 1), 0, np.inf, S), ((0, 1, 0, 1), np.complex128(1 + 2j), 1, S)):
             with self.subTest(rect=repr(rect), sun=repr(sun)), self.assertRaises(ValueError):
                 comp.prism_shadow(c, ink.Ink(64, 36), rect, z0, z1, sun)
         ik = ink.Ink(64, 36); comp.prism_shadow(c, ik, (0, 1, 0, 1), 0, 1, S)
