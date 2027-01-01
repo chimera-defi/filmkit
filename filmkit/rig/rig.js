@@ -41,7 +41,8 @@
   // tail/limb sway: sprite drawn in vertical strips; strips left of fraction `x1` shift in y by dy(u), u = 0 at x1 .. 1 at the tip
   const strips = (g, id, x, y, o) => {
     const a = FK.A[id], im = a.frames ? a.frames[o.frame || 0] : a.el, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, s = o.s || 1;
-    const ax = a.m.ax ?? (a.m.fx ?? 0.5) * w, ay = a.m.ay ?? (a.m.fy ?? 1) * h, N = o.n || 24, x1 = o.x1 * w;
+    const ax = a.m.ax ?? (a.m.fx ?? 0.5) * w, ay = a.m.ay ?? (a.m.fy ?? 1) * h;
+    const N = Number.isFinite(o.n) && o.n > 0 ? Math.min(Math.floor(o.n), 256) : 24, x1 = o.x1 * w;
     for (let i = 0; i < N; i++) {
       const sx = x1 * i / N, sw = x1 / N + 1, u = 1 - (i + 0.5) / N;
       g.drawImage(im, sx, 0, sw, h, x + (sx - ax) * s, y + (o.dy(u) - ay) * s, sw * s, h * s);
