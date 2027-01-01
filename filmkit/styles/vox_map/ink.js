@@ -79,6 +79,7 @@
         line(g, [[x + h, y - h], [x - h, y + h]], FK.clamp(f / n - 1), seed + 1, { w: 6 });
       },
       highlight(g, x0, x1, y, u, hh = 30) { // yellow multiply band, a little crooked
+        if (u <= 0) return;
         g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = C.yellow; g.beginPath();
         const x = x0 - 8, w = (x1 - x0 + 16) * FK.clamp(u);
         g.moveTo(x, y - hh / 2); g.lineTo(x + w, y - hh / 2 + 3); g.lineTo(x + w + 3, y + hh / 2 + 2); g.lineTo(x + 2, y + hh / 2); g.fill(); g.restore();
