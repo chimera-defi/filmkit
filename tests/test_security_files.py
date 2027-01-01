@@ -1133,7 +1133,7 @@ class SymlinkedFilmDirs(unittest.TestCase):
             base = pathlib.Path(d); outside = base / "outside"; outside.mkdir()
             link = base / "link"; link.symlink_to(outside, target_is_directory=True)
             with mock.patch.object(dream, "setup", side_effect=AssertionError("must not load model")):
-                for out in (link, link / "sub", base / "missing" / ".." / link / "sub"):
+                for out in (link, link / "sub", f"{base}/missing/../link/sub"):
                     with self.subTest(out=str(out)), self.assertRaises(SystemExit) as cm:
                         dream.main(["in.png", str(out)])
                     self.assertIn("symlinked output dir", str(cm.exception))
