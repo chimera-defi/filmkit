@@ -28,7 +28,8 @@ def playwright():
     """Path of the playwright package: $PW, cache, node resolve, global npm root, bounded search of ~."""
     pw = os.environ.get("PW")
     if _ok(pw): return pathlib.Path(pw).resolve()  # Node loads PW from the film or renderer directory
-    cached = CACHE.read_text().strip() if CACHE.is_file() else ""
+    try: cached = CACHE.read_text().strip() if CACHE.is_file() else ""
+    except (OSError, UnicodeDecodeError): cached = ""
     if _ok(cached): return pathlib.Path(cached)
     r = _sh("node", "-e", "console.log(require.resolve('playwright'))")
     hits = [cached, str(pathlib.Path(r).parent) if r else "", _sh("npm", "root", "-g") + "/playwright"]

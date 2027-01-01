@@ -698,6 +698,15 @@ class Env(unittest.TestCase):
                 detail = dict((n, (ok, det)) for n, ok, det in env.doctor())["api key"]
                 self.assertEqual(detail, (False, "missing"))
 
+    def test_playwright_ignores_corrupt_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp); cache = tmp / "pw"; cache.write_bytes(b"\xff\xfe")
+            pw = tmp / "node_modules" / "playwright"; pw.mkdir(parents=True); (pw / "package.json").write_text("{}")
+            with mock.patch.object(env, "CACHE", cache), mock.patch.object(env, "_sh", return_value=str(pw / "index.js")), \
+                 mock.patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(env.playwright(), pw)
+            self.assertEqual(cache.read_text(), str(pw))
+
     def test_playwright_found_without_pw(self):
         if env.playwright() is None: self.skipTest("no playwright on this machine")
         r = subprocess.run([sys.executable, "-c", "from filmkit import env; print(env.playwright())"], cwd=ROOT,
