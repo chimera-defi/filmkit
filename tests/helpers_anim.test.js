@@ -118,6 +118,17 @@ test('clipfx breathe draws narrow boxes and never redraws past the box right edg
   }
 });
 
+test('clipfx breathe clamps column displacement so bands never flip past the box', () => {
+  const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
+  for (const [box, amp] of [[[10, 10, 12, 16], 5], [[10, 10, 20, 22], 20], [[10, 10, 20, 22], -20]]) {
+    const c = mkCtx(); FK.clipfx.breathe(c.g, 'take', P, box, 0, { k: 1, amp });
+    for (const a of draws(c)) {
+      assert.ok(a[9] >= 0 && a[5] > 0, `dest height ${a[9]}`);
+      assert.ok(a[7] >= 200 + box[1] * 2 - 1e-9 && a[7] + a[9] <= 200 + box[3] * 2 + 1e-9, `dest y ${a[7]} h ${a[9]} box ${box}`);
+    }
+  }
+});
+
 test('clipfx breathe advances columns for sub-pixel cw instead of hanging', () => {
   const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
   for (const cw of [Number.MIN_VALUE, 1e-9, 0.5]) {
