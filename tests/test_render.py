@@ -127,6 +127,22 @@ class SpecResolution(unittest.TestCase):
         self.assertEqual(s.grade, styles.look("ink-wash")["grade"])
         self.assertIsNone(render.resolve_spec(film, preset="draft").grade)
 
+    def test_timeline_audio_file_is_normalised_from_its_path(self):
+        film = make_film(self.d)
+        (film / "audio").mkdir()
+        score = film / "audio" / "score.wav"
+        score.write_bytes(b"RIFFscore")
+        tl = json.loads((film / "timeline.json").read_text())
+        tl["audio"] = "audio/score.wav"
+        (film / "timeline.json").write_text(json.dumps(tl))
+        spec = render.resolve_spec(film, preset="final")
+        with mock.patch.object(render, "_normalise_two_pass", side_effect=lambda p: p), \
+             mock.patch.object(render, "_pad_track"):
+            src = render.synthesize_audio(spec)
+        self.assertEqual(src, spec.track)
+        self.assertEqual(spec.track.read_bytes(), b"RIFFscore")
+        self.assertEqual(score.read_bytes(), b"RIFFscore")
+
     def test_invalid_arguments_and_missing_timeline(self):
         film = make_film(self.d)
         for kw in ({"preset": "rough"}, {"where": "elsewhere"}, {"res": "720p"}, {"jobs": 0},

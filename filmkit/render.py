@@ -550,13 +550,29 @@ def synthesize_audio(spec):
             source = spec.track
         if source is None and spec.timeline.get("audio") is not None:
             raise RenderError("audio synthesis failed: audio/make.sh did not write out/track.wav")
-    elif spec.preset == "draft":
-        if canonical.is_file():
-            with atomic_replace(spec.track) as tmp:
-                shutil.copy2(canonical, tmp)
+    else:
+        aud = spec.timeline.get("audio")
+        aud_path = None
+        if isinstance(aud, str) and aud:
+            p = spec.film / aud
+            try:
+                inside = p.resolve().relative_to(spec.film.resolve())
+            except (OSError, RuntimeError, ValueError):
+                inside = None
+            if inside is not None and p.is_file():
+                aud_path = p
+        if aud_path is not None:
+            if aud_path.resolve() != spec.track.resolve():
+                with atomic_replace(spec.track) as tmp:
+                    shutil.copy2(aud_path, tmp)
             source = spec.track
-    elif spec.track.is_file():
-        source = spec.track
+        elif spec.preset == "draft":
+            if canonical.is_file():
+                with atomic_replace(spec.track) as tmp:
+                    shutil.copy2(canonical, tmp)
+                source = spec.track
+        elif spec.track.is_file():
+            source = spec.track
     if source is None or not pathlib.Path(source).is_file():
         return None
     normalise = _normalise_two_pass if spec.preset == "final" else loud.normalise
