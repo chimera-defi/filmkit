@@ -1298,6 +1298,20 @@ class OverlayInputValidation(unittest.TestCase):
                     self.assertFalse((d / "pwned").exists())
                     self.assertFalse((d / "out.mp4").exists())
 
+    def test_hf_overlay_refuses_symlinked_output(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "bin" / "hf_overlay.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "base.mp4").write_bytes(b"x"); (d / "ov.mov").write_bytes(b"x")
+            real = d / "realdir"; real.mkdir()
+            (d / "out.mp4").symlink_to(real, target_is_directory=True)
+            r = subprocess.run(["bash", str(script), "base.mp4", "ov.mov", "out.mp4"],
+                               cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertEqual(list(real.iterdir()), [])
+            self.assertTrue((d / "out.mp4").is_symlink())
+
     def test_hf_overlay_keeps_temp_private_and_preserves_output_mode(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         script = root / "bin" / "hf_overlay.sh"
