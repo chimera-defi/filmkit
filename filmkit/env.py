@@ -73,7 +73,11 @@ def doctor():
             warn = "; WARNING key file is not a regular, singly-linked file"
         elif st.st_mode & 0o077:
             warn = "; WARNING file mode is not 600"
-    ok = bool(os.environ.get("GEN_API_KEY")) or file_ok
+        try:
+            file_ok = bool(f.read_text(encoding="utf-8").strip())
+        except (OSError, UnicodeDecodeError):
+            file_ok = False
+    ok = bool((os.environ.get("GEN_API_KEY") or "").strip()) or file_ok
     out.append(("api key", ok, ("present" if ok else "missing") + warn))
     return out
 
