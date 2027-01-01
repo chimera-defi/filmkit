@@ -244,6 +244,22 @@ FK.surf.floater(g, 'b', 0, 0, 1, {ringT:1e-9, until:2});`;
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });
 
+test('water floater clamps frame and alt options to valid cycle frames', () => {
+  const water = path.join(root, 'filmkit/helpers/water.js');
+  const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
+const im={naturalWidth:40,naturalHeight:60};FK.A={b:{frames:[im,im],m:{}}};FK.need=id=>FK.A[id];
+const seen=[];
+FK.sprite=(g,id,x,y,o)=>{const f=o.frame||0, base=FK.need(id).frames[f]; if(!base) throw new Error('bad frame '+f); seen.push(f);};
+const g=new Proxy({}, {get:(_,k)=>(k==='canvas'?{}:k.startsWith('create')?()=>g:(...a)=>g),set:()=>true});
+new Function(fs.readFileSync(${JSON.stringify(water)},'utf8'))();
+for (const frame of [-1, 1.5, 9, NaN, Infinity]) {
+  for (const alt of [-2, NaN, Infinity, 9]) FK.surf.floater(g, 'b', 0, 0, 0, { frame, alt });
+}
+if (seen.some(f => !Number.isInteger(f) || f < 0 || f > 1)) throw new Error('out of range '+seen);`;
+  const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
+  assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
 test('dust and scraps bound particle counts and reject non-finite values', () => {
   const flight = path.join(root, 'filmkit/helpers/flight.js');
   const code = `const fs=require('fs'), FK=require(${JSON.stringify(corePath)});global.window={FK};
