@@ -262,6 +262,17 @@ test('dust colour cache is safe for prototype keys', () => {
   assert.deepStrictEqual(drawn, [canvas, canvas]);
 });
 
+test('motes colour cache is safe for prototype keys', () => {
+  const drawn = [], oldMk = FK.mk;
+  const ctx = { fillStyle: '', createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  const canvas = { getContext: () => ctx };
+  FK.mk = () => canvas;
+  const g2 = { save() {}, restore() {}, drawImage(img) { drawn.push(img); } };
+  try { for (const c of ['__proto__', 'constructor']) run(() => FK.motes(g2, 0, { soft: true, n: 1, c })); }
+  finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(drawn, [canvas, canvas]);
+});
+
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
   assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
   assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
