@@ -8,8 +8,10 @@
   };
   const form = (key, el, [dx, dy], k, c, a) => { // alpha minus alpha shifted k px toward the light, softened, tinted
     const kk = [key, dx, dy, k, c, a].join('|');
+    const w = el && (el.naturalWidth || el.width), h = el && (el.naturalHeight || el.height);
+    if (!(w > 0) || !(h > 0) || !Number.isFinite(w) || !Number.isFinite(h)) return null;
     if (!cache.has(kk)) {
-      const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, r = FK.mk(w, h), x = r.getContext('2d');
+      const r = FK.mk(w, h), x = r.getContext('2d');
       x.drawImage(el, 0, 0); x.globalCompositeOperation = 'destination-out';
       x.filter = 'blur(2px)'; x.drawImage(el, dx * k, dy * k); x.filter = 'none';   // built once per key, then cached
       x.globalCompositeOperation = 'source-in'; x.fillStyle = rgba(c, a); x.fillRect(0, 0, w, h);
@@ -22,16 +24,21 @@
   FK.formOverlay = (g, key, el, x, y, ax, ay, so = {}, lt = FK.LIGHT.day) => {
     so = opt(so); lt = opt(lt);
     const def = FK.LIGHT.day, light = Array.isArray(lt.light) && lt.light.length >= 2 && lt.light.slice(0, 2).every(Number.isFinite) ? lt.light : def.light;
-    if (so.op || (so.a != null && so.a < 0.05)) return;
-    const q = Math.round((so.rot || 0) * 5) / 5, co = Math.cos(-q), si = Math.sin(-q), sx = so.sx ?? so.s ?? 1;
+    const a = Number.isFinite(so.a) ? so.a : 1, rot = Number.isFinite(so.rot) ? so.rot : 0;
+    const sx = Number.isFinite(so.sx) ? so.sx : Number.isFinite(so.s) ? so.s : 1;
+    const sy = Number.isFinite(so.sy) ? so.sy : Number.isFinite(so.s) ? so.s : 1;
+    const blur = Number.isFinite(so.blur) && so.blur > 0.3 ? so.blur : 0;
+    if (so.op || a < 0.05) return;
+    const q = Math.round(rot * 5) / 5, co = Math.cos(-q), si = Math.sin(-q);
     const [wx, wy] = light;
     let [lx, ly] = [wx * co - wy * si, wx * si + wy * co]; // world light -> sprite space
     if ((so.flip ? -1 : 1) * sx < 0) lx = -lx;
     const n = Math.hypot(lx, ly) || 1, kw = Math.min(1.5, 1 / Math.max(0.3, Math.abs(sx)));
     const k = Math.max(3, Math.round((Number.isFinite(lt.k) ? lt.k : def.k) * kw));
     const sh = form(key, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, typeof lt.c === 'string' && lt.c ? lt.c : def.c, Number.isFinite(lt.a) ? lt.a : def.a);
-    g.save(); FK.place(g, x, y, so); if (so.blur > 0.3) g.filter = `blur(${so.blur}px)`;
-    g.globalCompositeOperation = 'multiply'; g.globalAlpha = so.a ?? 1; g.drawImage(sh, -ax, -ay); g.restore();
+    if (!sh) return;
+    g.save(); FK.place(g, x, y, { ...so, rot, sx, sy }); if (blur) g.filter = `blur(${blur}px)`;
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = a; g.drawImage(sh, -ax, -ay); g.restore();
   };
   // FK.sprite + a multiply form shadow clipped to its alpha; lt = {light: [lx, ly] (toward the light), c, a, k px}
   FK.formShade = (g, id, x, y, so = {}, lt = FK.LIGHT.day) => {
