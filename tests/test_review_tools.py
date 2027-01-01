@@ -339,6 +339,17 @@ class CamcheckPopsCli(unittest.TestCase):
                 self.assertEqual(pops.main([str(v), "--timeline", str(t), f"--box={box}"]), 2)
             self.assertIn("box", err.getvalue()); self.assertNotIn("Traceback", err.getvalue())
 
+    def test_pops_malformed_timeline_is_rejected_cleanly(self):
+        v = self.d / "bad_tl.mp4"; write_video(v, solid(6, (40, 40, 40)))
+        for tl in ({"shots": [{"id": "s", "start": 0, "end": 0.2}], "cues": []},
+                   {"shots": [{"id": "s", "start": 0, "end": 0.2}, {"id": "t", "start": 0.2, "end": 0.4, "in": "fade"}]},
+                   {"shots": [{"id": "s", "start": -1, "end": 0.2}]}):
+            p = self.d / "bad_tl.json"; p.write_text(json.dumps(tl))
+            err = io.StringIO()
+            with self.subTest(tl=tl), contextlib.redirect_stderr(err):
+                self.assertEqual(pops.main([str(v), "--timeline", str(p), "--near", "0.1"]), 2)
+            self.assertNotIn("Traceback", err.getvalue())
+
     def test_null_in_transition_is_treated_as_a_hard_cut(self):
         from filmkit import timeline
         v = self.d / "cut.mp4"

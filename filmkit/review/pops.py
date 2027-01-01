@@ -75,12 +75,38 @@ def diffs(g, box=None, tiles=0, chunk=64):
         out.append(d)
     return np.concatenate(out)
 
+def _num(v):
+    if not isinstance(v, (int, float)) or isinstance(v, bool): return False
+    try: return math.isfinite(v)
+    except OverflowError: return False
+
+def _timeline(tl):
+    if not isinstance(tl, dict) or not isinstance(tl.get("shots"), list):
+        raise ValueError("timeline must be a JSON object with a shots list")
+    for i, s in enumerate(tl["shots"]):
+        if not isinstance(s, dict):
+            raise ValueError(f"shots[{i}] must be an object")
+        for k in ("start", "end"):
+            if not _num(s.get(k)) or s[k] < 0:
+                raise ValueError(f"shots[{i}].{k} must be a non-negative finite number")
+        tr = s.get("in")
+        if tr is not None and not isinstance(tr, dict):
+            raise ValueError(f"shots[{i}].in must be an object or null")
+    cues = tl.get("cues")
+    if cues is not None:
+        if not isinstance(cues, dict):
+            raise ValueError("cues must be an object")
+        for n, c in cues.items():
+            if not _num(c):
+                raise ValueError(f"cue {n!r} time must be a finite number")
+    return tl["shots"], cues or {}
+
 def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0, tiles=0):
     _, _, fps = probe(video)
     g = read_gray(video, width)
     d = diffs(g, box, tiles)
     with open(timeline) as _f: tl = json.load(_f)
-    shots = tl["shots"]
+    shots, cues = _timeline(tl)
     cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c
     cutset = {c - 1 for c in cuts}
     flags, med = [], {}
@@ -96,7 +122,6 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
             if d[i] > max(k * m, floor):
                 flags.append(dict(t=round((i + 1) / fps, 3), frame=i + 1, value=round(float(d[i]), 2), shot=s["id"],
                                   ratio=round(float(d[i]) / max(m, 1e-6), 1)))
-    cues = tl.get("cues", {})
     ev = lambda f: min(((abs(f["t"] - c), n) for n, c in cues.items()), default=(9e9, None))
     events = [dict(f, cue=ev(f)[1]) for f in flags if near and ev(f)[0] <= near]
     flags = [f for f in flags if not (near and ev(f)[0] <= near)]
