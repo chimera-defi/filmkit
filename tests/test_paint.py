@@ -394,6 +394,13 @@ class PaintDefects(unittest.TestCase):
         m = light.beam(c, quad, [0, -1, 0], .5, 5)
         self.assertTrue(np.isfinite(m).all() and m.max() > .2)
 
+    def test_beam_fills_aperture_when_viewed_along_axis(self):
+        from filmkit.paint import cam, light
+        c = cam.Camera((0, -2, 0), (0, 1, 0), 60, 64, 36)
+        quad = [(-1, 0, -1), (1, 0, -1), (1, 0, 1), (-1, 0, 1)]
+        m = light.beam(c, quad, [0, 1, 0], 4, 5)
+        self.assertGreater(float(m[18, 32]), .2)
+
     def test_ink_rejects_invalid_dimensions_and_scale(self):
         from filmkit.paint import ink
         for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True)):
