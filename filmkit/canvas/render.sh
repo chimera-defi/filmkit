@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render.sh PROJECT_DIR out.mp4 [jobs=<cpu-capped default>] [scale=1] [render.js options]: pooled full-film render
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath -- "$1"); SCALE=${4:-1}
+HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath -- "$1" && printf x); DIR=${DIR%x}; DIR=${DIR%$'\n'}; SCALE=${4:-1}
 CAP=$(python3 -c 'import os;print(min(3,max(1,os.cpu_count() or 1)))' 2>/dev/null || echo 3)
 JOBS=${3:-$CAP}
 if ! [[ "$JOBS" =~ ^0*[1-9][0-9]*$ ]]; then
@@ -32,9 +32,10 @@ for part in raw.split("/"):
         print(f"render.sh: refusing symlinked output path {raw}", file=sys.stderr)
         sys.exit(2)
     cur = nxt
-print(cur)
+sys.stdout.write(cur + "x")
 PYOUT
 )
+OUT=${OUT%x}
 LOCKF="${TMPDIR:-/tmp}/filmkit-render-$(id -u 2>/dev/null || echo 0).lock"
 if [ -z "${FK_RENDER_LOCK_HELD:-}" ] && [ "${FK_RENDER_LOCK:-on}" != "off" ] && command -v flock >/dev/null 2>&1; then
   python3 - "$LOCKF" "$(id -u)" <<'PYLOCK'
