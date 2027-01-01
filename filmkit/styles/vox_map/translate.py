@@ -8,6 +8,7 @@ def translate(story, script, text, cue):
     if not isinstance(story, dict): raise ValueError("story: expected a JSON object")
     if not isinstance(text, dict): raise ValueError("text: expected a JSON object")
     if not isinstance(cue, dict): raise ValueError("cue: expected a JSON object")
+    if not isinstance(script, (list, tuple)) or any(not isinstance(s, str) for s in script): raise ValueError("script: expected a list of strings")
     def c(v):                                                   # "beat:3" and seconds pass; "word#2+6" keeps its #2 and +6
         if not isinstance(v, str) or v.startswith("beat:"): return v
         if v in cue: return cue[v]                              # a real cue word may end in -digits ("Covid-19")
