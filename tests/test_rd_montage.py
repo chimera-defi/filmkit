@@ -17,6 +17,32 @@ class TestRdMontage(unittest.TestCase):
             self.assertFalse(out.exists())
             self.assertEqual(victim.read_text(), "KEEP")
 
+    def test_bake_post_rejects_bad_inputs_and_keeps_running(self):
+        import runpy, threading, urllib.request, urllib.error
+        from unittest import mock
+        seen = []
+        cases = [("/frame/-1", b"X", {}), ("/frame/100000", b"X", {}), ("/bogus", b"boom", {}),
+                 ("/frame/0", b"PNG", {"Origin": "http://evil.example"}), ("/frame/0", b"PNG", {}), ("/done", b"1", {})]
+        class FakeChrome:
+            def __init__(self, args, **kw):
+                base = args[-1].split("/?")[0]
+                def client():
+                    for path, body, hdrs in cases:
+                        req = urllib.request.Request(base + path, data=body, headers=hdrs, method="POST")
+                        try: urllib.request.urlopen(req, timeout=5).read(); seen.append((path, "ok"))
+                        except urllib.error.HTTPError as e: seen.append((path, e.code))
+                self.t = threading.Thread(target=client, daemon=True); self.t.start()
+            def terminate(self): pass
+            def wait(self): self.t.join(5); return 0
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.object(sys, "argv", [str(BAKE), d, "f=0.039&k=0.0585&spf=1&nf=1&seeds=[]"]), \
+                 mock.patch("subprocess.Popen", FakeChrome):
+                runpy.run_path(str(BAKE))
+            self.assertEqual(sorted(p.name for p in pathlib.Path(d).glob("b_*.png")), ["b_000.png"])
+            self.assertEqual((pathlib.Path(d) / "b_000.png").read_bytes(), b"PNG")
+        self.assertEqual(seen, [("/frame/-1", 400), ("/frame/100000", 400), ("/bogus", 404),
+                                ("/frame/0", 403), ("/frame/0", "ok"), ("/done", "ok")])
+
     @unittest.skipUnless(pathlib.Path("/usr/bin/google-chrome").exists(), "google-chrome missing")
     def test_rebake_removes_stale_frames(self):
         q = "f=0.039&k=0.0585&spf=1&nf={}&seeds=[]"

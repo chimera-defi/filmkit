@@ -16,11 +16,20 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         b = (here / "rd.html").read_bytes(); self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0)); d = self.rfile.read(n)
+        origin = f"http://127.0.0.1:{s.server_port}"
+        if self.headers.get("Host") != f"127.0.0.1:{s.server_port}" or self.headers.get("Origin") not in (None, origin):
+            self.send_error(403); return
+        try: n = int(self.headers.get("Content-Length", ""))
+        except ValueError: self.send_error(400); return
+        if not 0 <= n <= 8 * 1024 * 1024: self.send_error(400); return
+        d = self.rfile.read(n)
         if self.path.startswith("/frame/"):
-            with atomic_replace(out / f"b_{int(self.path.split('/')[-1]):03d}.png") as tmp: tmp.write_bytes(d)
+            idx = self.path[len("/frame/"):]
+            if not (idx.isascii() and idx.isdigit() and 0 <= int(idx) < 10000): self.send_error(400); return
+            with atomic_replace(out / f"b_{int(idx):03d}.png") as tmp: tmp.write_bytes(d)
         elif self.path == "/done": done.set()
-        else: err.append(d.decode()); done.set()
+        elif self.path == "/err": err.append(d.decode(errors="replace")); done.set()
+        else: self.send_error(404); return
         self.send_response(200); self.end_headers()
 s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=s.serve_forever, daemon=True).start()
 prof = tempfile.mkdtemp()
