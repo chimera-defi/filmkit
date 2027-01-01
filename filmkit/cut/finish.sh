@@ -24,5 +24,5 @@ else
   ffmpeg -nostdin -y -loglevel error -i "$IN" -filter_complex "$FC" -map "[v]" -c:v libx264 -crf 19 -preset medium -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "$TMP"
 fi
 chmod "$MODE" "$TMP"
-mv -f "$TMP" "$OUT"
+mv -fT -- "$TMP" "$OUT"
 trap - EXIT

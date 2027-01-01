@@ -313,6 +313,19 @@ class FinishOutputPermissions(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(out.stat().st_mode & 0o777, 0o600)
 
+    def test_finish_replaces_output_symlink_to_a_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); src, out = base / "in.mp4", base / "out.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=gray:s=64x36:d=0.2", "-pix_fmt", "yuv420p", str(src)], check=True)
+            realdir = base / "realdir"; realdir.mkdir(); out.symlink_to(realdir)
+            r = subprocess.run(["bash", str(pathlib.Path(__file__).resolve().parents[1] / "filmkit/cut/finish.sh"),
+                                str(src), "", str(out)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(out.is_symlink())
+            self.assertTrue(out.is_file())
+            self.assertEqual(list(realdir.iterdir()), [])
+
     def test_finish_does_not_truncate_video_to_a_short_track(self):
         with tempfile.TemporaryDirectory() as d:
             base = pathlib.Path(d)
@@ -1223,6 +1236,20 @@ class ReviewersScript(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertTrue((real / "r1_pids.txt").is_file())
             self.assertTrue((real / "r1_opus.txt").is_file())
+
+    def test_reviewers_rejects_glob_model_name_without_expanding_files(self):
+        script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); cwd = t / "cwd"; cwd.mkdir(); out = t / "out"; out.mkdir()
+            (cwd / "opus").write_text("")
+            prompt = t / "prompt.txt"; prompt.write_text("review\n")
+            bin_ = t / "bin"; bin_.mkdir(); claude = bin_ / "claude"
+            claude.write_text("#!/bin/sh\ncat >/dev/null\nprintf 'VERDICT PASS\\n'\n"); claude.chmod(0o755)
+            env = {**os.environ, "PATH": f"{bin_}:{os.environ.get('PATH', '')}", "FILMKIT_REVIEWERS": "*"}
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(out)], env=env, cwd=cwd,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertEqual(list(out.iterdir()), [])
 
     def test_reviewers_replaces_fifos_instead_of_blocking(self):
         import stat
