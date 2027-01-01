@@ -21,7 +21,7 @@ def translate(story, script, text, cue):
         if not isinstance(o, dict): return o
         return {k: c(v) if k in ("at", "end", "swap_sad") else cl(v) if k in cf else [text[x] for x in v] if k == "lines" else
                    text[v] if k in ("text", "date", "line", "word", "title", "credit", "label", "tag") else walk(v) for k, v in o.items()}
-    return {**walk(story), "script": script}
+    out = walk(story); out.pop("lang", None); out["script"] = script; return out
 
 def main(a=None):
     a = sys.argv[1:] if a is None else list(a)

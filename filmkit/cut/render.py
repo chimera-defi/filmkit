@@ -33,7 +33,8 @@ def render(tl_path, out, workdir=None):
     vf = []
     if t.get("end_fade"):
         ef = t["end_fade"]
-        st = ef.get("start") if ef.get("start") is not None else t["duration"] - ef["dur"]
+        total = t.get("duration", t["shots"][-1]["end"] if t["shots"] else 0)
+        st = ef.get("start") if ef.get("start") is not None else total - ef["dur"]
         vf = ["-vf", f"fade=t=out:st={st}:d={ef['dur']}"]
     aud = ["-i", base / t["audio"], "-c:a", "aac", "-b:a", "128k", "-shortest"] if t.get("audio") else []
     with atomic_replace(out) as tmp:
