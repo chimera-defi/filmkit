@@ -47,7 +47,11 @@ class Source:
                 raise ValueError(f'{self.name}: cache is not empty; choose a fresh {self.env}')
             d.mkdir(mode=0o700, parents=True, exist_ok=True)
             d.chmod(0o700)
-            for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
+            subprocess.run(['git', '-C', str(d), 'init', '-q'], check=True, env=env.clean_env())
+            info = d / '.git' / 'info'
+            info.mkdir(parents=True, exist_ok=True)
+            (info / 'attributes').write_text('* -text -filter -ident -working-tree-encoding\n')
+            for args in (['remote', 'add', 'origin', self.repo],
                          ['fetch', '-q', '--depth', '1', 'origin', self.sha],
                          ['-c', 'core.autocrlf=false', 'checkout', '-q', '--detach', 'FETCH_HEAD']):
                 subprocess.run(['git', '-C', str(d), *args], check=True, env=env.clean_env())

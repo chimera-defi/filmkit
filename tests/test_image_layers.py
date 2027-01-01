@@ -236,6 +236,21 @@ def test_fetch_and_tree_ignore_autocrlf_checkout(tmp_path, monkeypatch):
     assert (tmp_path / 'cache' / 'LICENSE').read_bytes() == b'MIT License\nline two\n'
 
 
+def test_fetch_and_tree_ignore_gitattributes_eol_checkout(tmp_path, monkeypatch):
+    origin = tmp_path / 'origin'
+    commit_license(origin, 'MIT License\nline two\n')
+    (origin / '.gitattributes').write_text('* text eol=crlf\n')
+    subprocess.run(['git', '-C', str(origin), 'add', '.gitattributes'], check=True)
+    subprocess.run(['git', '-C', str(origin), '-c', 'user.name=Test', '-c',
+                    'user.email=test', 'commit', '-qm', 'attributes'], check=True)
+    sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
+    source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
+    monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(tmp_path / 'cache'))
+    assert source.fetch() == tmp_path / 'cache'
+    assert source.tree(['LICENSE']) == tmp_path / 'cache'
+    assert (tmp_path / 'cache' / 'LICENSE').read_bytes() == b'MIT License\nline two\n'
+
+
 def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
     origin = tmp_path / 'origin'
     commit_license(origin)
