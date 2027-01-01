@@ -324,7 +324,7 @@ class CamcheckPopsCli(unittest.TestCase):
         for box in ("0,0,0,10", "0,0,1921,1080", "-1,0,10,10"):
             err = io.StringIO()
             with self.subTest(cli=box), contextlib.redirect_stderr(err):
-                self.assertEqual(pops.main([str(v), "--timeline", str(t), "--box", box]), 2)
+                self.assertEqual(pops.main([str(v), "--timeline", str(t), f"--box={box}"]), 2)
             self.assertIn("box", err.getvalue()); self.assertNotIn("Traceback", err.getvalue())
 
     def test_null_in_transition_is_treated_as_a_hard_cut(self):
