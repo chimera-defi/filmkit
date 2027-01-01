@@ -25,6 +25,19 @@ def _probe_duration(video):
     except ValueError:
         raise RuntimeError(f"ffprobe failed reading duration of {video}: {(r.stderr or '').strip()}") from None
 
+def _probe_dims(video):
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "default=nw=1:nk=1", str(video)],
+        capture_output=True, text=True, env=env.clean_env(),
+    )
+    try:
+        if r.returncode != 0: raise ValueError
+        w, h = (int(x) for x in (r.stdout or "").split())
+        if w <= 0 or h <= 0: raise ValueError
+        return w, h
+    except (ValueError, TypeError):
+        raise RuntimeError(f"ffprobe failed reading dimensions of {video}: {(r.stderr or '').strip()}") from None
+
 def make_sheet(video, out_dir=None, width=390):
     """Cut phone-width Catchy Pass sheets (`first3.png` and `all.png`) from `video`."""
     _check_px(w=width)
@@ -40,6 +53,10 @@ def make_sheet(video, out_dir=None, width=390):
     dur = _probe_duration(vp)
     step = 2.999 if dur > 80.0 else 1.999
     rows = max(5, math.ceil((dur / step + 1) / 8))
+    vw, vh = _probe_dims(vp)
+    tile_h = max(2, ((width * vh + vw) // (2 * vw)) * 2)
+    if rows * tile_h > MAX_SHEET_PX:
+        raise ValueError(f"all.png would be {rows * tile_h}px tall (max {MAX_SHEET_PX}px)")
     tile = f"8x{rows}"
     cmds = [
         (["ffmpeg", "-y", "-v", "error", "-t", "3.05", "-i", str(vp),
@@ -80,7 +97,10 @@ def make_ratchet(old_f, new_f, out, old_times=None, new_times=None, width=320):
         raise ValueError("same non-zero number of --old and --new times required")
     rows = [(_grab_frame(old_f, x, width), _grab_frame(new_f, y, width), x, y) for x, y in zip(to, tn)]
     h = max(max(o.height, n.height) for o, n, _, _ in rows)
-    sheet = Image.new("RGB", (2 * width + 6, len(rows) * (h + 4)), (20, 20, 20))
+    sheet_h = len(rows) * (h + 4)
+    if sheet_h > MAX_SHEET_PX:
+        raise ValueError(f"{len(rows)} rows at --w {width} make a {sheet_h}px-tall sheet (max {MAX_SHEET_PX}px)")
+    sheet = Image.new("RGB", (2 * width + 6, sheet_h), (20, 20, 20))
     d = ImageDraw.Draw(sheet)
     for i, (o, n, x, y) in enumerate(rows):
         y0 = i * (h + 4)
@@ -127,7 +147,10 @@ def make_frames(video, times, out=None, width=390, cols=4):
     imgs = [_grab_frame(vp, float(t), width) for t in times]
     h = max(im.height for im in imgs)
     rows = math.ceil(len(imgs) / cols)
-    sheet = Image.new("RGB", (cols * (width + gap) - gap, rows * (h + gap) - gap), (20, 20, 20))
+    sheet_h = rows * (h + gap) - gap
+    if sheet_h > MAX_SHEET_PX:
+        raise ValueError(f"{rows} rows at --w {width} make a {sheet_h}px-tall sheet (max {MAX_SHEET_PX}px)")
+    sheet = Image.new("RGB", (cols * (width + gap) - gap, sheet_h), (20, 20, 20))
     d = ImageDraw.Draw(sheet)
     for i, (im, t) in enumerate(zip(imgs, times)):
         x, y = (i % cols) * (width + gap), (i // cols) * (h + gap)
