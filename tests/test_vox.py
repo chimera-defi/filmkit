@@ -108,6 +108,13 @@ class Earth(unittest.TestCase):
             with self.subTest(m=m), self.assertRaisesRegex(ValueError, "map"):
                 B.earth(dict(m))
 
+    def test_malformed_land_entry_is_rejected(self):
+        for bad in (1, {"name": "x", "pts": [[0, 0], [1, "a"]]}, {"name": "x", "pts": []}, {"name": 2, "pts": [[0, 0]]}):
+            m = {"bounds": [0, 0, 10, 10], "land": [bad]}
+            with self.subTest(land=bad), self.assertRaisesRegex(ValueError, "land"):
+                B.earth(m)
+            self.assertEqual(m["land"], [bad])
+
     def test_plain_region_name_when_the_biggest_ring_is_out_of_bounds(self):
         m = {"bounds": [8.5, 41.5, 9.6, 43], "featured": ["France"]}; B.earth(m)   # Corsica; the mainland ring is outside
         self.assertIn("France", [l["name"] for l in m["land"]])
