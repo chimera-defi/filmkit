@@ -92,6 +92,15 @@ class Cells(unittest.TestCase):
                    dict(scale=1.0, align=d / "ref.png", alignfx=-0.1), dict(scale=1.0, align=d / "ref.png", alignfx=1.5)):
             with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): cells.build(d / "s.png", d / "o", "p", cols=4, rows=1, ref=d / "ref.png", **kw)
 
+    def test_align_without_a_foot_contact_patch_raises(self):
+        d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0)); ref.paste((200, 100, 30, 255), (0, 10, 120, 80)); ref.save(d / "ref.png")
+        empty = Image.new("RGBA", (120, 80), (0, 0, 0, 0)); empty.save(d / "empty.png")
+        sh = Image.new("RGB", (200, 100), (255, 0, 255))
+        for i in range(4): sh.paste((200, 100, 30), (i * 50 + 10, 20, i * 50 + 40, 70))
+        sh.save(d / "s.png")
+        with self.assertRaises(ValueError): cells.build(d / "s.png", d / "o", "p", cols=4, rows=1, ref=d / "ref.png", scale=1.0, align=d / "empty.png")
+        self.assertFalse((d / "o" / "p_0.png").exists())
+
     def test_align_feet_on_hind_paw(self):
         d = temp_path(self); ref = Image.new("RGBA", (120, 80), (0, 0, 0, 0))
         ref.paste((100, 60, 20, 255), (20, 60, 32, 80)); ref.paste((200, 100, 30, 255), (10, 10, 110, 60)); ref.save(d / "ref.png")
