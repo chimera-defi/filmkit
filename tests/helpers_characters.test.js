@@ -62,6 +62,23 @@ test('puppet.part: anchor defaults to bottom centre and honours manifest ax/ay',
   assert.deepStrictEqual(g1.translates[1], [-7, -9]);
   assert.ok(balances(g0) && balances(g1));
 });
+test('puppet.part: tint applies to an override src canvas', () => {
+  const src = { width: 10, height: 10 }, sentinel = { width: 10, height: 10 };
+  let calls = 0;
+  const orig = FK.tinted;
+  FK.tinted = (k, el, c, a, mode) => {
+    calls++; assert.strictEqual(el, src); assert.strictEqual(c, '#f00'); assert.strictEqual(a, 1); assert.strictEqual(mode, 'source-atop');
+    return sentinel;
+  };
+  canvases = [];
+  try {
+    const g = newCtx({ width: 100, height: 100 });
+    FK.puppet.part(g, 'ptint', 50, 50, { src, key: 'tint-src-test', tint: { c: '#f00', a: 1, mode: 'source-atop' } }, []);
+    assert.strictEqual(calls, 1);
+    assert.ok(canvases[0]._ctx.calls.some(c => c[0] === 'drawImage' && c[1] === sentinel));
+    assert.ok(balances(g));
+  } finally { FK.tinted = orig; }
+});
 test('puppet.part: an ancestor cut erases grandchildren too', () => {
   FK.A.pc0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
   const parts = [

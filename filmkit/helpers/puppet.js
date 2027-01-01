@@ -38,7 +38,7 @@
     let el = o.src || (a && (a.frames ? a.frames[o.frame || 0] : a.el));
     if (!el) throw new Error('puppet.part: no sprite ' + id);
     const key0 = (o.key || id) + '#' + (o.frame || 0) + (o.tint ? '|t' + o.tint.c + o.tint.a + o.tint.mode : '');
-    if (o.tint && !o.src) el = FK.tinted(key0, el, o.tint.c, o.tint.a, o.tint.mode);
+    if (o.tint) el = FK.tinted(key0, el, o.tint.c, o.tint.a, o.tint.mode);
     const key = key0 + '|' + parts.map(p => p.poly.join() + '/' + (p.erase ? p.erase.join() : '') + '/' + (p.of ?? '')).join('|');
     let b = cache.get(key); if (!b) cache.set(key, (b = build(el, parts)));
     const w = el.naturalWidth || el.width, h = el.naturalHeight || el.height, m = (a && a.m) || {};
