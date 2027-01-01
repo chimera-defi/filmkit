@@ -222,6 +222,20 @@ def test_dream_validates_stills_and_source_before_setup(tmp_path):
             assert 'dream:' in str(cm.value)
     assert not any((tmp_path / d).exists() for d in ('a', 'b', 'c', 'd'))
 
+def test_fetch_and_tree_ignore_autocrlf_checkout(tmp_path, monkeypatch):
+    cfg = tmp_path / 'gitconfig'
+    cfg.write_text('[core]\n\tautocrlf = true\n')
+    monkeypatch.setenv('GIT_CONFIG_GLOBAL', str(cfg))
+    origin = tmp_path / 'origin'
+    commit_license(origin, 'MIT License\nline two\n')
+    sha = subprocess.check_output(['git', '-C', str(origin), 'rev-parse', 'HEAD'], text=True).strip()
+    source = Source('fixture', str(origin), sha, 'FILMKIT_TEST_SOURCE')
+    monkeypatch.setenv('FILMKIT_TEST_SOURCE', str(tmp_path / 'cache'))
+    assert source.fetch() == tmp_path / 'cache'
+    assert source.tree(['LICENSE']) == tmp_path / 'cache'
+    assert (tmp_path / 'cache' / 'LICENSE').read_bytes() == b'MIT License\nline two\n'
+
+
 def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
     origin = tmp_path / 'origin'
     commit_license(origin)

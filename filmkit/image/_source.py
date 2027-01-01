@@ -49,7 +49,7 @@ class Source:
             d.chmod(0o700)
             for args in (['init', '-q'], ['remote', 'add', 'origin', self.repo],
                          ['fetch', '-q', '--depth', '1', 'origin', self.sha],
-                         ['checkout', '-q', '--detach', 'FETCH_HEAD']):
+                         ['-c', 'core.autocrlf=false', 'checkout', '-q', '--detach', 'FETCH_HEAD']):
                 subprocess.run(['git', '-C', str(d), *args], check=True, env=env.clean_env())
         self._pinned(d)
         print(f'{d} at {self.sha}')
