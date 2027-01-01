@@ -57,7 +57,7 @@
       }
       for (const e of E) if (e.type === 'reveal' && f >= e.at) M.sweep(g, c, e.region, clamp((f - e.at) / A.sweep)); // yellow stays once painted
       const px = (lon, lat, dx = 0, dy = 0) => { const [x, y] = c.s(lon, lat); return [x + dx, y + dy]; };
-      const spl = e => I.spline((Array.isArray(e.pts) ? e.pts : []).filter(q => q && typeof q === 'object' && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(([lo, la]) => c.s(lo, la)));
+      const spl = e => I.spline((Array.isArray(e.pts) ? e.pts : []).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).map(([lo, la]) => c.s(lo, la)));
       for (const e of E) { // ink under the paper
         if (!live(e, f)) continue;
         if (e.type === 'arrow' || e.type === 'trail') {
