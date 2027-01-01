@@ -45,6 +45,16 @@ class Timing(unittest.TestCase):
         self.assertEqual(c.beats[1], 4 + round([x for x in w if x["beat"] == 1][0]["t0"] * 30) - 6)
         self.assertEqual(B.timing(SCRIPT)[1], "model")
 
+    def test_malformed_script_is_rejected_before_any_output(self):
+        for bad in ("Hello.", [], [1], [""], None):
+            with self.subTest(script=bad), self.assertRaises(ValueError): B.timing(bad)
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d)
+            (f / "story.json").write_text(json.dumps({**example(["Hi."]), "script": []}))
+            with self.assertRaises(SystemExit) as cm: B.main([str(f)])
+            self.assertIn("script", str(cm.exception))
+            self.assertFalse((f / "timing.json").exists())
+
     def test_match_keeps_beats_and_length(self):
         es = ["La flota salió de Sevilla rumbo al oeste.", "Sevilla era el puerto, y el rey pagaba todo.", "Un solo barco volvió."]
         en, w = B.model_timing(SCRIPT), B.match_timing(B.model_timing(es), B.model_timing(SCRIPT))
@@ -257,6 +267,18 @@ class Extras(unittest.TestCase):
         self.assertEqual(o["elements"][0], {"type": "title", "lines": ["Uno", "Dos"], "at": "ve#2+5", "end": "beat:2"})
         self.assertEqual(o["elements"][1]["at"], 1.5); self.assertEqual(o["elements"][2], {"type": "x", "tag": "Equis", "at": "ve"})
         with self.assertRaises(KeyError): translate(st, [], {}, {})
+
+    def test_translate_rejects_malformed_script(self):
+        from filmkit.styles.vox_map import translate as tm
+        for bad in ("hola", [1], [None], [""], ["ok", 2]):
+            with self.subTest(script=bad), self.assertRaises(ValueError):
+                tm.translate({"elements": []}, bad, {}, {})
+        self.assertEqual(tm.translate({"elements": []}, ("hola",), {}, {})["script"], ["hola"])
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d); s = p / "story.json"; t = p / "tr.json"; o = p / "out.json"
+            s.write_text(json.dumps({"elements": []})); t.write_text(json.dumps({"script": "hola", "text": {}, "cue": {}}))
+            with self.assertRaises(SystemExit) as cm: tm.main([str(s), str(t), str(o)])
+            self.assertIn("script", str(cm.exception)); self.assertFalse(o.exists())
 
     def test_translate_rejects_malformed_json_cleanly(self):
         from filmkit.styles.vox_map import translate

@@ -153,6 +153,18 @@ class Tools(unittest.TestCase):
         self.assertEqual(continuity.main([str(v), "--timeline", t, "--json", str(j)]), 0)
         self.assertEqual([r["flags"] for r in json.loads(j.read_text())], [[], []])
 
+    def test_short_shot_with_fade_margin_does_not_sample_next_shot(self):
+        h, w, fps = 108, 192, 30
+        blue = np.empty((h, w, 3), np.float32); blue[:] = [20, 40, 220]
+        red = np.empty((h, w, 3), np.uint8); red[:] = [220, 30, 30]
+        frames = [np.clip(blue * min(1.0, (i / fps) / 0.6), 0, 255).astype(np.uint8) for i in range(24)]
+        frames += [red.copy() for _ in range(30)]
+        v = self.d / "boundary.mp4"; write_video(v, frames, fps=fps)
+        s1 = continuity.seg_stats(str(v), 0.0, 0.8, 6, 0.25, 0.65, 0.0)
+        ref = continuity.stats(np.stack([continuity.sample(str(v), 0.7)] * 6))
+        self.assertAlmostEqual(s1["white"], ref["white"], delta=0.02)
+        self.assertAlmostEqual(s1["luma"], ref["luma"], delta=0.02)
+
     def test_end_fade_without_duration_does_not_trim_earlier_shots(self):
         v = self.d / "ef_nodur.mp4"
         frames = solid(45, (40, 40, 40)) + solid(15, (220, 220, 220)) + solid(60, (220, 220, 220))
@@ -343,6 +355,17 @@ class CamcheckPopsCli(unittest.TestCase):
             err = io.StringIO()
             with self.subTest(args=args), contextlib.redirect_stderr(err):
                 self.assertEqual(pops.main([str(v), "--timeline", str(t)] + args), 2)
+            self.assertNotIn("Traceback", err.getvalue())
+
+    def test_pops_malformed_timeline_is_rejected_cleanly(self):
+        v = self.d / "bad_tl.mp4"; write_video(v, solid(6, (40, 40, 40)))
+        for tl in ({"shots": [{"id": "s", "start": 0, "end": 0.2}], "cues": []},
+                   {"shots": [{"id": "s", "start": 0, "end": 0.2}, {"id": "t", "start": 0.2, "end": 0.4, "in": "fade"}]},
+                   {"shots": [{"id": "s", "start": -1, "end": 0.2}]}):
+            p = self.d / "bad_tl.json"; p.write_text(json.dumps(tl))
+            err = io.StringIO()
+            with self.subTest(tl=tl), contextlib.redirect_stderr(err):
+                self.assertEqual(pops.main([str(v), "--timeline", str(p), "--near", "0.1"]), 2)
             self.assertNotIn("Traceback", err.getvalue())
 
     def test_null_in_transition_is_treated_as_a_hard_cut(self):

@@ -166,6 +166,27 @@ class FlowTests(unittest.TestCase):
             finally:
                 F.INBOX = old_inbox
 
+    def test_malformed_numeric_env_is_refused_before_launching_worker(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            req = d / "req.txt"; req.write_text("Header.\nboy: reaches out\n")
+            inbox = d / "inbox"; inbox.mkdir()
+            old_inbox, old_cap = F.INBOX, F.CREDIT_CAP
+            try:
+                F.INBOX, F.CREDIT_CAP = str(inbox), "soon"
+                with mock.patch.object(F.subprocess, "run", side_effect=AssertionError("worker must not launch")):
+                    with self.assertRaises(SystemExit) as cm:
+                        F.main([str(req), "--out", str(d / "out")])
+                self.assertIn("FLOW_CREDIT_CAP", str(cm.exception))
+                F.CREDIT_CAP = old_cap
+                with mock.patch.dict(os.environ, {"FLOW_WAIT": "later"}), \
+                     mock.patch.object(F.subprocess, "run", side_effect=AssertionError("worker must not launch")):
+                    with self.assertRaises(SystemExit) as cm:
+                        F.main([str(req), "--out", str(d / "out")])
+                self.assertIn("FLOW_WAIT", str(cm.exception))
+            finally:
+                F.INBOX, F.CREDIT_CAP = old_inbox, old_cap
+
     def test_missing_inbox_is_refused_before_launching_worker(self):
         with tempfile.TemporaryDirectory() as d:
             req = pathlib.Path(d, "req.txt"); req.write_text("Header.\nboy: reaches out\n")

@@ -10,8 +10,8 @@
   const img = url => load(new Image(), url);
   FK.mk = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }); // scratch canvas
   const blurUrl = (id, s) => `/.fk_cache/blur/${id.replace(/\W/g, '_')}_b${s}.jpg`; // render.js --prep writes these
-  const relPath = (p, what) => { // film-relative path only: no origin-relative //host, absolute, .. or backslash
-    if (typeof p !== 'string' || !p || /^\/|(^|\/)\.\.(\/|$)|\\/.test(p)) throw new Error('bad ' + what + ' path ' + p);
+  const relPath = (p, what) => { // film-relative path only: no origin-relative //host, absolute, .., backslash or control chars (URL strips tab/newline)
+    if (typeof p !== 'string' || !p || /^\/|(^|\/)\.\.(\/|$)|\\|[\x00-\x1f\x7f]/.test(p)) throw new Error('bad ' + what + ' path ' + p);
     return p;
   };
   FK.wait = []; // helpers push promises (fonts, sub-scripts); FK.init awaits them before any shot

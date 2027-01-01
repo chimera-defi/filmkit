@@ -174,6 +174,7 @@ def _clips_sheet(film, clip_shots, out_jpg):
     rows, cw, ch = [], 320, 180
     for s in clip_shots:
         mp4 = film / "art" / f"{s['id']}_clip.mp4"
+        if mp4.is_symlink(): raise ValueError(f"refusing symlinked clip: {mp4}")
         if not mp4.exists(): continue
         dur, tiles = same.probe(str(mp4))[2], []
         for idx, x in enumerate((0.1, 0.35, 0.65, 0.9)):
@@ -286,6 +287,9 @@ def _stage_keys(film, plan, reader):
 def _stage_clips(film, plan, reader):
     cshots = [s for s in plan["shots"] if s.get("clip")]
     if not cshots: log_ledger(film, "clips", 0.0, 0, "skip"); return True
+    for s in cshots:
+        mp4 = film / "art" / f"{s['id']}_clip.mp4"
+        if mp4.is_symlink(): raise ValueError(f"refusing symlinked clip: {mp4}")
     s0, cids = sum(make.spend(film)), [s["id"] for s in cshots]
     ok, msg = make.s_clips(film, plan, argparse.Namespace(shots=None))
     if not ok: log_ledger(film, "clips", _delta_spend(film, s0), 1, f"fail: {msg}"); return False

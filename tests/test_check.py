@@ -126,6 +126,15 @@ class RealClip(unittest.TestCase):
         r = self.rows(style="steel")
         self.assertIn("steel_luma", r)
 
+    def test_steel_luma_uses_video_duration_not_audio_tail(self):
+        clip = self.d / "short_video.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                        "color=c=black:s=160x90:r=30:d=1", "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2",
+                        str(clip)], check=True)
+        rows = dict((n, (ok, d)) for n, ok, d in check.check_mp4(clip, style="steel"))
+        self.assertTrue(rows["steel_luma"][0], rows["steel_luma"][1])
+
     def test_ex_dir_verify_math_and_symlink_heuristic(self):
         ex = self.d / "ex"; ex.mkdir()
         (ex / "verify_math.py").write_text("import sys; sys.exit(0)\n")

@@ -86,6 +86,8 @@ def whisper_timing(voice, script):
     return [dict(w=k["w"], beat=k["beat"], i=k["i"], t0=round(w.start, 3), t1=round(w.end, 3)) for k, w in zip(toks, ws)]
 
 def timing(script, voice=None, story=None):
+    if not isinstance(script, (list, tuple)) or not script or any(not isinstance(s, str) or not s.strip() for s in script):
+        raise ValueError('story: field "script" must be a non-empty list of strings')
     paced = story and "pace" in story and model_timing is _MODEL         # without "pace" (or with a voice that is heard) nothing below changes
     if paced and not voice: return paced_timing(script, story), "model"
     if voice:

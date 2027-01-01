@@ -162,6 +162,7 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
     vs = next((s for s in streams if s.get("codec_type") == "video"), None)
     aus = next((s for s in streams if s.get("codec_type") == "audio"), None)
     dur = _dur(fmt.get("duration")) or _dur(vs and vs.get("duration"))
+    vdur = _dur(vs and vs.get("duration")) or dur
 
     rec("duration", dur > 0, f"{dur:.2f}s")
     if vs:
@@ -172,7 +173,6 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
             v_ok = v_ok and _int(vs.get("width")) == int(w) and _int(vs.get("height")) == int(h)
         rec("video", v_ok, f"{vs.get('codec_name')} {vs.get('pix_fmt')} {vfps:.2f}fps {vs.get('width')}x{vs.get('height')}")
         nf = _int(vs.get("nb_read_frames") or vs.get("nb_read_packets"))
-        vdur = _dur(vs.get("duration")) or dur
         expected = round(vdur * exp_fps)
         rec("frames", vdur > 0 and nf == expected, f"{nf} frames (expected {expected} at {exp_fps:g}fps)")
     else:
@@ -186,13 +186,13 @@ def check_mp4(mp4, style=None, ex_dir=None, fps=None, w=None, h=None,
     else:
         rec("audio", False, "no audio stream")
 
-    m0, s0 = _frame_stats(mp4, 0.0, dur=dur)
+    m0, s0 = _frame_stats(mp4, 0.0, dur=vdur)
     rec("frame0", s0 is not None and s0 > 5.0,
         f"mean={m0:.1f} std={s0:.1f}" if s0 is not None else "decode failed")
 
     if style == "steel":
-        t_chk = min(2.0, max(0.0, dur - 0.1)) if dur > 0 else 0.0
-        m2, _ = _frame_stats(mp4, t_chk, dur=dur)
+        t_chk = min(2.0, max(0.0, vdur - 0.1)) if vdur > 0 else 0.0
+        m2, _ = _frame_stats(mp4, t_chk, dur=vdur)
         rec("steel_luma", m2 is not None and m2 < 95.0,
             f"t={t_chk:.1f}s AvgLuma={m2:.1f} (<95)" if m2 is not None else "decode failed")
 

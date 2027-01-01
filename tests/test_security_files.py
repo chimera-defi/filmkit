@@ -646,6 +646,25 @@ class CanvasPrepWriteSafety(unittest.TestCase):
             self.assertTrue((blur / "p_b8.jpg").is_file() and not (blur / "p_b8.jpg").is_symlink())
             self.assertTrue((film / ".fk_cache/clips.json").is_file())
 
+    def test_prep_preserves_existing_output_mode(self):
+        import subprocess
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; (film / "art").mkdir(parents=True)
+            Image.new("RGB", (16, 16), (90, 120, 150)).save(film / "art/p.png")
+            (film / "timeline.json").write_text(json.dumps({"fps": 24, "w": 16, "h": 16, "duration": 1, "shots": []}))
+            (film / "manifest.json").write_text(json.dumps({"images": {"p": {"file": "art/p.png", "blur": [8]}}}))
+            root = pathlib.Path(__file__).resolve().parents[1]
+            cmd = ["node", str(root / "filmkit/canvas/render.js"), "--project", str(film), "--prep"]
+            run = lambda: subprocess.run(cmd, capture_output=True, text=True, preexec_fn=lambda: os.umask(0o022))
+            self.assertEqual(run().returncode, 0)
+            clips, blur = film / ".fk_cache/clips.json", film / ".fk_cache/blur/p_b8.jpg"
+            clips.chmod(0o600); blur.chmod(0o600)
+            (film / ".fk_cache/blur/p_b8.jpg.stamp").unlink()
+            r = run(); self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(clips.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(blur.stat().st_mode & 0o777, 0o600)
+
 
 class CanvasGradeFilter(unittest.TestCase):
     def test_render_refuses_unsafe_grade_filter(self):

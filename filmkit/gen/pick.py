@@ -4,6 +4,7 @@ PhyDetEx's finding that targeted defect questions beat a free-form "is this good
 program named in env FILMKIT_JUDGE (docs/IMAGE_TOOLS.md). Without it this module is inert and k is 1."""
 import hashlib, json, os, pathlib, re, shlex, shutil, subprocess
 from .gen import CapRefused
+from .collect import out_name
 from .. import stale
 from ..safeio import atomic_replace
 from .. import env
@@ -108,7 +109,7 @@ def best_of(gen, tag, prompt, k, questions, judge=None, refs=(), size="16:9", lo
     """Generate up to k candidates `<tag>_c1..ck` via gen.image, judge each, copy the winner to `<tag>.png`, write
     `<tag>.pick.json`. One regeneration round (k more) if every candidate fails a hard question. A cap refusal stops
     the round with what exists; a candidate whose task fails is skipped (none generated -> error). Returns the winner path; the json has `unresolved` true when a hard question still fails."""
-    kw = {"model": model} if model else {}
+    out_name(tag); kw = {"model": model} if model else {}
     judge = judge or command_judge(); out = pathlib.Path(gen.out); dest = out / f"{tag}.png"; pj = out / f"{tag}.pick.json"
     if not judge or k <= 1: return gen.image(tag, prompt, refs=refs, size=size, **kw)
     key = _inputs_key(prompt, refs, size, k, questions, model)

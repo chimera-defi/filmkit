@@ -64,6 +64,16 @@ class Parse(unittest.TestCase):
             b = C.brief("H.", r)
             self.assertIn("file_export_read", b); self.assertIn(name, b); self.assertIn("attach=none", b)
             self.assertIn("STOP composer", b); self.assertIn("are for ChatGPT", b)
+    def test_export_rejects_unsafe_tag(self):
+        import tempfile, os
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); src = d / "src.png"; Image.new("RGB", (32, 32), (1, 2, 3)).save(src)
+            out = d / "out"; (out / "fk_x").mkdir(parents=True)
+            for bad in ("x/../../escaped", "../escaped", "a\\b", "a\nb"):
+                with self.subTest(bad=bad):
+                    with self.assertRaises(ValueError): C.export(src, out, bad)
+            self.assertEqual([p.name for p in d.iterdir() if p.name not in ("src.png", "out")], [])
     def test_outbox_edges(self):
         import tempfile, os
         from PIL import Image
