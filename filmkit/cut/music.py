@@ -89,6 +89,7 @@ def main(a):
     if not a or a[0].startswith("-"): sys.exit(__doc__)
     try:
         d = pathlib.Path(a[0])
+        if d.is_symlink(): raise ValueError(f"refusing a symlinked film dir: {d}")
         if (d / "out").is_symlink(): raise ValueError(f"refusing a symlinked out dir: {d / 'out'}")
         r = json.loads((d / "story_resolved.json").read_text()); (d / "out").mkdir(exist_ok=True)
         y = compose(r, r.get("music")); write(d / "out/music.wav", y); final = d / "out/music.wav"

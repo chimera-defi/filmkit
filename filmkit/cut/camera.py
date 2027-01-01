@@ -29,7 +29,11 @@ def zoompan(move, n, w, h, fps):
     u = f"(on/{n})"; ez = f"({u}*{u}*(3-2*{u}))"       # smoothstep
     z = f"{z0}+({z1}-{z0})*{ez}"
     cx = f"({x0}+({x1}-{x0})*{ez})"; cy = f"({y0}+({y1}-{y0})*{ez})"
-    return (f"scale=3840:-2:flags=lanczos,zoompan=z='{z}':x='iw*{cx}-iw/zoom/2':y='ih*{cy}-ih/zoom/2'"
+    if w >= h: sw, sh = 3840, max(2, round(3840 * h / w))
+    else: sw, sh = max(2, round(3840 * w / h)), 3840
+    sw += sw % 2; sh += sh % 2
+    return (f"scale={sw}:{sh}:force_original_aspect_ratio=increase:flags=lanczos,crop={sw}:{sh},"
+            f"zoompan=z='{z}':x='iw*{cx}-iw/zoom/2':y='ih*{cy}-ih/zoom/2'"
             f":d={n}:s={w}x{h}:fps={fps},format=yuv420p")
 
 def parallax(depths=(1, 2, 4), speed=0.06):

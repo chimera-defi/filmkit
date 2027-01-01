@@ -85,6 +85,22 @@ class GoogleProvider(unittest.TestCase):
         self.assertEqual(gmod._aspect("1200x900"), "4:3")
         self.assertIsNone(gmod._aspect("weird"))
 
+    def test_oversized_size_returns_none_and_does_not_crash_submit(self):
+        self.assertIsNone(gmod._aspect("1" * 400 + "x1"))
+        self.assertIsNone(gmod._aspect("9" * 5000 + "x1"))
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = _fake_reply()
+        seen = {}
+        def fake_post(url, headers=None, json=None, timeout=None):
+            seen["body"] = json
+            return resp
+        out = self.home / "huge_size_out"
+        with mock.patch.object(gmod.requests, "post", side_effect=fake_post):
+            dest = genmod.Gen(provider=gmod.Gemini(), out=out).image(
+                "k", "p", model="gemini-3.1-flash-image", size="1" * 400 + "x1")
+        self.assertEqual(dest.read_bytes(), PNG_BYTES)
+        self.assertNotIn("imageConfig", seen["body"]["generationConfig"])
+
     def test_estimate_cost(self):
         self.assertEqual(gmod.estimate_cost("gemini-3.1-flash-image"), (0.04, "estimate"))
         self.assertEqual(gmod.estimate_cost("gemini-unknown-future"), (0.04, "estimate"))

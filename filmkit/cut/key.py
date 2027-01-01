@@ -62,7 +62,7 @@ def key(src, dst, key="ff00ff", tol=70, pad=8, trim=True, spill=0, require=0.02)
         val = (rgb[edge].astype(np.float64) - (1 - al)[:, None] * np.array(kc, np.float64)) / al[:, None]
         rgb[edge] = np.clip(val, 0, 255).astype(np.int32)
     if spill:   # key colour mixed into a dark gap (between spokes, under an arm): far from the key, still its hue
-        hi = [j for j, k in enumerate(kc) if k > 200]; lo = [j for j, k in enumerate(kc) if k < 55]
+        hi = [j for j, k in enumerate(kc) if k == max(kc)]; lo = [j for j, k in enumerate(kc) if k == min(kc)]
         m = (rgb[:, :, hi].min(2) - rgb[:, :, lo].max(2) if hi and lo and len(hi) + len(lo) == 3 else np.zeros((h, w), np.int32))
         sm = (~key_m) & (~edge) & (m > spill)
         if sm.any():

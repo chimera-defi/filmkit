@@ -52,6 +52,10 @@ test('cue lookup and fadeAlpha', () => {
   near(FK.fadeAlpha(TL, 0), 1); near(FK.fadeAlpha(TL, 0.15), 0.5); near(FK.fadeAlpha(TL, 1), 0);
   near(FK.fadeAlpha(TL, 3.75), 0.5); near(FK.fadeAlpha(TL, 4), 1);
 });
+test('cue ignores inherited object properties', () => {
+  const C = { ...TL, cues: {} };
+  for (const name of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) assert.throws(() => FK.cue(C, name), /no cue/);
+});
 test('fadeAlpha treats a fade without a positive dur as no fade', () => {
   const T = { fps: 30, duration: 2, shots: [{ id: 'a', start: 0, end: 2, draw: 'x', in: { type: 'fade' } }] };
   assert.strictEqual(FK.fadeAlpha(T, 0), 0);

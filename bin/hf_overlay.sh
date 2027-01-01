@@ -7,6 +7,7 @@ base=$1 ov=$2 out=$3 t=${4:-0}
 case $base in ''|-*) echo "$0: invalid base path: $base" >&2; exit 2;; esac
 case $ov in ''|-*) echo "$0: invalid overlay path: $ov" >&2; exit 2;; esac
 case $out in ''|-*) echo "$0: invalid output path: $out" >&2; exit 2;; esac
+[[ ! -L "$out" && ! -d "$out" ]] || { echo "$0: invalid output path: $out" >&2; exit 2; }
 [[ $t =~ ^-?([0-9]+([.][0-9]*)?|[.][0-9]+)$ ]] || { echo "$0: START_SECONDS must be a number: $t" >&2; exit 2; }
 dec=()
 # webm alpha only survives the libvpx-vp9 decoder; ffmpeg's native vp9 drops it

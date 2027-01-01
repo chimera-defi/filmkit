@@ -1,5 +1,5 @@
 """Loudness: measure integrated LUFS + true peak, normalise a wav to -16 LUFS / -1.5 dBTP (idea from makevoid/claude-make-an-anime, MIT)."""
-import re, subprocess, sys
+import math, re, subprocess, sys
 from ..safeio import atomic_replace
 from .. import env
 
@@ -19,8 +19,17 @@ def measure(path):
     integrated, peak = levels(path)
     return None if integrated is None else (integrated, peak)
 
+def _num(v, name):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise ValueError(f"loud: {name} must be a finite number")
+    try: ok = math.isfinite(v)
+    except OverflowError: ok = False
+    if not ok: raise ValueError(f"loud: {name} must be a finite number")
+    return float(v)
+
 def normalise(src, dst=None, I=-16, TP=-1.5):
     """loudnorm to a temp file, then replace dst (default src). None and untouched when silent. -ar is explicit: loudnorm upsamples to 192k"""
+    I = _num(I, "I"); TP = _num(TP, "TP")
     integrated, peak = levels(src)
     if integrated is None and peak == float("-inf"): return None
     dst = str(dst or src)

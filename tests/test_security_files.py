@@ -1298,6 +1298,20 @@ class OverlayInputValidation(unittest.TestCase):
                     self.assertFalse((d / "pwned").exists())
                     self.assertFalse((d / "out.mp4").exists())
 
+    def test_hf_overlay_refuses_symlinked_output(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "bin" / "hf_overlay.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "base.mp4").write_bytes(b"x"); (d / "ov.mov").write_bytes(b"x")
+            real = d / "realdir"; real.mkdir()
+            (d / "out.mp4").symlink_to(real, target_is_directory=True)
+            r = subprocess.run(["bash", str(script), "base.mp4", "ov.mov", "out.mp4"],
+                               cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertEqual(list(real.iterdir()), [])
+            self.assertTrue((d / "out.mp4").is_symlink())
+
     def test_hf_overlay_keeps_temp_private_and_preserves_output_mode(self):
         root = pathlib.Path(__file__).resolve().parents[1]
         script = root / "bin" / "hf_overlay.sh"
@@ -1468,3 +1482,22 @@ class RenderArgValidation(unittest.TestCase):
                                cwd=base, capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn(str(base / "-proj"), log.read_text())
+
+
+class RenderPathNewlines(unittest.TestCase):
+    def test_render_sh_preserves_trailing_newlines_in_project_and_output_paths(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            proj = base / "proj\n"; proj.mkdir(); (base / "tmp").mkdir()
+            out = base / "out.mp4\n"
+            log = base / "log"
+            stub = base / "stub.sh"; stub.write_text('#!/usr/bin/env bash\nprintf "%s\\0" "$@" >> "$LOG"\n'); stub.chmod(0o755)
+            env = {**os.environ, "TMPDIR": str(base / "tmp"), "PW": "/none", "FK_JS": str(stub),
+                   "LOG": str(log), "FK_RENDER_LOCK": "off"}
+            r = subprocess.run(["bash", str(root / "filmkit/canvas/render.sh"), str(proj), str(out), "1"],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            args = [a for a in log.read_bytes().split(b"\0") if a]
+            self.assertIn(str(proj).encode(), args)
+            self.assertIn(str(out).encode(), args)

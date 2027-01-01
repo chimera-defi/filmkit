@@ -15,14 +15,19 @@ def _aspect(size):
     if s in ASPECTS:
         return s
     m = re.fullmatch(r"(\d+)\s*[xX:]\s*(\d+)", s)
-    if not m or int(m[1]) <= 0 or int(m[2]) <= 0:
+    if not m:
         return None
-    w, h = int(m[1]), int(m[2])
-    g = math.gcd(w, h)
-    red = f"{w // g}:{h // g}"
-    if red in ASPECTS:
-        return red
-    return min(ASPECTS, key=lambda a: abs((w / h) - (int(a.split(":")[0]) / int(a.split(":")[1]))))
+    try:
+        w, h = int(m[1]), int(m[2])
+        if w <= 0 or h <= 0:
+            return None
+        g = math.gcd(w, h)
+        red = f"{w // g}:{h // g}"
+        if red in ASPECTS:
+            return red
+        return min(ASPECTS, key=lambda a: abs((w / h) - (int(a.split(":")[0]) / int(a.split(":")[1]))))
+    except (ValueError, OverflowError):
+        return None
 
 
 def _load_prices():

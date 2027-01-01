@@ -30,6 +30,13 @@ class KeyBed(unittest.TestCase):
         b, c = Image.open(d / "b.png"), Image.open(d / "c.png")
         self.assertEqual(b.getpixel((17, 10))[3], 255); self.assertLess(c.getpixel((17, 10))[3], 170)
         self.assertEqual(c.getpixel((40, 10)), (236, 180, 150, 255))
+    def test_spill_on_a_pale_key_colour(self):
+        """Spill finds the key channels of ff80ff (R, B), not only channels above 200 and below 55."""
+        d = temp_path(self); im = Image.new("RGB", (60, 20), (255, 128, 255))
+        im.paste((90, 20, 90), (10, 5, 25, 15)); im.paste((236, 180, 150), (30, 5, 50, 15)); im.save(d / "a.png")
+        key.key(d / "a.png", d / "b.png", key="ff80ff", tol=40, pad=0, trim=False, spill=40, require=0)
+        b = Image.open(d / "b.png")
+        self.assertLess(b.getpixel((17, 10))[3], 170); self.assertEqual(b.getpixel((40, 10)), (236, 180, 150, 255))
     def test_key_validates_colour_and_amounts(self):
         d = temp_path(self); src = d / "a.png"; Image.new("RGB", (8, 8), (255, 0, 255)).save(src)
         for bad in ("ff00f", "ff00ff00", "+f00ff", "ff00fg", 123):

@@ -49,7 +49,7 @@
         if (reveal === 0) continue;
         let boost = 0;
         if (rc) {
-          const dx = d.px / cols - rc.x, dy = d.py / rows.length - rc.y, dyy = dy * rows.length / cols * 1.8;
+          const dx = d.px / cols - rc.x, dyy = (d.py * 1.8 + d.off) / cols - rc.y * rows.length * 1.8 / cols;
           boost = clamp(1 - Math.abs(Math.sqrt(dx * dx + dyy * dyy) - rc.r) / rc.w) * rc.gain;
         }
         const r = pitch * d.rad * (1 + .8 * boost);
