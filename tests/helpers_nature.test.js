@@ -103,6 +103,16 @@ test('rail: huge coordinates do not overflow and sparse points do not throw', ()
   assert.ok(R.at(0).every(Number.isFinite) && R.at(R.len).every(Number.isFinite));
 });
 
+test('spokes and warp honor manifest pixel anchors (ax, ay) like FK.sprite', () => {
+  FK.A.px = { el: im, m: { ax: 10, ay: 20 } };
+  FK.A.pc = { frames: [im, im, im], m: { ax: 10, ay: 20, wheels: [[10, 10, 5]] } };
+  const w = run(() => FK.warp(g, 'px', 5, 9, 0, { dry: true, amp: 0 })).r;
+  assert.deepStrictEqual(w.at(10, 20), [5, 9]);
+  const s = run(() => FK.spokes(g, 'pc', 0.2, 5, 9));
+  assert.ok(s.calls.some(c => c[0] === 'translate' && c[1] === -10 && c[2] === -20));
+  delete FK.A.px; delete FK.A.pc;
+});
+
 test('cycle: distance mode without a positive stride falls back to time, never NaN', () => {
   assert.strictEqual(run(() => FK.cycle(g, 'b', 2 / 12, 0, 0, { dist: 0 })).r, 2);
   assert.strictEqual(run(() => FK.cycle(g, 'b', 5 / 12, 0, 0, { dist: 10, stride: 0 })).r, 2);
