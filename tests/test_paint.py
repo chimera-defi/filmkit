@@ -145,6 +145,14 @@ class V05Round2(unittest.TestCase):
             a = pathlib.Path(d, "a.png"); Image.new("RGB", (8, 8)).save(a)
             r = subprocess.run([sys.executable, "-m", "filmkit", "image", "edit", str(a), "x", d + "/a.jpg"], capture_output=True, text=True)
             self.assertEqual(r.returncode, 2); self.assertEqual(len(calls), 2)
+    def test_edit_symlinked_src_same_target_refused(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); target = d / "a.png"; Image.new("RGB", (8, 8), (1, 2, 3)).save(target)
+            link = d / "link.png"; link.symlink_to(target)
+            with mock.patch("filmkit.gen.gen.Gen.image", side_effect=AssertionError("must not run")):
+                with self.assertRaises(SystemExit): image_cli.main(["edit", str(link), "x", str(target)])
+            self.assertEqual(Image.open(target).getpixel((0, 0)), (1, 2, 3))
     def test_finish_palette_and_modes(self):
         pal = [200, 120, 90, 10, 10, 10, 250, 250, 250] + [0] * 759; im = Image.new("P", (16, 16), 0); im.putpalette(pal)
         r = finish.finish(im, 1, .02); self.assertEqual(r.mode, "P"); self.assertEqual(r.convert("RGB").getpixel((3, 3)), (200, 120, 90))
