@@ -106,7 +106,7 @@ def render_lock():
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         rst = os.fstat(fd)
-        if rst.st_uid != os.getuid():
+        if rst.st_uid != os.getuid() or not stat.S_ISREG(rst.st_mode) or rst.st_nlink != 1:
             raise OSError(f"filmkit: unsafe render lock file {path}")
         if stat.S_IMODE(rst.st_mode) & 0o077:
             try:
