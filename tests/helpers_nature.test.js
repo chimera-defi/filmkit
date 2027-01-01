@@ -170,6 +170,19 @@ test('fold: negative flap time wraps the frame instead of indexing before frame 
   assert.strictEqual(frame(-0.1), 1);
 });
 
+test('bakeCycle: canvas frames keep their width and height', () => {
+  const oldMk = FK.mk, dims = [];
+  FK.mk = (w, h) => { dims.push([w, h]); return { width: w, height: h, getContext: () => recCtx([]).g }; };
+  const frame = { width: 40, height: 60 };
+  FK.A.bake_src = { frames: [frame, frame], m: { fps: 12 } };
+  try {
+    const id = FK.bakeCycle('bake_src', 'bake_dst', () => {});
+    assert.strictEqual(id, 'bake_dst');
+    assert.deepStrictEqual(dims, [[40, 60], [40, 60]]);
+    assert.deepStrictEqual(FK.A.bake_dst.frames.map(f => [f.naturalWidth, f.naturalHeight]), [[40, 60], [40, 60]]);
+  } finally { FK.mk = oldMk; delete FK.A.bake_src; delete FK.A.bake_dst; }
+});
+
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0.9)).calls.filter(c => c[0] === 'drawImage').length, 0);
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
