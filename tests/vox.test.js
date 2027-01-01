@@ -274,3 +274,11 @@ test('malformed stroke points and options are skipped, not a crash', () => {
   const bad = log.flatMap(([k, a]) => a.filter(v => typeof v === 'number' && !Number.isFinite(v)).map(() => [k, a]));
   assert.deepStrictEqual(bad, []);
 });
+test('prototype-named land and reveal regions do not collide with Object.prototype', () => {
+  for (const name of ['__proto__', 'constructor', 'toString']) {
+    const story = { map: { bounds: [0, 0, 10, 10], width: 100, land: [{ name, ne: true, featured: true, region: true, pts: [[1, 1], [2, 1], [2, 2], [1, 2]] }] } };
+    const M = FK.vox_.map(story, tokens, 100, 100);
+    assert.doesNotThrow(() => M.sweep(g, M.cam({ lon: 5, lat: 5, z: 1 }), name, 1));
+    assert.strictEqual(M.region(name).name, name);
+  }
+});
