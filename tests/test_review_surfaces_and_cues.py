@@ -116,3 +116,9 @@ def test_non_regular_media_rejected_before_ffmpeg(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="regular file"):
             cues.onsets(str(bad))
     assert calls == []
+
+def test_large_finite_cue_and_window_values_do_not_overflow(monkeypatch):
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.array([1.0, 0.0, 2.0]), 0.01))
+    assert cues.check("stem", {"far": 1e308})[0]["status"] == "no onset"
+    assert cues.check("stem", {"hit": 0.01}, window=1e308)[0]["status"] == "PASS"
+    assert cues.check("stem", {"hit": 0.01}, fps=1e-320, tol=3, require_all=True)[0]["status"] == "PASS"
