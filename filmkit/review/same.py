@@ -40,7 +40,15 @@ def _grab(video, t):
                                     "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], env=env.clean_env())
 
 def _last_seek(video):
-    """Seek time between the second-last and last frame of the video stream, so ffmpeg returns the last frame."""
+    """Seek time of the last frame of the video stream, ignoring audio that runs past the picture."""
+    raw = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "packet=pts_time", "-of", "csv=p=0", video], env=env.clean_env())
+    pts = []
+    for tok in raw.decode(errors="replace").replace(",", " ").split():
+        try: pts.append(float(tok))
+        except ValueError: pass
+    pts = [v for v in pts if math.isfinite(v)]
+    if pts: return max(0.0, max(pts))
     dur = probe(video)[2]
     raw = subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
                                    "stream=avg_frame_rate", "-of", "csv=p=0", video], env=env.clean_env())

@@ -36,6 +36,11 @@ class Review(unittest.TestCase):
                         "-c:a", "aac", clip], check=True)
         self.assertEqual(same.main([clip, clip, "--times", "5.5"]), 0)
         self.assertTrue(np.array_equal(same.frame(clip, 5.5), same.frame(clip, 5.0)))
+        mkv = f"{self.d}/lowfps.mkv"  # mkv has no stream duration, so the container runs to the audio end
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=64x36:d=6:r=1",
+                        "-f", "lavfi", "-i", "sine=frequency=440:duration=10", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", mkv], check=True)
+        self.assertTrue(np.array_equal(same.frame(mkv, 5.5), same.frame(mkv, 5.0)))
 
     def test_pops_cut_check_and_cue_events(self):  # kit additions to main's pops: "cuts" verdicts, --near events
         r = pops.analyse(self.a, self.tl)
