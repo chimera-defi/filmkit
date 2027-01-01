@@ -57,6 +57,12 @@ test('ring swells and brightens only the dots on its band, and is off by default
   assert.equal(hit.at(-1)[2], base.at(-1)[2]); // far corner untouched
   assert.ok(hit.every(c => c.at(-1) <= .5));   // alpha stays within the layer alpha
 });
+test('ring follows the rendered position of dim dots', () => {
+  const layer = FK.ascii('map', '.');
+  const base = frame(layer, 0);
+  const hit = frame(layer, 0, {ring: {cx: .5, cy: 1.15 / 1.8, r: 0, w: .01}});
+  assert.ok(hit[0][2] > base[0][2] * 1.7);
+});
 test('malformed options never reach the canvas as invalid radius or alpha', () => {
   const layer = FK.ascii('map', '###\n###\n###');
   const ok = calls => calls.length > 0 && calls.every(c =>
