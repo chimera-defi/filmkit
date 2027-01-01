@@ -688,6 +688,16 @@ class Env(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(r.stdout.strip(), "42")
 
+    def test_doctor_reports_blank_or_empty_key_as_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            h = pathlib.Path(tmp); (h / "secrets").mkdir()
+            key = h / "secrets" / "apimart_api_key"; key.write_text("  \n"); os.chmod(key, 0o600)
+            with mock.patch.dict(os.environ, {"HOME": str(h), "GEN_API_KEY": "   "}), \
+                 mock.patch.object(env, "playwright", return_value=None), \
+                 mock.patch.object(env, "inter_font", return_value=(True, "x")):
+                detail = dict((n, (ok, det)) for n, ok, det in env.doctor())["api key"]
+                self.assertEqual(detail, (False, "missing"))
+
     def test_playwright_found_without_pw(self):
         if env.playwright() is None: self.skipTest("no playwright on this machine")
         r = subprocess.run([sys.executable, "-c", "from filmkit import env; print(env.playwright())"], cwd=ROOT,
