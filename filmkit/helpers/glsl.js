@@ -53,7 +53,7 @@
         const log = gl.getProgramInfoLog(pr); gl.deleteProgram(pr);
         throw new Error(`glsl: ${url} does not link:\n${log}`);
       }
-      U = {};
+      U = Object.create(null);
       for (let i = 0, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i < n; i++) {
         const info = gl.getActiveUniform(pr, i), name = info.name.replace(/\[0\]$/, '');
         U[name] = { info, loc: gl.getUniformLocation(pr, name) };
