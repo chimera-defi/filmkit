@@ -39,8 +39,9 @@ def beam(cam, quad, s, length, n=20):
         a, b = q + s * length * i / n, q + s * length * (i + 1) / n; lay = Image.new("L", m.size, 0); d = ImageDraw.Draw(lay)
         if np.all(cam.cam(np.r_[a, b])[:, 2] < .1): continue
         fill = int(255 * (1 - i / n) ** 1.3)
-        for j in range(4):
-            k = (j + 1) % 4; poly = np.array([a[j], a[k], b[k], b[j]]); z = cam.cam(poly)[:, 2]; out = []
+        polys = [np.array([a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]]) for j in range(4)] + ([a] if i == 0 else [])
+        for poly in polys:
+            z = cam.cam(poly)[:, 2]; out = []
             for u in range(4):
                 v = (u + 1) % 4; zu, zv = z[u], z[v]
                 if zu >= .1: out.append(poly[u])

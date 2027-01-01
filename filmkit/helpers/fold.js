@@ -8,7 +8,7 @@
     if (FK.A[newId]) return newId;
     if (!s || !s.frames) throw new Error('bakeCycle: cycle not loaded: ' + srcId + ' (add it to the shot assets)');
     const frames = s.frames.map((f, i) => {
-      const w = f.naturalWidth, h = f.naturalHeight, c = FK.mk(w, h), x = c.getContext('2d');
+      const w = f.naturalWidth || f.width, h = f.naturalHeight || f.height, c = FK.mk(w, h), x = c.getContext('2d');
       x.drawImage(f, 0, 0); fn(x, i, w, h);
       // sprite() reads naturalWidth / naturalHeight
       return Object.defineProperties(c, { naturalWidth: { value: w }, naturalHeight: { value: h } });

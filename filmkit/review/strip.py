@@ -9,6 +9,9 @@ from ..safeio import atomic_replace
 def _frames(video, n, w, d):
     if type(n) is not int or type(w) is not int or n < 1 or w < 1 or n * w > 16384:
         raise ValueError("--n and --w must be positive integers with n*w <= 16384")
+    p = pathlib.Path(video)
+    if p.exists() and not p.is_file():
+        raise ValueError(f"video is not a regular file: {video}")
     dur = probe(video)[2]
     with tempfile.NamedTemporaryFile(dir=d, suffix=".jpg", delete=False) as f:
         out = pathlib.Path(f.name)

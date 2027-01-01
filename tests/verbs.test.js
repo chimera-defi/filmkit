@@ -38,6 +38,19 @@ test('draw keeps the shadow on the ground while hold lifts and ride bobs the spr
   assert.ok(sp[0].y < 800);
 });
 
+test('ride skips malformed wheels from the plan instead of crashing draw', () => {
+  const strokes = [], g = new Proxy({}, { get: (_, k) => k === 'stroke' ? () => strokes.push(1) : () => g, set: () => true });
+  Object.assign(FK, { shadow: () => {}, img: () => ({ el: { naturalWidth: 300, naturalHeight: 500 } }), sprite: () => {} });
+  const base = { motion: 'ride', k: .8, dir: 1, u: .5, W: 1920 };
+  for (const wheels of [[null], { length: 1 }, 'abc', [['x', 0, 1], [.2, .86, 0]]]) {
+    strokes.length = 0;
+    assert.doesNotThrow(() => FK.verbs.draw(g, 's1_subj', 900, 800, 0, { ...base, wheels }));
+    assert.strictEqual(strokes.length, 0, `malformed wheels draw nothing for ${JSON.stringify(wheels)}`);
+  }
+  FK.verbs.draw(g, 's1_subj', 900, 800, 0, { ...base, wheels: [null, [.2, .86, .14]] });
+  assert.ok(strokes.length >= 1);
+});
+
 test('draw: ride places the sprite and strokes spokes; wave and look cut one part; shot scale shrinks the subject', () => {
   const sp = [], cuts = [], strokes = [], g = new Proxy({}, { get: (_, k) => k === 'stroke' ? () => strokes.push(1) : () => g, set: () => true });
   Object.assign(FK, { shadow: () => {}, img: () => ({ el: { naturalWidth: 300, naturalHeight: 500 } }), sprite: (g, id, x, y, p) => sp.push({ x, y, ...p }) });

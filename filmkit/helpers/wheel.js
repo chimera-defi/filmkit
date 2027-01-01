@@ -5,7 +5,8 @@
   const place = (g, x, y, o) => {
     g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1);
   };
-  const anchor = (a, o, w, h) => [o.ax ?? (o.fx ?? a.m.fx ?? 0.5) * w, o.ay ?? (o.fy ?? a.m.fy ?? 1) * h];
+  const anchor = (a, o, w, h) => [o.ax ?? (o.fx != null ? o.fx * w : a.m.ax ?? (a.m.fx ?? 0.5) * w),
+    o.ay ?? (o.fy != null ? o.fy * h : a.m.ay ?? (a.m.fy ?? 1) * h)];
   // Manifest cycle frame by time (fps, phase) or distance (o.dist px travelled, o.stride px per full cycle).
   // o.face 'left'|'right' flips when the art faces the other way (manifest "faces"). Other options as FK.sprite.
   FK.cycle = (g, id, t, x, y, o = {}) => {

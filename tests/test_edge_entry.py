@@ -21,6 +21,11 @@ class TimelineEdges(unittest.TestCase):
             self.assertTrue(e, msg=repr(t))
             self.assertTrue(all(isinstance(x, str) for x in e))
 
+    def test_null_duration_defaults_to_last_shot_end(self):
+        t = {"fps": 24, "w": 8, "h": 8, "duration": None, "end_fade": {"dur": 0.5},
+             "shots": [{"id": "a", "start": 0, "end": 2, "draw": "."}]}
+        self.assertEqual(timeline.validate(t, "/tmp"), [])
+
     def test_valid_timeline_still_passes(self):
         with tempfile.TemporaryDirectory() as d:
             pathlib.Path(d, "a.js").write_text("//")

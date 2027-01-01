@@ -45,6 +45,8 @@ def test_malformed_geometry_and_nonfinite_values_rejected():
     with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[5, 0, 0, 5]]}])
     with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[0, 0, 5, 5], [float("nan"), 0, 5, 5]]}])
+    with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [float("nan"), 1], "water": [[0, 0, 5, 5]]}])
     with pytest.raises(ValueError):
         surfaces.check_particle_clip([{"frame": 1, "surface": [0, 5, 5, 0], "particles": [[1, 1]]}])
@@ -116,3 +118,9 @@ def test_non_regular_media_rejected_before_ffmpeg(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="regular file"):
             cues.onsets(str(bad))
     assert calls == []
+
+def test_large_finite_cue_and_window_values_do_not_overflow(monkeypatch):
+    monkeypatch.setattr(cues, "onsets", lambda media: (np.array([1.0, 0.0, 2.0]), 0.01))
+    assert cues.check("stem", {"far": 1e308})[0]["status"] == "no onset"
+    assert cues.check("stem", {"hit": 0.01}, window=1e308)[0]["status"] == "PASS"
+    assert cues.check("stem", {"hit": 0.01}, fps=1e-320, tol=3, require_all=True)[0]["status"] == "PASS"

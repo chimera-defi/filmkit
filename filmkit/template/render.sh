@@ -4,7 +4,7 @@ K=${FILMKIT_HOME:-$(python3 -c 'import filmkit,pathlib;print(pathlib.Path(filmki
 [ -n "$K" ] || { echo "set FILMKIT_HOME to your film-kit checkout or run via \`python3 -m filmkit make\`"; exit 1; }
 set -e; O=${1:-}; [ -z "$O" ] || [ "${O#/}" != "$O" ] || O=$PWD/$O
 cd "$(dirname "$0")"
-O=${O:-$PWD/out/film.mp4}; O=$(realpath -m -s "$O")
+O=${O:-$PWD/out/film.mp4}; O=$(realpath -m -s -- "$O" && printf x); O=${O%x}; O=${O%$'\n'}
 P=; R=${O#/}
 while [ -n "$R" ]; do
   c=${R%%/*}

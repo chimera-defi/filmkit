@@ -13,7 +13,7 @@ awk -v a="$T0" -v b="$T1" -v f="$FPS" 'BEGIN{exit !(b >= a && f > 0)}' \
   || { echo "$0: need T1 >= T0 and FPS > 0" >&2; exit 2; }
 N=$(awk -v a="$T0" -v b="$T1" -v f="$FPS" 'BEGIN{n=int((b-a)*f+0.5); if(n<1)n=1; print n}')
 ROWS=$(( (N + COLS - 1) / COLS ))
-DUR=$(awk -v a="$T0" -v b="$T1" 'BEGIN{print b-a}')
+DUR=$(awk -v a="$T0" -v b="$T1" 'BEGIN{printf "%.9f", b-a}')
 b=${OUT##*/}; case $b in *.*) ext=.${b##*.};; *) ext=;; esac
 if [[ -f "$OUT" && ! -L "$OUT" ]]; then
   MODE=$(stat -c '%a' -- "$OUT")

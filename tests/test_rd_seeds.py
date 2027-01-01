@@ -4,7 +4,7 @@ from filmkit.image.rd import seeds
 
 class TestRdSeeds(unittest.TestCase):
     def test_query_rejects_param_injection_and_bad_numbers(self):
-        for kwargs in ({"f": "0.039&seeds=[]"}, {"k": float("nan")}, {"spf": 0}, {"nf": True}, {"f": -1}, {"f": 10**400}, {"k": 10**400}):
+        for kwargs in ({"f": "0.039&seeds=[]"}, {"k": float("nan")}, {"spf": 0}, {"nf": True}, {"f": -1}, {"f": 10**400}, {"k": 10**400}, {"spf": 10**400}, {"nf": 10**400}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 seeds.query(**kwargs)
         q = seeds.query()

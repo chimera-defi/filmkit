@@ -287,6 +287,23 @@ class CamcheckPopsCli(unittest.TestCase):
             r, g, b = im.getpixel((camcheck.W + camcheck.PAD + 5, 5))
         self.assertGreater(max(r, g, b), 100)
 
+    def test_camcheck_skips_fade_in_and_end_fade(self):
+        base = np.empty((108, 192, 3), np.float32); base[:] = [175, 212, 232]
+        frames = [np.clip(base * min(1.0, (i / 30) / 0.6), 0, 255).astype(np.uint8) for i in range(18)]
+        frames += [base.astype(np.uint8)] * 54
+        frames += [np.clip(base * max(0.0, 1.0 - ((i / 30) - 2.4) / 0.6), 0, 255).astype(np.uint8) for i in range(18)]
+        v = self.d / "fade.mp4"; write_video(v, frames)
+        tl = self.d / "fade.json"
+        tl.write_text(json.dumps({"duration": 3.0, "end_fade": {"start": 2.4, "dur": 0.6},
+                                  "shots": [{"id": "a", "start": 0, "end": 3, "in": {"type": "fade", "dur": 0.6}}]}))
+        out = self.d / "fade.jpg"
+        camcheck.camcheck(str(v), str(tl), str(out))
+        from PIL import Image
+        with Image.open(out) as im:
+            first = im.getpixel((300, 150)); last = im.getpixel((camcheck.W + camcheck.PAD + 300, 150))
+        self.assertGreater(min(first), 150, first)
+        self.assertGreater(min(last), 150, last)
+
     def test_camcheck_refuses_non_regular_video_and_timeline(self):
         v = self.d / "v.mp4"
         write_video(v, solid(3, (10, 10, 10)))
@@ -336,6 +353,22 @@ class CamcheckPopsCli(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(pops.main([str(short), "--timeline", str(st)]), 0)
         self.assertIn("5 fps pass", out.getvalue())
+
+    def test_pops_slow_pass_respects_box(self):
+        frames = []
+        for i in range(60):
+            f = np.full((108, 192, 3), 30, np.uint8)
+            if i >= 24:
+                f[20:28, 40:48] = int(min(1.0, (i - 24) / 6) * 80) + 30
+            frames.append(f)
+        v = self.d / "slow.mp4"; write_video(v, frames)
+        t = self.d / "slow.json"
+        t.write_text(json.dumps({"shots": [{"id": "s", "start": 0, "end": 2}]}))
+        box = [400, 200, 80, 80]                                  # maps to rows 20:28, cols 40:48 of the 192x108 frames
+        whole = pops.analyse(str(v), t, floor=1000)
+        boxed = pops.analyse(str(v), t, box=box, floor=1000)
+        self.assertLess(max(whole["slow5fps"]), 5)
+        self.assertGreater(max(boxed["slow5fps"]), 40)
 
     def test_pops_box_must_be_positive_and_inside_the_frame(self):
         g = np.zeros((2, 108, 192), np.uint8)

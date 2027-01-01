@@ -103,6 +103,16 @@ test('rail: huge coordinates do not overflow and sparse points do not throw', ()
   assert.ok(R.at(0).every(Number.isFinite) && R.at(R.len).every(Number.isFinite));
 });
 
+test('spokes and warp honor manifest pixel anchors (ax, ay) like FK.sprite', () => {
+  FK.A.px = { el: im, m: { ax: 10, ay: 20 } };
+  FK.A.pc = { frames: [im, im, im], m: { ax: 10, ay: 20, wheels: [[10, 10, 5]] } };
+  const w = run(() => FK.warp(g, 'px', 5, 9, 0, { dry: true, amp: 0 })).r;
+  assert.deepStrictEqual(w.at(10, 20), [5, 9]);
+  const s = run(() => FK.spokes(g, 'pc', 0.2, 5, 9));
+  assert.ok(s.calls.some(c => c[0] === 'translate' && c[1] === -10 && c[2] === -20));
+  delete FK.A.px; delete FK.A.pc;
+});
+
 test('cycle: distance mode without a positive stride falls back to time, never NaN', () => {
   assert.strictEqual(run(() => FK.cycle(g, 'b', 2 / 12, 0, 0, { dist: 0 })).r, 2);
   assert.strictEqual(run(() => FK.cycle(g, 'b', 5 / 12, 0, 0, { dist: 10, stride: 0 })).r, 2);
@@ -170,6 +180,19 @@ test('fold: negative flap time wraps the frame instead of indexing before frame 
   assert.strictEqual(frame(-0.1), 1);
 });
 
+test('bakeCycle: canvas frames keep their width and height', () => {
+  const oldMk = FK.mk, dims = [];
+  FK.mk = (w, h) => { dims.push([w, h]); return { width: w, height: h, getContext: () => recCtx([]).g }; };
+  const frame = { width: 40, height: 60 };
+  FK.A.bake_src = { frames: [frame, frame], m: { fps: 12 } };
+  try {
+    const id = FK.bakeCycle('bake_src', 'bake_dst', () => {});
+    assert.strictEqual(id, 'bake_dst');
+    assert.deepStrictEqual(dims, [[40, 60], [40, 60]]);
+    assert.deepStrictEqual(FK.A.bake_dst.frames.map(f => [f.naturalWidth, f.naturalHeight]), [[40, 60], [40, 60]]);
+  } finally { FK.mk = oldMk; delete FK.A.bake_src; delete FK.A.bake_dst; }
+});
+
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0.9)).calls.filter(c => c[0] === 'drawImage').length, 0);
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
@@ -191,6 +214,25 @@ test('petals, soft motes and glints keep finite geometry on zero-size rects', ()
   assert.ok(allFinite(gl.calls));
 });
 
+test('petals, motes and splash sanitize malformed options and never pass negative radii', () => {
+  for (const f of [
+    () => FK.petals(g, NaN, { n: 3, rect: [10, 'x', Infinity, 0], fall: NaN, wind: Infinity, size: [-5, -2], a: NaN }),
+    () => FK.motes(g, NaN, { n: 3, rect: [10, 20, NaN, 0], vx: NaN, vy: Infinity, size: [-2, -1], a: NaN }),
+    () => FK.motes(g, NaN, { soft: true, n: 3, rect: [10, 20, NaN, 0], size: [-3, -1], a: NaN }),
+    () => FK.splash(g, NaN, NaN, NaN, NaN, { r: -10, squash: -1 }),
+    () => FK.splash(g, 0, 0, 0, 0.5, { r: -10, squash: -1 }),
+    () => FK.petals(g, 0, null), () => FK.motes(g, 0, null), () => FK.splash(g, 0, 0, 0, 0.5, null)
+  ]) {
+    const { calls: cs } = run(f);
+    assert.ok(allFinite(cs), JSON.stringify(cs.filter(c => !c.every(finite))));
+    for (const c of cs) {
+      if (c[0] === 'ellipse') assert.ok(c[3] >= 0 && c[4] >= 0, `negative ellipse radius: ${c}`);
+      if (c[0] === 'arc') assert.ok(c[3] >= 0, `negative arc radius: ${c}`);
+      if (c[0] === 'drawImage') assert.ok(c[3] >= 0 && c[4] >= 0, `negative image size: ${c}`);
+    }
+  }
+});
+
 test('soft motes fade any CSS colour, not only rgba', () => {
   const stops = [], oldMk = FK.mk;
   const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
@@ -207,6 +249,17 @@ test('dust fades any CSS colour, not only rgba', () => {
   FK.mk = () => ({ getContext: () => ctx });
   try { run(() => FK.dust(g, 0, 0, 0, 0.1, { n: 1, c: '#abcdef' })); } finally { FK.mk = oldMk; }
   assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
+});
+
+test('dust colour cache is safe for prototype keys', () => {
+  const drawn = [], oldMk = FK.mk;
+  const ctx = { fillStyle: '', createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  const canvas = { getContext: () => ctx };
+  FK.mk = () => canvas;
+  const g2 = { save() {}, restore() {}, drawImage(img) { drawn.push(img); } };
+  try { for (const c of ['__proto__', 'constructor']) run(() => FK.dust(g2, 0, 0, 0, 0.1, { n: 1, c })); }
+  finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(drawn, [canvas, canvas]);
 });
 
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
@@ -304,4 +357,13 @@ for (const n of [Infinity, -Infinity, NaN, -3, 0, 1e9]) {
 }`;
   const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
+});
+
+test('rail: arc-length queries past 1e150 still reach the far end of a long rail', () => {
+  const R = rail([[1e150, 0], [-1e150, 0]]);
+  assert.strictEqual(R.len, 2e150);
+  const a = R.at(1.5e150), p = R.place(1.5e150, 1e149);
+  assert.ok(Math.abs(a[0] - (-5e149)) < 1e149 && a[1] === 0);
+  assert.ok(Math.abs(p.x - (-5e149)) < 1e149 && Math.abs(p.a - Math.PI) < 1e-9);
+  assert.ok(Math.abs(R.dAt(0) - 1e150) < 1e9);
 });

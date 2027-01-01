@@ -50,13 +50,16 @@ def _box(box, W=1920, H=1080):
         raise ValueError(f"--box {list(box)} is outside the {W}x{H} frame")
     return x, y, w, h
 
+def _crop(g, box):
+    sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
+    x, y, w, h = _box(box)
+    return g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+
 def diffs(g, box=None, tiles=0, chunk=64):
     """d[i] = mean abs diff between frame i and i+1. Worked in chunks of frames: a whole film as float32 is
     several GB of temporaries, and each frame's value does not depend on the chunk."""
     if box:
-        sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
-        x, y, w, h = _box(box)
-        g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
+        g = _crop(g, box)
     out = [np.zeros(0, np.float32)]
     for i in range(0, len(g) - 1, chunk):
         d = np.abs(np.diff(g[i:i + chunk + 1].astype(np.float32), axis=0))
@@ -112,7 +115,9 @@ def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, n
         raise ValueError(f"--tiles must be zero or positive, got {tiles!r}")
     _, _, fps = probe(video)
     g = read_gray(video, width)
-    d = diffs(g, box, tiles)
+    if box:
+        g = _crop(g, box)
+    d = diffs(g, None, tiles)
     with open(timeline) as _f: tl = json.load(_f)
     shots, cues = _timeline(tl)
     cuts = [int(round(s["start"] * fps)) for s in shots[1:]]  # d[c-1] is the step into frame c

@@ -282,3 +282,11 @@ test('prototype-named land and reveal regions do not collide with Object.prototy
     assert.strictEqual(M.region(name).name, name);
   }
 });
+test('highlight at the start of its reveal paints nothing', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
+  ink.highlight(q, 100, 300, 200, 0);
+  assert.strictEqual(log.filter(l => l[0] === 'fill').length, 0);
+  ink.highlight(q, 100, 300, 200, 1);
+  assert.strictEqual(log.filter(l => l[0] === 'fill').length, 1);
+  assert.ok(log.filter(l => l[0] === 'lineTo').every(l => l[1].every(Number.isFinite)));
+});

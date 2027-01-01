@@ -3,7 +3,7 @@ Contract (filmkit/gen/pick.py): stdin {"image": path, "questions": [..]}, stdout
 One call to a vision CLI chosen by env FILMKIT_JUDGE_CLI: `claude` (default; haiku reads the PNG with its Read tool) or
 `agy` (gemini-4-hydrogen-medium, medium effort). FILMKIT_JUDGE_MODEL overrides the model. Errors print the exit code or a
 short reason on stderr, never the CLI's output, env or keys. The pick has one 30 s window, so all questions go in one call."""
-import json, os, re, subprocess, sys
+import json, os, subprocess, sys
 from .. import env
 
 CLIS = {"claude": lambda p, m: ["claude", "-p", "--model", m or "haiku", "--allowed-tools=Read", p],
@@ -16,15 +16,17 @@ def prompt(image, questions):
 
 def parse(text, n):
     """The last {...answers...} object in the reply -> list of bools; None when it is not exactly n yes/no."""
-    for m in reversed(re.findall(r"\{[^{}]*\}", text)):
-        try: o = json.loads(m)
+    dec, best = json.JSONDecoder(), None
+    for i, ch in enumerate(text):
+        if ch != "{": continue
+        try: o, end = dec.raw_decode(text, i)
         except ValueError: continue
-        if not isinstance(o, dict) or "answers" not in o: continue
-        a = o["answers"]
-        if not isinstance(a, list) or len(a) != n: return None
-        v = [x if isinstance(x, bool) else str(x).strip().lower().rstrip(".") for x in a]
-        return [x is True or x == "yes" for x in v] if all(isinstance(x, bool) or x in ("yes", "no") for x in v) else None
-    return None
+        if isinstance(o, dict) and "answers" in o and (best is None or end >= best[0]): best = (end, o)
+    if best is None: return None
+    a = best[1]["answers"]
+    if not isinstance(a, list) or len(a) != n: return None
+    v = [x if isinstance(x, bool) else str(x).strip().lower().rstrip(".") for x in a]
+    return [x is True or x == "yes" for x in v] if all(isinstance(x, bool) or x in ("yes", "no") for x in v) else None
 
 def window():
     """Call limit in s: FILMKIT_JUDGE_TIMEOUT, bad values -> 25, capped to 1..28 (pick.py kills the judge at 30 s)."""
