@@ -17,6 +17,12 @@ def _num(name, value):
 def _int(name, value):
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError(f"{name} must be a positive integer")
+    try:
+        ok = math.isfinite(value)
+    except OverflowError:
+        ok = False
+    if not ok:
+        raise ValueError(f"{name} must be a positive integer")
     return value
 def query(f=0.039, k=0.0585, spf=190, nf=30):
     f, k, spf, nf = _num("f", f), _num("k", k), _int("spf", spf), _int("nf", nf)
