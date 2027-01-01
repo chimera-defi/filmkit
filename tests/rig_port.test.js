@@ -47,6 +47,14 @@ test('rig.strips: honours manifest ax/ay anchors like FK.sprite', () => {
   const right = calls.filter(c => c[0] === 'drawImage').at(-1);
   assert.strictEqual(right[6], 140); assert.strictEqual(right[7], 30);
 });
+test('rig.strips: non-finite or huge strip counts are bounded instead of looping forever', () => {
+  FK.A.st = { frames: [im], m: {} };
+  for (const n of [Infinity, NaN, -3, 1e9]) {
+    calls.length = 0;
+    FK.rig.strips(g, 'st', 100, 50, { s: 1, frame: 0, x1: 0.5, dy: () => 0, n });
+    assert.ok(calls.filter(c => c[0] === 'drawImage').length <= 257, String(n));
+  }
+});
 test('rig.cut: missing, forward, self and cyclic parents fall back to the root pose', () => {
   const strict = new Proxy(g, { get: (t, k) => (k === 'setTransform' ? m => { if (!m || typeof m !== 'object') throw new TypeError('setTransform !matrix'); } : t[k]) });
   const p = [[0, 0], [20, 0], [20, 20]];
