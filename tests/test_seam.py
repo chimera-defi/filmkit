@@ -105,6 +105,20 @@ class Seam(unittest.TestCase):
         b = read(self.d / "b.mp4")
         self.assertGreater(b[1, 45, 54, 0], 80)      # 5 px left of the bar stays current (inside the 9 px outline)
 
+    def test_hold_later_src_follows_drift(self):
+        """--src from a later frame keeps the polygon on frame A's drift, not the source frame's"""
+        fr = []
+        for i in range(11):
+            f = np.full((108, 192, 3), 40, np.uint8); f[:, 150 + i:156 + i] = 200      # set drifts 1 px/frame
+            if i in (0, 10): f[30:60, 40 + i:70 + i] = 240                              # detail clean at A and S only
+            fr.append(f)
+        write(self.d / "a.mp4", fr)
+        seam.main([str(self.d / "a.mp4"), str(self.d / "b.mp4"), "--hold", "0", "--src", "10", "--until", "10",
+                   "--poly", "38,28;72,28;72,62;38,62", "--track", "120,0,72,108"])
+        b = read(self.d / "b.mp4")
+        self.assertGreater(b[5, 40:50, 46:72].mean(), 220)   # whole patch held, shifted with the set
+        self.assertLess(b[5, 40:50, 38:41].mean(), 60)       # left of the shifted patch is background again
+
     def test_hold_rejects_bad_frame_indices(self):
         """negative or out-of-range --hold/--src and --until 0 must be refused, not index from the end or mean 'end'"""
         for extra in (["--hold", "-1"], ["--hold", "1", "--src", "-1"], ["--hold", "1", "--until", "0"],

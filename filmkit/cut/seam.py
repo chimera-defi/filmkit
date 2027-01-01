@@ -66,7 +66,9 @@ def hold(frames, A, B, poly, track, S=None, warm=None):
     src = Image.open(frames[A if S is None else S]).convert("RGB"); W, H = src.size
     m = Image.new("L", (W, H), 0); ImageDraw.Draw(m).polygon(poly, fill=255); m = m.filter(ImageFilter.GaussianBlur(2))
     gray = lambda im: np.asarray(im.convert("L"), dtype=float)
-    x, y, w, h = track or (0, 0, W, H); ref = gray(src)[y:y + h, x:x + w]; out = []
+    x, y, w, h = track or (0, 0, W, H)
+    ref = gray(Image.open(frames[A]).convert("RGB"))[y:y + h, x:x + w]
+    ox, oy = drift(gray(src)[y:y + h, x:x + w], ref); out = []
     for i in range(A + 1, B):
         im = Image.open(frames[i]).convert("RGB"); dx, dy = drift(gray(im)[y:y + h, x:x + w], ref)
         mv = (1, 0, -dx, 0, 1, -dy); mi = m.transform((W, H), Image.AFFINE, mv)
@@ -74,7 +76,8 @@ def hold(frames, A, B, poly, track, S=None, warm=None):
             a = np.asarray(im, dtype=int); k = Image.fromarray(((a[..., 0] - a[..., 2]) > warm).astype(np.uint8) * 255)
             k = k.filter(ImageFilter.MaxFilter(19)).filter(ImageFilter.GaussianBlur(2))
             mi = Image.fromarray((np.asarray(mi, dtype=float) * (1 - np.asarray(k, dtype=float) / 255)).astype(np.uint8))
-        im.paste(src.transform((W, H), Image.AFFINE, mv), (0, 0), mi); im.save(frames[i])
+        sm = (1, 0, -(dx - ox), 0, 1, -(dy - oy))
+        im.paste(src.transform((W, H), Image.AFFINE, sm), (0, 0), mi); im.save(frames[i])
         out.append((dx, dy))
     return out
 
