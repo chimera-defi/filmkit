@@ -249,6 +249,16 @@ test('a long caption wraps onto two strips split between words', () => {
   assert.strictEqual(texts.length, 2, 'wrapped onto two strips');
   assert.strictEqual(texts.join(' '), words.map(w => w.w).join(' '), 'split between words, nothing lost');
 });
+test('malformed extras credit, label and endcard lines are skipped, not a crash', () => {
+  for (const over of [{ credit: 123 }, { credit: {} }, { label: 123 }, { endcard: { lines: 'oops', frames: 60 } },
+    { endcard: { lines: [1, null, 'OK'], frames: 60 } }, { endcard: {}, frames: 240 }]) {
+    const story = { ...base, beats: [0], elements: [], ...over };
+    assert.doesNotThrow(() => drawStory(story, 220, { extras: true }), JSON.stringify(over));
+  }
+  const text = drawStory({ ...base, beats: [0], elements: [], endcard: { lines: [1, null, 'OK'], frames: 60 } }, 220, { extras: true })
+    .filter(l => l[0] === 'fillText').map(l => l[1][0]);
+  assert.ok(text.includes('OK')); assert.ok(!text.includes('undefined'));
+});
 test('cleanup', () => fs.rmSync(tmp, { recursive: true, force: true }));
 test('malformed stroke points and options are skipped, not a crash', () => {
   const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
