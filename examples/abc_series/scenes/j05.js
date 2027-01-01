@@ -6,6 +6,6 @@
       K.note(g, 0, 0, 420, 56, [C.sky, C.white, C.mustard][i % 3], { lw: 6, id: 1100 + i, off: 6 }); g.restore(); }
     const c = P(1.9, 2.4, 'outBack'); if (c > .01) { g.save(); g.translate(540, 290); g.scale(c, c); K.blob(g, 0, 0, 100, C.green, { lw: 9, id: 1120 }); K.check(g, 0, 0, 52, 18, C.white, 1, 1121); g.restore(); }
     K.txt(g, 'Lean + Mathlib:', 540, 920, 62, C.ink, { a: P(2.3, 2.8, 'out3') }); K.txt(g, 'certified', 540, 990, 72, C.green, { a: P(2.5, 3, 'out3') });
-    K.tag(g, 'Riemann, Nov', 800, 200, 420, 80, C.violet, 50, { sc: P(3, 3.5, 'outBack'), rot: .03, id: 1130 });
+    K.tag(g, 'Riemann, Nov', 800, 130, 420, 80, C.violet, 50, { sc: P(3, 3.5, 'outBack'), rot: .03, id: 1130 });
   };
 })();

@@ -4,7 +4,8 @@
   window.SCENES = window.SCENES || {};
   const idx = T => { let i = 0; F.shots.forEach((b, j) => { if (T >= b.s - 1e-9) i = j; }); return i; };
   function caption(g, sh, w) {
-    const lines = sh.cap.split('|'), px = 84, pop = ob(cl(w / .18)), y0 = 1130 - (lines.length - 1) * 50;
+    const lines = sh.cap.split('|'), pop = ob(cl(w / .18)), y0 = 1130 - (lines.length - 1) * 50;
+    const px = Math.min(84, ...lines.map(s => { g.font = '900 84px Inter, sans-serif'; const m = g.measureText(s).width; return m > 960 ? 84 * 960 / m : 84; }));
     g.save(); g.translate(W / 2, y0 + 40); g.scale(.94 + .06 * pop, .94 + .06 * pop); g.translate(-W / 2, -(y0 + 40));
     lines.forEach((s, k) => K.txt(g, s, W / 2, y0 + k * 100, px, K.C.ink));
     const ly = y0 + (lines.length - 1) * 100 + 30; K.line(g, 130, ly, 950, ly + 4, 9, sh.tint || K.C.orange, cl(w / .7), 77, { amp: 3 });
