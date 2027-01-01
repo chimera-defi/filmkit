@@ -338,6 +338,12 @@ class CamcheckPopsCli(unittest.TestCase):
             with self.subTest(cli=box), contextlib.redirect_stderr(err):
                 self.assertEqual(pops.main([str(v), "--timeline", str(t), f"--box={box}"]), 2)
             self.assertIn("box", err.getvalue()); self.assertNotIn("Traceback", err.getvalue())
+        for args in (["--k", "nan"], ["--k", "0"], ["--k", "-1"], ["--floor", "nan"], ["--floor", "-1"],
+                     ["--near", "nan"], ["--near", "-1"], ["--tiles", "-1"]):
+            err = io.StringIO()
+            with self.subTest(args=args), contextlib.redirect_stderr(err):
+                self.assertEqual(pops.main([str(v), "--timeline", str(t)] + args), 2)
+            self.assertNotIn("Traceback", err.getvalue())
 
     def test_null_in_transition_is_treated_as_a_hard_cut(self):
         from filmkit import timeline

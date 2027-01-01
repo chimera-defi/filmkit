@@ -76,6 +76,14 @@ def diffs(g, box=None, tiles=0, chunk=64):
     return np.concatenate(out)
 
 def analyse(video, timeline, box=None, k=3.0, floor=1.0, width=480, only=None, near=0.0, tiles=0):
+    for name, val in (("k", k), ("floor", floor), ("near", near)):
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+            raise ValueError(f"--{name} must be a finite number, got {val!r}")
+    if k <= 0: raise ValueError(f"--k must be positive, got {k!r}")
+    if floor < 0: raise ValueError(f"--floor must not be negative, got {floor!r}")
+    if near < 0: raise ValueError(f"--near must not be negative, got {near!r}")
+    if isinstance(tiles, bool) or not isinstance(tiles, int) or tiles < 0:
+        raise ValueError(f"--tiles must be zero or positive, got {tiles!r}")
     _, _, fps = probe(video)
     g = read_gray(video, width)
     d = diffs(g, box, tiles)
