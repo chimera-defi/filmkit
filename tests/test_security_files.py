@@ -1468,3 +1468,22 @@ class RenderArgValidation(unittest.TestCase):
                                cwd=base, capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn(str(base / "-proj"), log.read_text())
+
+
+class RenderPathNewlines(unittest.TestCase):
+    def test_render_sh_preserves_trailing_newlines_in_project_and_output_paths(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d)
+            proj = base / "proj\n"; proj.mkdir(); (base / "tmp").mkdir()
+            out = base / "out.mp4\n"
+            log = base / "log"
+            stub = base / "stub.sh"; stub.write_text('#!/usr/bin/env bash\nprintf "%s\\0" "$@" >> "$LOG"\n'); stub.chmod(0o755)
+            env = {**os.environ, "TMPDIR": str(base / "tmp"), "PW": "/none", "FK_JS": str(stub),
+                   "LOG": str(log), "FK_RENDER_LOCK": "off"}
+            r = subprocess.run(["bash", str(root / "filmkit/canvas/render.sh"), str(proj), str(out), "1"],
+                               capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            args = [a for a in log.read_bytes().split(b"\0") if a]
+            self.assertIn(str(proj).encode(), args)
+            self.assertIn(str(out).encode(), args)
