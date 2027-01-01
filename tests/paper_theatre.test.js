@@ -225,3 +225,9 @@ test('an empty jittered sheet starts a path before it fills or clips', () => {
   const first = calls.findIndex(c => c[0] === 'fill' || c[0] === 'clip');
   assert.ok(first > 0 && calls.slice(0, first).some(c => c[0] === 'beginPath'), 'no beginPath before ' + calls[first][0]);
 });
+
+test('a collapsed jittered sheet draws no fibre rect or clip', () => {
+  const calls = [], P = load(), g = makeCtx(calls);
+  P.sheet(g, [[0, 0], [0, 0]], '#ffffff');
+  assert.ok(!calls.some(c => c[0] === 'fillRect' || c[0] === 'clip'), 'no fibre rect or clip on a collapsed path');
+});
