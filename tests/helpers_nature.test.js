@@ -193,6 +193,26 @@ test('bakeCycle: canvas frames keep their width and height', () => {
   } finally { FK.mk = oldMk; delete FK.A.bake_src; delete FK.A.bake_dst; }
 });
 
+test('bakeCycle: prototype keys are baked as own assets, not inherited Object keys', () => {
+  const oldMk = FK.mk, frame = { width: 4, height: 6 };
+  FK.mk = () => ({ width: 4, height: 6, getContext: () => recCtx([]).g });
+  FK.A.bake_src2 = { frames: [frame], m: { fps: 12 } };
+  try {
+    for (const id of ['constructor', '__proto__']) {
+      let n = 0;
+      assert.strictEqual(FK.bakeCycle('bake_src2', id, () => { n++; }), id);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(FK.A, id), true);
+      assert.strictEqual(n, 1);
+      assert.strictEqual(FK.A[id].frames.length, 1);
+      assert.strictEqual(FK.bakeCycle('bake_src2', id, () => { n++; }), id);
+      assert.strictEqual(n, 1);
+      delete FK.A[id];
+    }
+    assert.strictEqual(Object.getPrototypeOf(FK.A), Object.prototype);
+    assert.strictEqual(FK.A.constructor, Object);
+  } finally { FK.mk = oldMk; delete FK.A.bake_src2; }
+});
+
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0.9)).calls.filter(c => c[0] === 'drawImage').length, 0);
   assert.strictEqual(run(() => FK.dust(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);

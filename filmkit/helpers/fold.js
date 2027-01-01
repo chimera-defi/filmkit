@@ -2,10 +2,10 @@
 // bakeCycle(srcId, newId, fn(ctx, frameIndex, w, h)): derived cycle = the source frames with fn's decal drawn on each
 // (a seal, a patch of colour), built lazily once at the first call (source loaded). Returns newId.
 (() => {
-  const FK = window.FK;
+  const FK = window.FK, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   FK.bakeCycle = (srcId, newId, fn) => {
-    const s = FK.A[srcId];
-    if (FK.A[newId]) return newId;
+    const s = own(FK.A, srcId) ? FK.A[srcId] : null;
+    if (own(FK.A, newId)) return newId;
     if (!s || !s.frames) throw new Error('bakeCycle: cycle not loaded: ' + srcId + ' (add it to the shot assets)');
     const frames = s.frames.map((f, i) => {
       const w = f.naturalWidth || f.width, h = f.naturalHeight || f.height, c = FK.mk(w, h), x = c.getContext('2d');
@@ -13,7 +13,7 @@
       // sprite() reads naturalWidth / naturalHeight
       return Object.defineProperties(c, { naturalWidth: { value: w }, naturalHeight: { value: h } });
     });
-    FK.A[newId] = { m: { ...s.m }, frames };
+    Object.defineProperty(FK.A, newId, { value: { m: { ...s.m }, frames }, enumerable: true, configurable: true, writable: true });
     return newId;
   };
   // o: src (card canvas/image), k (screen px per src px), cycle (sprite id), bs (sprite scale), flip, by (sprite feet
