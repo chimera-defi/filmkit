@@ -62,6 +62,23 @@ test('puppet.part: anchor defaults to bottom centre and honours manifest ax/ay',
   assert.deepStrictEqual(g1.translates[1], [-7, -9]);
   assert.ok(balances(g0) && balances(g1));
 });
+test('puppet.part: tint applies to an override src canvas', () => {
+  const src = { width: 10, height: 10 }, sentinel = { width: 10, height: 10 };
+  let calls = 0;
+  const orig = FK.tinted;
+  FK.tinted = (k, el, c, a, mode) => {
+    calls++; assert.strictEqual(el, src); assert.strictEqual(c, '#f00'); assert.strictEqual(a, 1); assert.strictEqual(mode, 'source-atop');
+    return sentinel;
+  };
+  canvases = [];
+  try {
+    const g = newCtx({ width: 100, height: 100 });
+    FK.puppet.part(g, 'ptint', 50, 50, { src, key: 'tint-src-test', tint: { c: '#f00', a: 1, mode: 'source-atop' } }, []);
+    assert.strictEqual(calls, 1);
+    assert.ok(canvases[0]._ctx.calls.some(c => c[0] === 'drawImage' && c[1] === sentinel));
+    assert.ok(balances(g));
+  } finally { FK.tinted = orig; }
+});
 test('puppet.part: an ancestor cut erases grandchildren too', () => {
   FK.A.pc0 = { el: { naturalWidth: 40, naturalHeight: 40 }, m: {} };
   const parts = [
@@ -131,6 +148,12 @@ test('face.stroke: frac .25 draws a quarter of the 28-step path', () => {
   const g = newCtx({ width: 100, height: 100 });
   FK.face.stroke(g, [[0, 0], [10, 0], [20, 0], [30, 0], [40, 0]], 4, [0, 0, 0], 1, 0.25);
   assert.strictEqual(g.calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').length, 16);
+  assert.ok(balances(g));
+});
+test('face.stroke: frac 0 draws no ink', () => {
+  const g = newCtx({ width: 100, height: 100 });
+  FK.face.stroke(g, [[0, 0], [10, 0], [20, 0]], 4, [0, 0, 0], 1, 0);
+  assert.strictEqual(g.calls.length, 0);
   assert.ok(balances(g));
 });
 test('face.stroke: frac above 1 clamps to the full path', () => {
