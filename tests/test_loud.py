@@ -1,5 +1,6 @@
 """filmkit.cut.loud (ffmpeg loudness) and audio edge fades / peak scale."""
 import math, pathlib, shutil, struct, sys, tempfile, unittest, wave
+from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 from filmkit.cut import audio, loud
 
@@ -33,6 +34,23 @@ class Loud(unittest.TestCase):
         audio.write([float("nan"), 2.0, 0.0], self.d / "n.wav")
         with wave.open(str(self.d / "n.wav")) as w: back = struct.unpack("<3h", w.readframes(3))
         self.assertEqual(back[1], int(.98 * 32767))
+    def test_normalise_validates_targets_and_filter_injection(self):
+        class F(float):
+            def __format__(self, spec): return "0,volume=20dB"
+        for bad in (float("nan"), float("inf"), "0", True, None):
+            for name in ("I", "TP"):
+                with self.subTest(name=name, bad=bad), self.assertRaises(ValueError):
+                    loud.normalise(self.d / "in.wav", **{name: bad})
+        seen = []
+        def fake_run(cmd, **kw):
+            seen.append(cmd)
+            pathlib.Path(cmd[-1]).write_bytes(b"WAV")
+            return type("R", (), {"returncode": 0, "stderr": ""})()
+        with mock.patch.object(loud, "levels", return_value=(-16.0, -1.5)), \
+             mock.patch.object(loud.subprocess, "run", side_effect=fake_run):
+            loud.normalise(self.d / "in.wav", self.d / "out.wav", I=F(-16), TP=F(-1.5))
+        af = seen[0][seen[0].index("-af") + 1]
+        self.assertEqual(af, "aformat=channel_layouts=mono,loudnorm=I=-16.0:TP=-1.5:LRA=11")
     @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
     def test_normalise_tone(self):
         n = 3 * audio.SR; v = 10 ** (-30 / 20)
