@@ -1367,6 +1367,20 @@ class StripInputValidation(unittest.TestCase):
             self.assertEqual(out.stat().st_mode & 0o777, 0o600)
             self.assertNotEqual(out.read_bytes(), b"KEEP")
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
+    def test_review_strip_formats_fractional_window_duration(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        script = root / "filmkit" / "review" / "strip.sh"
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); clip = d / "in.mp4"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "color=c=red:s=64x36:d=2", "-pix_fmt", "yuv420p", str(clip)], check=True)
+            out = d / "out.jpg"
+            r = subprocess.run(["bash", str(script), str(clip), "0", "0.00001", "4", str(out)],
+                               cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(out.read_bytes()[:2], b"\xff\xd8")
+
 
 class TemplateStripSymlink(unittest.TestCase):
     def test_template_strip_refuses_symlinked_review_dir(self):
