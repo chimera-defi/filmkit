@@ -72,6 +72,10 @@ test('malformed arrow and trail points are skipped, not a crash', () => {
     assert.doesNotThrow(() => drawStory(story, 60));
   }
 });
+test('malformed non-array point entries are skipped, not a crash', () => {
+  const story = { ...base, elements: [{ type: 'arrow', pts: [[0, 0], { 0: 1, 1: 2 }, [10, 10]], at: 0, end: 100, mover: 'ship' }] };
+  assert.doesNotThrow(() => drawStory(story, 60));
+});
 test('arrowhead follows the incoming stroke when the path ends in a repeated point', () => {
   const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
   ink.arrow(q, [[0, 96], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100], [0, 100]], 1, 0);

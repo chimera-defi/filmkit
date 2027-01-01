@@ -4,8 +4,9 @@
   FK.clipfx = {
     // breathe: an animal inside a take, box [x0, y0, x1, y1] in source-frame px, columns restretched (docs/CANVAS.md).
     breathe(g, id, P, box, t, o = {}) {
-      const [x0, y0, x1, y1] = box, CW = o.cw ?? 6;
-      if (![x0, y0, x1, y1, CW].every(Number.isFinite) || !(x1 > x0) || !(y1 > y0) || !(CW > 0)) return;
+      const [x0, y0, x1, y1] = box, cw = o.cw ?? 6;
+      if (![x0, y0, x1, y1, cw].every(Number.isFinite) || !(x1 > x0) || !(y1 > y0) || !(cw > 0)) return;
+      const CW = Math.max(1, cw);
       const el = P.el || FK.A[id].frames[P.n],
         ym = FK.clamp(Number.isFinite(o.ym) ? o.ym : (y0 + y1) / 2, y0, y1),
         rawK = o.k ?? 0.5 - 0.5 * Math.cos(2 * Math.PI * (o.hz ?? 0.42) * t + (o.ph || 0)),
