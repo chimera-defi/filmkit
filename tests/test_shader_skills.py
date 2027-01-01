@@ -194,6 +194,23 @@ def test_fetch_makes_an_existing_empty_cache_private(tmp_path, monkeypatch):
     assert (cache.stat().st_mode & 0o700) == 0o700 and (cache.stat().st_mode & 0o077) == 0
 
 
+def test_fetch_refuses_non_private_existing_cache_before_git(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    (cache / ".git").mkdir(parents=True)
+    cache.chmod(0o775)
+    monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
+    calls = []
+    def fake_git(d, *args):
+        calls.append(args)
+        if args[0] == "rev-parse":
+            raise subprocess.CalledProcessError(1, "git")
+        return ""
+    with patch.object(S, "git", side_effect=fake_git), patch.object(S, "tree", return_value=cache):
+        with pytest.raises(SystemExit, match="writable by other users"):
+            S.fetch()
+    assert calls == []
+
+
 def test_fetch_empty_and_interrupted_cache_without_network(tmp_path, monkeypatch):
     cache = tmp_path / "cache"
     monkeypatch.setenv("FILMKIT_SHADER_SKILLS", str(cache))
