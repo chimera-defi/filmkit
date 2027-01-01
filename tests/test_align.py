@@ -49,6 +49,12 @@ class Align(unittest.TestCase):
         render(self.d, lambda i: (0, 0), lambda i: (.5 * i / (N - 1), 0))
         self.assertAlmostEqual(self.run_c()["max"], .5, delta=.2)
 
+    def test_frame_dir_with_glob_chars_in_path(self):
+        d = self.d / "frames[1]"; d.mkdir()
+        render(d, lambda i: (0, 0), lambda i: (.5 * i / (N - 1), 0))
+        c = dict(name="c", t0=0, t1=(N - 1) / 30, prop=[46, 66, 28, 28], surface=[170, 20, 100, 100])
+        self.assertAlmostEqual(align.analyse(str(d), [c])[0]["max"], .5, delta=.2)
+
     def test_strip_name_cannot_escape_the_strip_dir(self):
         render(self.d, lambda i: (0, 0), lambda i: (0, 0))
         for bad in ("../escaped", "a/b", "..", ".hidden", "a\\b", "a\nb"):
