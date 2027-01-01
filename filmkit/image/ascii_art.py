@@ -2,6 +2,7 @@
 import contextlib
 import json
 import math
+import os
 import pathlib
 import subprocess
 import sys
@@ -80,6 +81,8 @@ def dots(photo, out, rows=48):
         if q.is_symlink():
             raise ValueError(f'refusing a symlinked output dir: {q}')
     out = requested.parent.resolve() / requested.name
+    if out != pathlib.Path(os.path.normpath(os.path.abspath(requested))):
+        raise ValueError(f'refusing a symlinked output dir: {requested.parent}')
     with contextlib.ExitStack() as stack:
         input_photo, (width, height) = _photo_input(photo, stack)
         src = SOURCE.tree(['LICENSE', 'scripts/photo_dots.py', 'assets/lattice.json'])
