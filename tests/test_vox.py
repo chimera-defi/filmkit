@@ -206,7 +206,7 @@ class Scaffold(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(ValueError): vox_map.story(SCRIPT, **kw)
         with tempfile.TemporaryDirectory() as t:
             d = pathlib.Path(t)
-            for kw in ({"script_text": 123}, {"size": (0, 720)}, {"fps": 0}, {"script": 123}, {"script": "a\0b"}):
+            for kw in ({"script_text": 123}, {"size": (0, 720)}, {"fps": 0}, {"script": 123}, {"script": "a\0b"}, {"script": ""}, {"script": []}):
                 with self.subTest(kw=kw), self.assertRaises(ValueError): vox_map.scaffold(d, **kw)
             self.assertEqual(list(d.iterdir()), [])
 

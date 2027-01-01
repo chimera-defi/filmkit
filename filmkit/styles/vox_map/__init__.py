@@ -60,7 +60,7 @@ def scaffold(d, script=None, size=(1920, 1080), fps=30, script_text=None):
         if not isinstance(script_text, str): raise ValueError("script_text must be a string")
         t = script_text.strip()
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
-    elif script:
+    elif script is not None:
         try: t = pathlib.Path(script).read_text().strip()
         except (OSError, UnicodeError, ValueError, TypeError) as e: raise ValueError(f"cannot read script {script}: {e}")
         sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", t) if s.strip()] or SCRIPT
