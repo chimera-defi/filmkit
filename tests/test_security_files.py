@@ -1449,6 +1449,19 @@ class TemplateRenderOutputValidation(unittest.TestCase):
             self.assertFalse(ran.exists())
             self.assertEqual(list(outside.iterdir()), [])
 
+    def test_template_render_preserves_trailing_newline_in_output_path(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d); film = d / "film"; film.mkdir()
+            script = film / "render.sh"; script.write_text((root / "filmkit/template/render.sh").read_text())
+            kit = d / "kit"; canvas = kit / "filmkit/canvas/render.sh"; canvas.parent.mkdir(parents=True)
+            got = d / "got"; canvas.write_text('#!/usr/bin/env bash\nprintf "%s" "$2" > "$GOT"\n'); canvas.chmod(0o755)
+            env = dict(os.environ, FILMKIT_HOME=str(kit), PW="/none", TMPDIR=str(d), GOT=str(got))
+            out = film / "out/wanted.mp4\n"
+            r = subprocess.run(["bash", str(script), str(out), "1", "1"], cwd=str(film), capture_output=True, text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(got.read_text(), str(out))
+
 
 class RenderArgValidation(unittest.TestCase):
     def test_render_sh_refuses_option_like_jobs_and_scale_before_running_renderer(self):
