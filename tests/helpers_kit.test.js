@@ -196,6 +196,7 @@ test('glsl: malformed options stay finite, oversized buffers are bounded, and sh
   S.draw(g, 0, { res: NaN, w: NaN, h: Infinity, alpha: 'bad', x: NaN });
   assert.ok(cvs[0].width >= 1 && cvs[0].width <= 8192 && Number.isFinite(cvs[0].width));
   assert.ok(cvs[0].height >= 1 && cvs[0].height <= 8192 && Number.isFinite(cvs[0].height));
+  S.draw(g, 0, { u: { constructor: 1, toString: 2 } });   // inherited Object keys are not uniforms
   S.draw(g, 0, { res: 1e9 });
   assert.strictEqual(cvs[0].width, 8192);
   assert.strictEqual(cvs[0].height, 8192);
