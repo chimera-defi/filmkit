@@ -20,6 +20,15 @@ class Loud(unittest.TestCase):
         with wave.open(str(self.d / "p.wav")) as w: back = struct.unpack("<2000h", w.readframes(2000))
         self.assertLessEqual(max(map(abs, back)), .98 * 32767)
         self.assertTrue(all(a * b > 0 for a, b in zip(src, back) if abs(a) > .1))
+    def test_read_wav_rejects_non_16_bit_samples(self):
+        for width in (1, 3):
+            with self.subTest(width=width):
+                p = self.d / f"w{width}.wav"
+                with wave.open(str(p), "wb") as w:
+                    w.setnchannels(1); w.setsampwidth(width); w.setframerate(audio.SR)
+                    w.writeframes(bytes([128] * width * 400))
+                with self.assertRaisesRegex(ValueError, "16-bit PCM"):
+                    audio.read_wav(p)
     def test_nan_before_peak_does_not_skip_peak_scale(self):
         audio.write([float("nan"), 2.0, 0.0], self.d / "n.wav")
         with wave.open(str(self.d / "n.wav")) as w: back = struct.unpack("<3h", w.readframes(3))
