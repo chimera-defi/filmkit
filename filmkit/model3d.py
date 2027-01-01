@@ -59,14 +59,16 @@ def _publish(pairs):
         for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
         return outs
     except BaseException:
+        kept = set()
         for dst, bak in reversed(published):
             if bak is not None:
                 try: os.replace(bak, dst)
-                except OSError: pass
+                except OSError: kept.add(bak)
             else:
                 try: dst.unlink()
                 except OSError: pass
-        for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
+        for bak in backups:
+            if bak not in kept: pathlib.Path(bak).unlink(missing_ok=True)
         for stage, _ in staged: pathlib.Path(stage).unlink(missing_ok=True)
         raise
 

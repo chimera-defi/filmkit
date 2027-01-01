@@ -102,7 +102,7 @@ def _call_info(src, i):
         i += 1
     return None, insert_at, has_brace, nested
 
-def _rewrite_template(src, i, fn):
+def _rewrite_template(src, i, fn, code_inner=False):
     """Rewrite the code in ${...} of the template literal at i, keeping its text."""
     out = ["`"]; j = i + 1
     while j < len(src):
@@ -115,7 +115,7 @@ def _rewrite_template(src, i, fn):
             inner = src[j + 2:end]
             tail = ""
             if inner.endswith("}"): inner, tail = inner[:-1], "}"
-            out.append("${" + fn(inner) + tail)
+            out.append("${" + (_map_code(inner, fn) if code_inner else fn(inner)) + tail)
             j = end; continue
         out.append(src[j]); j += 1
     return "".join(out), j
@@ -128,7 +128,7 @@ def _map_code(src, fn):
         if c in "'\"" or c == "`" or (c == "/" and i + 1 < len(src) and src[i + 1] in "/*"):
             if start < i: out.append(fn(src[start:i]))
             if c == "`":
-                text, i = _rewrite_template(src, i, fn)
+                text, i = _rewrite_template(src, i, fn, True)
             else:
                 j, _ = _atom_end(src, i); text, i = src[i:j], j
             out.append(text); start = i; continue
