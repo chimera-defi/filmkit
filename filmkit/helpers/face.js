@@ -36,7 +36,7 @@
   };
   const path = (g, P) => { g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
   const stroke = (g, P, w, col, a = 1, frac = 1, taper = 0.35) => { // tapered pen line along a Catmull-Rom path
-    if (!P.length) return;
+    if (!P.length || frac <= 0) return;
     const S = curve(P, 28);
     const m = Math.max(2, Math.min(S.length, Math.round((S.length - 1) * frac) + 1)), A = [], B = [];
     for (let i = 0; i < m; i++) {
