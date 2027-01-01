@@ -28,6 +28,11 @@ def git(d, *args):
     return subprocess.run(["git", "-C", str(d), *args], capture_output=True, text=True, check=True, env=env.clean_env()).stdout.strip()
 
 
+def _private(d, st):
+    if st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o022:
+        sys.exit(f"{d} is writable by other users; set FILMKIT_SHADER_SKILLS to a private directory")
+
+
 def tree():
     d = root()
     try:
@@ -36,8 +41,7 @@ def tree():
         sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
     if not d.is_dir():
         sys.exit(f"no shader-skills checkout at {d}: run `filmkit shader fetch` first")
-    if st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) & 0o022:
-        sys.exit(f"{d} is writable by other users; set FILMKIT_SHADER_SKILLS to a private directory")
+    _private(d, st)
     try:
         h = git(d, "rev-parse", "HEAD")
     except subprocess.CalledProcessError:
@@ -62,6 +66,8 @@ def fetch():
         d.mkdir(mode=0o700, parents=True, exist_ok=True)
         d.chmod(0o700)
         git(d, "init", "-q")
+    else:
+        _private(d, os.stat(d))
     if not (d / ".git").exists():
         sys.exit(f"{d} is not a cache checkout; set FILMKIT_SHADER_SKILLS to an empty directory")
     try:
