@@ -124,9 +124,11 @@
         gout.fillStyle = o.tint.c; gout.fillRect(0, 0, gout.canvas.width, gout.canvas.height); gout.restore();
       }
       // approach ~ zoom about the vanishing point: n scaled copies
-      const zb = o.zoomBlur, n = zb && Number.isFinite(zb.eps) && zb.eps > 0.002 ? cnt(zb.n, 6, 32) : 1;
+      const zb = o.zoomBlur, zvp = zb && Array.isArray(zb.vp) ? zb.vp : [],
+        n = zb && Number.isFinite(zb.eps) && zb.eps > 0.002 && Number.isFinite(zvp[0]) && Number.isFinite(zvp[1])
+          ? cnt(zb.n, 6, 32) : 1;
       if (n > 1) {
-        const v = gout.getTransform().transformPoint({ x: zb.vp[0], y: zb.vp[1] });
+        const v = gout.getTransform().transformPoint({ x: zvp[0], y: zvp[1] });
         for (let k = 0; k < n; k++) {
           const z = 1 + zb.eps * k / (n - 1); g.globalAlpha = 1 / (k + 1);
           g.setTransform(z, 0, 0, z, v.x * (1 - z), v.y * (1 - z));
