@@ -133,6 +133,25 @@ test('look: malformed options, lights and rects fall back instead of throwing or
   assert.ok(g.m.every(Number.isFinite));
 });
 
+test('look: non-finite placement options and bad sprite sizes fall back instead of poisoning the shadow transform', () => {
+  const made = [];
+  const FK = { W: 100, H: 100, rgb: () => [1, 2, 3],
+    place(g, x, y, o = {}) { g.translate(x, y); if (o.rot) g.rotate(o.rot); g.scale((o.flip ? -1 : 1) * (o.sx ?? o.s ?? 1), o.sy ?? o.s ?? 1); },
+    mk: (w, h) => { made.push([w, h]); const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const el = { width: 10, height: 10 };
+  for (const so of [{ rot: 'bad' }, { rot: Infinity }, { sx: NaN }, { sx: Infinity }, { sy: NaN }, { blur: Infinity, a: NaN }]) {
+    const g = ctx(), seen = [];
+    g.drawImage = () => seen.push({ m: [...g.m], a: g.globalAlpha, f: g.filter });
+    FK.formOverlay(g, 'k' + JSON.stringify(so), el, 0, 0, 0, 0, so, FK.LIGHT.day);
+    assert.ok(seen.length && seen.every(({ m, a, f }) => m.every(Number.isFinite) && Number.isFinite(a) && !/Infinity|NaN/.test(f)),
+      `bad shadow state for ${JSON.stringify(so)}: ${JSON.stringify(seen)}`);
+  }
+  FK.formOverlay(ctx(), 'bad-el', { width: NaN, height: 10 }, 0, 0, 0, 0, {}, FK.LIGHT.day);
+  FK.formOverlay(ctx(), 'bad-el2', { width: -10, height: 10 }, 0, 0, 0, 0, {}, FK.LIGHT.day);
+  assert.deepStrictEqual(made.every(([w, h]) => w > 0 && h > 0 && Number.isFinite(w) && Number.isFinite(h)), true);
+});
+
 test('look: shafts with a non-finite or huge n is bounded, not an endless loop', () => {
   const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], mk: () => canvas() };
   load('filmkit/helpers/look.js', FK);
