@@ -41,6 +41,19 @@ class CutRenderEndFadeMissingDuration(unittest.TestCase):
             self.assertTrue(out.is_file() and out.stat().st_size > 0)
 
 
+class CutRenderNullMove(unittest.TestCase):
+    def test_null_move_uses_the_static_default(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); film = base / "film"; film.mkdir(); work = base / "work"; work.mkdir()
+            Image.new("RGB", (32, 32), (10, 20, 30)).save(film / "a.png")
+            tl = {"fps": 10, "w": 32, "h": 32, "duration": 1,
+                  "shots": [{"id": "a", "start": 0, "end": 1, "src": "a.png", "move": None}]}
+            (film / "timeline.json").write_text(json.dumps(tl))
+            out = base / "out.mp4"
+            cut_render.render(film / "timeline.json", out, workdir=work)
+            self.assertTrue(out.is_file() and out.stat().st_size > 0)
+
+
 class PopsProbeMalformedRate(unittest.TestCase):
     def test_zero_or_malformed_frame_rate_raises_value_error(self):
         for raw in (b"640,360,0/0\n", b"640,360,30/0\n", b"640,360,N/A\n", b"640,360\n", b"0,360,30/1\n"):

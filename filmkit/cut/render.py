@@ -25,7 +25,8 @@ def render(tl_path, out, workdir=None):
             if s.get("clip"):
                 ff("-i", base / s["clip"], "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={fps}", *enc, tmp)
             else:
-                ff("-i", base / s["src"], "-vf", camera.zoompan(s.get("move", (1, 1, .5, .5, .5, .5)), n, W, H, fps), *enc, tmp)
+                move = s.get("move")
+                ff("-i", base / s["src"], "-vf", camera.zoompan((1, 1, .5, .5, .5, .5) if move is None else move, n, W, H, fps), *enc, tmp)
         parts.append(part)
     lst = wd / "list.txt"
     with atomic_replace(lst) as tmp:
