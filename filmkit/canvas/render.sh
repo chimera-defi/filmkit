@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render.sh PROJECT_DIR out.mp4 [jobs=<cpu-capped default>] [scale=1] [render.js options]: pooled full-film render
 set -euo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath "$1"); SCALE=${4:-1}
+HERE="$(cd "$(dirname "$0")" && pwd)"; DIR=$(realpath -- "$1"); SCALE=${4:-1}
 CAP=$(python3 -c 'import os;print(min(3,max(1,os.cpu_count() or 1)))' 2>/dev/null || echo 3)
 JOBS=${3:-$CAP}
 if ! [[ "$JOBS" =~ ^0*[1-9][0-9]*$ ]]; then

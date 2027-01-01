@@ -23,6 +23,9 @@ def _frame(video, t, path):
         return im.copy()
 
 def camcheck(video, timeline, out):
+    for name, path in (("video", video), ("timeline", timeline)):
+        if not os.path.isfile(path):
+            raise ValueError(f"{name} is not a regular file: {path}")
     with open(timeline) as f:
         shots = json.load(f)["shots"]
     rows = []

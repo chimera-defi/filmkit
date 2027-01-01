@@ -39,6 +39,15 @@ class Loud(unittest.TestCase):
         self.assertIsNotNone(m); self.assertNotEqual((self.d / "short.wav").read_bytes(), before)
         self.assertLessEqual(loud.levels(self.d / "short.wav")[1], -1.0)
     @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
+    def test_normalise_stereo_tone(self):
+        n = 3 * audio.SR; v = 10 ** (-30 / 20)
+        with wave.open(str(self.d / "st.wav"), "wb") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(audio.SR)
+            w.writeframes(b"".join(struct.pack("<hh", int(v * 32767 * math.sin(2 * math.pi * 440 * i / audio.SR)),
+                                               int(v * 32767 * math.sin(2 * math.pi * 440 * i / audio.SR))) for i in range(n)))
+        I, TP = loud.normalise(self.d / "st.wav", self.d / "sto.wav")
+        self.assertLessEqual(abs(I + 16), 1.5); self.assertLessEqual(TP, -1.0)
+    @unittest.skipIf(shutil.which("ffmpeg") is None, "no ffmpeg")
     def test_silent(self):
         audio.write([0.0] * audio.SR, self.d / "s.wav"); b = (self.d / "s.wav").read_bytes()
         self.assertIsNone(loud.measure(self.d / "s.wav")); self.assertIsNone(loud.normalise(self.d / "s.wav"))

@@ -275,6 +275,18 @@ class CamcheckPopsCli(unittest.TestCase):
             r, g, b = im.getpixel((camcheck.W + camcheck.PAD + 5, 5))
         self.assertGreater(max(r, g, b), 100)
 
+    def test_camcheck_refuses_non_regular_video_and_timeline(self):
+        v = self.d / "v.mp4"
+        write_video(v, solid(3, (10, 10, 10)))
+        tl = self.d / "tl.json"
+        tl.write_text(json.dumps({"shots": [{"id": "a", "start": 0, "end": 1}]}))
+        fifo = self.d / "fifo"
+        os.mkfifo(fifo)
+        with self.assertRaises(ValueError):
+            camcheck.camcheck(str(fifo), str(tl), str(self.d / "o.jpg"))
+        with self.assertRaises(ValueError):
+            camcheck.camcheck(str(v), str(fifo), str(self.d / "o.jpg"))
+
     def test_camcheck_pads_non_16_9_frame_to_sheet_size(self):
         v = self.d / "portrait.mp4"
         write_video(v, moving(30, (40, 40, 40), w=180, h=320))
