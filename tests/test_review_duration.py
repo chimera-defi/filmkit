@@ -16,6 +16,15 @@ class DurationProbe(unittest.TestCase):
             outs = [c[0][0][-1] for c in run.call_args_list[:2]]
             self.assertNotEqual(outs[0], outs[1])
 
+    def test_strip_refuses_non_regular_media_before_probe(self):
+        import os, pathlib
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(strip, "probe") as probe, \
+             mock.patch.object(strip.subprocess, "run") as run:
+            fifo = pathlib.Path(d) / "in.mp4"; os.mkfifo(fifo)
+            with self.assertRaises(ValueError):
+                strip._frames(str(fifo), 4, 64, d)
+            probe.assert_not_called(); run.assert_not_called()
+
     def test_strip_rejects_bad_frame_count_or_width(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(strip, "probe", return_value=(64, 36, 4.0)), \
              mock.patch.object(strip.subprocess, "run") as run:
