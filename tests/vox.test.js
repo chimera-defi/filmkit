@@ -274,3 +274,11 @@ test('malformed stroke points and options are skipped, not a crash', () => {
   const bad = log.flatMap(([k, a]) => a.filter(v => typeof v === 'number' && !Number.isFinite(v)).map(() => [k, a]));
   assert.deepStrictEqual(bad, []);
 });
+test('highlight at the start of its reveal paints nothing', () => {
+  const ink = FK.vox_.ink(tokens, 1920, 1080), { q, log } = rec();
+  ink.highlight(q, 100, 300, 200, 0);
+  assert.strictEqual(log.filter(l => l[0] === 'fill').length, 0);
+  ink.highlight(q, 100, 300, 200, 1);
+  assert.strictEqual(log.filter(l => l[0] === 'fill').length, 1);
+  assert.ok(log.filter(l => l[0] === 'lineTo').every(l => l[1].every(Number.isFinite)));
+});
