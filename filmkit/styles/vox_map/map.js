@@ -32,7 +32,7 @@
       return out;
     };
     const land = m.land.map(l => ({ ...l, p: poly(l.pts, l.ne), runs: l.cut && l.cut.length ? runs(l) : null }));
-    const R = {}, RG = {}, coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
+    const R = Object.create(null), RG = Object.create(null), coast = land.filter(l => !l.region); // region: a featured outline only (no coast)
     land.forEach(l => { R[l.name] = l; const b = String(l.name).split('#')[0]; (RG[b] = RG[b] || []).push(l); });
     const path = (g, ps, close = true) => ps.forEach(p => {
       p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
