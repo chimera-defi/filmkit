@@ -265,7 +265,7 @@ class Extras(unittest.TestCase):
             s.write_text("[]"); t.write_text(json.dumps({"script": [], "text": {}, "cue": {}}))
             with self.assertRaises(SystemExit) as cm: translate.main([str(s), str(t), str(o)])
             self.assertIn("story", str(cm.exception)); self.assertFalse(o.exists())
-            for args in (([], [], {}, {}), ({}, [], [], {}), ({}, [], {}, [])):
+            for args in (([], [], {}, {}), ({}, [], [], {}), ({}, [], {}, []), ({}, {"a": 1}, {}, {}), ({}, "abc", {}, {}), ({}, [1], {}, {})):
                 with self.assertRaises(ValueError): translate.translate(*args)
 
     def test_cue_fields(self):
