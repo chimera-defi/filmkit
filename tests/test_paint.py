@@ -451,6 +451,8 @@ class PaintDefects(unittest.TestCase):
                    lambda: texture.voronoi_flagstones(-1, 8, 4, 1, 2),
                    lambda: texture.voronoi_flagstones(8.5, 8, 4, 1, 2),
                    lambda: texture.gouache(rgb, np.ones((4, 4), np.float32), 1),
+                   lambda: texture.gouache(np.full((8, 8, 3), np.nan, np.float32), m, 1),
+                   lambda: texture.gouache(np.full((8, 8, 3), np.inf, np.float32), m, 1),
                    lambda: texture.gouache(rgb, m, 1, strength=np.nan),
                    lambda: texture.gouache(rgb, m, 1, dabs=-1),
                    lambda: texture.gouache(rgb, m, 1, dabs=1.5)):
