@@ -114,11 +114,13 @@ def main(argv=None):
                 else:                                      # the connector may deliver JPEG or WebP; outputs are always PNG
                     with Image.open(src) as im0:
                         im = im0 if im0.mode in ("RGB", "RGBA", "L", "LA", "P") else im0.convert("RGB"); im.save(tmp, "PNG")
+                clear, half, v = verdict(tmp)
                 os.chmod(tmp, mode); os.replace(tmp, dst)
             finally:
                 try: os.unlink(tmp)
                 except FileNotFoundError: pass
-        clear, half, v = verdict(dst)
+        else:
+            clear, half, v = verdict(dst)
     except OSError as e: sys.exit(f"{a.name}: cannot read {src}: {e}")
     try:
         with Image.open(dst) as im:
