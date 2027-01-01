@@ -2,13 +2,40 @@
 A fixed background feature that sits on different grid cells means the camera moved.
 Usage: python -m filmkit.review.camcheck in.mp4 timeline.json out.jpg
 Needs ffmpeg and Pillow. Shots come from timeline["shots"] (id, start, end or dur)."""
-import sys, json, subprocess, tempfile, os
+import sys, json, subprocess, tempfile, os, math
 from PIL import Image, ImageDraw
 from .. import env
 from ..safeio import atomic_replace
 
 W, H, PAD = 640, 360, 10
 EDGE = 0.06   # seconds in from each end, so a cut frame is not sampled
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+def _sample_times(tl, s):
+    """First and last sample times, skipping incoming fades/dissolves and the film end_fade."""
+    a = s["start"]; b = s.get("end", a + s.get("dur", 0))
+    lo, hi = a + EDGE, b - EDGE
+    tr = s.get("in")
+    if isinstance(tr, dict) and tr.get("type") in ("fade", "dissolve") and _num(tr.get("dur")) and tr["dur"] > 0:
+        lo = max(lo, a + tr["dur"] + EDGE)
+    ef = tl.get("end_fade") if isinstance(tl, dict) else None
+    if isinstance(ef, dict) and _num(ef.get("dur")) and ef["dur"] > 0:
+        start = ef.get("start")
+        if not _num(start):
+            end = tl.get("duration")
+            if not _num(end):
+                ends = [x.get("end", x.get("start", 0)) for x in tl.get("shots") or [] if isinstance(x, dict)]
+                ends = [e for e in ends if _num(e)]
+                end = max(ends) if ends else b
+            start = end - ef["dur"]
+        if start < b:
+            hi = min(hi, start - EDGE)
+    if lo > hi:
+        mid = (a + b) / 2
+        return mid, mid
+    return lo, hi
 
 def _frame(video, t, path):
     vf = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,drawgrid=w=64:h=60:t=1:c=white@0.3"
@@ -27,12 +54,13 @@ def camcheck(video, timeline, out):
         if not os.path.isfile(path):
             raise ValueError(f"{name} is not a regular file: {path}")
     with open(timeline) as f:
-        shots = json.load(f)["shots"]
+        tl = json.load(f)
+        shots = tl["shots"]
     rows = []
     with tempfile.TemporaryDirectory() as d:
         for s in shots:
             a = s["start"]; b = s.get("end", a + s.get("dur", 0))
-            pair = [_frame(video, t, os.path.join(d, f"{k}.jpg")) for k, t in enumerate((a + EDGE, b - EDGE))]
+            pair = [_frame(video, t, os.path.join(d, f"{k}.jpg")) for k, t in enumerate(_sample_times(tl, s))]
             row = Image.new("RGB", (2 * W + PAD, H))
             row.paste(pair[0], (0, 0)); row.paste(pair[1], (W + PAD, 0))
             ImageDraw.Draw(row).text((6, 6), f"{s['id']} {a:.1f}-{b:.1f}s first | last", fill=(255, 255, 0))

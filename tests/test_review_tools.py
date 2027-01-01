@@ -287,6 +287,23 @@ class CamcheckPopsCli(unittest.TestCase):
             r, g, b = im.getpixel((camcheck.W + camcheck.PAD + 5, 5))
         self.assertGreater(max(r, g, b), 100)
 
+    def test_camcheck_skips_fade_in_and_end_fade(self):
+        base = np.empty((108, 192, 3), np.float32); base[:] = [175, 212, 232]
+        frames = [np.clip(base * min(1.0, (i / 30) / 0.6), 0, 255).astype(np.uint8) for i in range(18)]
+        frames += [base.astype(np.uint8)] * 54
+        frames += [np.clip(base * max(0.0, 1.0 - ((i / 30) - 2.4) / 0.6), 0, 255).astype(np.uint8) for i in range(18)]
+        v = self.d / "fade.mp4"; write_video(v, frames)
+        tl = self.d / "fade.json"
+        tl.write_text(json.dumps({"duration": 3.0, "end_fade": {"start": 2.4, "dur": 0.6},
+                                  "shots": [{"id": "a", "start": 0, "end": 3, "in": {"type": "fade", "dur": 0.6}}]}))
+        out = self.d / "fade.jpg"
+        camcheck.camcheck(str(v), str(tl), str(out))
+        from PIL import Image
+        with Image.open(out) as im:
+            first = im.getpixel((300, 150)); last = im.getpixel((camcheck.W + camcheck.PAD + 300, 150))
+        self.assertGreater(min(first), 150, first)
+        self.assertGreater(min(last), 150, last)
+
     def test_camcheck_refuses_non_regular_video_and_timeline(self):
         v = self.d / "v.mp4"
         write_video(v, solid(3, (10, 10, 10)))
