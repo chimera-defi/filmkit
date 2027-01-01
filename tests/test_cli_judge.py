@@ -34,6 +34,18 @@ class T(unittest.TestCase):
         self.fake("claude", 'print(\'{"answers": ["yes", "no"], "details": {"why": "x"}}\')')
         r = self.run_j("claude"); self.assertEqual((r.returncode, json.loads(r.stdout)), (0, {"answers": [True, False]}))
         self.assertEqual(cli_judge.parse('{"answers": ["yes", "no"], "extra": {"answers": ["no", "yes"]}}', 2), [True, False])
+    def test_rejects_malformed_input_schema(self):
+        self.fake("claude", 'print(\'{"answers": ["yes", "yes", "yes"]}\')')
+        env = dict(os.environ, FILMKIT_JUDGE_CLI="claude", PATH=f"{self.p / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        for payload in ({"image": str(self.p / "a.png"), "questions": "abc"},
+                        {"image": ["x"], "questions": ["a"]},
+                        {"image": str(self.p / "a.png"), "questions": [1]},
+                        ["not", "an", "object"]):
+            with self.subTest(payload=payload):
+                r = subprocess.run([sys.executable, "-m", "filmkit.judges.cli_judge"], input=json.dumps(payload),
+                                   capture_output=True, text=True, cwd=ROOT, env=env)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("bad input JSON", r.stderr)
     def test_failures_report_code_only(self):
         self.fake("claude", 'sys.stderr.write("SECRET-KEY"); print("SECRET-KEY"); sys.exit(7)')
         r = self.run_j("claude"); self.assertNotEqual(r.returncode, 0)
