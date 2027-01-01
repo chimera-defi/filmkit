@@ -47,7 +47,8 @@ def check_float_path(frames):
         point = _bounds(frame["point"])
         if len(frame["point"]) != 2: raise ValueError("expected [x, y] in canvas coordinates")
         x, y = frame["point"]
-        if not any(_contains(_band(band), point) for band in frame["water"]):
+        bands = [_band(band) for band in frame["water"]]
+        if not any(_contains(band, point) for band in bands):
             flags.append(dict(frame=frame["frame"], point=[x, y]))
     return flags
 
