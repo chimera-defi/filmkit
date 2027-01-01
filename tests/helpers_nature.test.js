@@ -305,3 +305,12 @@ for (const n of [Infinity, -Infinity, NaN, -3, 0, 1e9]) {
   const r = spawnSync(process.execPath, ['-e', code], { timeout: 4000, encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.error ? String(r.error.message) : r.stderr);
 });
+
+test('rail: arc-length queries past 1e150 still reach the far end of a long rail', () => {
+  const R = rail([[1e150, 0], [-1e150, 0]]);
+  assert.strictEqual(R.len, 2e150);
+  const a = R.at(1.5e150), p = R.place(1.5e150, 1e149);
+  assert.ok(Math.abs(a[0] - (-5e149)) < 1e149 && a[1] === 0);
+  assert.ok(Math.abs(p.x - (-5e149)) < 1e149 && Math.abs(p.a - Math.PI) < 1e-9);
+  assert.ok(Math.abs(R.dAt(0) - 1e150) < 1e9);
+});
