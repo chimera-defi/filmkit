@@ -191,6 +191,25 @@ test('petals, soft motes and glints keep finite geometry on zero-size rects', ()
   assert.ok(allFinite(gl.calls));
 });
 
+test('petals, motes and splash sanitize malformed options and never pass negative radii', () => {
+  for (const f of [
+    () => FK.petals(g, NaN, { n: 3, rect: [10, 'x', Infinity, 0], fall: NaN, wind: Infinity, size: [-5, -2], a: NaN }),
+    () => FK.motes(g, NaN, { n: 3, rect: [10, 20, NaN, 0], vx: NaN, vy: Infinity, size: [-2, -1], a: NaN }),
+    () => FK.motes(g, NaN, { soft: true, n: 3, rect: [10, 20, NaN, 0], size: [-3, -1], a: NaN }),
+    () => FK.splash(g, NaN, NaN, NaN, NaN, { r: -10, squash: -1 }),
+    () => FK.splash(g, 0, 0, 0, 0.5, { r: -10, squash: -1 }),
+    () => FK.petals(g, 0, null), () => FK.motes(g, 0, null), () => FK.splash(g, 0, 0, 0, 0.5, null)
+  ]) {
+    const { calls: cs } = run(f);
+    assert.ok(allFinite(cs), JSON.stringify(cs.filter(c => !c.every(finite))));
+    for (const c of cs) {
+      if (c[0] === 'ellipse') assert.ok(c[3] >= 0 && c[4] >= 0, `negative ellipse radius: ${c}`);
+      if (c[0] === 'arc') assert.ok(c[3] >= 0, `negative arc radius: ${c}`);
+      if (c[0] === 'drawImage') assert.ok(c[3] >= 0 && c[4] >= 0, `negative image size: ${c}`);
+    }
+  }
+});
+
 test('soft motes fade any CSS colour, not only rgba', () => {
   const stops = [], oldMk = FK.mk;
   const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
