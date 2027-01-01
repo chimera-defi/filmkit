@@ -54,6 +54,10 @@ class Blocking(unittest.TestCase):
         self.assertEqual(len([w for w in lint({"shots": [shot("a", props=[cart(.2)])]})[1] if "floats" in w]), 1)
         self.assertEqual([w for w in lint({"shots": [shot("a", props=[cart(.8)])]})[1] if "floats" in w], [])
         self.assertEqual(len([w for w in lint({"shots": [shot("a", props=[{**cart(.8), "motion": "bob"}])]})[1] if "floats" in w]), 1)
+    def test_support_rejects_non_numeric_y_without_crashing(self):
+        for y in ("low", [], {}, True, float("nan"), float("inf")):
+            cart = {"name": "cart", "prompt": "a wooden cart", "motion": "still", "y": y}
+            self.assertEqual(len([w for w in lint({"shots": [shot("a", props=[cart])]})[1] if "floats" in w]), 1, y)
 
     def test_direction_and_focal(self):
         pan = lambda i, m, plate="rolling green hill with a winding dirt road": shot(i, plate=plate, camera={"move": m, "amount": 1})
