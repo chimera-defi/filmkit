@@ -79,7 +79,10 @@ def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None)
     for pass_i, r in enumerate(radii):
         blur = base if pass_i == 0 else _blur(g, r * .5, labels); fx, fy = _field(blur, r, angle)
         sp = r if r >= 8 else 1.5 * r; D = gblur(np.abs(canvas - blur).sum(-1), r * .5)
-        gx, gy = np.meshgrid(np.arange(sp / 2, w, sp), np.arange(sp / 2, h, sp)); jit = rng.uniform(-.5, .5, (2, *gx.shape)) * sp
+        xs, ys = np.arange(sp / 2, w, sp), np.arange(sp / 2, h, sp)
+        if xs.size == 0: xs = np.array([(w - 1) / 2])
+        if ys.size == 0: ys = np.array([(h - 1) / 2])
+        gx, gy = np.meshgrid(xs, ys); jit = rng.uniform(-.5, .5, (2, *gx.shape)) * sp
         sx, sy = np.clip(gx + jit[0], 0, w - 1).ravel(), np.clip(gy + jit[1], 0, h - 1).ravel()
         keep = np.ones(sx.shape, bool) if pass_i == 0 else D[sy.astype(int), sx.astype(int)] > .12
         if mask is not None: keep &= mask[sy.astype(int), sx.astype(int)] > .5
