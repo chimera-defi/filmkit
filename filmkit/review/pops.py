@@ -39,14 +39,23 @@ def read_gray(video, width=480, rgb=False):
     a = np.frombuffer(raw, np.uint8)
     return a.reshape(-1, h, w, 3) if rgb else a.reshape(-1, h, w)
 
+def _box(box, W=1920, H=1080):
+    if (not isinstance(box, (list, tuple)) or len(box) != 4
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in box)):
+        raise ValueError(f"--box needs four finite numbers: x,y,w,h, got {box!r}")
+    x, y, w, h = box
+    if w <= 0 or h <= 0:
+        raise ValueError(f"--box {list(box)} needs positive width and height")
+    if x < 0 or y < 0 or x + w > W or y + h > H:
+        raise ValueError(f"--box {list(box)} is outside the {W}x{H} frame")
+    return x, y, w, h
+
 def diffs(g, box=None, tiles=0, chunk=64):
     """d[i] = mean abs diff between frame i and i+1. Worked in chunks of frames: a whole film as float32 is
     several GB of temporaries, and each frame's value does not depend on the chunk."""
     if box:
-        if not isinstance(box, (list, tuple)) or len(box) != 4 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in box):
-            raise ValueError("--box needs four numbers: x,y,w,h")
         sx, sy = g.shape[2] / 1920, g.shape[1] / 1080
-        x, y, w, h = box
+        x, y, w, h = _box(box)
         g = g[:, int(y * sy):int((y + h) * sy), int(x * sx):int((x + w) * sx)]
     out = [np.zeros(0, np.float32)]
     for i in range(0, len(g) - 1, chunk):

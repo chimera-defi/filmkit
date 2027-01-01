@@ -118,6 +118,15 @@ test('clipfx breathe draws narrow boxes and never redraws past the box right edg
   }
 });
 
+test('clipfx breathe advances columns for sub-pixel cw instead of hanging', () => {
+  const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
+  for (const cw of [Number.MIN_VALUE, 1e-9, 0.5]) {
+    const c = mkCtx({ imageSmoothingQuality: 'medium' });
+    FK.clipfx.breathe(c.g, 'take', P, [180, 200, 460, 322], 0.08, { amp: 16, k: 1, cw });
+    assert.ok(draws(c).length > 0, `cw=${cw}`); assert.strictEqual(c.stack.length, 0);
+  }
+});
+
 test('clipfx breathe and track reject non-finite inputs instead of hanging or drawing NaN', () => {
   const P = { s: 2, el: { __id: 'frame0' }, pt: (x, y) => [100 + x * 2, 200 + y * 2] };
   const run = (box, o, t = 0) => { const c = mkCtx({ imageSmoothingQuality: 'medium' }); FK.clipfx.breathe(c.g, 'take', P, box, t, o); return c; };

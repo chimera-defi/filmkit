@@ -313,6 +313,20 @@ class CamcheckPopsCli(unittest.TestCase):
             self.assertEqual(pops.main([str(short), "--timeline", str(st)]), 0)
         self.assertIn("5 fps pass", out.getvalue())
 
+    def test_pops_box_must_be_positive_and_inside_the_frame(self):
+        g = np.zeros((2, 108, 192), np.uint8)
+        for bad in ([0, 0, 0, 10], [0, 0, 10, -1], [-1, 0, 10, 10], [1900, 0, 100, 10],
+                    [0, 900, 10, 200], [float("nan"), 0, 10, 10], [True, 0, 10, 10]):
+            with self.subTest(box=bad), self.assertRaises(ValueError):
+                pops.diffs(g, box=bad)
+        v = self.d / "box.mp4"; write_video(v, solid(6, (40, 40, 40)))
+        t = self.d / "box.json"; t.write_text(json.dumps({"shots": [{"id": "s", "start": 0, "end": 0.2}]}))
+        for box in ("0,0,0,10", "0,0,1921,1080", "-1,0,10,10"):
+            err = io.StringIO()
+            with self.subTest(cli=box), contextlib.redirect_stderr(err):
+                self.assertEqual(pops.main([str(v), "--timeline", str(t), f"--box={box}"]), 2)
+            self.assertIn("box", err.getvalue()); self.assertNotIn("Traceback", err.getvalue())
+
     def test_null_in_transition_is_treated_as_a_hard_cut(self):
         from filmkit import timeline
         v = self.d / "cut.mp4"
