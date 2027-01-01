@@ -46,15 +46,19 @@ def validate(t, base=".", allow_missing_audio=False):
             if abs(start - prev) > 1e-6: e.append(f"{p}: start {start} != previous end {prev} (gap/overlap)")
             prev = end
         if not (s.get("src") or s.get("clip") or s.get("draw")): e.append(f"{p}: needs src, clip or draw")
-        for f in (s.get("src"), s.get("clip"), s.get("draw")):
+        for field in ("src", "clip", "draw"):
+            f = s.get(field)
             if not f: continue
             q = pathlib.PurePosixPath(f) if isinstance(f, str) else None
             if not q or q.is_absolute() or ".." in q.parts or "\\" in f:
                 e.append(f"{p}: path must be inside the film: {f}")
             else:
-                try: exists = (base / f).exists()
-                except OSError: exists = False
+                try:
+                    target = base / f
+                    exists, regular = target.exists(), field not in ("src", "clip") or target.is_file()
+                except OSError: exists = regular = False
                 if not exists: e.append(f"{p}: file not found: {f}")
+                elif not regular: e.append(f"{p}: not a regular file: {f}")
                 else:
                     try: rp = (base / f).resolve()
                     except (OSError, RuntimeError): rp = None
