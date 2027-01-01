@@ -250,6 +250,17 @@ class TestLoop(unittest.TestCase):
             self.assertEqual(run(d, stage="clips", reader=reader), 0)
         self.assertEqual(FakeGen.calls, ["s2_clip", "s2_clip"]); self.assertTrue(inflight.exists())
         self.assertTrue(list((d / "art/rejected").glob("s2_clip_*.mp4")))
+    def test_symlinked_clip_is_never_given_to_reader(self):
+        d, reads = self.film(BRIEF_CLIP), []
+        outside = pathlib.Path(self.tmp.name) / "outside.mp4"; outside.write_bytes(b"mp4")
+        (d / "art").mkdir(exist_ok=True); (d / "art/s2_clip.mp4").symlink_to(outside)
+        def reader(stage, imgs, cl, prompt): reads.append(imgs); return {"findings": {"s2": {"pass": True}}}
+        with mock.patch.object(make.pops, "probe", return_value=(640, 360, 4.0)), \
+             mock.patch.object(loop.same, "probe", return_value=(640, 360, 4.0)), \
+             mock.patch.object(loop.same, "frame", return_value=__import__("numpy").zeros((180, 320, 3), dtype="uint8")):
+            self.assertEqual(run(d, stage="clips", reader=reader), 1)
+        self.assertEqual(reads, [])
+        self.assertIn("refusing symlinked clip", (d / "loop.log").read_text())
     def test_render_finding_goes_to_faults_without_rebuying_keys(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(make, "Gen", FakeGen):
             d = _make_film(tmp)
