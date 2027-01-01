@@ -30,8 +30,8 @@ def _save(im, out):                                   # format follows the exten
     except (OSError, ValueError, KeyError) as e: _die(f"cannot write {out}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
     return out
 def _open(path):
-    try: return Image.open(path)
-    except OSError as e: _die(f"not an image: {path} ({type(e).__name__})")
+    try: im = Image.open(path); im.load(); return im
+    except (OSError, ValueError) as e: _die(f"not an image: {path} ({type(e).__name__})")
 def _size(text):
     m = re.fullmatch(r"(\d+)[xX](\d+)", text)
     if not m or not int(m[1]) or not int(m[2]): _die(f"--size must look like 600x450, got {text!r}")

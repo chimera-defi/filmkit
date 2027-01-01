@@ -1,4 +1,5 @@
 """Scene helpers: straight-alpha compositing, box faces, prism floor shadows."""
+import numbers
 import numpy as np
 
 def over(dst, src):                                   # straight-alpha RGBA over RGBA
@@ -19,7 +20,7 @@ def prism_shadow(cam, ink, rect, z0, z1, S):                      # floor shadow
     if r.shape != (4,) or not np.isfinite(r).all(): raise ValueError("rect must be 4 finite numbers")
     if s.shape != (3,) or not np.isfinite(s).all(): raise ValueError("S must be 3 finite numbers")
     for label, v in (("z0", z0), ("z1", z1)):
-        if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not np.isfinite(v): raise ValueError(f"{label} must be a finite number")
+        if isinstance(v, bool) or not isinstance(v, numbers.Real) or not np.isfinite(v): raise ValueError(f"{label} must be a finite number")
     if abs(s[2]) < 1e-12: return
     x0, x1, y0, y1 = r; sh = lambda z: s[:2] * z / -s[2]; c = np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
     def pj(pts):                                                  # clip the polygon at the near plane, then project
