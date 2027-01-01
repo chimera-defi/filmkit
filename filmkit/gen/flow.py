@@ -50,7 +50,13 @@ def brief(head, reqs, project=None, model=None, aspect=None, credit_cap=None):
     url = project or URL
     mdl = model or MODEL
     asp = aspect or ASPECT
-    cap = credit_cap if credit_cap is not None else (int(CREDIT_CAP) if str(CREDIT_CAP).strip() else None)
+    if credit_cap is not None:
+        cap = credit_cap
+    elif str(CREDIT_CAP).strip():
+        try: cap = int(CREDIT_CAP)
+        except ValueError: raise ValueError(f"FLOW_CREDIT_CAP must be an integer, got {CREDIT_CAP!r}")
+    else:
+        cap = None
     where = f"Open this Flow project in a NEW tab: {url}" if project else f"Open {url} in a NEW tab and start a new project."
     cap_line = (f"Credit cap for this batch: {cap} Flow credits total. Read the credit balance before every clip; "
                 f"if spending the next clip would pass {cap} spent in this batch or drop below the clip's credit cost, "
@@ -146,9 +152,13 @@ def main(argv=None):
     if not a.dry and not pathlib.Path(INBOX).is_dir():
         sys.exit(f"flow: FLOW_INBOX is not a directory: {INBOX} (create it before spending credits)")
     if not a.dry and pathlib.Path(a.out).is_symlink(): sys.exit(f"flow: refusing a symlinked out dir: {a.out}")
-    b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
+    try: b = brief(head, reqs, project=a.project, model=a.model, aspect=a.aspect, credit_cap=a.credit_cap)
+    except ValueError as e: sys.exit(f"flow: {e}")
     if a.dry:
         print(b); return 0
+    raw_wait = os.environ.get("FLOW_WAIT", "180")
+    try: wait = int(raw_wait)
+    except ValueError: sys.exit(f"flow: FLOW_WAIT must be an integer number of seconds, got {raw_wait!r}")
     t0 = time.time()
     dirs = sorted({os.path.dirname(os.path.abspath(f)) for q in reqs for f in q["frames"] + q["ingredients"]})
     cmd = ["claude", "-p", b, "--chrome", "--model", "haiku", "--effort", "low",
@@ -174,7 +184,7 @@ def main(argv=None):
     def scan():
         return inbox_files(INBOX, (".mp4",), t0, skip_hidden=True)   # arrival is stamped on this host, after the batch started
     files = scan()
-    for _ in range(int(os.environ.get("FLOW_WAIT", "180")) // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
+    for _ in range(wait // 5):   # FlowDrop copies after the Mac's 5 s check; wait for the last clip
         if len(files) >= len(done): break
         time.sleep(5); files = scan()
     got = assign_in_order(done, files)
