@@ -354,6 +354,12 @@ class PaintDefects(unittest.TestCase):
         strokes._stroke(canv, [(-5, -5), (-4, -4)], 2, (1, 0, 0), np.random.default_rng(0), None, None, None)
         self.assertTrue((canv == 0).all())
 
+    def test_small_repaint_samples_strokes_when_spacing_exceeds_size(self):
+        from filmkit.paint import strokes
+        g = np.random.default_rng(0).random((3, 40, 3)).astype(np.float32)
+        o = strokes.repaint(g, radii=(4,), seed=1, angle=0.0)
+        self.assertFalse(np.allclose(o, strokes._blur(g, 2, None)))
+
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
         for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array(True), np.array([55.0]), "55"):
@@ -416,6 +422,13 @@ class PaintDefects(unittest.TestCase):
                    dict(r=1, fringe=float("nan")), dict(r=1, fringe=float("inf")), dict(r=1, fringe="1")):
             with self.subTest(kw=kw), self.assertRaises(ValueError): ink.bokeh(rgba, **kw)
         self.assertTrue(np.isfinite(ink.bokeh(rgba, 1, fringe=0)).all())
+
+    def test_bokeh_keeps_uniform_rgba_at_borders(self):
+        from filmkit.paint import ink
+        u = np.full((32, 32, 4), (.8, .4, .2, 1), np.float32)
+        for r in (1, 3.5, 7.8):
+            with self.subTest(r=r):
+                self.assertTrue(np.allclose(ink.bokeh(u, r), u, atol=1e-4))
 
     def test_roof_scalar_and_array(self):
         from filmkit.paint import comp
