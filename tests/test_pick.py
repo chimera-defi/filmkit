@@ -117,6 +117,11 @@ class T(unittest.TestCase):
         im = Image.open(pick.contact_sheet(art, self.out / "review/picks.jpg")).convert("RGB")
         self.assertEqual(im.getpixel((120, 67)), (110, 110, 110))
 
+    def test_q_best_of_rejects_bad_tag_before_touching_outside(self):
+        with self.assertRaises(ValueError): pick.best_of(self.gen, "../escaped", "p", 2, Q, judge=scripted([OK, OK]))
+        self.assertFalse((self.out / "escaped.png").exists())
+        self.assertFalse((self.out / "escaped.pick.json").exists())
+
     def test_k_non_cap_error_propagates(self):
         class Boom(Gen):
             def image(self, *a, **k): raise RuntimeError("provider error mentioning cap in passing")
