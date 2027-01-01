@@ -10,6 +10,17 @@ class Drift(unittest.TestCase):
         self.assertEqual(drift.held([2, 2, 2, 2, 1, 1, 1]), (11, False))
         with self.assertRaises(ValueError): drift.held([2] * 6)
 
+    def test_non_regular_inputs_rejected_before_ffprobe(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(drift.subprocess, "run", side_effect=AssertionError("must not run")):
+            sheet, clip, out = (os.path.join(d, n) for n in ("s.png", "c.mp4", "o.jpg"))
+            open(sheet, "w").close(); os.mkdir(clip)
+            with self.assertRaises(SystemExit) as cm: drift.main([sheet, clip, out])
+            self.assertEqual(cm.exception.code, 2)
+            os.rmdir(clip); os.mkfifo(clip)
+            with self.assertRaises(SystemExit) as cm: drift.main([sheet, clip, out])
+            self.assertEqual(cm.exception.code, 2)
+            self.assertFalse(os.path.exists(out))
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_sheet_is_2x2(self):
         with tempfile.TemporaryDirectory() as d:

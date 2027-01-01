@@ -40,6 +40,8 @@ def main(argv=None):
     except ValueError: _fail("--times needs three numbers, e.g. 1,4,7")
     if len(times) != 3: _fail("--times needs three times, e.g. 1,4,7")
     if not all(math.isfinite(t) for t in times): _fail("--times needs three finite numbers, e.g. 1,4,7")
+    for name, path in (("sheet", a.sheet), ("clip", a.clip)):
+        if not pathlib.Path(path).is_file(): _fail(f"{name} is not a regular file: {path}")
     try:
         d = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,avg_frame_rate:format=duration", "-of", "json", a.clip], capture_output=True, text=True, env=env.clean_env())
         try:
