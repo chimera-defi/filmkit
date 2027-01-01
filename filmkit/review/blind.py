@@ -94,8 +94,11 @@ def main(argv=None):
             for lb, n in labels.items():
                 c = spec["cuts"][n]; v = c["video"]; dur = probe(v)[2]
                 for beat, (t0, t1) in c.get("beats", {}).items():
-                    cached(("beat", n, beat), os.path.join(d, f"{lb}_{beat}.jpg"), lambda o_: tile(v, t0, t1, tiles.get(beat, dflt), o_))
-                    files.append(f"{lb}_{beat}.jpg: {lb}, beat {beat}")
+                    name = f"{lb}_{beat}.jpg"
+                    if (beat == "film" and "_film" in tiles) or (beat == "cuts" and c.get("cuts")):
+                        name = f"{lb}_.{beat}.jpg"
+                    cached(("beat", n, beat), os.path.join(d, name), lambda o_: tile(v, t0, t1, tiles.get(beat, dflt), o_))
+                    files.append(f"{name}: {lb}, beat {beat}")
                 if "_film" in tiles: cached(("film", n), os.path.join(d, f"{lb}_film.jpg"), lambda o_: tile(v, 0, dur, tiles["_film"], o_)); \
                     files.append(f"{lb}_film.jpg: {lb}, whole film")
                 if c.get("cuts"):

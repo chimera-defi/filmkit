@@ -64,4 +64,17 @@ class Review(unittest.TestCase):
         self.assertNotEqual(Image.open(f"{r}/A__film.jpg").size, Image.open(f"{r}/A_film.jpg").size)
         self.assertNotEqual(open(f"{r}/A__cuts.jpg", "rb").read(), open(f"{r}/A_cuts.jpg", "rb").read())
 
+    def test_blind_beat_names_film_and_cuts_do_not_overwrite_strips(self):
+        from PIL import Image
+        sp = f"{self.d}/sp_fc.json"; o = f"{self.d}/blind_fc"
+        cut = {"video": self.a, "beats": {"film": [0, 1], "cuts": [0, 1]}, "cuts": [1.5]}
+        json.dump({"cuts": {"c": cut}, "tiles": {"_film": {"fps": 1, "cols": 1, "w": 16}}}, open(sp, "w"))
+        self.assertEqual(blind.main([sp, "--out", o, "--reviewers", "r"]), 0)
+        r = f"{o}/r"
+        names = [line.split(":")[0] for line in open(f"{r}/README.txt").read().splitlines()[1:]]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all(os.path.exists(f"{r}/{n}") for n in names))
+        self.assertNotEqual(Image.open(f"{r}/A_.film.jpg").size, Image.open(f"{r}/A_film.jpg").size)
+        self.assertNotEqual(open(f"{r}/A_.cuts.jpg", "rb").read(), open(f"{r}/A_cuts.jpg", "rb").read())
+
 if __name__ == "__main__": unittest.main()
