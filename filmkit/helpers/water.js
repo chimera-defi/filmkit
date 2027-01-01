@@ -89,7 +89,8 @@
     }
     if (t >= until) return;
     const bob = 1.1 * Math.sin(E * t / 2.6 + ph * 6) * s / 0.3, tilt = 0.03 * Math.sin(E * t / 3.1 + ph * 4);
-    const fr = Math.floor((t * 6 + ph * 20) % 24) === 0 ? Math.min(alt, FK.need(id).frames.length - 1) : frame;
+    const nf = FK.need(id).frames.length, fi = v => Number.isFinite(v) ? Math.max(0, Math.min(Math.trunc(v), nf - 1)) : 0;
+    const fr = Math.floor((t * 6 + ph * 20) % 24) === 0 ? fi(alt) : fi(frame);
     g.save(); g.beginPath(); g.rect(x - 400 * s, y - 400 * s, 800 * s, wl * s + 400 * s); g.clip();
     FK.sprite(g, id, x, y + bob, { s, frame: fr, flip, rot: tilt, a }); g.restore();
     g.save(); g.beginPath(); g.rect(x - 400 * s, wy, 800 * s, 300 * s); g.clip(); g.translate(0, 2 * wy);
