@@ -45,6 +45,16 @@ class Timing(unittest.TestCase):
         self.assertEqual(c.beats[1], 4 + round([x for x in w if x["beat"] == 1][0]["t0"] * 30) - 6)
         self.assertEqual(B.timing(SCRIPT)[1], "model")
 
+    def test_malformed_script_is_rejected_before_any_output(self):
+        for bad in ("Hello.", [], [1], [""], None):
+            with self.subTest(script=bad), self.assertRaises(ValueError): B.timing(bad)
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d)
+            (f / "story.json").write_text(json.dumps({**example(["Hi."]), "script": []}))
+            with self.assertRaises(SystemExit) as cm: B.main([str(f)])
+            self.assertIn("script", str(cm.exception))
+            self.assertFalse((f / "timing.json").exists())
+
     def test_match_keeps_beats_and_length(self):
         es = ["La flota salió de Sevilla rumbo al oeste.", "Sevilla era el puerto, y el rey pagaba todo.", "Un solo barco volvió."]
         en, w = B.model_timing(SCRIPT), B.match_timing(B.model_timing(es), B.model_timing(SCRIPT))
