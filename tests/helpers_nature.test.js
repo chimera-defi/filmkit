@@ -209,6 +209,17 @@ test('dust fades any CSS colour, not only rgba', () => {
   assert.deepStrictEqual(stops, ['rgba(171,205,239,1)', 'rgba(171,205,239,0.45)', 'rgba(171,205,239,0)']);
 });
 
+test('dust colour cache is safe for prototype keys', () => {
+  const drawn = [], oldMk = FK.mk;
+  const ctx = { fillStyle: '', createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  const canvas = { getContext: () => ctx };
+  FK.mk = () => canvas;
+  const g2 = { save() {}, restore() {}, drawImage(img) { drawn.push(img); } };
+  try { for (const c of ['__proto__', 'constructor']) run(() => FK.dust(g2, 0, 0, 0, 0.1, { n: 1, c })); }
+  finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(drawn, [canvas, canvas]);
+});
+
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
   assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
   assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
