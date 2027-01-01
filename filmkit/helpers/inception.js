@@ -299,7 +299,7 @@
       g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
       for (const f of folds) {
         if (Math.abs(f.angle) < 0.03) continue;
-        const tx = -f.nz, tz = f.nx, pts = [], B = L.bounds;
+        const tx = -f.nz, tz = f.nx, B = L.bounds;
         let s0 = -Infinity, s1 = Infinity;
         const slab = (origin, dir, lo, hi) => {
           if (Math.abs(dir) < 1e-12) return origin >= lo && origin <= hi;
@@ -309,19 +309,31 @@
         };
         if (!slab(f.hx, tx, B.x0, B.x1) || !slab(f.hz, tz, B.z0, B.z1)) continue;
         const steps = Math.max(1, Math.ceil((s1 - s0) / 28));
+        const runs = [];
+        let run = null, prev = null;
         for (let i = 0; i <= steps; i++) {
           const s = s0 + (s1 - s0) * i / steps;
           const x = f.hx + tx * s, z = f.hz + tz * s;
           const p = foldPt(x, z, x, 0.35, z), c = toCam(p, cam);
-          if (c[2] < 1) { pts.push(null); continue; }
-          pts.push(project(c, cam));
+          if (prev) {
+            const ain = prev[2] >= 1, bin = c[2] >= 1;
+            if (ain !== bin) {
+              const t = (1 - prev[2]) / (c[2] - prev[2]);
+              const cp = project([prev[0] + (c[0] - prev[0]) * t, prev[1] + (c[1] - prev[1]) * t, 1], cam);
+              if (ain) { run.push(cp); runs.push(run); run = null; }
+              else run = [cp];
+            }
+          }
+          if (c[2] >= 1) { (run || (run = [])).push(project(c, cam)); }
+          else if (run) { runs.push(run); run = null; }
+          prev = c;
         }
+        if (run) runs.push(run);
         for (let pass = 0; pass < 2; pass++) {
           g.beginPath();
-          for (let i = 0; i < pts.length; i++) {
-            if (!pts[i]) continue;
-            if (i === 0 || !pts[i - 1]) g.moveTo(pts[i][0], pts[i][1]);
-            else g.lineTo(pts[i][0], pts[i][1]);
+          for (const r of runs) for (let i = 0; i < r.length; i++) {
+            if (i === 0) g.moveTo(r[i][0], r[i][1]);
+            else g.lineTo(r[i][0], r[i][1]);
           }
           g.strokeStyle = rgb(look.crease, pass ? 0.9 : 0.25);
           g.lineWidth = pass ? 1.8 : 7; g.stroke();

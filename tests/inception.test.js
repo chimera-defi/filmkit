@@ -203,3 +203,25 @@ test('city helper: oblique crease lines stay inside the city sheet', () => {
     assert.ok(y >= FK.H / 2 - 462 * s - 1 && y <= FK.H / 2 + 126 * s + 1, `crease y=${y} outside sheet`);
   }
 });
+
+test('city helper: crease lines are clipped to the near plane, not cut short', () => {
+  FK.W = 640; FK.H = 360;
+  const grad = { addColorStop() {} };
+  const run = creases => {
+    const calls = [];
+    const g = new Proxy({}, {
+      get(_, k) {
+        if (k === 'canvas') return {};
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+        return (...a) => { calls.push([k, ...a]); return g; };
+      },
+      set() { return true; },
+    });
+    I.city(g, 0, { seed: 527, folds: [{ hx: 0, hz: 0, nx: 1, nz: 0, angle: 0.5, radius: 50 }],
+      cam: { pos: [0.5, 0.35, -50], target: [0.5, 0.35, 100] }, sky: false, creases });
+    return calls.filter(c => c[0] === 'moveTo' || c[0] === 'lineTo').map(c => [c[1], c[2]]);
+  };
+  const extra = run(true).slice(run(false).length);
+  assert.ok(extra.length > 4, `only ${extra.length} crease points`);
+  assert.ok(Math.min(...extra.map(p => p[0])) < 150, `crease clipped early at x=${Math.min(...extra.map(p => p[0]))}`);
+});
