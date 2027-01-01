@@ -1224,6 +1224,20 @@ class ReviewersScript(unittest.TestCase):
             self.assertTrue((real / "r1_pids.txt").is_file())
             self.assertTrue((real / "r1_opus.txt").is_file())
 
+    def test_reviewers_rejects_glob_model_name_without_expanding_files(self):
+        script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); cwd = t / "cwd"; cwd.mkdir(); out = t / "out"; out.mkdir()
+            (cwd / "opus").write_text("")
+            prompt = t / "prompt.txt"; prompt.write_text("review\n")
+            bin_ = t / "bin"; bin_.mkdir(); claude = bin_ / "claude"
+            claude.write_text("#!/bin/sh\ncat >/dev/null\nprintf 'VERDICT PASS\\n'\n"); claude.chmod(0o755)
+            env = {**os.environ, "PATH": f"{bin_}:{os.environ.get('PATH', '')}", "FILMKIT_REVIEWERS": "*"}
+            r = subprocess.run(["bash", str(script), "1", str(prompt), str(out)], env=env, cwd=cwd,
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertEqual(list(out.iterdir()), [])
+
     def test_reviewers_replaces_fifos_instead_of_blocking(self):
         import stat
         script = pathlib.Path(__file__).resolve().parents[1] / "filmkit/review/reviewers.sh"

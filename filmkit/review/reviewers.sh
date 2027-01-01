@@ -5,6 +5,7 @@
 # Check with: reviewers.sh N --done [outdir]. Kill by recorded PID only, never by pattern.
 # Flags checked live: a haiku call with these flags read an image outside the working directory and printed VERDICT.
 set -euo pipefail
+set -f
 N=${1:?round number}; P=${2:?prompt file}; D=${3:-.}
 MODELS=${FILMKIT_REVIEWERS:-"opus sonnet haiku"}
 case "$N" in ''|.*|*[!A-Za-z0-9_-]*) echo "reviewers: bad round number: $N" >&2; exit 2;; esac
