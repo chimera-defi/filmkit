@@ -57,10 +57,21 @@ const tempName = file => {
   const ext = path.extname(file);
   return path.join(path.dirname(file), `.${path.basename(file, ext)}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}${ext}`);
 };
+const destMode = file => { // a regular destination keeps its mode; a new one gets 0666 & ~umask
+  let st; try { st = fs.lstatSync(file); } catch { st = null; }
+  return st && st.isFile() ? st.mode & 0o777 : 0o666 & ~process.umask();
+};
+const reserveTemp = (file, mode) => {
+  const fd = fs.openSync(file, 'wx', 0o600);
+  try { fs.fchmodSync(fd, mode); } finally { fs.closeSync(fd); }
+};
 const replaceFile = (file, data) => {
   const tmp = tempName(file);
-  try { fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); }
-  finally { fs.rmSync(tmp, { force: true }); }
+  try {
+    reserveTemp(tmp, destMode(file));
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file);
+  } finally { fs.rmSync(tmp, { force: true }); }
 };
 const refuseSymlinkDir = p => {
   let st; try { st = fs.lstatSync(p); } catch (e) { if (e.code === 'ENOENT') return; throw e; }
@@ -105,6 +116,7 @@ function prep() { // clips -> JPEG frames once (stamp = size, mtime, fps); clips
       if (!fs.existsSync(out + '.stamp') || fs.readFileSync(out + '.stamp', 'utf8') !== stamp || !fs.existsSync(out)) {
         const vf = 'gblur=sigma=' + sg, tmp = tempName(out);
         try {
+          reserveTemp(tmp, destMode(out));
           cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-vf', vf, '-frames:v', '1', '-q:v', '2', tmp]);
           fs.renameSync(tmp, out); replaceFile(out + '.stamp', stamp);
         } finally { fs.rmSync(tmp, { force: true }); }
@@ -454,8 +466,10 @@ async function* frames(page, f0, f1) {
 }
 // Feed the same JPEG stream to one temporal filter chain and one x264 encoder for any worker split.
 async function encode(source, outFile) {
-  const tmpOut = tempName(outFile);
-  const ff = cp.spawn('ffmpeg', [...FFMPEG, tmpOut], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const tmpOut = tempName(outFile), outMode = destMode(outFile);
+  let ff;
+  try { reserveTemp(tmpOut, outMode); ff = cp.spawn('ffmpeg', [...FFMPEG, tmpOut], { stdio: ['pipe', 'inherit', 'inherit'] }); }
+  catch (e) { fs.rmSync(tmpOut, { force: true }); throw e; }
   const closed = new Promise((resolve, reject) => { ff.on('error', reject); ff.on('close', resolve); });
   // Keep a failed encoder from emitting an unhandled pipe error while a frame is being rendered.
   let pipeError; ff.stdin.on('error', e => { pipeError = e; });
@@ -471,6 +485,7 @@ async function encode(source, outFile) {
     ff.stdin.end();
     const code = await closed;
     if (code !== 0) throw new Error('ffmpeg exited ' + code);
+    fs.chmodSync(tmpOut, outMode);
     fs.renameSync(tmpOut, outFile);   // replace a planted output symlink instead of following it
   } finally { fs.rmSync(tmpOut, { force: true }); }
 }
