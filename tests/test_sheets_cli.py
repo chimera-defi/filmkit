@@ -63,6 +63,21 @@ class SheetsCliTests(unittest.TestCase):
             with self.assertRaises(ValueError): sheets.make_ratchet("a", "b", tmp / "r.png", "0", "0", 8190)
             with self.assertRaises(ValueError): sheets.make_frames(vid, [0], tmp / "f.jpg", 8192, 2)
 
+    def test_sheet_height_bounds_include_rows(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = pathlib.Path(d); vid = tmp / "v.mp4"; vid.write_bytes(b"x")
+            with mock.patch.object(sheets, "_grab_frame", return_value=Image.new("RGB", (8, 8192))):
+                with self.assertRaises(ValueError): sheets.make_frames(vid, [0, 1], tmp / "f.jpg", 8, 1)
+                with self.assertRaises(ValueError): sheets.make_ratchet("a", "b", tmp / "r.png", "0,1", "0,1", 8)
+            tall = tmp / "tall.mp4"
+            r = subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=180x320:d=1:r=5",
+                 "-c:v", "libx264", "-pix_fmt", "yuv420p", str(tall)],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with self.assertRaises(ValueError): sheets.make_sheet(tall, tmp / "o", 2048)
+
     def test_empty_ratchet_times_are_rejected(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
                                                                  return_value=Image.new("RGB", (8, 8))):
