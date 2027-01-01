@@ -80,6 +80,8 @@ test('steel_kit: malformed options, points and negative radii do not throw', () 
   const K = FK.steel, g = ctx();
   K.stroke(g, null, 4, K.C.ink);
   K.stroke(g, [[0, 0]], 4, K.C.ink);
+  K.stroke(g, [[0, 0], null], 4, K.C.ink);
+  K.stroke(g, [[0, 0], [NaN, 5]], 4, K.C.ink);
   K.note(g, 0, 0, 100, 60, K.C.white, null);
   K.note(g, 0, 0, 100, 60, K.C.white, { r: -5, border: -50 });
   K.txt(g, 'x', 0, 0, 20, K.C.ink, null);
