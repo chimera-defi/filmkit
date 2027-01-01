@@ -40,13 +40,22 @@ def check(media, cues, window=0.3, fps=30.0, tol=3, floor=0.5, swell=(), require
         window = max(window, tol / fps)
     # Detect peaks before windowing so a cropped rising slope cannot count as an attack.
     peaks = np.flatnonzero((o > 0) & (o >= floor) & (o >= np.r_[o[:1], o[:-1]]) & (o >= np.r_[o[1:], o[-1:]]))
+    n = len(o)
+    def idx_a(x):
+        if not math.isfinite(x): return n if x > 0 else 0
+        if x <= 0: return 0
+        return n if x >= n else math.ceil(x - 1e-9)
+    def idx_b(x):
+        if not math.isfinite(x): return n if x > 0 else 0
+        if x <= -1: return 0
+        return n if x >= n else max(0, math.floor(x + 1e-9) + 1)
     out = []
     for name, t in sorted(cues.items(), key=lambda kv: kv[1]):
         if name in swell and not require_all:
             out.append(dict(cue=name, t=t, status="swell", strength=0.0))
             continue
-        a = max(0, math.ceil((t - window) / hop - 1e-9))
-        b = max(0, math.floor((t + window) / hop + 1e-9) + 1)
+        a = idx_a((t - window) / hop)
+        b = idx_b((t + window) / hop)
         candidates = peaks[peaks.searchsorted(a):peaks.searchsorted(b)]
         if not len(candidates):
             out.append(dict(cue=name, t=t, status="no onset", strength=float(o[a:b].max(initial=0))))
