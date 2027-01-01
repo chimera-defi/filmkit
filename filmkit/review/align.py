@@ -42,7 +42,7 @@ def load(src, c, fps, off):
     name = c.get("name")
     t0, t1 = _finite(c.get("t0"), f"contact {name!r} t0"), _finite(c.get("t1"), f"contact {name!r} t1")
     if os.path.isdir(src):
-        fl = sorted(glob.glob(os.path.join(src, "*.png")))
+        fl = sorted(glob.glob(os.path.join(glob.escape(str(src)), "*.png")))
         a, b = int(round((t0 - off) * fps)), int(round((t1 - off) * fps))
         if not fl or a < 0 or b < a or a >= len(fl):
             raise ValueError(f"contact {name!r}: no frames in {src} for t0={t0}..t1={t1}")
