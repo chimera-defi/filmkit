@@ -282,3 +282,31 @@ def test_sculpt_cli_reports_corrupt_compressed_mesh(tmp_path, monkeypatch, capsy
     assert e.value.code == 1
     err = capsys.readouterr().err
     assert 'unreadable mesh archive' in err and 'Traceback' not in err
+
+
+def test_sculpt_refuses_symlinked_output_dir_behind_missing_dotdot(tmp_path, monkeypatch):
+    case = tmp_path / 'case'
+    steps = case / 'build' / 'steps'
+    steps.mkdir(parents=True)
+    np.savez_compressed(steps / '0000.npz', verts=np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]]),
+                        faces=np.array([[0, 1, 2]]))
+    (case / 'case.json').write_text(json.dumps(
+        {'work': {'size': [8, 8]}, 'front': {'K': [90, 90, 4, 4], 'center': [0, 2, 0]}}))
+    src = tmp_path / 'src'
+    (src / sculpt.GEOM).parent.mkdir(parents=True)
+    (src / sculpt.GEOM).write_text(
+        'import numpy as np\n'
+        'def make_cam(*a): return None\n'
+        'def vertex_normals(V, F): return None\n'
+        'def raster(V, F, cam, w, h, VN=None, maxpix=None):\n'
+        '    return {"ncam": np.zeros((h, w), dtype=np.uint8), "mask": np.zeros((h, w), dtype=bool)}\n'
+        'def clay_shade(ncam, mask): return np.zeros((*mask.shape, 3), dtype=np.uint8)\n')
+    (src / 'LICENSE').write_text('MIT License')
+    monkeypatch.setattr(sculpt.SOURCE, 'tree', lambda files: src)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(ValueError, match='symlinked output dir'):
+        sculpt.stills(case, tmp_path / 'ghost' / '..' / 'link' / 'out')
+    assert list(outside.iterdir()) == []
