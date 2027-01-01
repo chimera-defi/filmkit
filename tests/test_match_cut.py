@@ -122,6 +122,22 @@ class MatchCut(unittest.TestCase):
                 with self.subTest(circle=bad):
                     self.assertEqual(matchcut.circle_for({"circle": bad}, im), detected)
 
+    def test_load_applies_exif_orientation(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            im = Image.new("RGB", (600, 400), (30, 30, 30))
+            d = ImageDraw.Draw(im)
+            d.ellipse((200, 100, 400, 300), fill=(230, 230, 230))
+            d.rectangle((0, 0, 50, 50), fill=(255, 0, 0))
+            exif = Image.Exif(); exif[274] = 6
+            im.save(t / "o.jpg", exif=exif)
+            loaded = matchcut.load(t / "o.jpg")
+            self.assertEqual(loaded.size, (400, 600))
+            self.assertGreater(loaded.getpixel((390, 10))[0], 200)
+            self.assertLess(loaded.getpixel((10, 10))[0], 100)
+            cx, cy, r, _ = matchcut.detect_circle(loaded)
+            self.assertLess(abs(cx - 200), 6); self.assertLess(abs(cy - 300), 6)
+
     def test_mask_outside_only_outside(self):
         im = Image.new("RGB", (100, 100), (200, 200, 200))
         m = np.asarray(matchcut.mask_outside(im, (100, 100), 50, 50, 20, 1.2))
