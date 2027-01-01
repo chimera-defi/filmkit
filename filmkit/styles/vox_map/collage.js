@@ -97,7 +97,7 @@
       }
       g0.putImageData(d, 0, 0);
       const e = FK.mk(w + 2 * pad, h + 2 * pad), ge = e.getContext('2d'), wh = tint(c0, C.white);
-      for (let i = 0; i < 40; i++) ge.drawImage(wh, pad + Math.cos(i * 0.157) * P.scissor, pad + Math.sin(i * 0.157) * P.scissor);
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * PI, r = P.scissor + 1.6 * noise(i * 0.9, 4, 3); ge.drawImage(wh, pad + Math.cos(a) * r, pad + Math.sin(a) * r); }
       const c = FK.mk(e.width, e.height), g = c.getContext('2d');
       g.save(); g.globalAlpha = P.shadow_a; g.filter = `blur(${P.shadow_blur}px)`; g.drawImage(tint(e, C.ink), P.shadow[0], P.shadow[1]); g.restore();
       g.drawImage(e, 0, 0); g.drawImage(c0, pad, pad); return { c, ax: ax + pad, ay: ay + pad };

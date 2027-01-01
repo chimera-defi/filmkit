@@ -144,6 +144,20 @@ test('both arms of a figure use the same robe fill', () => {
   try { C.piece(q, 'sailor', false, 100, 100, 100, 1, 0); } finally { FK.mk = mk; }
   assert.strictEqual(fills.length, 2); assert.strictEqual(fills[0], fills[1]);
 });
+test('a registered piece uses the same wobbly scissor edge as the pack pieces', () => {
+  const C = FK.vox_.collage(tokens, 1920, 1080), sets = [];
+  const ctx = () => { const calls = []; const q = new Proxy({}, { get: (o, k) => (k === 'measureText' ? () => ({ width: 40 }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) })
+    : k.startsWith('create') ? () => q : (...a) => { if (k === 'drawImage') calls.push(a); return q; }), set: (o, k, v) => { o[k] = v; return true; } }); return { q, calls }; };
+  const mk = FK.mk; FK.mk = (w, h) => { const { q, calls } = ctx(); sets.push(calls); return { width: w, height: h, getContext: () => q }; };
+  try {
+    FK.vox_.pieces.slab = [40, 40, 20, 20, g => { g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, 40, 40); }];
+    C.piece(ctx().q, 'slab', false, 100, 100, 100, 1, 0);
+  } finally { FK.mk = mk; delete FK.vox_.pieces.slab; }
+  const edge = sets.find(s => s.length === 40);
+  assert.ok(edge, 'scissor edge copies drawn');
+  const rs = edge.map(([, x, y]) => Math.hypot(x - 30, y - 30));
+  assert.ok(Math.max(...rs) - Math.min(...rs) > 1, 'edge radius wobbles');
+});
 test('ransom measures and centres by code point, not UTF-16 unit', () => {
   const C = FK.vox_.collage(tokens, 1920, 1080), { q } = rec(), w = 96 * 0.9 + 9;
   const r = C.ransom(q, '\u{1F600}A', 100, 200, 100, 1, 0, 96);
