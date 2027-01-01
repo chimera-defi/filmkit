@@ -20,10 +20,13 @@
     if (p.arm != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.58, 0.18, 1, 0.5]), pivot: [0.62 * w, 0.3 * h], rot: p.arm }]);
     else if (p.head != null) FK.rig.cut(g, id, X, Y, base, [{ poly: poly(w, h, [0.25, 0, 0.75, 0.24]), pivot: [0.5 * w, 0.22 * h], rot: p.head }]);
     else FK.sprite(g, id, X, Y, base);
-    if (o.motion === 'ride' && o.wheels?.length) { // spokes on the wheels and a bell ping; wheels = [[fx, fy, r]..] in sprite fractions (plan subject.wheels; none, none drawn)
+    if (o.motion === 'ride' && Array.isArray(o.wheels) && o.wheels.length) { // spokes on the wheels and a bell ping; wheels = [[fx, fy, r]..] in sprite fractions (plan subject.wheels; none, none drawn)
       const at = (fx, fy) => [X + o.dir * (fx - 0.5) * w * k, Y - (1 - fy) * h * k];
       g.save(); g.strokeStyle = 'rgba(70,55,45,.55)'; g.lineWidth = 1.4;
-      for (const [fx, fy, fr] of o.wheels) {
+      for (const wl of o.wheels) {
+        if (!Array.isArray(wl)) continue;
+        const [fx, fy, fr] = wl;
+        if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(fr) || fr <= 0) continue;
         const [cx, cy] = at(fx, fy), r = fr * h * k; g.beginPath();
         for (let i = 0; i < 10; i++) { const q = p.wheel + i * TAU / 10; g.moveTo(cx + Math.cos(q) * r * 0.12, cy + Math.sin(q) * r * 0.12); g.lineTo(cx + Math.cos(q) * r * 0.92, cy + Math.sin(q) * r * 0.92); }
         g.stroke();
