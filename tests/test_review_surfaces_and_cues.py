@@ -45,6 +45,8 @@ def test_malformed_geometry_and_nonfinite_values_rejected():
     with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[5, 0, 0, 5]]}])
     with pytest.raises(ValueError):
+        surfaces.check_float_path([{"frame": 1, "point": [1, 1], "water": [[0, 0, 5, 5], [float("nan"), 0, 5, 5]]}])
+    with pytest.raises(ValueError):
         surfaces.check_float_path([{"frame": 1, "point": [float("nan"), 1], "water": [[0, 0, 5, 5]]}])
     with pytest.raises(ValueError):
         surfaces.check_particle_clip([{"frame": 1, "surface": [0, 5, 5, 0], "particles": [[1, 1]]}])
