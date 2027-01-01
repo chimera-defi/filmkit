@@ -39,7 +39,7 @@ test('endcard restores every context property, including font measured during la
 });
 
 test('endcard draws nothing for zero/negative timeline or card durations', () => {
-  for (const [D, T, o] of [[0, .1, { seconds: 4 }], [-2, 0, { seconds: 4 }], [10, 10.1, { seconds: 0 }], [10, 11.1, { seconds: -1 }]]) {
+  for (const [D, T, o] of [[0, .1, { seconds: 4 }], [-2, 0, { seconds: 4 }], [10, 10.1, { seconds: 0 }], [10, 11.1, { seconds: -1 }], [10, NaN, { seconds: 4 }], [10, Infinity, { seconds: 4 }]]) {
     FK.TL = { duration: D };
     const c = mkCtx();
     FK.endcard(c.g, T, o);
