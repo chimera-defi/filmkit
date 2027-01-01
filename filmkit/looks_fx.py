@@ -250,7 +250,7 @@ def apply(name, rgb, al, t=0.0, seed=0):
     if name not in LOOKS: raise ValueError(f"unknown look {name!r}; try --list")
     try: t = float(t)
     except (TypeError, ValueError): raise ValueError(f"bad time {t!r}")
-    if not math.isfinite(t): raise ValueError(f"time must be finite, got {t!r}")
+    if not math.isfinite(t) or abs(t) > 1e9: raise ValueError(f"time must be finite and within +/-1e9, got {t!r}")
     return np.clip(LOOKS[name](np.asarray(rgb, F), np.asarray(al, F), t, seed), 0, 1).astype(F)
 
 if __name__ == "__main__":
