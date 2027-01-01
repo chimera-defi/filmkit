@@ -7,7 +7,8 @@
     o = o && typeof o === 'object' ? o : {};
     const W = FK.W, H = FK.H, D = FK.timelineDuration(FK.TL), secs = typeof o.seconds === 'number' && Number.isFinite(o.seconds) ? o.seconds : 4, n = Math.min(secs, Math.max(0, D) * 0.4);
     if (!(n > 0)) return;
-    const a = FK.clamp((T - (D - n)) / 0.25); if (a <= 0) return;
+    if (!Number.isFinite(T)) return;
+    const a = FK.clamp((T - (D - n)) / 0.25); if (!(a > 0)) return;
     g.save();
     try {
       const text = (v, d) => typeof v === 'string' ? v : d;
