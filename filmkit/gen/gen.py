@@ -520,6 +520,11 @@ class Gen:
         return self._run(tag, model, lambda: prov.submit_video(model, prompt, str(image), seconds), "mp4", 900, 8, est, prov=prov)
 
 
+def _video_row(cols, vm):
+    """True for video spend: a routed video model (alias ok) or a media clip row (its model may not be in models.json)."""
+    if len(cols) > 1 and cols[1].partition("@")[0] in vm: return True
+    return len(cols) > 3 and cols[3].split()[:2] == ["media", "clip"]
+
 def spend_costs(log):
     """Strict (total, video) cost sums for a cap decision: every nonblank row must hold a finite, non-negative cost."""
     total, video, vm = 0.0, 0.0, video_models()
@@ -534,20 +539,20 @@ def spend_costs(log):
         if not math.isfinite(cost) or cost < 0:
             raise CapRefused(f"cost.log row {n} has an invalid cost {c[2]!r}: repair it before spending")
         total += cost
-        if c[1].partition("@")[0] in vm: video += cost
+        if _video_row(c, vm): video += cost
     return total, video
 
 def video_models():
     return {m["model"] for m in json.loads(pathlib.Path(__file__).with_name("models.json").read_text())["video"]}
 
 def video_cost(log="cost.log"):
-    """Sum of cost.log rows whose model is a video model."""
+    """Sum of cost.log rows for a video model or a media clip."""
     s, vm = 0.0, video_models()
     if not pathlib.Path(log).exists(): return s
     for line in pathlib.Path(log).read_text().splitlines():
         c = line.split("\t")
         try:
-            if c[1].partition("@")[0] in vm: s += float(c[2])
+            if _video_row(c, vm): s += float(c[2])
         except (IndexError, ValueError): pass
     return s
 

@@ -15,6 +15,17 @@ class GenMoneyAndLocks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "video cap"):
                 g.video("v", "p", image=root / "x.png", model="seedance-2.5@720p", est=0.5)
 
+    def test_delivered_media_clip_counts_against_video_cap(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d); log = root / "cost.log"
+            (root / "media.log").write_text(
+                "DELIVERED 2026-12-15 10:00:00 clip gemini-omni-1.2-flash task=t1 cost=0.168 1B sha256=ab c.mp4\n")
+            log.write_text("c\tgemini-omni-1.2-flash\t0.168\tmedia clip t1\n")
+            self.assertAlmostEqual(gen.video_cost(log), 0.168)
+            g = gen.Gen(provider=object(), out=root / "o", log=log, cap_video=0.2)
+            with self.assertRaisesRegex(RuntimeError, "video cap"):
+                g.video("v", "p", image=root / "x.png", model="seedance-2.5", est=0.1)
+
     def test_empty_or_nonpositive_poll_lock_is_stale(self):
         with tempfile.TemporaryDirectory() as d:
             root = pathlib.Path(d); src = root / "src.png"; src.write_bytes(b"png")
