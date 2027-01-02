@@ -209,6 +209,8 @@ test('glsl: malformed options stay finite, oversized buffers are bounded, and sh
   const S = FK.glsl('//example.test/x.glsl');
   assert.strictEqual(asked[0], '/example.test/x.glsl');
   assert.throws(() => FK.glsl('../secret.glsl'), /invalid shader path/);
+  for (const bad of ['glsl/%2e%2e/secret.glsl', 'glsl/..%2f..%2fsecret.glsl', 'glsl/.\t./secret.glsl', 'glsl/%5c..%5csecret.glsl', 'glsl/%zz.glsl'])
+    assert.throws(() => FK.glsl(bad), /invalid shader path/);
   assert.throws(() => FK.glsl(''), /non-empty string/);
   const g = ctx();
   S.draw(g, 0, null);
