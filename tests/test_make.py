@@ -182,6 +182,19 @@ class Plan(unittest.TestCase):
             with redirect_stdout(out): rc = make.main([str(d), "--only", "plan"])
             self.assertEqual(rc, 1); self.assertIn("plate must be a string", out.getvalue()); self.assertNotIn("TypeError", out.getvalue())
 
+    def test_non_string_motion_is_a_plan_error_not_a_traceback(self):
+        P = make.parse_brief("title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+        P["shots"][0]["props"] = [{"name": "bird", "prompt": "a bird", "motion": ["still"]}]
+        self.assertTrue(any("not in" in e for e in make.check_plan(P)), make.check_plan(P))
+        P = make.parse_brief("title: T\nseconds: 4\ncharacter: a girl\n- Wide: the girl stands on a hill\n")
+        P["shots"][0]["subject"]["motion"] = {"x": 1}
+        self.assertTrue(any("not in" in e for e in make.check_plan(P)), make.check_plan(P))
+        with tempfile.TemporaryDirectory() as tmp:
+            d = film(tmp, "title: T\nseconds: 4\n- Wide: a valley at dusk\n")
+            p = json.loads((d / "plan.json").read_text()); p["shots"][0]["props"] = [{"name": "bird", "prompt": "a bird", "motion": ["still"]}]
+            (d / "plan.json").write_text(json.dumps(p)); out = io.StringIO()
+            with redirect_stdout(out): rc = make.main([str(d), "--dry"])
+            self.assertEqual(rc, 1); self.assertNotIn("Traceback", out.getvalue())
     def test_gait_detection_and_plan_checks(self):
         def sh(beat):
             return make.parse_brief(f"character: a small girl\n- Wide: a valley\n- {beat}\n")["shots"][1]["subject"]

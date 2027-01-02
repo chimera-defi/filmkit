@@ -70,6 +70,9 @@ def lighting(beat):
     """The time-of-day clause a plate prompt needs ('At dusk ...' painted in noon light was a one-shot test failure), or ''."""
     m = re.search(r"(?i)\b(" + "|".join(TIMES) + r")\b", beat); return "lighting: " + TIMES[m[1].lower()] if m else ""
 PACE = {"walk": .9, "run": 1.6}                    # gait cycles per second
+def _in_pace(x):
+    m = x.get("motion") if isinstance(x, dict) else None
+    return isinstance(m, str) and m in PACE
 CAST = ". Keep the character's face, clothes and colours exactly as in the first frame; natural small movement, hair and cloth move; camera still; no text."
 GAIT = (". A character animation {g}-cycle sheet: the same {char}, side profile facing right, shown in 8 evenly spaced "
         "{g} poses in a grid of 4 columns by 2 rows, reading left to right then top to bottom, one full {what}, each pose "
@@ -581,17 +584,17 @@ def check_plan(p):
         if fg is not None and not isinstance(fg, dict):
             e.append(f"{i}: fg must be an object with a prompt"); fg = None
         for x in [subject] + props:
-            if x and x.get("motion", "still") not in MOTIONS: e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
+            if x and not (isinstance(x.get("motion", "still"), str) and x.get("motion", "still") in MOTIONS): e.append(f"{i}: motion {x.get('motion')} not in {MOTIONS}")
         if subject and subject.get("char"):
             ch = subject["char"]
             if not isinstance(ch, str): e.append(f"{i}: subject char must be a character id string")
             elif p.get("characters") and ch not in p["characters"]: e.append(f"{i}: subject char {ch} is not in plan characters")
-            elif subject.get("motion") in PACE and ch != next(iter(p.get("characters") or [ch])):
+            elif _in_pace(subject) and ch != next(iter(p.get("characters") or [ch])):
                 e.append(f"{i}: walk or run cycles are drawn for the first (default) character only; use ride, wave, hold, look or breathe for {ch}")
         if any(x.get("motion") in VERBS for x in props): e.append(f"{i}: ride, hold, wave and look are for the subject only, not props")
         if s.get("scale") is not None and not (num(s["scale"]) and 0 < s["scale"] <= 2): e.append(f"{i}: scale must be a number in (0, 2]")
-        if any(x.get("motion") in PACE for x in props): e.append(f"{i}: motion walk or run is for the subject only, not props")
-        if not p.get("character") and ((subject or {}).get("motion") in PACE or clip.get("cast")):
+        if any(_in_pace(x) for x in props): e.append(f"{i}: motion walk or run is for the subject only, not props")
+        if not p.get("character") and (_in_pace(subject) or clip.get("cast")):
             e.append(f"{i}: a walk or run subject, or a cast clip, needs plan `character` (the sheet and keyframe are drawn from it)")
         if subject and subject.get("motion") in ("walk", "run") and not (num(subject.get("pace", 0)) and subject.get("pace", 0) > 0):
             e.append(f"{i}: a walk or run subject needs pace > 0 (cycles per second)")
@@ -929,7 +932,7 @@ def s_review(f, p, o):
     bd = run(["ffmpeg", "-i", film, "-vf", "blackdetect=d=0.2", "-an", "-f", "null", "-"], f).stderr
     blk = [float(x) for x in re.findall(r"black_start:([\d.]+)", bd) if 0.5 < float(x) < sec - 0.9]
     chk.append(("black frames", not blk, f"{len(blk)} outside the planned fades" + (f" at {blk}" if blk else "")))
-    clip = {str(s["id"]) for s in p["shots"] if s.get("clip") or (s.get("subject") or {}).get("motion") in PACE}   # gait frames are planned change too
+    clip = {str(s["id"]) for s in p["shots"] if s.get("clip") or _in_pace(s.get("subject"))}   # gait frames are planned change too
     lit = {str(s["id"]): s.get("light") for s in p["shots"]}; ids = [str(s["id"]) for s in p["shots"]]
     tr = {s["id"]: (s["start"], s["start"] + s["in"].get("dur", 0) + .2)
           for s in tl["shots"] if s["in"]["type"] != "cut"}   # clip motion and transitions are planned change, not pops
