@@ -26,7 +26,7 @@ def translate(story, script, text, cue):
         return {k: c(v) if k in ("at", "end", "swap_sad") else cl(v) if k in cf else [text[x] for x in v] if k == "lines" else
                    text[v] if k in ("text", "date", "line", "word", "title", "credit", "label", "tag") else walk(v) for k, v in o.items()}
     out = walk(story)
-    if not (isinstance(script, (list, tuple)) and all(isinstance(s, str) and s.strip() for s in script)):
+    if not (isinstance(script, (list, tuple)) and script and all(isinstance(s, str) and s.strip() for s in script)):
         raise ValueError("script must be a list of non-empty strings")
     out.pop("lang", None); out["script"] = list(script); return out
 

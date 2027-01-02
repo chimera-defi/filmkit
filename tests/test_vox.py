@@ -283,7 +283,7 @@ class Extras(unittest.TestCase):
 
     def test_translate_rejects_malformed_script(self):
         from filmkit.styles.vox_map import translate as tm
-        for bad in ("hola", [1], [None], [""], ["ok", 2]):
+        for bad in ("hola", [], [1], [None], [""], ["ok", 2]):
             with self.subTest(script=bad), self.assertRaises(ValueError):
                 tm.translate({"elements": []}, bad, {}, {})
         self.assertEqual(tm.translate({"elements": []}, ("hola",), {}, {})["script"], ["hola"])
@@ -311,7 +311,7 @@ class Extras(unittest.TestCase):
         for bad in ("at", "end", "swap_sad"):
             with self.assertRaisesRegex(ValueError, bad): B.resolve({**s, "cue_fields": [bad]}, w)
         from filmkit.styles.vox_map.translate import translate
-        t = translate({"cue_fields": ["sink", "steps"], "elements": [{"type": "x", "at": "a", "sink": "a#2+6", "steps": [["a", 3], ["b+2", 4]]}]}, [], {}, {"a": "A", "a#2": "A#2", "b": "B"})["elements"][0]
+        t = translate({"cue_fields": ["sink", "steps"], "elements": [{"type": "x", "at": "a", "sink": "a#2+6", "steps": [["a", 3], ["b+2", 4]]}]}, ["a"], {}, {"a": "A", "a#2": "A#2", "b": "B"})["elements"][0]
         self.assertEqual((t["sink"], t["steps"]), ("A#2+6", [["A", 3], ["B+2", 4]]))
         self.assertEqual(B.resolve(s, w)["elements"][-1]["sink"], "Seville#2+6")                                     # no cue_fields: left as written
 
