@@ -430,6 +430,14 @@ class PaintDefects(unittest.TestCase):
             with self.subTest(kw=kw), self.assertRaises(ValueError): ink.bokeh(rgba, **kw)
         self.assertTrue(np.isfinite(ink.bokeh(rgba, 1, fringe=0)).all())
 
+    def test_disc_kernel_covers_full_support(self):
+        from filmkit.paint import ink
+        for r in (.5, 1, 2.5, 3, 7.8):
+            k = ink.disc_kernel(r)
+            with self.subTest(r=r):
+                self.assertAlmostEqual(float(k.sum()), 1, 5)
+                self.assertTrue((k[0] == 0).all() and (k[-1] == 0).all() and (k[:, 0] == 0).all() and (k[:, -1] == 0).all())
+
     def test_bokeh_keeps_uniform_rgba_at_borders(self):
         from filmkit.paint import ink
         u = np.full((32, 32, 4), (.8, .4, .2, 1), np.float32)
@@ -472,6 +480,13 @@ class PaintDefects(unittest.TestCase):
             with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
         for bad in (np.nan, np.inf):
             with self.subTest(guide=bad), self.assertRaises(ValueError): strokes.repaint(np.full((8, 8, 3), bad, np.float32))
+
+    def test_repaint_rejects_complex_inputs(self):
+        from filmkit.paint import strokes
+        g = np.zeros((8, 8, 3), np.float32)
+        with self.assertRaises(ValueError): strokes.repaint(np.full((8, 8, 3), .5 + 1j))
+        for kw in (dict(mask=np.full((8, 8), .5 + 1j)), dict(angle=np.complex64(.5 + 1j))):
+            with self.subTest(kw=repr(kw)), self.assertRaises(ValueError): strokes.repaint(g, **kw)
 
     def test_texture_rejects_invalid_scales_shapes_and_nonfinite(self):
         from filmkit.paint import texture
