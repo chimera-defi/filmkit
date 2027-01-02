@@ -435,7 +435,8 @@ class PaintDefects(unittest.TestCase):
 
     def test_ink_rejects_invalid_dimensions_and_scale(self):
         from filmkit.paint import ink
-        for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True)):
+        for bad in ((8.5, 8, 2), (8, 8.0, 2), (True, 8, 2), (8, True, 2), (-1, 8, 2), (8, -1, 2), (8, 8, 0), (8, 8, -1), (8, 8, 2.0), (8, 8, True),
+                    (65536, 1, 1), (1, 65536, 1), (10000, 10000, 1), (100, 100, 1000)):
             with self.subTest(bad=bad), self.assertRaises(ValueError): ink.Ink(*bad)
         self.assertEqual(ink.Ink(int(np.int64(4)), 4).result().shape, (4, 4, 4))
 

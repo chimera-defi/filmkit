@@ -20,6 +20,8 @@ class Ink:
             if isinstance(v, bool) or not isinstance(v, numbers.Integral): raise ValueError(f"{label} must be an integer, got {type(v).__name__}")
             if v < lo: raise ValueError(f"{label} must be >= {lo}, got {v}")
         w, h, ss = int(w), int(h), int(ss)
+        if w * ss > 65535 or h * ss > 65535: raise ValueError(f"canvas {w * ss}x{h * ss} exceeds 65535px")
+        if w * ss * h * ss > (Image.MAX_IMAGE_PIXELS or 89_478_485): raise ValueError(f"canvas {w * ss}x{h * ss} exceeds pixel limit")
         s.w, s.h, s.ss = w, h, ss
         if w > 0 and h > 0: s.im = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0)); s.d = ImageDraw.Draw(s.im)
         else: s.im = s.d = None
