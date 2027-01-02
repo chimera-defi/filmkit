@@ -74,7 +74,7 @@ def platform(w, h, seed):
     mortar = mortar + ((moss > .6) * edge)[..., None] * np.array([-.04, .08, -.06]); fl[..., :3] = lerp(stone, mortar, edge)
     fl[..., :3] = lerp(fl[..., :3], (.86, .72, .28), line * .85 * ones); fl[..., 3] = np.clip(np.arange(FH * D)[:, None] / D / 8, 0, 1) * np.ones((1, FW * D))
     o, d = pl((-1.5, 52, 0), (5, 0, 0), (0, -55, 0), FW * D, FH * D, fl)
-    sh = shadow_on_floor(cam, lambda x, y: ((x > -1.5) & (x < 2.6)) * roof(y), S, 3.1, 0, 2.0 * k); lit = (1 - sh)[..., None]
+    sh = shadow_on_floor(cam, lambda x, y: ((x > -1.5) & (x < 2.6)) * roof(y), S, 3.1, 0, 2.0 * k); lit = np.clip(1 - sh, 0, 1)[..., None]
     o[..., :3] = o[..., :3] * (np.array([.40, .46, .66]) * (1 - lit) + np.array([1.45, 1.1, .75]) * lit); o[..., :3] = fog(o[..., :3], d, MIST, 4, .018); mid = o
     WD = max(8, round(140 * q)); Wp, Hp = 40 * WD, int(3.6 * WD); wy, wz = (np.arange(Wp) / WD - 3)[None], (3.6 - np.arange(Hp) / WD)[:, None]
     wl = np.ones((Hp, Wp, 4), np.float32); low = (wz < 1.15) * np.ones((1, Wp)); wl[..., :3] = lerp((.80, .72, .58), (.20, .36, .32), low) * (1 - .12 * fbm(Hp, Wp, ((30 * q, 1), (9 * q, .5)), seed + 8)[..., None] * .3)
