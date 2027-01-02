@@ -28,7 +28,7 @@ gl.viewport(0,0,W,H);gl.uniform2f(U('iRes'),W,H);
 function post(n,blob){return fetch('/frame/'+n,{method:'POST',body:blob})}
 (async()=>{
  const num=(name,dflt,ok)=>{const v=q.get(name);if(v===null||v==='')return dflt;
-  if(!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v))throw new Error(name+' must be a positive number');
+  if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v))throw new Error(name+' must be a positive number');
   const n=+v;if(!(n>0&&isFinite(n))||!ok(n))throw new Error(name+' is out of range');return n};
  const FEED=num('f',0.035,n=>n>0),KILL=num('k',0.061,n=>n>0);
  const SPF=num('spf',60,n=>Number.isInteger(n)&&n<=100000),NF=num('nf',30,n=>Number.isInteger(n)&&n<=10000);
