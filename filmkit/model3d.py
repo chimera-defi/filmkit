@@ -96,6 +96,10 @@ def render(build, out, cam, light="FLAT", outline=True, mm=1000.0):
 
 def turntable(build, out_dir, n=16, size=512, elev=.35, dist=1.6, light="FLAT", outline=True):
     """n views around the prop's bounding box centre; returns the PNG paths."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"turntable: n must be a positive integer, got {n!r}")
+    if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+        raise ValueError(f"turntable: size must be a positive integer, got {size!r}")
     bpy, s3d = _bpy(); sc, root, ob, cd = _scene(bpy, s3d, build, size, size, light, outline)
     from mathutils import Vector
     pts = [o.matrix_world @ Vector(c) for o in [root, *root.children_recursive] if o.type == "MESH" for c in o.bound_box]
