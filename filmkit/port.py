@@ -195,6 +195,16 @@ def _rewrite_wrappers(src):
         i = close + 1
     return "".join(out)
 
+def _uses_fk(src):
+    found = False
+    def check(seg):
+        nonlocal found
+        if re.search(r"\bFK\b", seg):
+            found = True
+        return seg
+    _map_code(src, check)
+    return found
+
 def port(src):
     src = _rewrite_wrappers(src)
     def rules(seg):
@@ -226,7 +236,7 @@ if __name__ == "__main__":
         sys.exit(f"port: {e}")
     outs = []
     for f, src in zip(files, srcs):
-        if re.search(r"\bFK\b", src):
+        if _uses_fk(src):
             sys.exit(f"{f}: already uses the name FK; rename that variable first")
         outs.append((f, port(src)))
     dests = [into / f.name for f, _ in outs]
