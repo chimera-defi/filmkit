@@ -22,6 +22,15 @@ test('place: both ends of the body sit on the rail (chord midpoint and angle)', 
   near(Math.hypot(...[1, 2].map(i => R.at(70)[i - 1] - R.at(50)[i - 1])), 20, 1e-9); // arc 20 on a straight = chord 20
 });
 
+test('infinite distances and coordinates clamp to the rail ends', () => {
+  near(R.at(Infinity)[0], 90); near(R.at(Infinity)[1], 80); near(R.at(-Infinity)[0], 0);
+  near(R.dAt(Infinity), R.len); near(R.dAt(-Infinity), 0);
+  near(R.yAt(Infinity), R.pts[R.pts.length - 1][1]); near(R.yAt(-Infinity), 0);
+  near(R.place(Infinity, 0).x, 90); near(R.place(-Infinity, 0).x, 0);
+  const M = rail([[-10, 0], [10, 20]]);
+  near(M.dAt(Infinity), M.len); near(M.yAt(Infinity), 20);
+});
+
 test('dAt and yAt round trip on an x-monotone rail', () => {
   const M = rail([[0, 100], [200, 120], [500, 180], [800, 150]]);
   for (const x of [0, 50, 200, 333, 640, 800]) {
