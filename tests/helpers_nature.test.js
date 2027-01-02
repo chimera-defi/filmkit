@@ -307,6 +307,14 @@ test('motes colour cache is safe for prototype keys', () => {
   assert.deepStrictEqual(drawn, [canvas, canvas]);
 });
 
+test('soft motes tolerate non-string colour options', () => {
+  for (const c of [null, 5, {}, []]) {
+    const r = run(() => FK.motes(g, 0, { soft: true, n: 1, c }));
+    assert.strictEqual(r.calls.filter(x => x[0] === 'drawImage').length, 1);
+    assert.ok(allFinite(r.calls));
+  }
+});
+
 test('water ring, wake and splash draw nothing when their duration is zero', () => {
   assert.strictEqual(run(() => FK.surf.ring(g, 0, 0, 0, 0, { life: 0 })).calls.length, 0);
   assert.strictEqual(run(() => FK.surf.wake(g, t => [t, 0], 0.3, { life: 0 })).calls.length, 0);
