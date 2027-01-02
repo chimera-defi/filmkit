@@ -62,13 +62,14 @@
   const softMotes = (g, t, o) => { // c must be 'rgba(r,g,b,1)'
     const { n = 20, seed = 1, rect = [0, 0, 1920, 1080], vx = 14, vy = -9, size = [3, 9], c = 'rgba(255,244,200,1)', a = 0.7 } = o;
     const R = rects(rect, [0, 0, 1920, 1080]), S = sizes(size, [3, 9]), T = num(t, 0), VX = num(vx, 14),
-      VY = num(vy, -9), A = num(a, 0.7), [rx, ry, rw, rh] = R, H = FK.hash, N = FK.noise;
+      VY = num(vy, -9), A = num(a, 0.7), C = typeof c === 'string' ? c : 'rgba(255,244,200,1)',
+      [rx, ry, rw, rh] = R, H = FK.hash, N = FK.noise;
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0, m = cnt(n, 20, 1000); i < m; i++) {
       const sp = 0.5 + H(i, seed + 2), z = S[0] + (S[1] - S[0]) * H(i, seed + 5);
       const x = wrap(H(i, seed) * rw + VX * sp * T + N(T * 0.5 + i * 9, i, seed) * 30, 0, rw) + rx;
       const y = wrap(H(i, seed + 1) * rh + VY * sp * T + N(T * 0.4 + i * 5, i + 3, seed) * 24, 0, rh) + ry;
-      g.globalAlpha = A * (0.5 + 0.5 * Math.sin(T * 2 + i * 1.9)); g.drawImage(dot(c), x - z, y - z, 2 * z, 2 * z);
+      g.globalAlpha = A * (0.5 + 0.5 * Math.sin(T * 2 + i * 1.9)); g.drawImage(dot(C), x - z, y - z, 2 * z, 2 * z);
     }
     g.restore();
   };

@@ -372,6 +372,13 @@ class PaintDefects(unittest.TestCase):
         o = strokes.repaint(g, radii=(4,), seed=1, angle=0.0)
         self.assertFalse(np.allclose(o, strokes._blur(g, 2, None)))
 
+    def test_tiny_repaint_radius_keeps_grid_bounded(self):
+        from filmkit.paint import strokes
+        g = np.random.default_rng(0).random((16, 16, 3)).astype(np.float32)
+        o = strokes.repaint(g, radii=(1e-6,), seed=1)
+        self.assertEqual((o.shape, o.dtype), (g.shape, np.float32))
+        self.assertTrue(np.isfinite(o).all() and 0 <= o.min() and o.max() <= 1)
+
     def test_finish_tiny_grain_and_degenerate_light_camera(self):
         from filmkit.paint import cam, finish, light
         for fov in (0, 180, 360, -10, float("nan"), float("inf"), True, np.bool_(True), np.array(True), np.array([55.0]), "55"):
@@ -449,6 +456,11 @@ class PaintDefects(unittest.TestCase):
             with self.subTest(r=r):
                 self.assertAlmostEqual(float(k.sum()), 1, 5)
                 self.assertTrue((k[0] == 0).all() and (k[-1] == 0).all() and (k[:, 0] == 0).all() and (k[:, -1] == 0).all())
+
+    def test_disc_kernel_rejects_oversized_radius(self):
+        from filmkit.paint import ink
+        with self.assertRaises(ValueError): ink.disc_kernel(1e6)
+        with self.assertRaises(ValueError): ink.bokeh(np.zeros((8, 8, 4), np.float32), 1e6)
 
     def test_bokeh_keeps_uniform_rgba_at_borders(self):
         from filmkit.paint import ink

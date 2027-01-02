@@ -56,7 +56,9 @@ def _publish(pairs):
                 except OSError:
                     shutil.copyfile(dst, bak); os.chmod(bak, _dest_mode(dst))
             os.replace(stage, dst); outs.append(dst); published.append((dst, bak))
-        for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
+        for bak in backups:
+            try: pathlib.Path(bak).unlink(missing_ok=True)
+            except OSError: pass
         return outs
     except BaseException:
         kept = set()
