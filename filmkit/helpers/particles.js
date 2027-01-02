@@ -15,7 +15,7 @@
     o = o && typeof o === 'object' ? o : {};
     const { n = 24, seed = 1, rect = [0, 0, 1920, 1080], fall = 60, wind = 40, size = [6, 12], a = 0.9 } = o;
     const c = o.c || ['#f6c9d6', '#fff0f4'], R = rects(rect, [0, 0, 1920, 1080]), S = sizes(size, [6, 12]),
-      T = num(t, 0), F = num(fall, 60), W = num(wind, 40), A = num(a, 0.9);
+      T = num(t, 0), F = num(fall, 60), W = num(wind, 40), A = FK.clamp(num(a, 0.9));
     g.save(); g.globalAlpha = A;
     for (let i = 0, m = cnt(n, 24, 1000); i < m; i++) {
       const [x, y, sp, ph, r] = spot(i, seed, T, R, W, F);
@@ -50,7 +50,7 @@
     if (o.soft) return softMotes(g, t, o);
     const { n = 30, seed = 2, rect = [0, 0, 1920, 1080], vx = 8, vy = -6, size = [1.5, 4], c = '#fff3c4', a = 0.6 } = o;
     const R = rects(rect, [0, 0, 1920, 1080]), S = sizes(size, [1.5, 4]), T = num(t, 0), VX = num(vx, 8),
-      VY = num(vy, -6), A = num(a, 0.6);
+      VY = num(vy, -6), A = FK.clamp(num(a, 0.6));
     g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = c;
     for (let i = 0, m = cnt(n, 30, 1000); i < m; i++) {
       const [x, y, sp, ph, r] = spot(i, seed, T, R, VX, VY);
@@ -62,7 +62,7 @@
   const softMotes = (g, t, o) => { // c must be 'rgba(r,g,b,1)'
     const { n = 20, seed = 1, rect = [0, 0, 1920, 1080], vx = 14, vy = -9, size = [3, 9], c = 'rgba(255,244,200,1)', a = 0.7 } = o;
     const R = rects(rect, [0, 0, 1920, 1080]), S = sizes(size, [3, 9]), T = num(t, 0), VX = num(vx, 14),
-      VY = num(vy, -9), A = num(a, 0.7), C = typeof c === 'string' ? c : 'rgba(255,244,200,1)',
+      VY = num(vy, -9), A = FK.clamp(num(a, 0.7)), C = typeof c === 'string' ? c : 'rgba(255,244,200,1)',
       [rx, ry, rw, rh] = R, H = FK.hash, N = FK.noise;
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0, m = cnt(n, 20, 1000); i < m; i++) {
