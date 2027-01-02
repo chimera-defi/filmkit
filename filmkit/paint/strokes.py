@@ -53,7 +53,12 @@ def _stroke(canvas, pts, r, col, rng, lab, labels, mask):
 
 def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None):
     """Repaint guide (HxWx3 float 0..1 or PIL image) as strokes, largest radius first; returns float32 HxWx3 in 0..1."""
-    raw = (np.asarray(guide.convert("RGB"), np.float32) / 255 if isinstance(guide, Image.Image) else np.asarray(guide, np.float32))
+    if isinstance(guide, Image.Image):
+        raw = np.asarray(guide.convert("RGB"), np.float32) / 255
+    else:
+        raw = np.asarray(guide)
+        if raw.dtype.kind == "c": raise ValueError("guide must be real, not complex")
+        raw = np.asarray(raw, np.float32)
     if raw.ndim != 3 or raw.shape[2] < 3: raise ValueError(f"guide must be HxWx3, got {raw.shape}")
     g = raw[..., :3]; h, w = g.shape[:2]; rng = np.random.default_rng(seed)
     if not np.isfinite(g).all(): raise ValueError("guide must be finite")
@@ -61,11 +66,16 @@ def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None)
     if labels is not None:
         if labels.shape != (h, w): raise ValueError(f"labels must be {h}x{w}, got {labels.shape}")
         if labels.dtype.kind in "fc" and not np.isfinite(labels).all(): raise ValueError("labels must be finite")
-    mask = None if mask is None else np.asarray(mask, np.float32)
-    if mask is not None and mask.shape != (h, w): raise ValueError(f"mask must be {h}x{w}, got {mask.shape}")
-    if mask is not None and not np.isfinite(mask).all(): raise ValueError("mask must be finite")
+    mask = None if mask is None else np.asarray(mask)
+    if mask is not None:
+        if mask.dtype.kind == "c": raise ValueError("mask must be real, not complex")
+        mask = np.asarray(mask, np.float32)
+        if mask.shape != (h, w): raise ValueError(f"mask must be {h}x{w}, got {mask.shape}")
+        if not np.isfinite(mask).all(): raise ValueError("mask must be finite")
     if angle is not None:
-        a = np.asarray(angle, np.float32)
+        a = np.asarray(angle)
+        if a.dtype.kind == "c": raise ValueError("angle must be real, not complex")
+        a = np.asarray(a, np.float32)
         try: np.broadcast_to(a, (h, w))
         except ValueError: raise ValueError(f"angle must broadcast to {h}x{w}, got {a.shape}") from None
         if not np.isfinite(a).all(): raise ValueError("angle must be finite")

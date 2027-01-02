@@ -48,7 +48,7 @@ def _real(v, name):
 def disc_kernel(r):
     r = _real(r, "r")
     if r <= 0: raise ValueError(f"r must be > 0, got {r}")
-    rad = max(1, int(round(r))); y, x = np.mgrid[-rad:rad + 1, -rad:rad + 1].astype(np.float32); kr = np.hypot(x, y) / max(r, 1)
+    rad = max(1, int(np.ceil(1.04 * max(r, 1.0)))); y, x = np.mgrid[-rad:rad + 1, -rad:rad + 1].astype(np.float32); kr = np.hypot(x, y) / max(r, 1)
     k = np.clip((1.04 - kr) / .16, 0, 1) * (.86 + .24 * np.exp(-(kr - .84) ** 2 / .016)); return (k / k.sum()).astype(np.float32)
 
 def _shift(a, dx):

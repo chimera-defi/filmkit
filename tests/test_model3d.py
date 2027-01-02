@@ -1,4 +1,4 @@
-import math, os, pathlib, re, sys, tempfile, types, unittest
+import math, os, pathlib, re, shutil, sys, tempfile, types, unittest
 from contextlib import contextmanager
 from unittest import mock
 
@@ -161,6 +161,23 @@ class Model3D(unittest.TestCase):
                 with self.assertRaises(OSError):
                     model3d.render(lambda: _root(), out, _cam())
             self.assertEqual(_files(d), [])
+
+    def test_render_backup_copy_failure_leaves_no_temp_parts(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            out = pathlib.Path(d, "prop.png"); out.write_bytes(b"old")
+            real_copy = shutil.copyfile
+            def flaky_copy(src, dst, *a, **k):
+                if pathlib.Path(src) == out:
+                    pathlib.Path(dst).write_bytes(b"partial")
+                    raise OSError("backup copy boom")
+                return real_copy(src, dst, *a, **k)
+            with mock.patch("filmkit.model3d.os.link", side_effect=OSError("link boom")), \
+                 mock.patch("filmkit.model3d.shutil.copyfile", side_effect=flaky_copy):
+                with self.assertRaises(OSError):
+                    model3d.render(lambda: _root(), out, _cam())
+            self.assertEqual(out.read_bytes(), b"old")
+            self.assertEqual(_files(d), ["prop.png"])
 
     def test_render_hash_in_output_path_is_literal(self):
         from filmkit import model3d
