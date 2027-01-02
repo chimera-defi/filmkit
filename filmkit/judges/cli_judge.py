@@ -37,7 +37,11 @@ def window():
 
 def main():
     try:
-        d = json.load(sys.stdin); image, qs = str(d["image"]), list(d["questions"])
+        d = json.load(sys.stdin)
+        if not isinstance(d, dict): raise TypeError("expected a JSON object")
+        image, qs = d["image"], d["questions"]
+        if not isinstance(image, str) or not image: raise ValueError("image must be a non-empty string")
+        if not isinstance(qs, list) or not all(isinstance(q, str) for q in qs): raise ValueError("questions must be a list of strings")
     except (ValueError, TypeError, KeyError) as e: sys.exit(f"cli_judge: bad input JSON: {e}")
     name = os.environ.get("FILMKIT_JUDGE_CLI", "claude").strip() or "claude"
     if name not in CLIS: sys.exit(f"cli_judge: FILMKIT_JUDGE_CLI must be one of {', '.join(CLIS)}")
