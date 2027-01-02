@@ -109,6 +109,14 @@ class PortCli(unittest.TestCase):
         self.assertIn("already uses the name FK", r.stderr)
         self.assertFalse((self.d / "badout" / "bad.js").exists())
 
+    def test_fk_in_string_or_comment_does_not_refuse(self):
+        src = self.d / "shot.js"
+        src.write_text("// old FK note\nconst tag = 'FK';\nL.cue('x');\n")
+        out = self.d / "shots"
+        r = self.run_cli(src, "--into", out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("FK.at('x')", (out / "shot.js").read_text())
+
     def test_usage_without_into(self):
         r = self.run_cli(self.d / "x.js")
         self.assertNotEqual(r.returncode, 0)
