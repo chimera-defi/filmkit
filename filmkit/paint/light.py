@@ -33,7 +33,7 @@ def beam(cam, quad, s, length, n=20):
     except (TypeError, ValueError): raise ValueError("quad must be 4x3 finite points") from None
     if q.shape != (4, 3) or not np.isfinite(q).all(): raise ValueError("quad must be 4x3 finite points")
     s = _vec3(s, "s")
-    if cam.w <= 0 or cam.h <= 0: return np.zeros((max(cam.h, 0), max(cam.w, 0)), np.float32)
+    if length == 0 or cam.w <= 0 or cam.h <= 0: return np.zeros((max(cam.h, 0), max(cam.w, 0)), np.float32)
     m = Image.new("L", (cam.w, cam.h), 0)
     for i in range(n):
         a, b = q + s * length * i / n, q + s * length * (i + 1) / n; lay = Image.new("L", m.size, 0); d = ImageDraw.Draw(lay)

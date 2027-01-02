@@ -44,6 +44,15 @@ class SheetsCliTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     sheets._probe_duration("v.mp4")
 
+    def test_probe_dims_swaps_width_and_height_for_quarter_turns(self):
+        for meta, want in (("width=1920\nheight=1080\nrotation=90\n", (1080, 1920)),
+                           ("width=1920\nheight=1080\nrotation=-270\n", (1080, 1920)),
+                           ("width=1920\nheight=1080\nrotation=180\n", (1920, 1080)),
+                           ("width=1920\nheight=1080\nTAG:rotate=270\n", (1080, 1920))):
+            r = subprocess.CompletedProcess(["ffprobe"], 0, meta, "")
+            with mock.patch.object(sheets.subprocess, "run", return_value=r):
+                self.assertEqual(sheets._probe_dims("v.mp4"), want)
+
     def test_bad_sheet_widths_and_columns_are_rejected(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
                                                                  return_value=Image.new("RGB", (8, 8))):
