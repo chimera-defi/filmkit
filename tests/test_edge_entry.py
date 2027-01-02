@@ -138,6 +138,17 @@ class TimelineNumberEdges(unittest.TestCase):
         for t in bad:
             self.assertTrue(timeline.validate(t, "/tmp"), msg=repr(t))
 
+    def test_non_regular_src_and_clip_are_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = pathlib.Path(d); (base / "dir").mkdir(); (base / "ok.png").write_bytes(b"x")
+            for field in ("src", "clip"):
+                t = {"fps": 24, "w": 8, "h": 8, "duration": 1,
+                     "shots": [{"id": "a", "start": 0, "end": 1, field: "dir"}]}
+                e = timeline.validate(t, base)
+                self.assertTrue(any("not a regular file" in x for x in e), (field, e))
+            t = {"fps": 24, "w": 8, "h": 8, "duration": 1, "shots": [{"id": "a", "start": 0, "end": 1, "src": "ok.png"}]}
+            self.assertEqual(timeline.validate(t, base), [])
+
 class NewFailureEdges(unittest.TestCase):
     def test_missing_brief_leaves_no_partial_directory_and_retry_works(self):
         with tempfile.TemporaryDirectory() as d:
