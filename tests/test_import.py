@@ -83,6 +83,20 @@ class Import(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0); self.assertIn("escapes", r.stderr)
         self.assertFalse((self.d / "outside.png").exists() or (self.film / "outside.png").exists())
 
+    def test_keep_refuses_changed_group_without_writing(self):
+        self.assertEqual(run("import", self.src, self.film, "g").returncode, 0)
+        m = json.loads(self.src.read_text())
+        m["images"]["c"] = {"file": "img/c.png", "w": 1, "h": 1, "ax": 0, "ay": 0}
+        m["groups"]["g"]["members"].append("c")
+        (self.d / "src/img/c.png").write_bytes(b"c")
+        self.src.write_text(json.dumps(m))
+        r = run("import", self.src, self.film, "g", "--keep")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse((self.film / "art/img/c.png").exists())
+        man = json.loads(self.mp.read_text())
+        self.assertEqual(man["groups"]["g"], {"members": ["a", "b"], "note": "pair"})
+        self.assertNotIn("c", man["images"])
+
     def test_filmkit_manifest_source(self):
         s = self.d / "src" / "manifest.json"
         m = json.loads(s.read_text())
