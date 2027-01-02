@@ -453,6 +453,18 @@ class NewStyleScriptEdges(unittest.TestCase):
             with redirect_stdout(io.StringIO()): cli.new(str(target), style="vox-map", script=str(good))
             self.assertEqual(json.loads((target / "story.json").read_text())["script"], ["One line.", "Two lines."])
 
+    def test_empty_script_and_brief_values_are_errors_not_ignored(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            for name, kw, needle in (("vox", {"style": "vox-map", "script": ""}, "script"),
+                                     ("plain", {"brief": ""}, "brief"),
+                                     ("flag", None, "--script needs --style")):
+                target = d / name
+                with self.assertRaises(SystemExit) as c:
+                    if kw is None: cli.main(["new", str(target), "--script", ""])
+                    else: cli.new(str(target), **kw)
+                self.assertIn(needle, str(c.exception)); self.assertFalse(target.exists())
+
     def test_make_rejects_reversed_stage_range(self):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d, "film")

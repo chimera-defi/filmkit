@@ -54,11 +54,11 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     except OverflowError:
         sys.exit(f"{name}: seconds and fps give too many frames (max {MAX_FRAMES})")
     script_text = None
-    if style and script:
+    if style and script is not None:
         try: script_text = pathlib.Path(script).read_text()
         except (OSError, UnicodeError) as e: sys.exit(f"{name}: cannot read script {script}: {e}")
     brief_text = None
-    if brief:
+    if brief is not None:
         bp = pathlib.Path(brief)
         if not bp.exists(): sys.exit(f"{name}: brief not found: {brief}")      # exists, not is_file: a pipe (process substitution) is a valid brief and must not be read twice
         try: brief_text = bp.read_text()
@@ -70,7 +70,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
     try:
         d.mkdir(parents=True, exist_ok=True)
         for src in sorted(TEMPLATE.rglob("*")):
-            if src.is_dir() or ((brief or style) and src.name == "open.js"):
+            if src.is_dir() or ((brief is not None or style) and src.name == "open.js"):
                 continue
             dst = d / src.relative_to(TEMPLATE); dst.parent.mkdir(parents=True, exist_ok=True)
             with atomic_replace(dst) as tmp:
@@ -87,7 +87,7 @@ def new(name, seconds=2.0, size=(1280, 720), fps=30, brief=None, style=None, scr
         vox_map.scaffold(d, script, size, fps, script_text=script_text)
         print(f"{d}/ ready (vox-map): see {d}/README.txt; first `PYTHONPATH={KIT} python3 -m filmkit.styles.vox_map.build {d}`")
         return d
-    if brief:
+    if brief is not None:
         from . import make
         make.init_from_brief(d, pathlib.Path(brief), brief_text)
         from . import env
@@ -184,7 +184,7 @@ def main(a=None):
             sys.exit(f"repoint: empty film directory: {o.name}")
         print(f"{o.name}: nothing to do, film scripts find the kit at run time ($FILMKIT_HOME or `import filmkit`)")
     else:
-        if o.script and not o.style: sys.exit("--script needs --style vox-map")
+        if o.script is not None and not o.style: sys.exit("--script needs --style vox-map")
         sz = o.size or ("1920x1080" if o.style else "1280x720")
         try:
             dims = tuple(int(x) for x in sz.lower().split("x"))
