@@ -259,6 +259,23 @@ class Model3D(unittest.TestCase):
                 self.assertEqual((out_dir / f"view_{i:02d}.png").read_bytes(), b"old%d" % i)
             self.assertEqual(_files(d), ["views/view_00.png", "views/view_01.png", "views/view_02.png"])
 
+    def test_turntable_backup_cleanup_failure_keeps_published_views(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            out_dir = pathlib.Path(d, "views"); out_dir.mkdir()
+            for i in range(3):
+                (out_dir / f"view_{i:02d}.png").write_bytes(b"old%d" % i)
+            real_unlink, calls = os.unlink, []
+            def flaky_unlink(path, *a, **k):
+                calls.append(path)
+                if len(calls) == 2: raise PermissionError("cleanup boom")
+                return real_unlink(path, *a, **k)
+            with mock.patch("filmkit.model3d.os.unlink", side_effect=flaky_unlink):
+                got = model3d.turntable(lambda: _root(), out_dir, n=3, size=64)
+            self.assertEqual(len(got), 3)
+            for i in range(3):
+                self.assertEqual((out_dir / f"view_{i:02d}.png").read_bytes(), FAKE_PNG)
+
     def test_clear_error_without_tools(self):
         from filmkit import model3d
         with mock.patch.dict(sys.modules, {"bpy": None, "sand3d": None}):
