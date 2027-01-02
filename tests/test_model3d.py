@@ -275,6 +275,17 @@ class Model3D(unittest.TestCase):
             for i in range(3):
                 self.assertEqual((out_dir / f"view_{i:02d}.png").read_bytes(), FAKE_PNG)
 
+    def test_turntable_rejects_nonpositive_or_noninteger_n_and_size(self):
+        from filmkit import model3d
+        with tempfile.TemporaryDirectory() as d, fake_tools():
+            for n in (0, -2, 2.0, True):
+                with self.assertRaisesRegex(ValueError, "n must be a positive integer"):
+                    model3d.turntable(lambda: _root(), pathlib.Path(d, "views"), n=n, size=64)
+            for size in (0, -5, 64.0, True):
+                with self.assertRaisesRegex(ValueError, "size must be a positive integer"):
+                    model3d.turntable(lambda: _root(), pathlib.Path(d, "views"), n=2, size=size)
+            self.assertEqual(_files(d), [])
+
     def test_clear_error_without_tools(self):
         from filmkit import model3d
         with mock.patch.dict(sys.modules, {"bpy": None, "sand3d": None}):
