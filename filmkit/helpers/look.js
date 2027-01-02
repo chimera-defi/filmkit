@@ -2,6 +2,8 @@
 (() => {
   const FK = window.FK, rgba = (c, a) => `rgba(${FK.rgb(c)},${a})`, cache = new Map();
   const opt = o => (o && typeof o === 'object' ? o : {});
+  const num = (v, d) => (Number.isFinite(v) ? v : d);
+  const col = (v, d) => (typeof v === 'string' && v) || (Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every(Number.isFinite)) ? v : d;
   FK.LIGHT = { // light = direction toward the light; k = shadow width in px at scale 1
     day: { light: [-1, -0.7], c: '#5a5aa0', a: 0.42, k: 22 }, dusk: { light: [-1, -0.2], c: '#5a3a80', a: 0.42, k: 22 },
     dawn: { light: [1, -0.2], c: '#7a5a8a', a: 0.4, k: 22 },
@@ -52,7 +54,8 @@
   const plain = FK.sprite;
   FK.sprite = (g, id, x, y, o = {}) => { o = opt(o); return o.form ? FK.formShade(g, id, x, y, { ...o, form: null }, o.form) : plain(g, id, x, y, o); };
   FK.haze = (g, o = {}) => { // band of screen light around y; pass t to breathe slowly
-    const { y, h, c = '#e4eef6', a = 0.12, t } = opt(o);
+    o = opt(o);
+    const { y, h } = o, c = col(o.c, '#e4eef6'), a = num(o.a, 0.12), t = Number.isFinite(o.t) ? o.t : null;
     if (!Number.isFinite(y) || !Number.isFinite(h)) return;
     const gr = g.createLinearGradient(0, y - h, 0, y + h * 0.7);
     for (const [p, m] of [[0, 0], [0.3, 0.3], [0.62, 1], [0.85, 0.3], [1, 0]]) gr.addColorStop(p, rgba(c, m));
@@ -62,14 +65,14 @@
   };
   FK.shafts = (g, t, o = {}) => { // n faint wide diagonal shafts drifting slowly inside rect; angle = lean (rad)
     o = opt(o);
-    const { n = 2, seed = 0, angle = 0.5, c = '#fff4d4', a = 0.055 } = o;
+    const { n = 2, seed = 0 } = o, angle = num(o.angle, 0.5), c = col(o.c, '#fff4d4'), a = num(o.a, 0.055), T = num(t, 0);
     const rect = Array.isArray(o.rect) && o.rect.length >= 4 && o.rect.slice(0, 4).every(Number.isFinite) ? o.rect : [0, 0, FK.W, FK.H];
     const count = Number.isFinite(n) ? Math.max(0, Math.min(64, Math.floor(n))) : 2; // a non-finite or huge n must not spin the frame forever
     const [rx, ry, rw, rh] = rect;
     g.save(); g.beginPath(); g.rect(...rect); g.clip(); g.globalCompositeOperation = 'screen';
     for (let i = 0; i < count; i++) {
-      const cx = rx + (rw * (i + 0.5)) / count + 60 * Math.sin(t * 0.22 + i * 2.1) + 120 * FK.noise(i * 3.1, 7, seed);
-      const w = rw * (0.08 + 0.06 * FK.hash(i, seed + 4)), al = a * (0.75 + 0.25 * Math.sin(t * 0.35 + i * 1.7));
+      const cx = rx + (rw * (i + 0.5)) / count + 60 * Math.sin(T * 0.22 + i * 2.1) + 120 * FK.noise(i * 3.1, 7, seed);
+      const w = rw * (0.08 + 0.06 * FK.hash(i, seed + 4)), al = a * (0.75 + 0.25 * Math.sin(T * 0.35 + i * 1.7));
       const gr = g.createLinearGradient(cx - w, 0, cx + w, 0);
       for (const [p, m] of [[0, 0], [0.3, 0.5], [0.5, 1], [0.72, 0.5], [1, 0]]) gr.addColorStop(p, rgba(c, al * m));
       g.save(); g.translate(cx, ry); g.transform(1, 0, -Math.tan(angle), 1, 0, 0); g.translate(-cx, -ry);
@@ -80,7 +83,8 @@
   let blot, layer, layerKey = ''; // dapple: soft blotches drifting inside rect [x, y, w, h]; clip a polygon first for any other shape
   FK.dapple = (g, t, rect, o = {}) => {
     if (!Array.isArray(rect) || rect.length < 4 || !rect.slice(0, 4).every(Number.isFinite)) return;
-    const { seed = 0, a = 0.22, c = '#4a4a8c', sz = 90 } = opt(o), [x0, y0, w, h] = rect, s = seed * 100;
+    const oo = opt(o), seed = num(oo.seed, 0), a = num(oo.a, 0.22), c = col(oo.c, '#4a4a8c'), sz = oo.sz ?? 90;
+    const [x0, y0, w, h] = rect, s = seed * 100, T = num(t, 0);
     if (!(w > 0) || !(h > 0) || !Number.isFinite(sz) || sz <= 0) return;
     if (!blot) {
       blot = FK.mk(128, 128); const r = blot.getContext('2d').createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -93,10 +97,10 @@
     const lg = layer.getContext('2d');
     lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
     for (let i = 0, n = Math.min(60, Math.ceil((w * h) / (sz * sz * 2.2))); i < n; i++) {
-      const bx = (FK.hash(i, 11 + s) * w + 18 * FK.noise(t * 0.12 + i, 3, 5 + s) + 6 * t) % (w + 1);
-      const by = FK.hash(i, 12 + s) * h + 10 * FK.noise(t * 0.1 + i, 8, 6 + s);
+      const bx = (FK.hash(i, 11 + s) * w + 18 * FK.noise(T * 0.12 + i, 3, 5 + s) + 6 * T) % (w + 1);
+      const by = FK.hash(i, 12 + s) * h + 10 * FK.noise(T * 0.1 + i, 8, 6 + s);
       const r = sz * (0.7 + 0.9 * FK.hash(i, 13 + s));
-      lg.globalAlpha = 0.6 + 0.4 * Math.sin(t * 0.3 + i * 2.3);
+      lg.globalAlpha = 0.6 + 0.4 * Math.sin(T * 0.3 + i * 2.3);
       lg.drawImage(blot, bx - r, by - r * 0.55, 2 * r, 1.1 * r);
     }
     lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-in'; lg.fillStyle = c; lg.fillRect(0, 0, w, h);
