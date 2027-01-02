@@ -2,8 +2,6 @@
 // Gray-Scott from upstream shader-skills multipass/reaction-diffusion (buffer-a.glsl, pinned 2e3d0b3): same solver and constants,
 // two changes: frame-0 hash-grid seeding is replaced by drop seeds at given frames; feed/kill are uniforms.
 const W=270,H=338,q=new URLSearchParams(location.search);
-const FEED=+(q.get('f')||0.035),KILL=+(q.get('k')||0.061),SPF=+(q.get('spf')||60),NF=+(q.get('nf')||30);
-const SEEDS=JSON.parse(q.get('seeds')||'[]');           // [x,y,frame] in sim pixels
 const gl=document.getElementById('c').getContext('webgl2');gl.getExtension('EXT_color_buffer_float');
 const vs=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
@@ -26,11 +24,20 @@ function mk(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texI
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f}}
 const T=[mk(),mk()];const U=n=>gl.getUniformLocation(pr,n);
-gl.viewport(0,0,W,H);gl.uniform2f(U('iRes'),W,H);gl.uniform1f(U('feed0'),FEED);gl.uniform1f(U('kill'),KILL);
-const sd=new Float32Array(96);SEEDS.forEach((s,i)=>sd.set([s[0],s[1],Math.max(1,Math.round(s[2]*SPF))],i*3));gl.uniform3fv(U('seeds'),sd);gl.uniform1i(U('nseed'),SEEDS.length);
-let cur=0,it=0;const out=[];
-async function post(n,blob){await fetch('/frame/'+n,{method:'POST',body:blob})}
+gl.viewport(0,0,W,H);gl.uniform2f(U('iRes'),W,H);
+function post(n,blob){return fetch('/frame/'+n,{method:'POST',body:blob})}
 (async()=>{
+ const num=(name,dflt,ok)=>{const v=q.get(name);if(v===null||v==='')return dflt;
+  if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(v))throw new Error(name+' must be a positive number');
+  const n=+v;if(!(n>0&&isFinite(n))||!ok(n))throw new Error(name+' is out of range');return n};
+ const FEED=num('f',0.035,n=>n>0),KILL=num('k',0.061,n=>n>0);
+ const SPF=num('spf',60,n=>Number.isInteger(n)&&n<=100000),NF=num('nf',30,n=>Number.isInteger(n)&&n<=10000);
+ let SEEDS;try{SEEDS=JSON.parse(q.get('seeds')||'[]')}catch(e){throw new Error('seeds must be a JSON array')}
+ if(!Array.isArray(SEEDS)||SEEDS.length>32||!SEEDS.every(s=>Array.isArray(s)&&s.length>=3&&s.slice(0,3).every(x=>typeof x==='number'&&isFinite(x))))
+  throw new Error('seeds must be at most 32 [x,y,frame] triples');
+ gl.uniform1f(U('feed0'),FEED);gl.uniform1f(U('kill'),KILL);
+ const sd=new Float32Array(96);SEEDS.forEach((s,i)=>sd.set([s[0],s[1],Math.max(1,Math.round(s[2]*SPF))],i*3));gl.uniform3fv(U('seeds'),sd);gl.uniform1i(U('nseed'),SEEDS.length);
+ let cur=0,it=0;
  for(let f=0;f<NF;f++){
   for(let s=0;s<SPF;s++){const a=T[cur],d=T[1-cur];gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.bindTexture(gl.TEXTURE_2D,a.t);gl.uniform1i(U('ch'),0);gl.uniform1i(U('iFrame'),it++);gl.drawArrays(gl.TRIANGLES,0,3);cur=1-cur;}
   gl.bindFramebuffer(gl.FRAMEBUFFER,T[cur].f);const px=new Float32Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.FLOAT,px);
