@@ -28,8 +28,35 @@ _WRAP_CALL = re.compile(r"\bL\.(plate|motes)\(")
 _WRAP_OPT = {"plate": " free: true, ", "motes": " soft: true, "}
 _WRAP_MISSING = {"plate": "{ free: true }", "motes": "{ soft: true }"}
 
+def _regex_end(src, i):
+    """End of a regex literal at i, or i if '/' is division or not a literal."""
+    j = i - 1
+    while j >= 0 and src[j] in " \t\r\n": j -= 1
+    if j >= 0:
+        p = src[j]
+        if p.isalnum() or p in "_$":
+            k = j
+            while k >= 0 and (src[k].isalnum() or src[k] in "_$"): k -= 1
+            if src[k + 1:j + 1] not in {"return", "case", "throw", "typeof", "void", "delete", "in", "of", "yield", "await", "else", "do"}:
+                return i
+        elif p not in "([{,;:=!?&|+-*%^~<>":
+            return i
+    j = i + 1; cls = False
+    while j < len(src):
+        c = src[j]
+        if c == "\\": j += 2; continue
+        if c in "\r\n": return i
+        if c == "[": cls = True
+        elif c == "]": cls = False
+        elif c == "/" and not cls:
+            j += 1
+            while j < len(src) and (src[j].isalnum() or src[j] in "_$"): j += 1
+            return j
+        j += 1
+    return i
+
 def _atom_end(src, i):
-    """End of a string/template/comment starting at i, plus whether it is code."""
+    """End of a string/template/comment/regex starting at i, plus whether it is code."""
     c = src[i]
     if c in "'\"":  # string
         q, j = c, i + 1
@@ -55,6 +82,9 @@ def _atom_end(src, i):
         if src[i + 1] == "*":
             j = src.find("*/", i + 2)
             return (len(src) if j < 0 else j + 2), False
+    if c == "/":
+        j = _regex_end(src, i)
+        if j > i: return j, True
     return i, False
 
 def _braced_end(src, i):
@@ -125,7 +155,7 @@ def _map_code(src, fn):
     out = []; i = start = 0
     while i < len(src):
         c = src[i]
-        if c in "'\"" or c == "`" or (c == "/" and i + 1 < len(src) and src[i + 1] in "/*"):
+        if c in "'\"" or c == "`" or (c == "/" and _atom_end(src, i)[0] > i):
             if start < i: out.append(fn(src[start:i]))
             if c == "`":
                 text, i = _rewrite_template(src, i, fn, True)

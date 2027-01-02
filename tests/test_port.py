@@ -60,6 +60,13 @@ class PortRules(unittest.TestCase):
         self.assertIn("// L.rig.part(g)", out)
         self.assertIn("`L.cue ${FK.at('x')} ${FK.plate('a.png', { free: true })}`", out)
 
+    def test_leaves_regex_literals_alone(self):
+        src = "const r = /L\\.cue/g; const d = a / L.b / 2; const t = `L.cue ${L.cue('x')}`;\n"
+        out = port.port(src)
+        self.assertIn("/L\\.cue/g", out)
+        self.assertIn("a / FK.b / 2", out)
+        self.assertIn("`L.cue ${FK.at('x')}`", out)
+
     def test_bare_L_and_kit_names(self):
         self.assertEqual(port.port("const a = L; use(L); 'L'"), "const a = FK; use(FK); 'L'")
         names = port.kit_names()
