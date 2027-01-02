@@ -51,10 +51,10 @@ def _publish(pairs):
             if os.path.lexists(dst):
                 fd, bak = tempfile.mkstemp(dir=dst.parent, prefix=".fk-", suffix=".part"); os.close(fd)
                 os.unlink(bak)
+                backups.append(bak)
                 try: os.link(dst, bak, follow_symlinks=False)
                 except OSError:
                     shutil.copyfile(dst, bak); os.chmod(bak, _dest_mode(dst))
-                backups.append(bak)
             os.replace(stage, dst); outs.append(dst); published.append((dst, bak))
         for bak in backups: pathlib.Path(bak).unlink(missing_ok=True)
         return outs

@@ -133,6 +133,25 @@ test('look: malformed options, lights and rects fall back instead of throwing or
   assert.ok(g.m.every(Number.isFinite));
 });
 
+test('look: malformed haze, shafts and dapple colours and numbers fall back to finite values', () => {
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: c => [1, 2, 3],
+    mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const stops = [], alphas = [];
+  const g = ctx();
+  g.createLinearGradient = () => ({ addColorStop(p, c) { stops.push(c); } });
+  g.fillRect = function () { alphas.push(this.globalAlpha); };
+  g.drawImage = function () { alphas.push(this.globalAlpha); };
+  for (const o of [{ c: null }, { c: 5 }, { a: NaN, t: Infinity }, { a: Infinity, t: NaN, angle: Infinity }]) {
+    FK.haze(g, { y: 0, h: 20, ...o });
+    FK.shafts(g, Infinity, { ...o, rect: [0, 0, 200, 100] });
+  }
+  FK.dapple(g, NaN, [0, 0, 50, 50], { c: 5, a: Infinity, seed: NaN });
+  assert.ok(stops.length && stops.every(s => /^rgba\(\d+,\d+,\d+,[\d.e+-]+\)$/.test(s)), JSON.stringify(stops.slice(0, 5)));
+  assert.ok(alphas.length && alphas.every(Number.isFinite), JSON.stringify(alphas));
+  assert.ok(g.m.every(Number.isFinite));
+});
+
 test('look: non-finite placement options and bad sprite sizes fall back instead of poisoning the shadow transform', () => {
   const made = [];
   const FK = { W: 100, H: 100, rgb: () => [1, 2, 3],
@@ -150,6 +169,20 @@ test('look: non-finite placement options and bad sprite sizes fall back instead 
   FK.formOverlay(ctx(), 'bad-el', { width: NaN, height: 10 }, 0, 0, 0, 0, {}, FK.LIGHT.day);
   FK.formOverlay(ctx(), 'bad-el2', { width: -10, height: 10 }, 0, 0, 0, 0, {}, FK.LIGHT.day);
   assert.deepStrictEqual(made.every(([w, h]) => w > 0 && h > 0 && Number.isFinite(w) && Number.isFinite(h)), true);
+});
+
+test('look: form shadow mirrors vertically for negative sy and s', () => {
+  let shift;
+  const FK = { W: 100, H: 100, rgb: () => [1, 2, 3], place() {},
+    mk: (w, h) => ({ width: w, height: h, getContext: () => ({ drawImage(im, x, y) { if (x || y) shift = [x, y]; },
+      set filter(v) {}, set globalCompositeOperation(v) {}, set fillStyle(v) {}, fillRect() {} }) }) };
+  load('filmkit/helpers/look.js', FK);
+  const g = { save() {}, restore() {}, drawImage() {} }, el = { width: 10, height: 10 };
+  const draw = so => { shift = null; FK.formOverlay(g, 'k' + JSON.stringify(so), el, 0, 0, 0, 0, so, FK.LIGHT.day); return shift; };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+  const [px, py] = draw({}); near(px, -17.6); near(py, -13.2);
+  const [yx, yy] = draw({ sy: -1 }); near(yx, px); near(yy, -py);      // vertical mirror flips the shadow's y offset
+  const [sx2, sy2] = draw({ s: -1 }); near(sx2, -px); near(sy2, -py);   // negative s mirrors both axes
 });
 
 test('look: shafts with a non-finite or huge n is bounded, not an endless loop', () => {
@@ -209,6 +242,8 @@ test('glsl: malformed options stay finite, oversized buffers are bounded, and sh
   const S = FK.glsl('//example.test/x.glsl');
   assert.strictEqual(asked[0], '/example.test/x.glsl');
   assert.throws(() => FK.glsl('../secret.glsl'), /invalid shader path/);
+  for (const bad of ['glsl/%2e%2e/secret.glsl', 'glsl/..%2f..%2fsecret.glsl', 'glsl/.\t./secret.glsl', 'glsl/%5c..%5csecret.glsl', 'glsl/%zz.glsl'])
+    assert.throws(() => FK.glsl(bad), /invalid shader path/);
   assert.throws(() => FK.glsl(''), /non-empty string/);
   const g = ctx();
   S.draw(g, 0, null);

@@ -22,6 +22,15 @@ test('place: both ends of the body sit on the rail (chord midpoint and angle)', 
   near(Math.hypot(...[1, 2].map(i => R.at(70)[i - 1] - R.at(50)[i - 1])), 20, 1e-9); // arc 20 on a straight = chord 20
 });
 
+test('infinite distances and coordinates clamp to the rail ends', () => {
+  near(R.at(Infinity)[0], 90); near(R.at(Infinity)[1], 80); near(R.at(-Infinity)[0], 0);
+  near(R.dAt(Infinity), R.len); near(R.dAt(-Infinity), 0);
+  near(R.yAt(Infinity), R.pts[R.pts.length - 1][1]); near(R.yAt(-Infinity), 0);
+  near(R.place(Infinity, 0).x, 90); near(R.place(-Infinity, 0).x, 0);
+  const M = rail([[-10, 0], [10, 20]]);
+  near(M.dAt(Infinity), M.len); near(M.yAt(Infinity), 20);
+});
+
 test('dAt and yAt round trip on an x-monotone rail', () => {
   const M = rail([[0, 100], [200, 120], [500, 180], [800, 150]]);
   for (const x of [0, 50, 200, 333, 640, 800]) {
@@ -29,4 +38,16 @@ test('dAt and yAt round trip on an x-monotone rail', () => {
     near(px, x, 1e-6); near(py, M.yAt(x), 1e-6);
   }
   near(M.dAt(0), 0); near(M.dAt(800), M.len, 1e-9); near(M.yAt(200), 120);
+});
+
+test('dAt and yAt clamp out-of-range x on rails with a vertical end segment', () => {
+  const D = rail([[10, 0], [10, 10], [0, 0]]); // decreasing x, vertical start
+  near(D.dAt(20), 0); near(D.yAt(20), 0);
+  near(D.dAt(-5), D.len); near(D.yAt(-5), 0);
+  const E = rail([[10, 0], [0, 0], [0, 10]]); // decreasing x, vertical end
+  near(E.dAt(-5), E.len); near(E.yAt(-5), 10);
+  near(E.dAt(20), 0); near(E.yAt(20), 0);
+  const U = rail([[0, 0], [0, 10], [10, 0]]); // increasing x, vertical start
+  near(U.dAt(-5), 0); near(U.yAt(-5), 0);
+  near(U.dAt(20), U.len); near(U.yAt(20), 0);
 });

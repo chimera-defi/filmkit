@@ -5,7 +5,7 @@
 (() => {
   const rail = pts => {
     const fin = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e150 ? v : d);
-    const qry = v => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    const qry = v => (typeof v === 'number' && !Number.isNaN(v) ? v : 0);
     pts = Array.from(Array.isArray(pts) ? pts : [], p => (Array.isArray(p) ? [fin(p[0]), fin(p[1])] : [0, 0]));
     const c = [0], cl = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : (v > 0 ? b : a))), n = pts.length;
     for (let i = 1; i < n; i++) {
@@ -20,7 +20,9 @@
     const seg = (v, key) => { // segment j and fraction f for arc length (key 0) or x (key 1)
       let j = 1; const val = i => (key ? pts[i][0] : c[i]);
       while (j < n - 1 && (key && down ? v < val(j) : v > val(j))) j++;
-      return [j, cl((v - val(j - 1)) / (val(j) - val(j - 1) || 1), 0, 1)];
+      const dv = val(j) - val(j - 1), dir = key && down ? -1 : 1;
+      const f = dv ? (v - val(j - 1)) / dv : ((v - val(j)) * dir > 0 ? 1 : 0);
+      return [j, cl(f, 0, 1)];
     };
     const at = d => {
       const [j, f] = seg(cl(qry(d), 0, len), 0), a = pts[j - 1], b = pts[j];

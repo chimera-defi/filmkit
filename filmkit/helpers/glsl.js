@@ -9,7 +9,8 @@
   const read = url => { // sync: shot scripts call FK.glsl at load time, after FK.wait has already been awaited
     if (typeof url !== 'string' || !url) throw new Error('glsl: shader path must be a non-empty string');
     const p = url.replace(/^\/+/, '');
-    if (p.includes('\\') || p.split('/').includes('..')) throw new Error(`glsl: invalid shader path: ${url}`);
+    let segs; try { segs = p.split('/').map(decodeURIComponent); } catch { segs = null; }
+    if (!segs || segs.some(s => s === '..' || /[\\/\x00-\x1f\x7f]/.test(s))) throw new Error(`glsl: invalid shader path: ${url}`);
     const x = new XMLHttpRequest(); x.open('GET', '/' + p, false); x.send();
     if (x.status !== 200) throw new Error(`glsl: ${url} not found (${x.status})`);
     return x.responseText;

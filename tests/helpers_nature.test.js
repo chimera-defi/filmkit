@@ -180,6 +180,20 @@ test('fold: negative flap time wraps the frame instead of indexing before frame 
   assert.strictEqual(frame(-0.1), 1);
 });
 
+test('fold: non-finite placement, shadow and flap options stay finite and hold frame 0', () => {
+  const orig = FK.shadow; let args;
+  FK.shadow = (...a) => { args = a; };
+  try {
+    const { calls: cs } = run(() => FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', bs: NaN, by: NaN, feet: Infinity, sha: NaN, t: Infinity }));
+    assert.ok(allFinite(cs) && args.every(finite) && Number.isFinite(args[5].a));
+    assert.strictEqual(cs.find(c => c[0] === 'sprite')[3], 0);
+    for (const t of [NaN, Infinity, -Infinity, 1e308]) {
+      calls.length = 0; FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', t });
+      assert.strictEqual(calls.find(c => c[0] === 'sprite')[3], 0);
+    }
+  } finally { FK.shadow = orig; }
+});
+
 test('bakeCycle: canvas frames keep their width and height', () => {
   const oldMk = FK.mk, dims = [];
   FK.mk = (w, h) => { dims.push([w, h]); return { width: w, height: h, getContext: () => recCtx([]).g }; };
@@ -191,6 +205,26 @@ test('bakeCycle: canvas frames keep their width and height', () => {
     assert.deepStrictEqual(dims, [[40, 60], [40, 60]]);
     assert.deepStrictEqual(FK.A.bake_dst.frames.map(f => [f.naturalWidth, f.naturalHeight]), [[40, 60], [40, 60]]);
   } finally { FK.mk = oldMk; delete FK.A.bake_src; delete FK.A.bake_dst; }
+});
+
+test('bakeCycle: prototype keys are baked as own assets, not inherited Object keys', () => {
+  const oldMk = FK.mk, frame = { width: 4, height: 6 };
+  FK.mk = () => ({ width: 4, height: 6, getContext: () => recCtx([]).g });
+  FK.A.bake_src2 = { frames: [frame], m: { fps: 12 } };
+  try {
+    for (const id of ['constructor', '__proto__']) {
+      let n = 0;
+      assert.strictEqual(FK.bakeCycle('bake_src2', id, () => { n++; }), id);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(FK.A, id), true);
+      assert.strictEqual(n, 1);
+      assert.strictEqual(FK.A[id].frames.length, 1);
+      assert.strictEqual(FK.bakeCycle('bake_src2', id, () => { n++; }), id);
+      assert.strictEqual(n, 1);
+      delete FK.A[id];
+    }
+    assert.strictEqual(Object.getPrototypeOf(FK.A), Object.prototype);
+    assert.strictEqual(FK.A.constructor, Object);
+  } finally { FK.mk = oldMk; delete FK.A.bake_src2; }
 });
 
 test('dust and scraps are silent at the end of their life and when life is zero', () => {
@@ -258,6 +292,17 @@ test('dust colour cache is safe for prototype keys', () => {
   FK.mk = () => canvas;
   const g2 = { save() {}, restore() {}, drawImage(img) { drawn.push(img); } };
   try { for (const c of ['__proto__', 'constructor']) run(() => FK.dust(g2, 0, 0, 0, 0.1, { n: 1, c })); }
+  finally { FK.mk = oldMk; }
+  assert.deepStrictEqual(drawn, [canvas, canvas]);
+});
+
+test('motes colour cache is safe for prototype keys', () => {
+  const drawn = [], oldMk = FK.mk;
+  const ctx = { fillStyle: '', createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+  const canvas = { getContext: () => ctx };
+  FK.mk = () => canvas;
+  const g2 = { save() {}, restore() {}, drawImage(img) { drawn.push(img); } };
+  try { for (const c of ['__proto__', 'constructor']) run(() => FK.motes(g2, 0, { soft: true, n: 1, c })); }
   finally { FK.mk = oldMk; }
   assert.deepStrictEqual(drawn, [canvas, canvas]);
 });
