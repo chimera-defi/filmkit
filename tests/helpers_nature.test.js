@@ -267,6 +267,15 @@ test('petals, motes and splash sanitize malformed options and never pass negativ
   }
 });
 
+test('petals and motes clamp the alpha option to the canvas range', () => {
+  for (const a of [-1, 2]) for (const f of [
+    () => FK.petals(g, 0, { n: 1, a }), () => FK.motes(g, 0, { n: 1, a }), () => FK.motes(g, 0, { n: 1, soft: true, a })
+  ]) {
+    const alphas = run(f).calls.filter(c => c[0] === 'set' && c[1] === 'globalAlpha').map(c => c[2]);
+    assert.ok(alphas.length > 0 && alphas.every(v => v >= 0 && v <= 1), `${a}: ${alphas}`);
+  }
+});
+
 test('soft motes fade any CSS colour, not only rgba', () => {
   const stops = [], oldMk = FK.mk;
   const ctx = { set fillStyle(v) { this._f = v; }, get fillStyle() { return this._f; },
