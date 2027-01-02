@@ -36,6 +36,7 @@ def _probe_dims(video):
         vals = dict(line.split("=", 1) for line in (r.stdout or "").splitlines() if "=" in line)
         w, h = int(vals["width"]), int(vals["height"])
         rot = float(vals.get("rotation", vals.get("TAG:rotate", 0)))
+        if not math.isfinite(rot): raise ValueError
         if abs(round(rot)) % 180 == 90:
             w, h = h, w
         if w <= 0 or h <= 0: raise ValueError
