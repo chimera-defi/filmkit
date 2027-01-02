@@ -152,6 +152,20 @@ test('look: non-finite placement options and bad sprite sizes fall back instead 
   assert.deepStrictEqual(made.every(([w, h]) => w > 0 && h > 0 && Number.isFinite(w) && Number.isFinite(h)), true);
 });
 
+test('look: form shadow mirrors vertically for negative sy and s', () => {
+  let shift;
+  const FK = { W: 100, H: 100, rgb: () => [1, 2, 3], place() {},
+    mk: (w, h) => ({ width: w, height: h, getContext: () => ({ drawImage(im, x, y) { if (x || y) shift = [x, y]; },
+      set filter(v) {}, set globalCompositeOperation(v) {}, set fillStyle(v) {}, fillRect() {} }) }) };
+  load('filmkit/helpers/look.js', FK);
+  const g = { save() {}, restore() {}, drawImage() {} }, el = { width: 10, height: 10 };
+  const draw = so => { shift = null; FK.formOverlay(g, 'k' + JSON.stringify(so), el, 0, 0, 0, 0, so, FK.LIGHT.day); return shift; };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+  const [px, py] = draw({}); near(px, -17.6); near(py, -13.2);
+  const [yx, yy] = draw({ sy: -1 }); near(yx, px); near(yy, -py);      // vertical mirror flips the shadow's y offset
+  const [sx2, sy2] = draw({ s: -1 }); near(sx2, -px); near(sy2, -py);   // negative s mirrors both axes
+});
+
 test('look: shafts with a non-finite or huge n is bounded, not an endless loop', () => {
   const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: () => [1, 2, 3], mk: () => canvas() };
   load('filmkit/helpers/look.js', FK);
