@@ -265,12 +265,11 @@ class Model3D(unittest.TestCase):
             out_dir = pathlib.Path(d, "views"); out_dir.mkdir()
             for i in range(3):
                 (out_dir / f"view_{i:02d}.png").write_bytes(b"old%d" % i)
-            real_unlink, calls = os.unlink, []
-            def flaky_unlink(path, *a, **k):
-                calls.append(path)
-                if len(calls) == 2: raise PermissionError("cleanup boom")
-                return real_unlink(path, *a, **k)
-            with mock.patch("filmkit.model3d.os.unlink", side_effect=flaky_unlink):
+            real_unlink = pathlib.Path.unlink
+            def flaky_unlink(self, *a, **k):
+                if self.suffix == ".part": raise PermissionError("cleanup boom")
+                return real_unlink(self, *a, **k)
+            with mock.patch.object(pathlib.Path, "unlink", flaky_unlink):
                 got = model3d.turntable(lambda: _root(), out_dir, n=3, size=64)
             self.assertEqual(len(got), 3)
             for i in range(3):
