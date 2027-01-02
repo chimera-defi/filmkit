@@ -88,7 +88,7 @@ def repaint(guide, labels=None, mask=None, radii=(16, 8, 4), seed=0, angle=None)
     base = _blur(g, radii[0] * .5, labels); canvas = base.copy()
     for pass_i, r in enumerate(radii):
         blur = base if pass_i == 0 else _blur(g, r * .5, labels); fx, fy = _field(blur, r, angle)
-        sp = r if r >= 8 else 1.5 * r; D = gblur(np.abs(canvas - blur).sum(-1), r * .5)
+        sp = max(1.0, r if r >= 8 else 1.5 * r); D = gblur(np.abs(canvas - blur).sum(-1), r * .5)
         xs, ys = np.arange(sp / 2, w, sp), np.arange(sp / 2, h, sp)
         if xs.size == 0: xs = np.array([(w - 1) / 2])
         if ys.size == 0: ys = np.array([(h - 1) / 2])
