@@ -33,6 +33,7 @@
     const [wx, wy] = light;
     let [lx, ly] = [wx * co - wy * si, wx * si + wy * co]; // world light -> sprite space
     if ((so.flip ? -1 : 1) * sx < 0) lx = -lx;
+    if (sy < 0) ly = -ly;
     const n = Math.hypot(lx, ly) || 1, kw = Math.min(1.5, 1 / Math.max(0.3, Math.abs(sx)));
     const k = Math.max(3, Math.round((Number.isFinite(lt.k) ? lt.k : def.k) * kw));
     const sh = form(key, el, [Math.round(lx / n * 10) / 10, Math.round(ly / n * 10) / 10], k, typeof lt.c === 'string' && lt.c ? lt.c : def.c, Number.isFinite(lt.a) ? lt.a : def.a);
