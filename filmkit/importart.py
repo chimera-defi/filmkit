@@ -158,6 +158,19 @@ def import_art(src, film, ids=(), all_=False, keep=False):
             for m in missing:
                 print("ERROR", m, file=sys.stderr)
             return 1
+        merged = []
+        for n, gr in groups.items():
+            members = gr.get("members") if isinstance(gr, dict) else None
+            if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
+            mapped = [ren.get(m, m) for m in members]
+            if mapped and all(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in mapped):
+                merged.append((ren.get(n, n), dict(gr, members=mapped)))
+        if keep:
+            bad = [n for n, gr in merged if dm.get("groups", {}).get(n, gr) != gr]
+            if bad:
+                for n in bad:
+                    print("ERROR", f"{n}: already in the film with other content (--keep)", file=sys.stderr)
+                return 1
         failed = set()
         for f in dict.fromkeys(todo):
             dst = film / "art" / f; srcf = sd / f
@@ -174,13 +187,9 @@ def import_art(src, film, ids=(), all_=False, keep=False):
                     refs = e.get("frames") if kind == "cycles" else [e.get("file")]
                     if any(isinstance(r, str) and r.startswith("art/") and r[4:] in failed for r in refs or []):
                         del dm[kind][k]
-        for n, gr in groups.items():
-            members = gr.get("members") if isinstance(gr, dict) else None
-            if not isinstance(members, list) or not all(isinstance(m, str) for m in members): continue
-            mapped = [ren.get(m, m) for m in members]
-            if mapped and all(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in mapped):
-                gr = dict(gr, members=mapped)
-                dm.setdefault("groups", {})[ren.get(n, n)] = gr
+        for n, gr in merged:
+            if all(m in dm.get("images", {}) or m in dm.get("cycles", {}) for m in gr["members"]):
+                dm.setdefault("groups", {})[n] = gr
         try:
             film.mkdir(parents=True, exist_ok=True)
             new = json.dumps(dm, indent=1) + "\n"
