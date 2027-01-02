@@ -133,6 +133,25 @@ test('look: malformed options, lights and rects fall back instead of throwing or
   assert.ok(g.m.every(Number.isFinite));
 });
 
+test('look: malformed haze, shafts and dapple colours and numbers fall back to finite values', () => {
+  const FK = { W: 200, H: 100, hash: () => 0.5, noise: () => 0, rgb: c => [1, 2, 3],
+    mk: (w, h) => { const c = canvas(); c.width = w; c.height = h; return c; } };
+  load('filmkit/helpers/look.js', FK);
+  const stops = [], alphas = [];
+  const g = ctx();
+  g.createLinearGradient = () => ({ addColorStop(p, c) { stops.push(c); } });
+  g.fillRect = function () { alphas.push(this.globalAlpha); };
+  g.drawImage = function () { alphas.push(this.globalAlpha); };
+  for (const o of [{ c: null }, { c: 5 }, { a: NaN, t: Infinity }, { a: Infinity, t: NaN, angle: Infinity }]) {
+    FK.haze(g, { y: 0, h: 20, ...o });
+    FK.shafts(g, Infinity, { ...o, rect: [0, 0, 200, 100] });
+  }
+  FK.dapple(g, NaN, [0, 0, 50, 50], { c: 5, a: Infinity, seed: NaN });
+  assert.ok(stops.length && stops.every(s => /^rgba\(\d+,\d+,\d+,[\d.e+-]+\)$/.test(s)), JSON.stringify(stops.slice(0, 5)));
+  assert.ok(alphas.length && alphas.every(Number.isFinite), JSON.stringify(alphas));
+  assert.ok(g.m.every(Number.isFinite));
+});
+
 test('look: non-finite placement options and bad sprite sizes fall back instead of poisoning the shadow transform', () => {
   const made = [];
   const FK = { W: 100, H: 100, rgb: () => [1, 2, 3],
