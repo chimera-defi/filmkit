@@ -180,6 +180,20 @@ test('fold: negative flap time wraps the frame instead of indexing before frame 
   assert.strictEqual(frame(-0.1), 1);
 });
 
+test('fold: non-finite placement, shadow and flap options stay finite and hold frame 0', () => {
+  const orig = FK.shadow; let args;
+  FK.shadow = (...a) => { args = a; };
+  try {
+    const { calls: cs } = run(() => FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', bs: NaN, by: NaN, feet: Infinity, sha: NaN, t: Infinity }));
+    assert.ok(allFinite(cs) && args.every(finite) && Number.isFinite(args[5].a));
+    assert.strictEqual(cs.find(c => c[0] === 'sprite')[3], 0);
+    for (const t of [NaN, Infinity, -Infinity, 1e308]) {
+      calls.length = 0; FK.fold(g, 0, 0, 1, { src: im, cycle: 'b', t });
+      assert.strictEqual(calls.find(c => c[0] === 'sprite')[3], 0);
+    }
+  } finally { FK.shadow = orig; }
+});
+
 test('bakeCycle: canvas frames keep their width and height', () => {
   const oldMk = FK.mk, dims = [];
   FK.mk = (w, h) => { dims.push([w, h]); return { width: w, height: h, getContext: () => recCtx([]).g }; };
