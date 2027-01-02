@@ -65,7 +65,6 @@ def warp(panel, H, w, h, fl=None, levels=5):
         ya, yb = max(0, int(vy.min()) - 2 * st), min(h, int(vy.max()) + 2 * st)
         if hit.any(): x0, x1, y0, y1 = min(x0, xa), max(x1, xb), min(y0, ya), max(y1, yb)
         else: x0, x1, y0, y1 = xa, xb, ya, yb
-    bw, bh = x1 - x0, y1 - y0
     def footprint(axis):
         if uf.shape[axis] > 1:
             return np.hypot(np.gradient(uf, axis=axis), np.gradient(vf, axis=axis))
@@ -74,15 +73,27 @@ def warp(panel, H, w, h, fl=None, levels=5):
         return np.hypot(du - uf * dq, dv - vf * dq) / np.abs(qz)
     ax, ay = footprint(1), footprint(0)
     m = np.sqrt(ax * ay) * (np.maximum(ax, ay) / np.maximum(np.minimum(ax, ay), 1e-6)) ** .25
-    lod = np.where(ok, np.clip(np.log2(np.maximum(m, 1)), 0, levels - 1), 0).astype(np.float32)[y0:y1, x0:x1]
+    lod_full = np.where(ok, np.clip(np.log2(np.maximum(m, 1)), 0, levels - 1), 0).astype(np.float32)
+    # A homography is encoded with its bottom-right entry normalised to 1, so the box origin
+    # cannot lie on the plane's vanishing line (q == 0); expand the box up/left by a pixel if it does.
+    q0 = Hi[2, 0] * x0 + Hi[2, 1] * y0 + Hi[2, 2]
+    scale = max(1.0, abs(Hi[2, 0]) * w, abs(Hi[2, 1]) * h, abs(Hi[2, 2]))
+    dx = dy = 0
+    if abs(q0) <= 1e-12 * scale:
+        dx, dy = max(((-1, 0), (0, -1), (-1, -1)), key=lambda d: abs(Hi[2, 0] * (x0 + d[0]) + Hi[2, 1] * (y0 + d[1]) + Hi[2, 2]))
+    x0n, y0n = x0 + dx, y0 + dy; bw, bh = x1 - x0n, y1 - y0n
+    ix0, ix1, iy0, iy1 = max(0, x0n), min(w, x1), max(0, y0n), min(h, y1)
+    lod = np.zeros((bh, bw), np.float32); okb = np.zeros((bh, bw), bool)
+    lod[iy0 - y0n:iy1 - y0n, ix0 - x0n:ix1 - x0n] = lod_full[iy0:iy1, ix0:ix1]
+    okb[iy0 - y0n:iy1 - y0n, ix0 - x0n:ix1 - x0n] = ok[iy0:iy1, ix0:ix1]
     pa = panel if panel.dtype == np.uint8 else (np.clip(panel, 0, 1) * 255 + .5).astype(np.uint8)
-    base = Image.fromarray(pa, "RGBA").convert("RGBa"); T = np.array([[1, 0, x0], [0, 1, y0], [0, 0, 1.0]]); acc = None
+    base = Image.fromarray(pa, "RGBA").convert("RGBa"); T = np.array([[1, 0, x0n], [0, 1, y0n], [0, 0, 1.0]]); acc = None
     for k in range(int(np.ceil(lod.max())) + 1):
         Hk = np.linalg.inv(H @ np.diag([2.0 ** k, 2.0 ** k, 1])) @ T; Hk = Hk / Hk[2, 2]
         im = (base.reduce(2 ** k) if k else base).transform((bw, bh), Image.PERSPECTIVE, (*Hk[0], *Hk[1], Hk[2, 0], Hk[2, 1]), Image.BICUBIC)
         acc = im if acc is None else Image.composite(im, acc, Image.fromarray((np.clip(lod - (k - 1), 0, 1) * 255).astype(np.uint8)))
     acc = np.asarray(Image.frombuffer("RGBa", acc.size, acc.tobytes()).convert("RGBA"), np.float32) / 255
-    acc[~ok[y0:y1, x0:x1]] = 0; out[y0:y1, x0:x1] = acc
+    acc[~okb] = 0; out[iy0:iy1, ix0:ix1] = acc[iy0 - y0n:iy1 - y0n, ix0 - x0n:ix1 - x0n]
     z = 1 / np.where(ok, q, 1); xx, yy = np.arange(w) + .5 - w / 2, np.arange(h) + .5 - h / 2
     dist = (z * np.sqrt(1 + (xx[None] ** 2 + yy[:, None] ** 2) / fl ** 2) if fl else z) * ok
     return out, dist.astype(np.float32)
