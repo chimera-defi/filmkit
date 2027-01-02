@@ -52,6 +52,10 @@ class SheetsCliTests(unittest.TestCase):
             r = subprocess.CompletedProcess(["ffprobe"], 0, meta, "")
             with mock.patch.object(sheets.subprocess, "run", return_value=r):
                 self.assertEqual(sheets._probe_dims("v.mp4"), want)
+        for rot in ("inf", "-inf", "nan", "1e999"):
+            r = subprocess.CompletedProcess(["ffprobe"], 0, f"width=1920\nheight=1080\nrotation={rot}\n", "")
+            with mock.patch.object(sheets.subprocess, "run", return_value=r):
+                with self.assertRaises(RuntimeError): sheets._probe_dims("v.mp4")
 
     def test_bad_sheet_widths_and_columns_are_rejected(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(sheets, "_grab_frame",
