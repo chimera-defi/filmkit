@@ -38,3 +38,23 @@ test('edit notes page: phone-sized static UI, pure export formatting', () => {
     '# Edit notes: out/final.mp4\n# duration: 0:30.5\n0:01.2  first line\n        second line\n0:09.5  later note\n');
   assert.strictEqual(FN.toText({ film: '', duration: 0, notes: [] }), '# Edit notes: film\n');
 });
+
+test('edit notes page: malformed stored notes are ignored, not rendered', () => {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const el = () => ({ addEventListener() {}, append() {}, focus() {}, click() {}, remove() {}, load() {}, pause() {}, style: {}, files: [], textContent: '', value: '', disabled: false, hidden: false, src: '' });
+  const els = {};
+  const document = {
+    getElementById: id => els[id] || (els[id] = el()),
+    createElement: () => el(),
+    createTextNode: t => ({ text: t }),
+    body: { append() {} }
+  };
+  const store = { 'film-notes:x.mp4': JSON.stringify([null, { t: 'bad', text: 'x' }, { t: -1, text: 'y' }, { t: 2, text: 'keep' }]) };
+  const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  const sandbox = { window: {}, document, localStorage, location: { search: '?film=x.mp4' }, URLSearchParams, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, setTimeout, console };
+  vm.runInNewContext(script, sandbox);
+  assert.strictEqual(els.status.textContent, '1 note');
+  const FN = sandbox.window.FilmNotes;
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(FN.cleanNotes([null, { t: 'bad', text: 'x' }, { t: -1, text: 'y' }, { t: 2, text: 'keep' }]))), [{ t: 2, text: 'keep' }]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(FN.exportData('f.mp4', [null, { t: 1, text: 'ok' }], 3).notes)), [{ t: 1, time: '0:01.0', text: 'ok' }]);
+});

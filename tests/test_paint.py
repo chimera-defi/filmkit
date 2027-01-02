@@ -57,6 +57,15 @@ class Paint(unittest.TestCase):
         o, _ = cam.warp(p, H, 64, 64, c.fl); seen = o[32:34, 20:44]
         self.assertTrue((seen[..., 3] > .99).all())
         self.assertLess(float(seen[..., 0].std()), .05)     # the horizon rows are minified far past mip 4; a lod shifted from the coarse grid aliases
+    def test_warp_box_origin_on_vanishing_line(self):
+        import warnings
+        c = cam.Camera((0, 0, 1.6), (0, 1, 1.6), 60, 64, 64); fl = c.fl
+        Ytop, Ybot = fl * 1.6 / (48.3 - 32), fl * 1.6 / (55 - 32)
+        H = c.plane_h((-10, Ytop, 0), (20, 0, 0), (0, Ybot - Ytop, 0), 400, 1000)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            o, _ = cam.warp(np.ones((1000, 400, 4), np.float32), H, 64, 64, fl)
+        self.assertGreater(float(o[48:55, :, 3].sum()), 400)
     def test_finish_types(self):
         rgb = Image.new("RGB", (80, 60), (200, 120, 90)); rgba = Image.new("RGBA", (80, 60), (200, 120, 90, 77))
         self.assertIs(finish.finish(rgb, 1, 0), rgb)
