@@ -27,15 +27,20 @@ def _probe_duration(video):
 
 def _probe_dims(video):
     r = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "default=nw=1:nk=1", str(video)],
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=width,height:stream_side_data=rotation:stream_tags=rotate", "-of", "default=nw=1", str(video)],
         capture_output=True, text=True, env=env.clean_env(),
     )
     try:
         if r.returncode != 0: raise ValueError
-        w, h = (int(x) for x in (r.stdout or "").split())
+        vals = dict(line.split("=", 1) for line in (r.stdout or "").splitlines() if "=" in line)
+        w, h = int(vals["width"]), int(vals["height"])
+        rot = float(vals.get("rotation", vals.get("TAG:rotate", 0)))
+        if abs(round(rot)) % 180 == 90:
+            w, h = h, w
         if w <= 0 or h <= 0: raise ValueError
         return w, h
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, KeyError, AttributeError):
         raise RuntimeError(f"ffprobe failed reading dimensions of {video}: {(r.stderr or '').strip()}") from None
 
 def make_sheet(video, out_dir=None, width=390):
