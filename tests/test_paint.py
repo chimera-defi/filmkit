@@ -450,6 +450,11 @@ class PaintDefects(unittest.TestCase):
                 self.assertAlmostEqual(float(k.sum()), 1, 5)
                 self.assertTrue((k[0] == 0).all() and (k[-1] == 0).all() and (k[:, 0] == 0).all() and (k[:, -1] == 0).all())
 
+    def test_disc_kernel_rejects_oversized_radius(self):
+        from filmkit.paint import ink
+        with self.assertRaises(ValueError): ink.disc_kernel(1e6)
+        with self.assertRaises(ValueError): ink.bokeh(np.zeros((8, 8, 4), np.float32), 1e6)
+
     def test_bokeh_keeps_uniform_rgba_at_borders(self):
         from filmkit.paint import ink
         u = np.full((32, 32, 4), (.8, .4, .2, 1), np.float32)
