@@ -25,7 +25,7 @@
     }
     g.restore();
   };
-  const dots = {}; // soft mote: radial gradient dot, cached per colour ('rgba(r,g,b,1)')
+  const dots = Object.create(null); // soft mote: radial gradient dot, cached per colour ('rgba(r,g,b,1)')
   const dot = c => dots[c] || (dots[c] = (() => {
     const k = FK.mk(64, 64), x = k.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c;
