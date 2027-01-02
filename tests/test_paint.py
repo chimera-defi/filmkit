@@ -23,6 +23,9 @@ class Paint(unittest.TestCase):
             self.assertEqual((l.shape, l.dtype), ((36, 64, 4), np.float32))
             self.assertTrue((l[..., 3] >= 0).all() and (l[..., 3] <= 1).all())
         self.assertTrue((r.layers["far"][..., 3] == 1).all())
+    def test_scene_mid_layer_alpha_stays_bounded(self):
+        l = scene.paint_scene("platform", 100, 100, 1).layers["mid"][..., 3]
+        self.assertTrue((l >= 0).all() and (l <= 1).all())
     def test_scene_rejects_invalid_dimensions(self):
         for bad in ((64.5, 36, 1), (64.0, 36, 1), (float("nan"), 36, 1), (float("inf"), 36, 1), (True, 36, 1), (-1, 36, 1), (64, -1, 1)):
             with self.subTest(bad=bad), self.assertRaises(ValueError): scene.paint_scene("platform", *bad)
